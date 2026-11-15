@@ -95,7 +95,9 @@ describe("Keybinds", () => {
     });
 
     it("are changed by clicking the key button and pressing a key; Esc cancels, Backspace unbinds", () => {
+        // On the page, like the real menu: a button that is no longer on the page ignores key presses.
         const holder = document.createElement("div");
+        document.body.appendChild(holder);
         Menu.renderItems(keybindSettings[0]!.settings!, holder, undefined, true);
         const buttons = holder.querySelectorAll("button");
         expect([...buttons].map(b => b.textContent)).toEqual(["F", "V", "Q", "H", "K", "None"]);
@@ -122,6 +124,71 @@ describe("Keybinds", () => {
         window.dispatchEvent(new KeyboardEvent("keydown", { code: "Backspace", key: "Backspace", bubbles: true }));
         expect(Keybinds.get("macroTrap")).toBe("");
         expect(trap.textContent).toBe("None");
+        holder.remove();
+    });
+
+    describe("a key button waiting for a key stops waiting", () => {
+        const press = (code: string) => window.dispatchEvent(new KeyboardEvent("keydown", { code, bubbles: true, cancelable: true }));
+
+        function draw() {
+            const holder = document.createElement("div");
+            document.body.appendChild(holder);
+            Menu.renderItems(keybindSettings[0]!.settings!, holder, undefined, true);
+            return { holder, buttons: holder.querySelectorAll("button") };
+        }
+
+        afterEach(() => {
+            // Leaves nothing armed for the next test.
+            press("Escape");
+        });
+
+        it("when you click somewhere else (e.g. the menu's close button): the next key goes to the game", () => {
+            const { holder, buttons } = draw();
+            buttons[0]!.click();
+            document.body.dispatchEvent(new MouseEvent("mousedown", { bubbles: true }));
+
+            expect(buttons[0]!.textContent).toBe("F");
+            const event = new KeyboardEvent("keydown", { code: "KeyJ", bubbles: true, cancelable: true });
+            window.dispatchEvent(event);
+            expect(Keybinds.get("macroTrap")).toBe("KeyF");
+            expect(event.defaultPrevented).toBe(false);
+            holder.remove();
+        });
+
+        it("when you click another key button: one key press sets only that one, the first one is unchanged", () => {
+            const { holder, buttons } = draw();
+            buttons[0]!.click();
+            buttons[1]!.click();
+            expect(buttons[0]!.textContent).toBe("F");
+
+            press("KeyJ");
+            expect(Keybinds.get("macroTrap")).toBe("KeyF");
+            expect(Keybinds.get("macroSpike")).toBe("KeyJ");
+
+            press("KeyL");
+            expect(Keybinds.get("macroSpike")).toBe("KeyJ");
+            holder.remove();
+        });
+
+        it("when the menu redraws and the button is gone: the key isn't taken", () => {
+            const { holder, buttons } = draw();
+            buttons[0]!.click();
+            holder.remove();
+
+            const event = new KeyboardEvent("keydown", { code: "KeyJ", bubbles: true, cancelable: true });
+            window.dispatchEvent(event);
+            expect(Keybinds.get("macroTrap")).toBe("KeyF");
+            expect(event.defaultPrevented).toBe(false);
+        });
+
+        it("clicking the waiting button itself keeps it waiting", () => {
+            const { holder, buttons } = draw();
+            buttons[0]!.click();
+            buttons[0]!.dispatchEvent(new MouseEvent("mousedown", { bubbles: true }));
+            press("KeyJ");
+            expect(Keybinds.get("macroTrap")).toBe("KeyJ");
+            holder.remove();
+        });
     });
 
     it("keyLabel shortens letter and digit codes only", () => {
