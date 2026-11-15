@@ -206,4 +206,116 @@ export const defenseSettings: IMenuItem[] = [{
         status: true
     }],
     status: true
+}, {
+    // Settings for the advanced defence system. Everything starts off; these are kept across reloads even with
+    // Auto Save Configs off (see ../persistentSettings.ts).
+    label: "Advanced Defence",
+    description: "Settings of the advanced defence system. Everything here is off until you turn it on, and is remembered after a reload.",
+    id: "",
+    type: "group",
+    icon: SHIELD_ICON,
+    settings: [{
+        label: "Advanced Defence",
+        id: "defenceSystem",
+        description: "Turns the advanced defence system on. The options below only work while this is on.",
+        type: "toggle",
+        status: false
+    }, {
+        label: "Threat Detection",
+        id: "defenceThreatDetection",
+        description: "Watches enemies within Defence Range and rates how dangerous each one is.",
+        type: "toggle",
+        status: false
+    }, {
+        label: "Movement Prediction",
+        id: "defencePrediction",
+        description: "Predicts where enemies will be over the next ticks (see Prediction Horizon).",
+        type: "toggle",
+        status: false
+    }, {
+        label: "Attack Prediction",
+        id: "defenceAttackPrediction",
+        description: "Predicts when an enemy's weapon can hit you, from its reload and distance.",
+        type: "toggle",
+        status: false
+    }, {
+        label: "Defensive Placement",
+        id: "defencePlacement",
+        description: "Places buildings between you and a threat to block it.",
+        type: "toggle",
+        status: false
+    }, {
+        label: "Emergency Walls",
+        id: "defenceEmergencyWalls",
+        description: "Places walls around you when your health drops to the Health Threshold or below.",
+        type: "toggle",
+        status: false
+    }, {
+        label: "Emergency Spikes",
+        id: "defenceEmergencySpikes",
+        description: "Places spikes around you when your health drops to the Health Threshold or below.",
+        type: "toggle",
+        status: false
+    }, {
+        label: "Trap Escape",
+        id: "defenceTrapEscape",
+        description: "Tries to get you out of an enemy trap.",
+        type: "toggle",
+        status: false
+    }, {
+        label: "Defensive Movement",
+        id: "defenceMovement",
+        description: "Moves you away from threats.",
+        type: "toggle",
+        status: false
+    }, {
+        label: "Health Threshold",
+        id: "defenceHealthThreshold",
+        description: "Emergency actions start when your health is at or below this.",
+        type: "slider",
+        min: 10,
+        max: 100,
+        step: 5,
+        status: 40
+    }, {
+        label: "Defence Range",
+        id: "defenceRange",
+        description: "How far away an enemy can be and still count as a threat.",
+        type: "slider",
+        min: 100,
+        max: 1000,
+        step: 10,
+        status: 400
+    }, {
+        label: "Prediction Horizon",
+        id: "defenceHorizon",
+        description: "How many server ticks (about 111 ms each) ahead the predictions look.",
+        type: "slider",
+        min: 1,
+        max: 5,
+        step: 1,
+        status: 2
+    }, {
+        label: "Priority",
+        id: "defencePriority",
+        description: "What the system does first when it can't do everything in one tick.",
+        type: "select",
+        options: [{
+            label: "Balanced",
+            value: "balanced"
+        }, {
+            label: "Survival First (heal, walls)",
+            value: "survival"
+        }, {
+            label: "Placement First (block, trap escape)",
+            value: "placement"
+        }],
+        status: "balanced"
+    }, {
+        label: "Defence Debug",
+        id: "defenceDebug",
+        description: "Logs and shows what the advanced defence system decides, for troubleshooting.",
+        type: "toggle",
+        status: false
+    }]
 }];
