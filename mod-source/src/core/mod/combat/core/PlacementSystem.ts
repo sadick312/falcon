@@ -15,6 +15,7 @@ import AutoMiller from "@placing/modules/AutoMiller";
 import AutoPlacer, { Preplacement } from "@placing/modules/AutoPlacer";
 import AutoReplacer, { Replacement } from "@placing/modules/AutoReplacer";
 import EmergencyPlacer, { PriorityKind } from "@placing/modules/EmergencyPlacer";
+import PlacementAdapters from "@placing/utils/PlacementAdapters";
 import { PlacementType, PlacementTypes } from "@placing/utils/Placer";
 import PlacerUtils from "@placing/utils/PlacerUtils";
 import PacketMap from "@root/utils/socket/PacketMap";
@@ -237,9 +238,12 @@ export default class PlacementSystem {
         if (Menu.getValue("autoPlacing") && nearestEnemy && player.items[4] === LIST_ID_MAP.PIT_TRAP) {
             const placementRange = parseInt(Menu.getValue("autoPlaceRange"));
             const placementRangeSq = placementRange * placementRange;
-            const distanceSq = getDistSq(nearestEnemy.real_position, player.real_position);
+            // With "defencePlacement", the highest-ranked threat in range counts, not only the nearest enemy (F-03).
+            const inRange = Menu.getValue("defencePlacement")
+                ? PlacementAdapters.getTopThreat(placementRangeSq) !== null
+                : getDistSq(nearestEnemy.real_position, player.real_position) <= placementRangeSq;
 
-            if (distanceSq <= placementRangeSq) {
+            if (inRange) {
                 this.AutoPlacer.execute(player);
             }
         }
