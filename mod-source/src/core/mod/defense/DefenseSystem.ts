@@ -74,6 +74,9 @@ interface KnockbackVector {
     canceled: boolean;
 }
 
+/** Reach added to a melee weapon's range: the player hit boxes (used by isInRange and the Advanced Defence rules). */
+export const MELEE_HITBOX_OFFSET = 63;
+
 /** Spare knockback vectors: each tick's vectors go back here when their list is cleared, so none is made per tick (O-01). */
 const knockVectorPool: KnockbackVector[] = [];
 
@@ -220,7 +223,7 @@ export default class DefenseSystem {
     /** Whether `enemy` can reach `player` with `weapon` this tick (also used by the Advanced Defence threat rules). */
     static isInRange(player: Player, enemy: Player, weapon: WeaponFetchData) {
         const wpnData = getWeapon(weapon.id);
-        const HITBOX_OFFSET = 63;
+        const HITBOX_OFFSET = MELEE_HITBOX_OFFSET;
 
         if (typeof wpnData.projectile !== "undefined") return true;
         const doesNotHaveProjectiles = !player.hadProjDamages && !player.projDamages.length;

@@ -2,6 +2,7 @@ import { STORE_ACCESSORY_MAP, STORE_HAT_MAP } from "@constants/store";
 import Client from "@core/Client";
 import PlacementSystem from "@core/mod/combat/core/PlacementSystem";
 import DefenseSystem, { DefenseContext } from "@core/mod/defense/DefenseSystem";
+import DefenceController from "@core/mod/defense/threat/DefenceController";
 import HealerUtils from "@core/mod/defense/utils/HealerUtils";
 import WingsUtils from "@core/mod/defense/utils/WingsUtils";
 import { tickState } from "@core/TickState";
@@ -76,7 +77,8 @@ export default class AutoHealer {
         }
 
         // "Don't Top Up Small Losses": no threat this tick and less missing than one food heals: wait, don't waste it.
-        if (Menu.getValue("noSmallTopUp") && this.isSmallLoss(player)) {
+        // Not during an Advanced Defence emergency (healPriority stays false while "defenceSystem" is off).
+        if (Menu.getValue("noSmallTopUp") && !DefenceController.healPriority && this.isSmallLoss(player)) {
             tickState.brainState.healingResponse = "small loss, no top-up";
             return;
         }
@@ -131,6 +133,15 @@ export default class AutoHealer {
                 tickState.brainState.healingResponse = "instant heal";
                 return;
             }
+        }
+
+        // Advanced Defence emergency (soldierPriority stays false while "defenceSystem" is off): soldier helmet when
+        // nothing chose a hat yet and soldier is allowed this tick.
+        if (
+            DefenceController.soldierPriority && ctx.canSoldier && DefenseSystem.skinIndex === STORE_HAT_MAP.IGNORE &&
+            player.skins[STORE_HAT_MAP.SOLDIER_HELMET]
+        ) {
+            DefenseSystem.skinIndex = STORE_HAT_MAP.SOLDIER_HELMET;
         }
 
         this.healIfNoShame();
