@@ -50,12 +50,12 @@ export default class PlacementSystem {
     private static macro() {
         const player = Client.player;
         const angle = Input.getAttackDir();
-        const keys = Input.keys;
 
         const activityList = tickState.activityList;
 
+        // Keys go through PlacementAdapters (Keybinds once plugged in; defaults K/H/Q/F/V).
         // K places spawn pads (item 20) around us. Each real placement counts toward the 4-per-tick cap, like H/F/V.
-        if (keys["KeyK"] && player.items.includes(LIST_ID_MAP.SPAWN_PAD)) {
+        if (PlacementAdapters.isKeyDown("macroSpawnPad") && player.items.includes(LIST_ID_MAP.SPAWN_PAD)) {
             const totalAllowedActions = PacketTracker.request("PLACE", 4);
             const len = Math.min(4, totalAllowedActions);
 
@@ -71,22 +71,22 @@ export default class PlacementSystem {
 
         // Only placements that happened count toward the 4-per-tick cap Auto Place respects (Placer); a blocked spot
         // or an item we don't have used to count too. Buildings stop at the cap (K may have used it); food (Q) never does.
-        if (keys["KeyH"]) {
+        if (PlacementAdapters.isKeyDown("macroSeven")) {
             if (this.totalPlacements < 4 && this.checkPlace(PlacerUtils.placeSevenSlot(player), angle)) this.totalPlacements++;
             activityList.push("macroKeyH");
         }
 
-        if (keys["KeyQ"]) {
+        if (PlacementAdapters.isKeyDown("macroFood")) {
             this.place(player.items[0] ?? NaN, ModManager.getAttackDir());
             activityList.push("macroKeyQ");
         }
 
-        if (keys["KeyF"]) {
+        if (PlacementAdapters.isKeyDown("macroTrap")) {
             if (this.totalPlacements < 4 && this.checkPlace(player.items[4] ?? NaN, angle)) this.totalPlacements++;
             activityList.push("macroKeyF");
         }
 
-        if (keys["KeyV"]) {
+        if (PlacementAdapters.isKeyDown("macroSpike")) {
             if (this.totalPlacements < 4 && this.checkPlace(player.items[2] ?? NaN, angle)) this.totalPlacements++;
             activityList.push("macroKeyV");
         }
