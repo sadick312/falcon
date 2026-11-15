@@ -19,18 +19,18 @@ const DEFAULT_KEYS = {
     macroSpike: "KeyV"
 } as const;
 
-export type MacroKeyId = keyof typeof DEFAULT_KEYS;
+type MacroKeyId = keyof typeof DEFAULT_KEYS;
 
-export interface KeybindSource {
+interface KeybindSource {
     isDown(id: MacroKeyId): boolean;
 }
 
 /** What placement needs from Package 2's `ThreatEntry`: the enemy it is about. */
-export interface ThreatLike {
+interface ThreatLike {
     readonly player?: Player | null;
 }
 
-export interface ThreatSource {
+interface ThreatSource {
     /** Highest threat first. */
     getRankedThreats(): readonly ThreatLike[];
 }
