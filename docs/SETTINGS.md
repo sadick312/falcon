@@ -100,6 +100,7 @@ The **Favorites** tab lists the settings you starred; **Credits** has no setting
 - **Kill Chat** (`killChat`, toggle, default: off) — Automatically chats something whenever your killCount increases.
 - **Auto Play** (`autoPlay`, toggle, default: off) — Auto play? Might as well, the whole client basically does everything for you. Now let's automate movement too! Requires you to enable all the other modules for this to be good.
   - **Follow** (`followTo`, number -1–500, default: -1, not saved) — Follow ANY player with via their in-game SID. To follow with no one, set the value to -1.
+- **Keybinds** (group) — Keys for the placement macros. Click a key, then press the new key. Esc cancels, Backspace unbinds. Remembered after a reload and saved with configs.
 
 ## Defense
 
@@ -129,6 +130,21 @@ The **Favorites** tab lists the settings you starred; **Credits** has no setting
   - **Show Range** (`walkBreaker:showRange`, toggle, default: off) — Draws your break reach (white) and Detection Range (yellow) around you, and marks the building being hit (red) or walked to (yellow).
 - **Defensive Knockbacks** (`defensiveKB`, toggle, default: on) — Uses highly 'advanced' complex spatial trigonometry to determine perfect knockback vectors to knock enemies away for defensive purposes.
   - **Require Turret Bullet** (`defKBRequireTurret`, toggle, default: on) — Only executes defensive knockbacks only when primary AND turret is fully reloaded.
+- **Advanced Defence** (group) — Settings of the advanced defence system. Everything here is off until you turn it on, and is remembered after a reload.
+  - **Advanced Defence** (`defenceSystem`, toggle, default: off) — Turns the advanced defence system on. The options below only work while this is on.
+  - **Threat Detection** (`defenceThreatDetection`, toggle, default: off) — Watches enemies within Defence Range and rates how dangerous each one is.
+  - **Movement Prediction** (`defencePrediction`, toggle, default: off) — Predicts where enemies will be over the next ticks (see Prediction Horizon).
+  - **Attack Prediction** (`defenceAttackPrediction`, toggle, default: off) — Predicts when an enemy's weapon can hit you, from its reload and distance.
+  - **Defensive Placement** (`defencePlacement`, toggle, default: off) — Places buildings between you and a threat to block it.
+  - **Emergency Walls** (`defenceEmergencyWalls`, toggle, default: off) — Places walls around you when your health drops to the Health Threshold or below.
+  - **Emergency Spikes** (`defenceEmergencySpikes`, toggle, default: off) — Places spikes around you when your health drops to the Health Threshold or below.
+  - **Trap Escape** (`defenceTrapEscape`, toggle, default: off) — Tries to get you out of an enemy trap.
+  - **Defensive Movement** (`defenceMovement`, toggle, default: off) — Moves you away from threats.
+  - **Health Threshold** (`defenceHealthThreshold`, slider 10–100, default: 40) — Emergency actions start when your health is at or below this.
+  - **Defence Range** (`defenceRange`, slider 100–1000, default: 400) — How far away an enemy can be and still count as a threat.
+  - **Prediction Horizon** (`defenceHorizon`, slider 1–5, default: 2) — How many server ticks (about 111 ms each) ahead the predictions look.
+  - **Priority** (`defencePriority`, select, default: Balanced) — What the system does first when it can't do everything in one tick. Options: Balanced / Survival First (heal, walls) / Placement First (block, trap escape).
+  - **Defence Debug** (`defenceDebug`, toggle, default: off) — Logs and shows what the advanced defence system decides, for troubleshooting.
 
 ## Visual
 

@@ -13,7 +13,7 @@ export interface IMenuItem {
     label: string;
     description?: string;
     id: string;
-    type: "toggle" | "select" | "number" | "slider" | "paragraph" | "group" | "chat-log" | "saved-configs" | "config-ui";
+    type: "toggle" | "select" | "number" | "slider" | "paragraph" | "group" | "chat-log" | "saved-configs" | "config-ui" | "keybind";
     settings?: IMenuItem[];
     icon?: string;
     options?: IMenuOptions[];
