@@ -36,16 +36,16 @@ function oldCount(history: Float64Array, head: number, count: number, refTime: n
     return surviving;
 }
 
-/** The pre-O-02 request() body after its checks, copied unchanged except that the scan is oldCount. */
-function oldRequest(unitCost: number, amount: number, padding: number, now: number, half: number, jitter: number,
+/** request() after its checks with the linear scan (oldCount); window time as fixed by F-07 (no half-ping shift). */
+function oldRequest(unitCost: number, amount: number, padding: number, now: number, jitter: number,
     maxCapacity: number, ticksToPredict: number, current: number) {
-    const realNow = now - half - jitter;
+    const windowNow = now - jitter;
     const currentUsage = current + T.currentBaseline + T.reservedPackets;
     const maxAllowedCost = maxCapacity - currentUsage;
     if (maxAllowedCost < unitCost) return 0;
     amount = Math.min(amount, Math.floor(maxAllowedCost / unitCost));
     for (let i = 1; i <= ticksToPredict; i++) {
-        const futureTime = realNow + (ScriptConfig.SERVER_UPDATE_SPEED * i) - (half * i);
+        const futureTime = windowNow + ScriptConfig.SERVER_UPDATE_SPEED * i;
         const survivingHistory = oldCount(T.history, T.head, T.count, futureTime);
         const futureHeadroom = maxCapacity - (survivingHistory + T.currentBaseline + T.reservedPackets + (i * T.BASELINE));
         if (futureHeadroom < unitCost + padding) return 0;
@@ -111,11 +111,11 @@ describe("O-02: binary-search window count is identical to the linear scan", () 
                 store.packetBudgetLimit = String(limit);
                 store.packetBudgetStrictness = String(strict);
                 vi.spyOn(performance, "now").mockReturnValue(now);
-                vi.spyOn(Timing, "oneWayMs").mockReturnValue(ping / 2);
+                vi.spyOn(Timing, "oneWayMs").mockReturnValue(ping / 2); // no longer read by request(): must not matter
                 vi.spyOn(Timing, "jitterMargin").mockReturnValue(jitter);
                 const current = oldCount(T.history, T.head, T.count, now);
                 expect(PacketTracker.request(type, amount, padding))
-                    .toBe(oldRequest(unit[type], amount, padding, now, ping / 2, jitter, limit, strict, current));
+                    .toBe(oldRequest(unit[type], amount, padding, now, jitter, limit, strict, current));
             }), { numRuns: 1500 });
     });
 

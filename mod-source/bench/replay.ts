@@ -126,6 +126,8 @@ export interface ReplayResult {
     angleFingerprint?: string;
     angleComputes: number;
     sentPackets: number;
+    /** How many packets of each type were sent, to explain a changed fingerprint. */
+    sentByType: Record<string, number>;
     /** Hash of the game state after every server tick, with traceState. */
     stateFingerprint?: string;
     /** A readable summary of the state at the end, with traceState (shown when a fingerprint changes). */
@@ -238,7 +240,11 @@ export async function replay(packets: Packet[], options: ReplayOptions = {}): Pr
         const sentHash = createHash("sha256");
         let sentPackets = 0;
         let tick = 0;
-        socket.sendMsg = (type, ...args) => { sentHash.update((sentPackets++ ? "," : "[") + JSON.stringify([tick, type, args])); };
+        const sentByType: Record<string, number> = {};
+        socket.sendMsg = (type, ...args) => {
+            sentHash.update((sentPackets++ ? "," : "[") + JSON.stringify([tick, type, args]));
+            sentByType[String(type)] = (sentByType[String(type)] ?? 0) + 1;
+        };
 
         let now = 0;
         for (const packet of packets) {
@@ -271,6 +277,7 @@ export async function replay(packets: Packet[], options: ReplayOptions = {}): Pr
             angleFingerprint: angleHash?.digest("hex").slice(0, 16),
             angleComputes,
             sentPackets,
+            sentByType,
             stateFingerprint: stateHash?.digest("hex").slice(0, 16),
             finalState: stateHash ? summarizeState(mod) : undefined,
             errors
