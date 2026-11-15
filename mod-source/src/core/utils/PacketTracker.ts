@@ -110,9 +110,12 @@ export default class PacketTracker {
         if (!this.isInitialized) return 0;
         if (amount <= 0) return 0;
 
-        const halfAvgPing = Timing.oneWayMs();
-        // With "Jitter-Safe Timing", older packets are counted as still in the server's 1 s window for one jitter longer.
-        const realNow = performance.now() - halfAvgPing - Timing.jitterMargin();
+        // History holds our send times. Every packet takes the same one-way trip to the server, so the trip cancels
+        // out: a packet sent at s is still in the server's 1 s window when tick i's packet arrives while
+        // (now + 111 * i) - s <= 1000 (F-07; subtracting half the ping here and per tick kept old packets counted up to
+        // 450 ms too long at 300 ms ping). With "Jitter-Safe Timing", older packets are counted for one jitter longer:
+        // an old packet that was late and a new one that is early reach the server up to one jitter closer together.
+        const windowNow = performance.now() - Timing.jitterMargin();
         const unitCost = PacketAllocationPool[type];
 
         const currentUsage = this.getCurrent() + this.currentBaseline + this.reservedPackets;
@@ -124,7 +127,7 @@ export default class PacketTracker {
         const ticksToPredict = isNaN(ticksAhead) ? 2 : ticksAhead;
 
         for (let i = 1; i <= ticksToPredict; i++) {
-            const futureTime = realNow + (ScriptConfig.SERVER_UPDATE_SPEED * i) - (halfAvgPing * i);
+            const futureTime = windowNow + ScriptConfig.SERVER_UPDATE_SPEED * i;
             const survivingHistory = this.countInWindow(futureTime);
 
             const futureGuaranteedBaseline = this.currentBaseline + this.reservedPackets + (i * this.BASELINE);
