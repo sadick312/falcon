@@ -7,6 +7,7 @@ import AttackManager from "@core/mod/combat/core/AttackManager";
 import AutoPusher from "@core/mod/combat/core/AutoPusher";
 import MovementUtils from "@core/mod/defense/utils/MovementUtils";
 import ObjectBreaker from "@core/mod/defense/modules/ObjectBreaker";
+import DefenceController from "@core/mod/defense/threat/DefenceController";
 import { tickState } from "@core/TickState";
 import PacketTracker from "@core/utils/PacketTracker";
 import Menu from "@menu/Menu";
@@ -106,6 +107,11 @@ export default class MovementManager {
             return AttackManager.oneTicker.getMoveDir(peek);
         }
 
+        // Advanced Defence escape: null unless "defenceSystem" and "defenceMovement" are on and we're escaping.
+        if (DefenceController.escapeDir !== null) {
+            return DefenceController.escapeDir;
+        }
+
         if (AutoPusher.autoPushing) {
             return AutoPusher.moveDir;
         }
@@ -141,6 +147,11 @@ export default class MovementManager {
         }
 
         return best;
+    }
+
+    /** Safe Walk's check: moving this way would run into an enemy spike, cactus, teleport or boost pad (Advanced Defence escape). */
+    static isDirBlocked(moveDir: number) {
+        return this.checkAngleCollision(moveDir);
     }
 
     private static checkAngleCollision(moveDir: number) {

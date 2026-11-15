@@ -19,6 +19,7 @@ import PlacementSystem from "@core/mod/combat/core/PlacementSystem";
 import HatSystem from "@core/mod/defense/defense-modules/HatSystem";
 import MovementManager from "@core/mod/defense/defense-modules/MovementManager";
 import DefenseSystem from "@core/mod/defense/DefenseSystem";
+import DefenceController from "@core/mod/defense/threat/DefenceController";
 import AutoBreaker from "@core/mod/defense/modules/AutoBreaker";
 import ObjectBreaker from "@core/mod/defense/modules/ObjectBreaker";
 import TurretManager from "@core/mod/defense/modules/TurretManager";
@@ -479,6 +480,7 @@ export default class ModManager {
         if (__DEV__) lap = profileLap("tick.AutoBreaker.preTick", lap);
         DefenseSystem.start();
         if (__DEV__) lap = profileLap("tick.DefenseSystem.start", lap);
+        DefenceController.update();
 
         // important preprocessing
         this.updateObjects();

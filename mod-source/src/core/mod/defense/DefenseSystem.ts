@@ -74,11 +74,27 @@ interface KnockbackVector {
     canceled: boolean;
 }
 
+/** Reach added to a melee weapon's range: the player hit boxes (used by isInRange and the Advanced Defence rules). */
+export const MELEE_HITBOX_OFFSET = 63;
+
+/** Spare knockback vectors: each tick's vectors go back here when their list is cleared, so none is made per tick (O-01). */
+const knockVectorPool: KnockbackVector[] = [];
+
 function calculateKnockVector(enemyPos: Point, kb: number): KnockbackVector {
-    return {
-        pos: { x: enemyPos.x, y: enemyPos.y },
-        kb, canceled: false, used: false
-    };
+    const vec = knockVectorPool.pop() ?? { pos: { x: 0, y: 0 }, kb: 0, canceled: false, used: false };
+    vec.pos.x = enemyPos.x;
+    vec.pos.y = enemyPos.y;
+    vec.kb = kb;
+    vec.canceled = false;
+    vec.used = false;
+    vec.attacker = undefined;
+    return vec;
+}
+
+/** Empties `list`, giving its vectors back to the pool (nothing else keeps a vector once its list is cleared). */
+function releaseKnockVectors(list: KnockbackVector[]) {
+    for (let i = 0, len = list.length; i < len; i++) knockVectorPool.push(list[i]!);
+    list.length = 0;
 }
 
 export default class DefenseSystem {
@@ -204,9 +220,10 @@ export default class DefenseSystem {
 
     private static oldConsiderAutoBreakHit = false;
 
-    private static isInRange(player: Player, enemy: Player, weapon: WeaponFetchData) {
+    /** Whether `enemy` can reach `player` with `weapon` this tick (also used by the Advanced Defence threat rules). */
+    static isInRange(player: Player, enemy: Player, weapon: WeaponFetchData) {
         const wpnData = getWeapon(weapon.id);
-        const HITBOX_OFFSET = 63;
+        const HITBOX_OFFSET = MELEE_HITBOX_OFFSET;
 
         if (typeof wpnData.projectile !== "undefined") return true;
         const doesNotHaveProjectiles = !player.hadProjDamages && !player.projDamages.length;
@@ -308,14 +325,14 @@ export default class DefenseSystem {
         const wasReloaded = enemy.getLastReload(0) !== 1 && primary.reload === 1;
         const confirmationHits = enemy.profilingData.preHitAttacks < 2 && enemy.profilingData.randomHitAttacks === 0 && wasReloaded && primary.dmg + highestSpikeDamage >= 100;
 
-        tickState.brainState.randomHitStates.push({ sid: enemy.sid, hits: enemy.profilingData.randomHitAttacks });
+        tickState.brainState.randomHitStates.push(this.randomHitState(enemy.sid, enemy.profilingData.randomHitAttacks));
 
         if (
             hasDamage && player.trap && correctHitState && AutoBreaker.allSpikesBuffer.length &&
             correctAttackState && isEnemyNotHittingRandomly && !confirmationHits &&
             !enemy.profilingData.checkLateHit
         ) {
-            sources.push(`ignoredEnemy:${enemy.sid}`);
+            sources.push(this.ignoredEnemySource(enemy.sid));
             return { primaryDamage: 0, hasRuby: false, hasSecondaryHitRecently: false, ignored: true };
         }
 
@@ -326,10 +343,10 @@ export default class DefenseSystem {
         if (hasDamage) {
             if (effectivePrimary >= effectiveSecondary) {
                 state.totalDamage += primaryDamage * (hasNotEvenAttacked ? longestTickSinceHit > 18 ? .05 : .5 : 1);
-                sources.push(hasNotEvenAttacked ? longestTickSinceHit > 18 ? `superReducedPrimaryDamage` : `reducedPrimaryDamage` : `primaryDamage`);
+                sources.push(hasNotEvenAttacked ? longestTickSinceHit > 18 ? "superReducedPrimaryDamage" : "reducedPrimaryDamage" : "primaryDamage");
             } else {
                 state.totalDamage += secondaryDamage * (hasNotEvenAttacked ? longestTickSinceHit > 18 ? .05 : .5 : 1);
-                sources.push(hasNotEvenAttacked ? longestTickSinceHit > 18 ? `superReducedSecondaryDamage` : `reducedSecondaryDamage` : `secondaryDamage`);
+                sources.push(hasNotEvenAttacked ? longestTickSinceHit > 18 ? "superReducedSecondaryDamage" : "reducedSecondaryDamage" : "secondaryDamage");
 
                 if (turretDamage > 0) {
                     state.totalDamage += TURRET_BULLET_DAMAGE;
@@ -363,6 +380,40 @@ export default class DefenseSystem {
         };
     }
 
+    /**
+     * The last { sid, hits } entry made for each enemy. The packet recorder keeps each tick's brain state by
+     * reference, so an entry is never changed after it is pushed; while the count stays the same, the same entry is
+     * pushed again instead of a new one every tick (O-01). Bounded: cleared when it grows past 64 enemies.
+     */
+    private static randomHitStateCache = new Map<number, { readonly sid: number; readonly hits: number }>();
+
+    private static randomHitState(sid: number, hits: number) {
+        const cache = this.randomHitStateCache;
+        const last = cache.get(sid);
+        if (last !== undefined && last.hits === hits) return last;
+        if (cache.size >= 64) cache.clear();
+        const entry = { sid, hits };
+        cache.set(sid, entry);
+        return entry;
+    }
+
+    /**
+     * "ignoredEnemy:<sid>", made once per enemy instead of every tick (O-01). The text must stay the same: sources
+     * are part of the brain state the replay fingerprints hash. Bounded like randomHitStateCache.
+     */
+    private static ignoredEnemySources = new Map<number, string>();
+
+    private static ignoredEnemySource(sid: number) {
+        const cache = this.ignoredEnemySources;
+        let text = cache.get(sid);
+        if (text === undefined) {
+            if (cache.size >= 64) cache.clear();
+            text = `ignoredEnemy:${sid}`;
+            cache.set(sid, text);
+        }
+        return text;
+    }
+
     /** Enemies the first pass of scanEnvironment left out this tick (EnemyProcessResult.ignored). */
     private static ignoredEnemies = new Set<number>();
     private static secondaryRHitTicks = 0;
@@ -384,7 +435,7 @@ export default class DefenseSystem {
         const gameObjectSet = new Set<number>();
         const allSpikes = ObjectManager.pool.allSpikes;
         const knockbackVectors = this.knockbackVectors;
-        knockbackVectors.length = 0;
+        releaseKnockVectors(knockbackVectors);
 
         const myPositionalSpot = PlayerStateManager.placementMap.get(player.sid)!;
         const additionalKnockbackVectors = at(this.delayedKnockbackVectorBuffers, this.delayedKnockbackVectorHead);
@@ -394,7 +445,7 @@ export default class DefenseSystem {
 
         this.delayedKnockbackVectorHead = (this.delayedKnockbackVectorHead + 1) % this.delayedKnockbackVectorBuffers.length;
         this.delayedKnockbackVectors = at(this.delayedKnockbackVectorBuffers, this.delayedKnockbackVectorHead);
-        this.delayedKnockbackVectors.length = 0;
+        releaseKnockVectors(this.delayedKnockbackVectors);
 
         let highestPrimaryDamage = -Infinity;
         let hasEnemyUseHammer = false;
