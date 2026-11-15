@@ -27,6 +27,7 @@ import BreakerUtils from "@core/mod/defense/utils/BreakerUtils";
 import DefenceStateMachine, { DEFENCE_EMERGENCY, DEFENCE_ESCAPING, DEFENCE_STATE_NAMES, DefenceState } from "@core/mod/defense/threat/DefenceStateMachine";
 import { chooseEscapeDir } from "@core/mod/defense/threat/EscapePlanner";
 import { requestPriorityPlacement } from "@core/mod/defense/threat/PlacementAdapter";
+import PlacementAdapters from "@placing/utils/PlacementAdapters";
 import {
     AttackLabel, attackLabel, classifyEnemy, EnemyThreatInput, isAttackPredicted, RankedThreat, sortThreats, survivalLevel,
     THREAT_NONE, ThreatLevel, timeToReach
@@ -90,6 +91,7 @@ export default class DefenceController {
     private static lastTick = -1;
     private static lastPlayer: Player | null = null;
     private static placementTick = -1;
+    private static registeredThreatSource = false;
     private static readonly input: EnemyThreatInput = {
         distance: 0, closingSpeed: 0, closingTicks: 0, reach: 0, inWeaponRange: false, detectionRange: 0, horizon: 0, trapped: false, spikeThreats: 0
     };
@@ -126,6 +128,14 @@ export default class DefenceController {
 
     /** One tick. Called by ModManager.main right after DefenseSystem.start. */
     static update() {
+        // Package 1's placement gating ("defencePlacement") ranks by our threats. Registered here, not at module
+        // load: PlacementAdapters -> Player -> ... -> ModManager -> this file is an import cycle, so at load time
+        // PlacementAdapters may not exist yet. Harmless while off: the ranking is empty, P1 falls back to the nearest.
+        if (!this.registeredThreatSource) {
+            this.registeredThreatSource = true;
+            PlacementAdapters.setThreatSource(this);
+        }
+
         if (Menu.getValue("defenceSystem") !== true) {
             if (this.lastTick !== -1) this.reset();
             return;
