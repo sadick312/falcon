@@ -225,8 +225,6 @@ export default class PlacementSystem {
         const nearestEnemy = tickState.enemyData.nearest;
         const player = Client.player;
 
-        if (player.health < 0) return;
-
         // Priority placements (requestPriorityPlacement) go first, so they get the cap and budget before anything else.
         this.EmergencyPlacer.execute(player);
 
