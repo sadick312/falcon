@@ -51,12 +51,13 @@ export default class PlacementSystem {
 
         const activityList = tickState.activityList;
 
-        if (keys["KeyK"] && player.items.includes(20)) {
+        // K places spawn pads (item 20) around us. Each real placement counts toward the 4-per-tick cap, like H/F/V.
+        if (keys["KeyK"] && player.items.includes(LIST_ID_MAP.SPAWN_PAD)) {
             const totalAllowedActions = PacketTracker.request("PLACE", 4);
             const len = Math.min(4, totalAllowedActions);
 
-            for (let i = 0; i < len; i++) {
-                this.checkPlace(20, angle + (Math.PI / 2) * i);
+            for (let i = 0; i < len && this.totalPlacements < 4; i++) {
+                if (this.checkPlace(LIST_ID_MAP.SPAWN_PAD, angle + (Math.PI / 2) * i)) this.totalPlacements++;
             }
 
             activityList.push("macroKeyK");
@@ -66,9 +67,9 @@ export default class PlacementSystem {
         if (totalAllowedActions <= 0) return;
 
         // Only placements that happened count toward the 4-per-tick cap Auto Place respects (Placer); a blocked spot
-        // or an item we don't have used to count too.
+        // or an item we don't have used to count too. Buildings stop at the cap (K may have used it); food (Q) never does.
         if (keys["KeyH"]) {
-            if (this.checkPlace(PlacerUtils.placeSevenSlot(player), angle)) this.totalPlacements++;
+            if (this.totalPlacements < 4 && this.checkPlace(PlacerUtils.placeSevenSlot(player), angle)) this.totalPlacements++;
             activityList.push("macroKeyH");
         }
 
@@ -78,12 +79,12 @@ export default class PlacementSystem {
         }
 
         if (keys["KeyF"]) {
-            if (this.checkPlace(player.items[4] ?? NaN, angle)) this.totalPlacements++;
+            if (this.totalPlacements < 4 && this.checkPlace(player.items[4] ?? NaN, angle)) this.totalPlacements++;
             activityList.push("macroKeyF");
         }
 
         if (keys["KeyV"]) {
-            if (this.checkPlace(player.items[2] ?? NaN, angle)) this.totalPlacements++;
+            if (this.totalPlacements < 4 && this.checkPlace(player.items[2] ?? NaN, angle)) this.totalPlacements++;
             activityList.push("macroKeyV");
         }
     }
