@@ -130,6 +130,13 @@ describe("Advanced Defence controller", () => {
         expect(Math.cos(dir)).toBeLessThan(0.99); // not straight into the trap
         expect(Math.cos(dir)).toBeGreaterThanOrEqual(-1e-9); // never toward the enemy
         expect(MovementManager.getMoveDir(true)).toBe(dir);
+
+        // Out of danger: after the 3-tick hysteresis the state leaves ESCAPING and the player's keys steer again.
+        game.setHealth(ME, 100);
+        for (let i = 0; i < 4; i++) game.update([{ sid: 2, x: 3000 }]);
+        expect(DefenceController.getState()).not.toBe(5);
+        expect(DefenceController.escapeDir).toBeNull();
+        expect(MovementManager.getMoveDir(true)).toBe(game.Client.lastMoveDir);
     });
 
     it("requests one emergency placement per tick, only when toggled on, and is a no-op without Package 1", async () => {
@@ -175,6 +182,27 @@ describe("Advanced Defence controller", () => {
         game.update();
         expect(request.mock.calls.map(c => c[0])).toEqual(["spike", "wall"]);
         expect(request.mock.calls[1]![1]).toBeCloseTo(0); // east, toward the enemy
+    });
+});
+
+describe("P1 threat source (PlacementAdapters)", () => {
+    async function scene(defenceSystem: boolean) {
+        const { game } = await start({ ...DETECTION, defenceSystem, defencePlacement: true });
+        game.Menu.itemMap.autoPlaceRange.status = 400;
+        game.spawn({ sid: ME, x: 1000, y: 1000, weaponIndex: 5 });
+        game.spawn({ sid: 2, x: 1260, y: 1000, weaponIndex: 5 }); // nearest, standing still
+        game.spawn({ sid: 3, x: 1000, y: 1390, weaponIndex: 5 }); // farther, running at us, still inside Range
+        for (let t = 1; t <= 4; t++) game.update([{ sid: 3, y: 1390 - t * 25 }]);
+        const { default: PlacementAdapters } = await import("@placing/utils/PlacementAdapters");
+        return PlacementAdapters.getTopThreat(400 * 400)?.sid;
+    }
+
+    it("defenceSystem on: the top threat is the farther fast-closing enemy", async () => {
+        expect(await scene(true)).toBe(3);
+    });
+
+    it("defenceSystem off: the nearest enemy, as before", async () => {
+        expect(await scene(false)).toBe(2);
     });
 });
 
