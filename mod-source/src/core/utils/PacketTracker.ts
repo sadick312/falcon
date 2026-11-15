@@ -28,6 +28,9 @@ export default class PacketTracker {
 
     private static head = 0;
     private static count = 0;
+    /** Every entry is >= the one before it (performance.now never goes back), so countInWindow can binary search.
+     *  Stays false once an entry is out of order (not expected); countInWindow then scans linearly as before. */
+    private static inOrder = true;
     private static BASELINE = 14;
     private static currentBaseline = 14;
     private static reservedPackets = 0;
@@ -122,16 +125,7 @@ export default class PacketTracker {
 
         for (let i = 1; i <= ticksToPredict; i++) {
             const futureTime = realNow + (ScriptConfig.SERVER_UPDATE_SPEED * i) - (halfAvgPing * i);
-            const totalLength = this.history.length;
-            let survivingHistory = 0;
-
-            for (let j = 0; j < this.count; j++) {
-                const index = (this.head - 1 - j + totalLength) % totalLength;
-                const time = this.history[index] ?? 0;
-
-                if (futureTime - time > 1e3) break;
-                survivingHistory++;
-            }
+            const survivingHistory = this.countInWindow(futureTime);
 
             const futureGuaranteedBaseline = this.currentBaseline + this.reservedPackets + (i * this.BASELINE);
             const futureLoadBeforeRequest = survivingHistory + futureGuaranteedBaseline;
@@ -152,9 +146,42 @@ export default class PacketTracker {
         // fired on the empty slots (time 0), so nothing was counted in the first second after the page loaded.
         if (this.count === this.history.length && now - (this.history[this.head] ?? 0) <= 1e3) return;
 
+        if (this.count > 0 && now < (this.history[(this.head - 1 + this.history.length) % this.history.length] ?? 0)) {
+            this.inOrder = false;
+        }
         this.history[this.head] = now
         this.head = (this.head + 1) % this.history.length;
         this.count = Math.min(this.count + 1, this.history.length);
+    }
+
+    /**
+     * Entries counted newest first until the first one with `refTime - time > 1000` (the old linear scan's rule,
+     * same comparison). With the entries in time order that rule is false for a newest run and true after it, so a
+     * binary search finds the same count in ~9 steps instead of one step per packet of the last second.
+     */
+    private static countInWindow(refTime: number) {
+        const totalLength = this.history.length;
+        const head = this.head;
+        const count = this.count;
+
+        if (!this.inOrder) {
+            let n = 0;
+            for (let j = 0; j < count; j++) {
+                if (refTime - (this.history[(head - 1 - j + totalLength) % totalLength] ?? 0) > 1e3) break;
+                n++;
+            }
+            return n;
+        }
+
+        // First j (0 = newest) whose entry is outside the window; `count` if none is.
+        let lo = 0;
+        let hi = count;
+        while (lo < hi) {
+            const mid = (lo + hi) >> 1;
+            if (refTime - (this.history[(head - 1 - mid + totalLength) % totalLength] ?? 0) > 1e3) hi = mid;
+            else lo = mid + 1;
+        }
+        return lo;
     }
 
     static getCurrent() {
