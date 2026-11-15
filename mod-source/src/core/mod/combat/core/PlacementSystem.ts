@@ -14,6 +14,7 @@ import AutoGrinder from "@placing/modules/AutoGrinder";
 import AutoMiller from "@placing/modules/AutoMiller";
 import AutoPlacer, { Preplacement } from "@placing/modules/AutoPlacer";
 import AutoReplacer, { Replacement } from "@placing/modules/AutoReplacer";
+import EmergencyPlacer, { PriorityKind } from "@placing/modules/EmergencyPlacer";
 import { PlacementType, PlacementTypes } from "@placing/utils/Placer";
 import PlacerUtils from "@placing/utils/PlacerUtils";
 import PacketMap from "@root/utils/socket/PacketMap";
@@ -37,6 +38,7 @@ type PlaceResult = "placed" | "full" | "not-owned";
 export default class PlacementSystem {
     static AutoPlacer = new AutoPlacer();
     static AutoReplacer = new AutoReplacer();
+    static EmergencyPlacer = new EmergencyPlacer();
 
     private static placementBlock = { x: -111000, y: -111000, scale: 0, untilTick: -1 };
 
@@ -98,26 +100,41 @@ export default class PlacementSystem {
 
     private static bufferAngle = new Angle(0, 0, 0, 0, 0);
 
-    /** Places item `id` at `angle` if we have it and the spot is free. Returns whether it placed. */
-    static checkPlace(id: number, angle: number = Input.getAttackDir()) {
-        const player = Client.player;
-
-        if (!player.items.includes(id)) return false;
-
+    /** Puts where item `id` would land at `angle` into `out`, and returns whether that spot is free. */
+    static getFreeSpot(id: number, angle: number, out: Angle) {
         const item = getItem(id);
-        const realPos = player.real_position;
+        const realPos = Client.player.real_position;
 
         const tmpScale = PLAYER_SCALE + item.scale + (item.placeOffset || 0);
         const tmpX = realPos.x + Math.cos(angle) * tmpScale;
         const tmpY = realPos.y + Math.sin(angle) * tmpScale;
 
-        if (!ObjectManager.checkItem(tmpX, tmpY, item.scale, id)) return false;
+        out.redefine(tmpX, tmpY, item.scale, angle, id);
+        return ObjectManager.checkItem(tmpX, tmpY, item.scale, id);
+    }
+
+    /** Places item `id` at `angle` if we have it and the spot is free. Returns whether it placed. */
+    static checkPlace(id: number, angle: number = Input.getAttackDir()) {
+        const player = Client.player;
+
+        if (!player.items.includes(id)) return false;
+        if (!this.getFreeSpot(id, angle, this.bufferAngle)) return false;
         // At the building limit nothing is sent: no marker, and the caller doesn't count it as a placement.
         if (this.place(id, angle) !== "placed") return false;
 
-        this.bufferAngle.redefine(tmpX, tmpY, item.scale, angle, id);
         this.sendMarker(this.bufferAngle, PlacementTypes.NORMAL);
         return true;
+    }
+
+    /**
+     * Asks for a placement this tick, sent before the hotkeys and Auto Place (Advanced Defence's emergency walls,
+     * spikes and traps). `angle` null picks the best free spot. Returns false, queuing nothing, when "defencePlacement"
+     * (and for walls/spikes the matching emergency toggle) is off, the item isn't ours, its building limit is full,
+     * the 4-per-tick cap or the packet budget has no room, or there is no free spot. A second request for the same kind
+     * in one tick is merged into the first.
+     */
+    static requestPriorityPlacement(kind: PriorityKind, angle: number | null, reason: string): boolean {
+        return this.EmergencyPlacer.request(kind, angle, reason);
     }
 
     /** The building limit `place()` enforces for this item, or undefined when it doesn't enforce one. */
@@ -208,6 +225,9 @@ export default class PlacementSystem {
         const player = Client.player;
 
         if (player.health < 0) return;
+
+        // Priority placements (requestPriorityPlacement) go first, so they get the cap and budget before anything else.
+        this.EmergencyPlacer.execute(player);
 
         this.macro();
 

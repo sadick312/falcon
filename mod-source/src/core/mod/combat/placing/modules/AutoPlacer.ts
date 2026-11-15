@@ -1,6 +1,7 @@
 import { at } from "@utils/array/at";
 import Player from "@entities/Player";
 import Client from "@core/Client";
+import ObjectManager from "@core/logic/ObjectManager";
 import PlacementSystem from "@core/mod/combat/core/PlacementSystem";
 import { FinderOptions } from "@core/mod/combat/placing/AngleFinder";
 import Timing from "@core/mod/utils/Timing";
@@ -45,6 +46,8 @@ export default class AutoPlacer extends Placer {
     private finderOptions: FinderOptions = { grade: true };
     private cachedBestAngles: Angle[] = Array.from({ length: 4 }, () => new Angle(-1, -1, -1, -1, -1));
     private cachedBestAnglesCount = 0;
+    /** The tick preStart last filled the cached spots for. */
+    private cachedTick = -1;
     private preComputeDuration = 0;
 
     potentialPreplacements: PreplacementQueue = {
@@ -120,6 +123,7 @@ export default class AutoPlacer extends Placer {
     preStart(player: Player) {
         // Its spots are used only by Auto Place and by Apple Insta's re-trap check (trapped enemy): skip otherwise.
         const nearest = tickState.enemyData.nearest;
+        this.cachedTick = tickState.tick;
         if (!Menu.getValue("autoPlacing") && !nearest?.trap) {
             this.cachedBestAnglesCount = 0;
             this.potentialPreplacements.count = 0;
@@ -162,6 +166,25 @@ export default class AutoPlacer extends Placer {
         this.preComputeDuration = performance.now() - now;
     }
 
+    /**
+     * Copies into `out` the best spot for item `id` that preStart picked (and graded) this tick and is still free.
+     * Preplacements and predicted spots are left out. Returns false when there is none: no second AngleFinder run.
+     */
+    findCachedSpot(id: number, out: Angle) {
+        if (this.cachedTick !== tickState.tick) return false;
+
+        for (let i = 0; i < this.cachedBestAnglesCount; i++) {
+            const item = this.cachedBestAngles[i];
+            if (item === undefined || item.id !== id || item.preplace || item.predict) continue;
+            if (!ObjectManager.checkItem(item.x, item.y, item.scale, id)) continue;
+
+            out.redefine(item.x, item.y, item.scale, item.angle, id);
+            return true;
+        }
+
+        return false;
+    }
+
     execute(_player: Player) {
         const now = performance.now();
         const bestAngles = this.cachedBestAngles;
@@ -193,6 +216,8 @@ export default class AutoPlacer extends Placer {
             const item = bestAngles[i];
             if (item === undefined) continue;
             if (this.shouldSkip(item)) continue;
+            // A priority placement (EmergencyPlacer) took this spot earlier in the tick.
+            if (PlacementSystem.EmergencyPlacer.overlapsPlaced(item)) continue;
 
             if (item.preplace || item.predict) {
                 hasPreplacements = true;
