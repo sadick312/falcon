@@ -1,28 +1,17 @@
 import Player from "@entities/Player";
 import Client from "@core/Client";
 import { tickState } from "@core/TickState";
-import { Input } from "@ui/Input";
+import Keybinds, { type KeybindId } from "@menu/Keybinds";
 import getDistSq from "@utils/geometry/getDistSq";
 
 /**
- * Guarded links from placement to modules other packages own (Package 2's threat ranking, Package 4's keybinds).
- * They are plugged in with `setThreatSource` / `setKeybinds` once those modules exist; until then placement
- * behaves exactly as before (nearest enemy, hard-coded keys).
+ * Links from placement to modules other packages own. Keys come from Package 4's Keybinds (defaults K/H/Q/F/V, as
+ * before); `setKeybinds` overrides it (tests). The threat ranking is plugged in by Package 2 with `setThreatSource`
+ * (not imported here: DefenceController imports PlacementSystem); without it the nearest enemy is used.
  */
 
-/** The placement hotkeys, with the keys they always had. Matches Package 4's `Keybinds` ids and defaults. */
-const DEFAULT_KEYS = {
-    macroSpawnPad: "KeyK",
-    macroSeven: "KeyH",
-    macroFood: "KeyQ",
-    macroTrap: "KeyF",
-    macroSpike: "KeyV"
-} as const;
-
-type MacroKeyId = keyof typeof DEFAULT_KEYS;
-
 interface KeybindSource {
-    isDown(id: MacroKeyId): boolean;
+    isDown(id: KeybindId): boolean;
 }
 
 /** What placement needs from Package 2's `ThreatEntry`: the enemy it is about. */
@@ -36,21 +25,20 @@ interface ThreatSource {
 }
 
 export default class PlacementAdapters {
-    private static keybinds: KeybindSource | null = null;
+    private static keybinds: KeybindSource = Keybinds;
     private static threats: ThreatSource | null = null;
 
+    /** Overrides the key source; null goes back to Keybinds. */
     static setKeybinds(source: KeybindSource | null) {
-        this.keybinds = source;
+        this.keybinds = source ?? Keybinds;
     }
 
     static setThreatSource(source: ThreatSource | null) {
         this.threats = source;
     }
 
-    static isKeyDown(id: MacroKeyId): boolean {
-        const keybinds = this.keybinds;
-        if (keybinds) return keybinds.isDown(id);
-        return !!Input.keys[DEFAULT_KEYS[id]];
+    static isKeyDown(id: KeybindId): boolean {
+        return this.keybinds.isDown(id);
     }
 
     /**
