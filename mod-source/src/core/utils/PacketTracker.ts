@@ -187,18 +187,6 @@ export default class PacketTracker {
     static getCurrent() {
         if (!this.isInitialized) return 0;
 
-        const now = performance.now();
-        const totalLength = this.history.length;
-        let packets = 0;
-
-        for (let i = 0; i < this.count; i++) {
-            const index = (this.head - 1 - i + totalLength) % totalLength;
-            const time = this.history[index] ?? 0;
-
-            if (now - time > 1e3) break;
-            packets++;
-        }
-
-        return packets;
+        return this.countInWindow(performance.now());
     }
 }

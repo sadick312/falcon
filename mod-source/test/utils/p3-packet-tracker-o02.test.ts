@@ -119,6 +119,15 @@ describe("O-02: binary-search window count is identical to the linear scan", () 
             }), { numRuns: 1500 });
     });
 
+    it("getCurrent() gives the old count for random rings and clock times", () => {
+        T.isInitialized = true;
+        fc.assert(fc.property(ringArb, fc.double({ min: -500, max: 2500, noNaN: true }), (r, offset) => {
+            const { history, last } = load(r);
+            vi.spyOn(performance, "now").mockReturnValue(last + offset);
+            expect(PacketTracker.getCurrent()).toBe(oldCount(history, r.head, r.count, last + offset));
+        }), { numRuns: 1500 });
+    });
+
     it("add() keeps the in-order flag right: a time that goes back switches to the linear scan for good", () => {
         T.isInitialized = true;
         T.history = new Float64Array(SIZE);
