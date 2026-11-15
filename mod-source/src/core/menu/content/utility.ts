@@ -1,7 +1,7 @@
 // Settings in the utility tab. Plain data: Menu.ts builds the UI from it.
 import { IMenuItem } from "../types";
 import { CONSOLE_ICON, PACKAGE_ICON, TOMBSTONE_ICON, WIFI_ICON } from "../icons";
-import { CLASSIC_COMBOS } from "@core/events/classicUpgrades";
+import { upgradeOptionsAt, WEAPON_AGES, weaponOptions } from "@core/events/classicUpgrades";
 import { keybindSettings } from "./keybinds";
 
 export const utilitySettings: IMenuItem[] = [{
@@ -99,34 +99,27 @@ export const utilitySettings: IMenuItem[] = [{
             }],
             status: 38
         }, {
-            label: "Age 2 Pick",
-            id: "upgradeAge2",
+            label: "Primary Weapon",
+            id: "buildPrimary",
             type: "select",
-            description: "Your primary weapon at age 2. Manual: you pick (Auto Upgrade used to leave this age to you).",
-            options: [{ label: "Manual", value: -1 }, { label: "Hand Axe", value: 1 }, { label: "Short Sword", value: 3 }, { label: "Polearm", value: 5 }, { label: "Bat", value: 6 }, { label: "Daggers", value: 7 }, { label: "Stick", value: 8 }],
+            description: "The primary you want to end with. Auto Upgrade plans the ages for it (katana: short sword at 2, katana at 8). Tool Hammer: never pick a primary. Manual: use the Age Picks.",
+            options: [{ label: "Manual", value: -1 }, ...weaponOptions(0)],
             status: -1
         }, {
-            label: "Age 6 Pick",
-            id: "upgradeAge6",
+            label: "Secondary Weapon",
+            id: "buildSecondary",
             type: "select",
-            description: "Your secondary weapon at age 6. Manual: you pick.",
-            options: [{ label: "Manual", value: -1 }, { label: "Hunting Bow", value: 9 }, { label: "Great Hammer", value: 10 }, { label: "Wooden Shield", value: 11 }, { label: "McGrabby", value: 14 }],
+            description: "The secondary you want to end with (musket: bow at 6, crossbow at 8, musket at 9). A pair that needs two weapons at one age (katana + musket) works only with Classic Upgrades on; one that never can (katana + crossbow) falls back to the Age Picks.",
+            options: [{ label: "Manual", value: -1 }, ...weaponOptions(1)],
             status: -1
-        }, {
-            label: "Age 8 Pick",
-            id: "upgradeAge8",
+        }, ...WEAPON_AGES.map((age): IMenuItem => ({
+            label: `Age ${age} Pick`,
+            id: `upgradeAge${age}`,
             type: "select",
-            description: "At age 8 (each needs what it upgrades: great axe the hand axe, katana the short sword, crossbow the hunting bow, power mill the faster windmill). Manual: you pick.",
-            options: [{ label: "Manual", value: -1 }, { label: "Great Axe", value: 2 }, { label: "Katana", value: 4 }, { label: "Crossbow", value: 12 }, { label: "Power Mill", value: 28 }],
+            description: `What to take at age ${age} when the weapon choice above doesn't decide it. Manual: you pick.`,
+            options: [{ label: "Manual", value: -1 }, ...upgradeOptionsAt(age)],
             status: -1
-        }, {
-            label: "Age 9 Pick",
-            id: "upgradeAge9",
-            type: "select",
-            description: "At age 9 (repeater and musket need the crossbow, poison and spinning spikes the greater spikes). Manual: you pick.",
-            options: [{ label: "Manual", value: -1 }, { label: "Repeater Crossbow", value: 13 }, { label: "Musket", value: 15 }, { label: "Poison Spikes", value: 24 }, { label: "Spinning Spikes", value: 25 }, { label: "Spawn Pad", value: 36 }],
-            status: -1
-        }, {
+        })), {
             label: "Spend Every Point",
             id: "upgradeSpendAll",
             type: "toggle",
@@ -145,23 +138,9 @@ export const utilitySettings: IMenuItem[] = [{
     }, {
         label: "Classic Upgrades (1.6.9 style)",
         id: "classicUpgrades",
-        description: "Ages 8 and 9 like old MooMoo: any age 8 weapon, then any age 9 weapon (e.g. Katana + Musket). The upgrade bar shows every weapon of the age, plus a button per combo. Off: the normal 1.8.2 bar.",
+        description: "Ages 8 and 9 like old MooMoo: any age 8 weapon, then any age 9 weapon (e.g. Katana + Musket). The upgrade bar shows every weapon of the age, plus a button per combo. Auto Upgrade's Primary / Secondary Weapon use it for pairs that need it. Off: the normal 1.8.2 bar.",
         icon: PACKAGE_ICON,
         status: false,
-        settings: [{
-            label: "Favourite Combo",
-            id: "classicPreset",
-            type: "select",
-            description: "The combo Auto Pick Favourite takes. A combo button you click wins for the rest of that life.",
-            options: [{ label: "None", value: -1 }, ...CLASSIC_COMBOS.map(combo => ({ label: combo.label, value: combo.value }))],
-            status: -1
-        }, {
-            label: "Auto Pick Favourite",
-            id: "classicAutoPick",
-            type: "toggle",
-            description: "At ages 8 and 9, take the Favourite Combo by itself (before Auto Upgrade's Age 8 / 9 Pick).",
-            status: false
-        }],
         type: "toggle"
     }]
 }, {

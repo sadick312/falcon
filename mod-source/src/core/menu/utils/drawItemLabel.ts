@@ -38,6 +38,8 @@ export default function drawItemLabel(item: IMenuItem, body: HTMLDivElement, isI
             const description = document.createElement("div");
             description.classList.add("menuItemDescription");
             description.innerHTML = item.description;
+            // The menu clamps descriptions to two lines; the full text stays readable on hover.
+            description.title = description.textContent ?? "";
             labelHolder.appendChild(description);
         }
     }

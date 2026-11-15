@@ -30,7 +30,19 @@ beforeAll(async () => {
     await Client.connect();
 }, 30_000);
 
-const DEFAULTS: Record<string, unknown> = { autoUpgrade: false, classicUpgrades: false, classicPreset: -1, classicAutoPick: false };
+const DEFAULTS: Record<string, unknown> = {
+    autoUpgrade: false, classicUpgrades: false, buildPrimary: -1, buildSecondary: -1,
+    upgradeAge2: -1, upgradeAge6: -1, upgradeAge8: -1, upgradeAge9: -1
+};
+const SHORT_SWORD = 3, HUNTING_BOW = 9, TOOL_HAMMER = 0;
+/** Weapons only: Auto Upgrade may also take a building when it's the only one offered. */
+const weaponsSent = () => sent.filter(id => id < 16);
+/** The Primary / Secondary Weapon that ends a Classic combo with its weapons (a same-slot combo sets that slot only). */
+function buildFor(picks: readonly number[]) {
+    const build = { buildPrimary: -1, buildSecondary: -1 };
+    for (const id of picks) build[id <= 8 ? "buildPrimary" : "buildSecondary"] = id;
+    return build;
+}
 const set = (values: Record<string, unknown>) => { for (const [id, v] of Object.entries(values)) Menu.itemMap[id]!.status = v as never; };
 
 beforeEach(() => {
@@ -90,11 +102,100 @@ describe("combo table, from the weapon data", () => {
 });
 
 describe("Classic Upgrades off (default)", () => {
-    it("is the normal 1.8.2 bar: no katana without the short sword, no buttons, nothing sent", () => {
-        set({ classicPreset: 415, classicAutoPick: true });
+    it("is the normal 1.8.2 bar: no katana without the short sword, no buttons, no weapon sent", () => {
+        vi.spyOn(console, "warn").mockImplementation(() => { });
+        set({ autoUpgrade: true, ...buildFor([KATANA, MUSKET]) });
         expect(offer(8, [POLEARM, GREAT_HAMMER])).toEqual([]);
         expect(buttons()).toEqual([]);
-        expect(sent).toEqual([]);
+        expect(weaponsSent()).toEqual([]);
+    });
+});
+
+describe("Weapon Build plan, from the weapon data", () => {
+    const plan = (p: number, s: number, classicOn: boolean) => {
+        const result = classic.planBuild(p, s, classicOn);
+        return result && Object.fromEntries(result);
+    };
+
+    it("plans the prerequisites in normal mode", () => {
+        expect(plan(KATANA, GREAT_HAMMER, false)).toEqual({ 2: SHORT_SWORD, 6: GREAT_HAMMER, 8: KATANA });
+        expect(plan(POLEARM, MUSKET, false)).toEqual({ 2: POLEARM, 6: HUNTING_BOW, 8: CROSSBOW, 9: MUSKET });
+        expect(plan(POLEARM, GREAT_HAMMER, false)).toEqual({ 2: POLEARM, 6: GREAT_HAMMER });
+        expect(plan(SHORT_SWORD, MUSKET, false)).toEqual({ 2: SHORT_SWORD, 6: HUNTING_BOW, 8: CROSSBOW, 9: MUSKET });
+        expect(plan(SHORT_SWORD, CROSSBOW, false)).toEqual({ 2: SHORT_SWORD, 6: HUNTING_BOW, 8: CROSSBOW });
+    });
+
+    it("needs Classic Upgrades when two weapons fall on one age", () => {
+        expect(plan(KATANA, MUSKET, false)).toBeUndefined();
+        // Every age on the way still gets a pick (the game needs one to move on); only the crossbow at 8 is skipped.
+        expect(plan(KATANA, MUSKET, true)).toEqual({ 2: SHORT_SWORD, 6: HUNTING_BOW, 8: KATANA, 9: MUSKET });
+        expect(plan(GREAT_AXE, MUSKET, false)).toBeUndefined();
+        expect(plan(GREAT_AXE, MUSKET, true)).toEqual({ 2: 1, 6: HUNTING_BOW, 8: GREAT_AXE, 9: MUSKET });
+        // A build normal mode can make is planned the same way with Classic on.
+        expect(plan(KATANA, GREAT_HAMMER, true)).toEqual(plan(KATANA, GREAT_HAMMER, false));
+    });
+
+    it("refuses what no mode can make, and weapons in the wrong slot", () => {
+        expect(plan(KATANA, CROSSBOW, false)).toBeUndefined();
+        expect(plan(KATANA, CROSSBOW, true)).toBeUndefined();
+        expect(plan(MUSKET, -1, false)).toBeUndefined();
+        expect(plan(-1, KATANA, true)).toBeUndefined();
+    });
+
+    it("needs no pick for a starting weapon or an empty wish", () => {
+        expect(plan(TOOL_HAMMER, -1, false)).toEqual({});
+        expect(plan(-1, -1, false)).toEqual({});
+    });
+
+    it("lists every weapon of each slot once, and every upgrade of each age", () => {
+        expect(classic.weaponOptions(0).map(o => o.value)).toEqual([0, 1, 2, 3, 4, 5, 6, 7, 8]);
+        expect(classic.weaponOptions(1).map(o => o.value)).toEqual([9, 10, 11, 12, 13, 14, 15]);
+        expect(classic.WEAPON_AGES).toEqual([2, 6, 8, 9]);
+        expect(classic.upgradeOptionsAt(8).map(o => o.value)).toEqual(expect.arrayContaining([GREAT_AXE, KATANA, CROSSBOW]));
+        expect(classic.upgradeOptionsAt(9).map(o => o.label)).toEqual(expect.arrayContaining(["Repeater Crossbow", "Musket"]));
+    });
+});
+
+describe("saved settings from before the Weapon Build (version 1)", () => {
+    it("turns an auto-picked Favourite Combo into Primary / Secondary Weapon and drops the old ids", async () => {
+        const { migrateSettings } = await import("@menu/settingsVersion");
+        expect(migrateSettings({ __version: 1, classicPreset: 415, classicAutoPick: true, autoUpgrade: true }))
+            .toEqual({ autoUpgrade: true, buildPrimary: KATANA, buildSecondary: MUSKET });
+        // Crossbow then musket: same slot, the later pick wins, the primary stays the user's choice.
+        expect(migrateSettings({ __version: 1, classicPreset: 1215, classicAutoPick: true }))
+            .toEqual({ buildSecondary: MUSKET });
+        // A Favourite that wasn't auto-picked set nothing: nothing to carry over.
+        expect(migrateSettings({ __version: 1, classicPreset: 415, classicAutoPick: false })).toEqual({});
+        expect(migrateSettings({ __version: 1, classicPreset: 999, classicAutoPick: true })).toEqual({});
+    });
+});
+
+describe("Weapon Build with Auto Upgrade, normal mode", () => {
+    beforeEach(() => {
+        set({ autoUpgrade: true });
+        offer(2, [TOOL_HAMMER]);
+        sent = [];
+    });
+
+    it("Katana + Great Hammer: short sword at 2, great hammer at 6, katana at 8", () => {
+        set(buildFor([KATANA, GREAT_HAMMER]));
+        offer(2, [TOOL_HAMMER]);
+        offer(6, [SHORT_SWORD]);
+        offer(8, [SHORT_SWORD, GREAT_HAMMER]);
+        expect(weaponsSent()).toEqual([SHORT_SWORD, GREAT_HAMMER, KATANA]);
+    });
+
+    it("wins over the Age Picks, which still decide the ages the build leaves open", () => {
+        set({ ...buildFor([POLEARM]), upgradeAge2: SHORT_SWORD, upgradeAge6: GREAT_HAMMER });
+        offer(2, [TOOL_HAMMER]);
+        offer(6, [POLEARM]);
+        expect(weaponsSent()).toEqual([POLEARM, GREAT_HAMMER]);
+    });
+
+    it("Tool Hammer keeps the hammer: no primary is picked even with an Age 2 Pick", () => {
+        set({ buildPrimary: TOOL_HAMMER, upgradeAge2: POLEARM });
+        offer(2, [TOOL_HAMMER]);
+        expect(weaponsSent()).toEqual([]);
     });
 });
 
@@ -116,33 +217,42 @@ describe("Classic Upgrades on", () => {
         expect(buttons()).toEqual([]);
     });
 
-    it("Auto Pick Favourite sends each combo in order: age 8 weapon, then age 9 weapon", () => {
-        set({ classicAutoPick: true });
+    it("a Weapon Build makes every combo in order: age 8 weapon, then age 9 weapon", () => {
+        set({ autoUpgrade: true });
         for (const combo of classic.CLASSIC_COMBOS) {
             sent = [];
-            set({ classicPreset: combo.value });
+            set(buildFor(combo.picks));
             const start = [POLEARM, GREAT_HAMMER];
             offer(7, start);
             offer(8, start);
-            offer(9, hold(start, sent[0]!));
-            expect(sent, combo.label).toEqual([...combo.picks]);
+            offer(9, hold(start, weaponsSent()[0]!));
+            expect(weaponsSent(), combo.label).toEqual([...combo.picks]);
         }
     });
 
-    it("turned on late (already at age 9, age 8 spent on something else): still sends the Favourite's age 9 weapon", () => {
-        set({ classicAutoPick: true, classicPreset: 415 });
+    it("turned on late (already at age 9, age 8 spent on something else): still sends the build's age 9 weapon", () => {
+        set({ autoUpgrade: true, ...buildFor([KATANA, MUSKET]) });
         offer(9, [POLEARM, GREAT_HAMMER]);
-        expect(sent).toEqual([MUSKET]);
+        expect(weaponsSent()).toEqual([MUSKET]);
     });
 
-    it("sends nothing when the Favourite's weapon for this age is already owned", () => {
-        set({ classicAutoPick: true, classicPreset: 415 });
+    it("sends no weapon when the build's weapon for this age is already owned", () => {
+        set({ autoUpgrade: true, ...buildFor([KATANA, MUSKET]) });
         offer(8, [KATANA, GREAT_HAMMER]);
-        expect(sent).toEqual([]);
+        expect(weaponsSent()).toEqual([]);
     });
 
-    it("sends nothing for an unknown Favourite (old or edited config)", () => {
-        set({ classicAutoPick: true, classicPreset: 999 });
+    it("sends no weapon for a build no mode can make (katana + crossbow), and says so once", () => {
+        const warn = vi.spyOn(console, "warn").mockImplementation(() => { });
+        set({ autoUpgrade: true, ...buildFor([KATANA, CROSSBOW]) });
+        offer(8, [POLEARM, GREAT_HAMMER]);
+        offer(8, [POLEARM, GREAT_HAMMER]);
+        expect(weaponsSent()).toEqual([]);
+        expect(warn).toHaveBeenCalledTimes(1);
+    });
+
+    it("needs Auto Upgrade: with it off the build sends nothing", () => {
+        set(buildFor([KATANA, MUSKET]));
         offer(8, [POLEARM, GREAT_HAMMER]);
         expect(sent).toEqual([]);
     });

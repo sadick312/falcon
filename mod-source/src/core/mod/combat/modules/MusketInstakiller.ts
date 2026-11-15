@@ -52,6 +52,13 @@ export default class MusketInstakiller extends CombatModule {
         return !!tickState.enemyData.nearest;
     }
 
+    /** Whether `melee` may open the combo: polearm always, katana and other primaries (not the tool hammer) by sub-toggle. */
+    static meleeAllowed(melee: number) {
+        if (melee === WEAPON_ID_MAP.POLEARM) return true;
+        if (melee === WEAPON_ID_MAP.KATANA) return !!Menu.getValue("musketInsta:katana") || !!Menu.getValue("musketInsta:anyMelee");
+        return melee !== WEAPON_ID_MAP.TOOL_HAMMER && getWeapon(melee).type === 0 && !!Menu.getValue("musketInsta:anyMelee");
+    }
+
     /** The damage the combo deals to `enemy`: the bull melee hit plus the musket shot and turret bullet. */
     static comboDamage(meleeDmg: number, enemySkin: number, empAware = false) {
         const firstMult = enemySkin === STORE_HAT_MAP.SOLDIER_HELMET ? SOLDIER_DAMAGE_TAKEN : 1;
@@ -70,7 +77,7 @@ export default class MusketInstakiller extends CombatModule {
         const melee = player.weapons[0];
 
         if (player.weapons[1] !== WEAPON_ID_MAP.MUSKET) return;
-        if (melee !== WEAPON_ID_MAP.POLEARM && !(melee === WEAPON_ID_MAP.KATANA && Menu.getValue("musketInsta:katana"))) return;
+        if (melee === undefined || !MusketInstakiller.meleeAllowed(melee)) return;
         if (!player.skins[STORE_HAT_MAP.BULL_HELMET] || !player.skins[STORE_HAT_MAP.TURRET_GEAR]) return;
 
         const primary = PlayerCombatManager.fetch(player, 0);

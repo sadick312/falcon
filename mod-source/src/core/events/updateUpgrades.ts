@@ -3,7 +3,7 @@ import Client from "@core/Client";
 import Menu from "@menu/Menu";
 import PacketMap from "@root/utils/socket/PacketMap";
 import getElem from "@utils/dom/getElem";
-import { CLASSIC_AGES, ClassicCombo, combosAt, comboFromValue, planClassicPick } from "./classicUpgrades";
+import { CLASSIC_AGES, ClassicCombo, combosAt, planBuild, planClassicPick } from "./classicUpgrades";
 
 const upgradeHolder = getElem<"div">("upgrade-holder");
 const upgradeCounter = getElem<"div">("upgrade-counter");
@@ -25,11 +25,46 @@ let clickedCombo: ClassicCombo | undefined;
 
 const isClassicAge = (age: number) => (CLASSIC_AGES as readonly number[]).includes(age);
 
-/** Classic Upgrades' pick at `age` (a clicked combo, else the Favourite with Auto Pick Favourite), if it's offered. */
+/** Classic Upgrades' pick at `age` from the combo button clicked this life, if it's offered. */
 function classicPick(age: number, offered: readonly number[]): number | undefined {
-    const combo = clickedCombo ?? (Menu.getValue("classicAutoPick") ? comboFromValue(parseInt(Menu.getValue("classicPreset"))) : undefined);
-    const id = combo && planClassicPick(combo.picks, age, Client.player.weapons);
+    const id = clickedCombo && planClassicPick(clickedCombo.picks, age, Client.player.weapons);
     return id !== undefined && offered.includes(id) ? id : undefined;
+}
+
+/** The Weapon Build's wish per slot (-1: none), from the Auto Upgrade menu. */
+function buildWish(): [primary: number, secondary: number] {
+    const toId = (value: number) => isNaN(value) ? -1 : value;
+    return [toId(parseInt(Menu.getValue("buildPrimary"))), toId(parseInt(Menu.getValue("buildSecondary")))];
+}
+
+let warnedBuild = "";
+
+/**
+ * The Weapon Build's pick at `age` if it's offered: the normal path (with prerequisites) when one exists, else with
+ * Classic Upgrades on the path that skips them. Undefined when the build has no pick here or can't be made.
+ */
+function buildPick(age: number, offered: readonly number[]): number | undefined {
+    const [primary, secondary] = buildWish();
+    if (primary === -1 && secondary === -1) return undefined;
+
+    const classic = !!Menu.getValue("classicUpgrades");
+    const plan = planBuild(primary, secondary, false) ?? (classic ? planBuild(primary, secondary, true) : undefined);
+    if (!plan) {
+        const key = `${primary},${secondary},${classic}`;
+        if (warnedBuild !== key) {
+            warnedBuild = key;
+            console.warn(`[Falcon] Weapon Build ${primary} + ${secondary} can't be made${classic ? "" : " without Classic Upgrades"}; using the Age Picks.`);
+        }
+        return undefined;
+    }
+
+    const id = plan.get(age);
+    return id !== undefined && offered.includes(id) && !Client.player.weapons.includes(id) ? id : undefined;
+}
+
+/** Weapon slots the build keeps on their starting weapon (Tool Hammer): Auto Upgrade picks no weapon for them. */
+function lockedSlots(): number[] {
+    return buildWish().flatMap((id, type) => id !== -1 && items.weapons[id] && items.weapons[id].age === undefined ? [type] : []);
 }
 
 /** One button per Classic combo under the upgrade bar ("Katana + Musket", ...). */
@@ -154,7 +189,15 @@ export default function updateUpgrades(points: number, age: number) {
         }
 
         if (Menu.getValue("autoUpgrade")) {
-            const choice = chooseAutoUpgrade(tmpList, age);
+            const planned = buildPick(age, tmpList);
+            if (planned !== undefined) {
+                Client.socket.sendMsg(PacketMap.CLIENT_TO_SERVER.SEND_UPGRADE, planned);
+                return;
+            }
+
+            const locked = lockedSlots();
+            const offered = locked.length === 0 ? tmpList : tmpList.filter(id => !locked.includes(items.weapons[id]?.type ?? -1));
+            const choice = chooseAutoUpgrade(offered, age);
             if (choice.now !== undefined) {
                 Client.socket.sendMsg(PacketMap.CLIENT_TO_SERVER.SEND_UPGRADE, choice.now);
                 return;

@@ -252,7 +252,7 @@ export default class PacketManager {
             if (Client.upgradesObtained.has(id)) return false;
             Client.upgradesObtained.add(id);
 
-            if (id < 16) {
+            if (id < items.weapons.length) {
                 const wpn = items.weapons[id];
                 const current = items.weapons[Client.weaponIndex];
 

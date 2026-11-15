@@ -16,6 +16,8 @@ interface Scenario {
     enable?: boolean;
     /** The "Katana + musket" sub-toggle. */
     katana?: boolean;
+    /** The "Any other melee + musket" sub-toggle. */
+    anyMelee?: boolean;
     weapons?: number[];
     enemyX?: number;
     enemyHealth?: number;
@@ -28,7 +30,7 @@ async function play(s: Scenario = {}) {
     const weapons = s.weapons ?? [POLEARM, MUSKET];
     game = await startGame({
         enable: s.enable === false ? [] : ["musketInsta"],
-        settings: s.katana ? { "musketInsta:katana": true } : {}
+        settings: { ...(s.katana ? { "musketInsta:katana": true } : {}), ...(s.anyMelee ? { "musketInsta:anyMelee": true } : {}) }
     });
     game.spawn({ sid: ME, x: 1000, y: 1000, weaponIndex: weapons[0] });
     game.spawn({ sid: 2, x: s.enemyX ?? 1150, y: 1000, weaponIndex: POLEARM });
@@ -78,6 +80,25 @@ describe("Musket Insta", () => {
         it("uses katana damage: 120 health survives katana (116.25) but not polearm (123.75)", async () => {
             expect(await play({ katana: true, weapons: [KATANA, MUSKET], enemyHealth: 120 })).toBeNull();
             expect(await play({ katana: true, enemyHealth: 120 })).toEqual([[POLEARM, BULL], [MUSKET, TURRET_GEAR]]);
+        });
+    });
+
+    describe("Any other melee + musket", () => {
+        const GREAT_AXE = 2, TOOL_HAMMER = 0;
+
+        it("bull great axe, then turret gear musket, with the sub-toggle on, within great axe reach (75 + 63)", async () => {
+            expect(await play({ anyMelee: true, weapons: [GREAT_AXE, MUSKET], enemyX: 1120 })).toEqual([[GREAT_AXE, BULL], [MUSKET, TURRET_GEAR]]);
+            // 150 away: inside polearm reach, outside great axe reach.
+            expect(await play({ anyMelee: true, weapons: [GREAT_AXE, MUSKET] })).toBeNull();
+        });
+
+        it("does nothing with great axe while it's off (the default), and never with the tool hammer", async () => {
+            expect(await play({ weapons: [GREAT_AXE, MUSKET] })).toBeNull();
+            expect(await play({ anyMelee: true, weapons: [TOOL_HAMMER, MUSKET] })).toBeNull();
+        });
+
+        it("covers katana too", async () => {
+            expect(await play({ anyMelee: true, weapons: [KATANA, MUSKET] })).toEqual([[KATANA, BULL], [MUSKET, TURRET_GEAR]]);
         });
     });
 

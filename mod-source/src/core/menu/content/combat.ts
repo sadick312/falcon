@@ -67,6 +67,12 @@ export const combatSettings: IMenuItem[] = [{
             description: "Also runs the combo with katana + musket, using the katana's damage (40) and shorter reach (118).",
             type: "toggle",
             status: true
+        }, {
+            label: "Any other melee + musket",
+            id: "musketInsta:anyMelee",
+            description: "Also runs it with any other primary but the tool hammer (great axe, short sword, ...), with that weapon's damage and reach; it only fires when that damage kills.",
+            type: "toggle",
+            status: false
         }],
         status: false
     }, {

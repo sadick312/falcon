@@ -52,6 +52,68 @@ export function planClassicPick(picks: readonly number[], age: number, ownedWeap
     return id === undefined || ownedWeapons.includes(id) ? undefined : id;
 }
 
+/** The ages that offer weapons (2, 6, 8, 9 in 1.8.2), read from the weapon table. */
+export const WEAPON_AGES: readonly number[] = [...new Set(items.weapons.map(w => w.age).filter((age): age is number => age !== undefined))]
+    .sort((a, b) => a - b);
+
+/** Menu option for a weapon or building upgrade id (weapons by id, buildings by weapons.length + item index). */
+interface UpgradeOption { label: string; value: number }
+
+/** Every upgrade offered at `age` (weapons, then buildings), labelled from the item tables. */
+export function upgradeOptionsAt(age: number): UpgradeOption[] {
+    const weapons = items.weapons.filter(w => w.age === age).map(w => ({ label: title(w.name), value: w.id }));
+    const buildings = items.list.flatMap((item, i) => item.age === age ? [{ label: title(item.name), value: items.weapons.length + i }] : []);
+    return [...weapons, ...buildings];
+}
+
+/** Weapons of a slot (0 primary, 1 secondary) for the Weapon Build menu, starting weapon included. */
+export function weaponOptions(type: 0 | 1): UpgradeOption[] {
+    return items.weapons.filter(w => w.type === type).map(w => ({ label: title(w.name), value: w.id }));
+}
+
+/** age -> weapon id to send at that age. */
+type BuildPlan = ReadonlyMap<number, number>;
+
+/** The weapons `id` upgrades from, nearest first (katana: short sword). */
+function prerequisites(id: number): number[] {
+    const out: number[] = [];
+    for (let cur = items.weapons[id]?.pre; cur !== undefined && !out.includes(cur); cur = items.weapons[cur]?.pre) out.push(cur);
+    return out;
+}
+
+/**
+ * Which weapon to pick at each age so you end with `primary` + `secondary` (-1: no wish for that slot). The wished
+ * weapons get their ages first, then their prerequisites fill the ages before (katana: short sword at 2), so every age
+ * on the way gets a pick and the game moves on. A prerequisite whose age is already taken (katana + musket: the
+ * crossbow at 8) makes the build impossible, unless `classic`: the sandbox server checks only the age (UPGRADES.md
+ * section 9), so that prerequisite is skipped. Undefined too when both wishes need the same age (katana + crossbow)
+ * or an id isn't a weapon of that slot. Starting weapons (no age) need no pick.
+ */
+export function planBuild(primary: number, secondary: number, classic: boolean): BuildPlan | undefined {
+    const plan = new Map<number, number>();
+    const wishes = ([[primary, 0], [secondary, 1]] as const).filter(([id]) => id !== -1);
+    if (wishes.some(([id, type]) => items.weapons[id]?.type !== type)) return undefined;
+
+    for (const [id] of wishes) {
+        const age = items.weapons[id]?.age;
+        if (age === undefined) continue;
+        if (plan.has(age)) return undefined;
+        plan.set(age, id);
+    }
+    for (const [id] of wishes) {
+        for (const step of prerequisites(id)) {
+            const age = items.weapons[step]?.age;
+            if (age === undefined || plan.get(age) === step) continue;
+            if (plan.has(age)) {
+                if (classic) continue;
+                return undefined;
+            }
+            plan.set(age, step);
+        }
+    }
+    return plan;
+}
+
 /**
  * The combos to show as buttons at `age`: those with a pick for this age not owned yet, whose picks for earlier
  * classic ages are all owned (at age 9 after a katana: only the katana combos).

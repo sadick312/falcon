@@ -2,6 +2,26 @@
 
 What changed in Falcon, newest first. Each entry names the commit(s) for the details.
 
+## Unreleased (branch classic-age-weapons)
+
+### Added
+- **Primary Weapon / Secondary Weapon** (Utility > Auto Upgrade): pick the weapons you want to end with; Auto Upgrade
+  plans every age from the weapon table (katana: short sword at 2, katana at 8; musket: bow at 6, crossbow at 8, musket
+  at 9). Pairs that need two weapons at one age (katana + musket, great axe + musket) use Classic Upgrades, which skips
+  only the clashing prerequisite; pairs no mode can make (katana + crossbow) fall back to the Age Picks with a console
+  warning. Tool Hammer = never pick a primary. Checked live on sandbox s1: katana + musket, great axe + musket (Classic),
+  katana + great hammer, polearm + musket, short sword + crossbow.
+- **Any other melee + musket** (Combat > Musket Insta, off): the insta with any primary but the tool hammer, using that
+  weapon's damage and reach.
+
+### Changed
+- Age 2 / 6 / 8 / 9 Pick lists are built from the weapon and item tables (same values and choices as before).
+- Classic Upgrades' "Favourite Combo" and "Auto Pick Favourite" are replaced by Primary / Secondary Weapon (one combo
+  system). Saved settings version 2 converts an auto-picked Favourite into the matching weapons (checked live).
+- Menu: back to the classic Falcon look (hover growth, switch timing and shapes as before); kept the centring fix.
+  Long descriptions show two lines; the full text is on hover.
+- `PacketManager` uses the weapon table's length instead of a hard-coded 16.
+
 ## 1.1.0 (15 Nov 2026, branch falcon-v2)
 
 Version 1.0.0 → 1.1.0 in `package.json`, `mod-source/package.json`, `falcon-launcher/manifest.json`, `mod.json`,

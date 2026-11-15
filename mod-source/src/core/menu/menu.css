@@ -4,6 +4,12 @@
     box-sizing: border-box;
     padding-right: 5px;
     max-width: 525px;
+    /* Compact like the classic menu: two lines at most; the whole text shows on hover (title). */
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    overflow: hidden;
 }
 
 .menuItemLabel {
@@ -129,10 +135,9 @@
     cursor: pointer;
 }
 
-/* Outline instead of scaling: a scaled card stuck out past its neighbours and looked misaligned. */
 .menuItem.menuToggle:hover,
 .menuItem.menuGroup:hover {
-    box-shadow: inset 0 0 0 1px var(--border-color);
+    transform: scale(1.01);
 }
 
 .menuItemIconHolder {
@@ -248,7 +253,7 @@
 }
 
 .menuItemSettings:hover {
-    background-color: var(--bg-white-2);
+    transform: scale(1.05);
 }
 
 .menuItemToggleHolder {
@@ -264,7 +269,7 @@
     height: 27px;
     border-radius: 16px;
     background-color: var(--text-primary);
-    transition: all .3s;
+    transition: all .6s;
     /* Windows high-contrast mode repaints backgrounds with system colours, which made the switch and its knob
        the same colour; keep our own so the switch stays visible. */
     forced-color-adjust: none;
@@ -291,15 +296,13 @@ select {
 .menuSelector {
     pointer-events: all;
     margin-left: auto;
+    margin-right: 7px;
     height: 28px;
-    padding: 4px 7px;
+    padding: 4px;
     border-radius: 6px;
     background-color: var(--border-color);
-    color: var(--generic-white);
-    font: inherit;
-    font-size: 13px;
+    color: white;
     border: none;
-    outline: none;
 }
 
 .menuSlider {
@@ -405,7 +408,7 @@ select {
     pointer-events: auto;
     outline: none;
     height: 28px;
-    border-radius: 6px;
+    border-radius: 4px;
     border: none;
     box-sizing: border-box;
     padding: 6px;
@@ -419,15 +422,9 @@ select {
     pointer-events: auto;
     width: 180px;
     height: 28px;
-    border-radius: 6px;
+    border-radius: 4px;
     color: var(--generic-white);
     background-color: var(--border-color);
-    cursor: pointer;
-    transition: background-color .2s;
-}
-
-.menuConfigUIButton:hover {
-    background-color: var(--bg-white-2);
 }
 
 .menuSettingsIcon {
@@ -462,7 +459,7 @@ select {
 }
 
 .dropdownContent .menuToggle:hover {
-    box-shadow: none;
+    transform: none;
 }
 
 .menuItemInfoWrapper {
@@ -476,25 +473,22 @@ select {
     max-width: 200px;
     bottom: 100%;
     background-color: var(--bg-primary);
-    color: var(--text-primary);
-    font-size: 11px;
     padding: 6px;
-    border-radius: 4px;
+    border-radius: 3px;
     border: 1px solid var(--border-color);
 }
 
 .menuNumberInput {
     pointer-events: all;
     margin-left: auto;
+    margin-right: 7px;
     text-align: right;
     height: 28px;
-    box-sizing: border-box;
+    padding: 4px;
     border-radius: 6px;
     width: 60px;
     background-color: var(--border-color);
-    color: var(--generic-white);
-    font: inherit;
-    font-size: 13px;
+    color: white;
     border: none;
     outline: none;
     padding: 0px 7px;
