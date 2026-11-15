@@ -248,6 +248,37 @@ export const utilitySettings: IMenuItem[] = [{
         `,
     type: "toggle",
     settings: [{
+        label: "Mode",
+        id: "autoBreak:mode",
+        description: "Auto (classic): breaks whenever you're stuck in a trap. Manual: breaks only while you hold G.",
+        type: "select",
+        options: [{
+            label: "Auto",
+            value: 0
+        }, {
+            label: "Manual (hold G)",
+            value: 1
+        }],
+        status: 0
+    }, {
+        label: "Show Breaker State",
+        id: "autoBreak:debugHud",
+        description: "Shows a line on the left of the screen with what Auto Break is doing (idle, breaking, waiting for reload, holding Soldier Helmet), its target and the weapon. Combat Debug Log (Configs) also logs each change.",
+        type: "toggle",
+        status: false
+    }, {
+        label: "Restore Weapon After Break",
+        id: "autoBreak:restoreWeapon",
+        description: "Once the trap is gone and your weapons are reloaded, switches back to the weapon you held before breaking. Off (classic): you keep holding the breaking weapon (usually the great hammer). Does nothing while \"Always Pick Best Weapon\" is on, which picks your weapon itself.",
+        type: "toggle",
+        status: false
+    }, {
+        label: "Use Real Hit Damage",
+        id: "autoBreak:realHitDamage",
+        description: "When choosing between the trap and a spike next to you, \"has this already taken a full hit?\" uses one hit of your real breaking weapon (with Tank Gear if you own it). Off (classic): always a great hammer hit (247.5), even without a hammer, so with only a katana a half-broken spike can be left for the trap.",
+        type: "toggle",
+        status: false
+    }, {
         label: "Break Traps From Any Angle",
         id: "trapBreakAnyAngle",
         description: "While trapped, turns the swing to hit as many enemy spikes and traps at once as possible (a swing hits everything in reach within about 69 degrees of the aim), while still hitting every enemy spike and trap the usual aim hits. Avoids hitting your own buildings when it can. Only while trapped.",
