@@ -24,7 +24,7 @@ import DefenseSystem, { MELEE_HITBOX_OFFSET } from "@core/mod/defense/DefenseSys
 import MovementManager from "@core/mod/defense/defense-modules/MovementManager";
 import AutoBreaker from "@core/mod/defense/modules/AutoBreaker";
 import BreakerUtils from "@core/mod/defense/utils/BreakerUtils";
-import DefenceStateMachine, { DEFENCE_EMERGENCY, DEFENCE_ESCAPING, DEFENCE_STATE_NAMES, DefenceState } from "@core/mod/defense/threat/DefenceStateMachine";
+import DefenceStateMachine, { DEFENCE_DEFENDING, DEFENCE_EMERGENCY, DEFENCE_ESCAPING, DEFENCE_STATE_NAMES, DefenceState } from "@core/mod/defense/threat/DefenceStateMachine";
 import { chooseEscapeDir } from "@core/mod/defense/threat/EscapePlanner";
 import { requestPriorityPlacement } from "@core/mod/defense/threat/PlacementAdapter";
 import PlacementAdapters from "@placing/utils/PlacementAdapters";
@@ -162,17 +162,36 @@ export default class DefenceController {
         const health = player.health;
         const healthLow = health <= numberSetting(Menu.getValue("defenceHealthThreshold"), 40);
         const movement = Menu.getValue("defenceMovement") === true;
-        const escapeNeeded = player.trap
+        const priority = Menu.getValue("defencePriority");
+        let escapeNeeded = player.trap
             ? Menu.getValue("defenceTrapEscape") === true && !this.canBreakFreeSoon(player)
             : movement;
+        // Survival First: don't run while eating can still save us (stay and heal instead).
+        if (priority === "survival" && this.healingCanSave(player)) escapeNeeded = false;
 
         const before = this.machine.state;
         const state = this.machine.step({ enemyInRange: anyInRange, level: this.level, healthLow, escapeNeeded });
         const emergency = state === DEFENCE_EMERGENCY || state === DEFENCE_ESCAPING;
+        const escaping = state === DEFENCE_ESCAPING && movement;
 
-        this.soldierPriority = this.healPriority = emergency;
-        this.escapeDir = state === DEFENCE_ESCAPING && movement ? this.chooseEscape(player) : null;
-        if (emergency) this.requestEmergencyPlacement(player, tick, range);
+        if (priority === "survival") {
+            // Survival First: hat/heal flags already from DEFENDING, then walls before spikes.
+            this.soldierPriority = this.healPriority = emergency || state === DEFENCE_DEFENDING;
+            if (emergency) this.requestEmergencyPlacement(player, tick, range, "survival");
+            this.escapeDir = escaping ? this.chooseEscape(player) : null;
+        } else if (priority === "placement") {
+            // Placement First: block (spike, then wall, toward the top threat) already from DEFENDING; move only when
+            // no block was accepted this tick. Heal priority only at or below the health threshold.
+            const placed = emergency || state === DEFENCE_DEFENDING ? this.requestEmergencyPlacement(player, tick, range, "placement") : false;
+            this.soldierPriority = emergency;
+            this.healPriority = healthLow;
+            this.escapeDir = escaping && !placed ? this.chooseEscape(player) : null;
+        } else {
+            // Balanced (default, also for a missing or unknown value).
+            this.soldierPriority = this.healPriority = emergency;
+            this.escapeDir = escaping ? this.chooseEscape(player) : null;
+            if (emergency) this.requestEmergencyPlacement(player, tick, range, "balanced");
+        }
 
         if (Menu.getValue("defenceDebug") === true && state !== before) {
             tickState.activityList.push(`defence:${DEFENCE_STATE_NAMES[before]}->${DEFENCE_STATE_NAMES[state]} level ${this.level} attack ${this.lastAttack}`);
@@ -309,22 +328,38 @@ export default class DefenceController {
     }
 
     /**
-     * One emergency placement request per tick at most: a spike (Package 1 picks the spot) if Emergency Spikes is on,
-     * else (or if refused) a wall toward the top threat if Emergency Walls is on. Only with Defence Placement on and a
-     * top threat inside the detection range.
+     * With Survival First: whether eating back to full health would outlast this tick's predicted damage
+     * (DefenseSystem's total). Needs Auto Heal on; it can't see a shame lock or missing food.
      */
-    private static requestEmergencyPlacement(player: Player, tick: number, range: number) {
-        if (this.placementTick === tick) return;
+    private static healingCanSave(player: Player) {
+        return Menu.getValue("autoHeal") === true && player.maxHealth - DefenseSystem.state.totalDamage > 0;
+    }
+
+    /**
+     * One placement round per tick at most (Package 1 decides whether a request is valid). Only with Defence Placement
+     * on and a top threat inside the detection range. Returns whether a request was accepted.
+     *   balanced:  a spike (Package 1 picks the spot) if Emergency Spikes is on, else (or if refused) a wall toward the
+     *              top threat if Emergency Walls is on
+     *   survival:  a wall toward the top threat first, then a spike
+     *   placement: a spike toward the top threat first, then a wall toward it
+     */
+    private static requestEmergencyPlacement(player: Player, tick: number, range: number, priority: "balanced" | "survival" | "placement") {
+        if (this.placementTick === tick) return false;
         this.placementTick = tick;
-        if (Menu.getValue("defencePlacement") !== true) return;
+        if (Menu.getValue("defencePlacement") !== true) return false;
 
         const top = this.ranked[0];
-        if (top === undefined || top.player === null || top.distance > range) return;
+        if (top === undefined || top.player === null || top.distance > range) return false;
+
+        const towardThreat = getDir(top.player.real_position, player.real_position);
+        const spikes = Menu.getValue("defenceEmergencySpikes") === true;
+        const walls = Menu.getValue("defenceEmergencyWalls") === true;
+        const spikeAngle = priority === "placement" ? towardThreat : null;
 
         let placed = false;
-        if (Menu.getValue("defenceEmergencySpikes") === true) placed = requestPriorityPlacement("spike", null, "defence emergency");
-        if (!placed && Menu.getValue("defenceEmergencyWalls") === true) {
-            requestPriorityPlacement("wall", getDir(top.player.real_position, player.real_position), "defence emergency");
-        }
+        if (priority === "survival" && walls) placed = requestPriorityPlacement("wall", towardThreat, "defence emergency");
+        if (!placed && spikes) placed = requestPriorityPlacement("spike", spikeAngle, "defence emergency");
+        if (!placed && walls && priority !== "survival") placed = requestPriorityPlacement("wall", towardThreat, "defence emergency");
+        return placed;
     }
 }

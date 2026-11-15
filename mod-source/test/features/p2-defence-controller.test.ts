@@ -185,6 +185,85 @@ describe("Advanced Defence controller", () => {
     });
 });
 
+describe("Priority (defencePriority)", () => {
+    const PLACING = { ...DETECTION, defencePlacement: true, defenceEmergencySpikes: true, defenceEmergencyWalls: true };
+
+    /** Low health (emergency) with an enemy out of reach to the east; `accept` decides which requests P1 accepts. */
+    async function emergency(settings: Record<string, unknown>, accept: (kind: unknown) => boolean = () => false) {
+        const { game, DefenceController } = await start({ ...PLACING, ...settings });
+        if (!("defencePriority" in settings)) delete (game.Menu.itemMap as Record<string, unknown>).defencePriority;
+        const { default: PlacementSystem } = await import("@core/mod/combat/core/PlacementSystem");
+        const request = vi.fn((kind: unknown, ..._rest: unknown[]) => accept(kind));
+        (PlacementSystem as unknown as { requestPriorityPlacement?: unknown }).requestPriorityPlacement = request;
+        game.spawn({ sid: ME, x: 1000, y: 1000, weaponIndex: 5 });
+        game.spawn({ sid: 2, x: 1300, y: 1000, weaponIndex: 5 });
+        game.update();
+        game.setHealth(ME, 30);
+        game.update();
+        return { game, DefenceController, request, kinds: request.mock.calls.map(c => c[0]) };
+    }
+
+    it("missing or unknown value = balanced: spike (P1 picks the spot) before wall, flags only in an emergency", async () => {
+        const balanced = await emergency({ defencePriority: "balanced" });
+        expect(balanced.kinds).toEqual(["spike", "wall"]);
+        expect(balanced.request.mock.calls[0]![1]).toBeNull();
+        for (const settings of [{}, { defencePriority: "somethingElse" }]) {
+            const other = await emergency(settings);
+            expect(other.request.mock.calls).toEqual(balanced.request.mock.calls);
+            expect(other.DefenceController.getState()).toBe(balanced.DefenceController.getState());
+            expect(other.DefenceController.soldierPriority).toBe(true);
+            expect(other.DefenceController.healPriority).toBe(true);
+        }
+    });
+
+    it("survival: walls before spikes, and no escape while healing can still save us", async () => {
+        const survival = await emergency({ defencePriority: "survival" });
+        expect(survival.kinds).toEqual(["wall", "spike"]);
+        expect(survival.DefenceController.healPriority).toBe(true);
+        expect(survival.DefenceController.soldierPriority).toBe(true);
+
+        const run = await emergency({ defencePriority: "balanced", defenceMovement: true, autoHeal: true });
+        expect(run.DefenceController.getState()).toBe(5); // ESCAPING
+        const stay = await emergency({ defencePriority: "survival", defenceMovement: true, autoHeal: true });
+        expect(stay.DefenceController.getState()).toBe(4); // EMERGENCY: eat, don't run
+        expect(stay.DefenceController.escapeDir).toBeNull();
+    });
+
+    it("survival raises the hat/heal flags already while DEFENDING; balanced waits for an emergency", async () => {
+        for (const priority of ["survival", "balanced"]) {
+            const { game, DefenceController } = await start({ ...DETECTION, defencePriority: priority });
+            game.spawn({ sid: ME, x: 1000, y: 1000, weaponIndex: 5 });
+            game.spawn({ sid: 2, x: 1000, y: 1400, weaponIndex: 5 });
+            let defendingTicks = 0;
+            for (let t = 1; t <= 8; t++) {
+                game.update([{ sid: 2, y: Math.max(1240, 1400 - t * 60) }]);
+                if (DefenceController.getState() !== 3) continue; // DEFENDING
+                defendingTicks++;
+                expect(DefenceController.soldierPriority).toBe(priority === "survival");
+                expect(DefenceController.healPriority).toBe(priority === "survival");
+            }
+            expect(defendingTicks).toBeGreaterThan(0);
+            game.done();
+        }
+    });
+
+    it("placement: spike toward the threat, then wall; move only when no block was accepted; heal flag by threshold", async () => {
+        const refused = await emergency({ defencePriority: "placement", defenceMovement: true });
+        expect(refused.kinds).toEqual(["spike", "wall"]);
+        expect(refused.request.mock.calls[0]![1]).toBeCloseTo(0); // toward the enemy (east), not left to P1
+        expect(refused.DefenceController.getState()).toBe(5);
+        expect(refused.DefenceController.escapeDir).not.toBeNull(); // nothing placed: escape
+        expect(refused.DefenceController.healPriority).toBe(true); // 30 <= threshold 40
+
+        const blocked = await emergency({ defencePriority: "placement", defenceMovement: true }, kind => kind === "spike");
+        expect(blocked.kinds).toEqual(["spike"]);
+        expect(blocked.DefenceController.escapeDir).toBeNull(); // the block came first, no movement
+
+        const above = await emergency({ defencePriority: "placement", defenceHealthThreshold: 20 });
+        expect(above.DefenceController.healPriority).toBe(false); // 30 > 20
+    });
+});
+
 describe("P1 threat source (PlacementAdapters)", () => {
     async function scene(defenceSystem: boolean) {
         const { game } = await start({ ...DETECTION, defenceSystem, defencePlacement: true });
