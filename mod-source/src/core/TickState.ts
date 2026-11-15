@@ -9,6 +9,7 @@ import type { AutoHealerInternal } from "@core/mod/defense/defense-modules/AutoH
 import type { ISpikeTickPatternRec } from "@core/mod/defense/DefenseSystem";
 import type { AutoBreakerInternal } from "@core/mod/defense/modules/AutoBreaker";
 import type { Point } from "@mod-types/index";
+import { FALCON_VERSION_LABEL } from "@root/constants/version";
 
 export interface ModBrainState {
     tick: number;
@@ -68,7 +69,7 @@ export function createDefaultBrainState(): ModBrainState {
         packets: 10000,
         isTrapped: false,
         wasTrapped: false,
-        modVersion: "v1.0.0-pub",
+        modVersion: FALCON_VERSION_LABEL,
         healingUsed: 9999,
         effectiveBatchWindow: -.5,
         realBatchWindow: -.5,

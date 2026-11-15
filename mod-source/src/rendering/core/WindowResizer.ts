@@ -4,8 +4,9 @@ import RenderingConfig from "../RenderingConfig";
 
 export default class WindowResizer {
     static resize() {
-        Menu.menuElement.style.left = "calc(50% - 450px)";
-        Menu.menuElement.style.top = "calc(50% - 300px)";
+        // Back to the centred position from menu.css (undoes a drag). Hard-coding it here had drifted 25 px off-centre.
+        Menu.menuElement.style.left = "";
+        Menu.menuElement.style.top = "";
 
         const screenWidth = window.innerWidth;
         const screenHeight = window.innerHeight;

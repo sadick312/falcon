@@ -2,6 +2,21 @@
 
 What changed in Falcon, newest first. Each entry names the commit(s) for the details.
 
+## 1.1.0 (15 Nov 2026, branch falcon-v2)
+
+Version 1.0.0 → 1.1.0 in `package.json`, `mod-source/package.json`, `falcon-launcher/manifest.json`, `mod.json`,
+`public/index.html` and `mod-source/src/constants/version.ts` (menu header and packet logs now read the constant).
+Includes the merged work below plus the packages integrated on `falcon-v2` (Advanced Defence, priority placement,
+rebindable placement keys, MooModding boot and `mod.json`, packet-budget fixes). New behaviour is off by default.
+Checked with unit tests and offline builds; not yet checked in a real game.
+
+### Changed
+- **Menu look**: centred on screen (was 25 px to the right), header and content columns line up, cards get an
+  outline on hover instead of growing (they stuck out past their neighbours), switch track and knob animate together,
+  select and number boxes line up with switches and use the menu font and colours, buttons and inputs share one
+  corner radius, tooltips use the description style. No menu items were added, removed or renamed.
+- Replay state fingerprints re-recorded: the state includes the version label; sent packets and angles are unchanged.
+
 ## Unreleased (branch combat-defense-ping, Step 3: defense)
 
 ### Added (off by default, under Defense > Auto Healing)

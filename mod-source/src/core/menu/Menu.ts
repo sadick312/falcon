@@ -20,6 +20,7 @@ import { ChatLog } from "./ChatLog";
 import { readAlwaysSavedSettings, saveAlwaysSavedSettings } from "./persistentSettings";
 import { menuTabs } from "./content/tabs";
 import { menuContent } from "./content";
+import { FALCON_VERSION_LABEL } from "@root/constants/version";
 
 // Re-exported so existing imports from "@menu/Menu" keep working.
 export type { IMenuItem, SavedConfigs } from "./types";
@@ -193,7 +194,7 @@ export default class Menu {
             </svg>
             <div style="pointer-events: none; margin-left: 3px;">
                 <div style="font-size: 34px; color: var(--generic-white);">FALCON</div>
-                <div style="color: var(--theme-primary); margin-top: -12px;">v1.0.0-pub</div>
+                <div style="color: var(--theme-primary); margin-top: -12px;">${FALCON_VERSION_LABEL}</div>
             </div>
         `;
 
