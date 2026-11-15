@@ -6,6 +6,8 @@ import path from "path";
 import { fileURLToPath } from "url";
 // The extension's page-side loader steps; Node 24 strips the TypeScript types on import.
 import { prepareGamePage, startFalconClient } from "../../falcon-launcher/src/gameLoader.ts";
+// Feature detection and the boot decision (document-start, page already replaced, run twice, missing APIs).
+import { detectEnvironment, planBoot } from "../src/core/platform/Environment.ts";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const root = path.join(__dirname, "..");
@@ -21,7 +23,20 @@ const template = `/* Falcon Quick Inject build. Paste into moomodding.io > Quick
    or run it in the console of a sandbox.moomodding.io game page. */
 (function () {
     "use strict";
-    if (window.__falconLoaded) return;
+    var detectEnvironment = __DETECT__;
+    var planBoot = __PLAN__;
+
+    var plan = planBoot(detectEnvironment());
+    // Run twice: the first copy is in charge; stay quiet like before.
+    if (plan === "skip-loaded") return;
+    if (plan === "skip-running") {
+        console.info("[Falcon] Falcon is already running on this page; this copy did nothing.");
+        return;
+    }
+    if (plan === "unsupported") {
+        console.error("[Falcon] Cannot start: this browser page is missing " + detectEnvironment().missing.join(", ") + ".");
+        return;
+    }
     window.__falconLoaded = true;
 
     var html = __HTML__;
@@ -32,19 +47,23 @@ const template = `/* Falcon Quick Inject build. Paste into moomodding.io > Quick
     var startFalconClient = __START__;
 
     function boot() {
+        var env = detectEnvironment();
+        // Already Falcon's page (e.g. the extension replaced it): don't replace it a second time.
         // Without Turnstile this finishes synchronously; the returned promise is already resolved.
-        prepareGamePage(html, css, false);
+        if (!env.falconPage) prepareGamePage(html, css, false);
 
-        var runtime = document.createElement("script");
-        runtime.textContent = js;
-        document.head.appendChild(runtime);
-        runtime.remove();
+        if (!env.bundleLoaded) {
+            var runtime = document.createElement("script");
+            runtime.textContent = js;
+            document.head.appendChild(runtime);
+            runtime.remove();
+        }
 
         startFalconClient();
     }
 
-    if (document.readyState === "loading") {
-        document.addEventListener("DOMContentLoaded", boot);
+    if (plan === "wait-dom") {
+        document.addEventListener("DOMContentLoaded", boot, { once: true });
     } else {
         boot();
     }
@@ -71,6 +90,8 @@ async function run() {
     const output = template
         .replace("__PREPARE__", () => prepareGamePage.toString())
         .replace("__START__", () => startFalconClient.toString())
+        .replace("__DETECT__", () => detectEnvironment.toString())
+        .replace("__PLAN__", () => planBoot.toString())
         .replace("__HTML__", () => JSON.stringify(html))
         .replace("__CSS__", () => JSON.stringify(css))
         .replace("__JS__", () => JSON.stringify(js));

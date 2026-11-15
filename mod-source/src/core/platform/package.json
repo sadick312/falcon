@@ -1,0 +1,4 @@
+{
+    "//": "Lets Node import Environment.ts as an ES module in packaging/build-inject.mjs (mod-source is commonjs).",
+    "type": "module"
+}
