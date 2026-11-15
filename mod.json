@@ -1,0 +1,10 @@
+{
+  "name": "Falcon",
+  "slug": "falcon",
+  "type": "bundle_replacement",
+  "version": "1.0.0",
+  "entry": "falcon-quick-inject.js",
+  "community": false,
+  "description": "Falcon - a MooMoo.io 1.8.2 client for sandbox.moomodding.io. Build with npm run moo:package, then run moo push inside mod-source/dist/moo-package.",
+  "status": "active"
+}

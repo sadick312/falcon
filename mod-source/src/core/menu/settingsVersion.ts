@@ -40,6 +40,8 @@ export function isValidSettingValue(item: IMenuItem, value: unknown) {
         case "slider":
         case "number":
             return (typeof value === "number" || typeof value === "string") && value !== "" && Number.isFinite(Number(value));
+        case "keybind":
+            return typeof value === "string";
         case "select":
             return item.options?.some(option => String(option.value) === String(value)) ?? false;
         default:

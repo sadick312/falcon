@@ -93,6 +93,38 @@ Pasting the file a second time on the same page does nothing; reload the page to
 **Disconnected?** Click **Reconnect**. It connects to the same server again without reloading the page, so it
 also works after pasting into the console (a page reload would remove Falcon until you paste it again).
 
+## Uploading to MooModding Studio with `moo push` (not verified live)
+
+> **Not verified live.** This follows the MooModding CLI's own code (npm package `moomodding` 1.1.1) and has
+> not been tried against moomodding.io yet. If a step fails, use Quick Inject above instead.
+
+[`mod.json`](mod.json) at the repository root describes Falcon for the MooModding CLI (`moo`):
+type `bundle_replacement`, entry `falcon-quick-inject.js` (the Quick Inject file). It is at the root next to
+`package.json` so it is easy to find and edit; the version and description live there.
+
+`moo push` uploads **every file in the folder you run it in** and always skips folders called `dist`. So don't run
+it in the repository folder (it would upload the source code and not the built file). Instead:
+
+1. Install the CLI once (it is not part of this repository): `npm install -g moomodding`, then `moo login`.
+2. Build the upload folder:
+   ```bash
+   npm run moo:package
+   ```
+   It builds the Quick Inject file and makes `mod-source\dist\moo-package\` (ignored by git) with only `mod.json` and
+   `falcon-quick-inject.js` in it.
+3. Upload it:
+   ```bash
+   cd mod-source\dist\moo-package
+   ```
+   ```bash
+   moo push
+   ```
+   On success the CLI prints a "Test in-game" link.
+4. In MooModding Studio, open the mod and click **Play in Sandbox**. Falcon should replace the game page as it
+   does with Quick Inject.
+
+Run `npm run moo:package` again after every code change, then `moo push` again.
+
 ## Recording a fight
 
 1. Right after the moment you care about, type `!plog` in the game chat and press **Enter**. It saves the **last 15
@@ -124,6 +156,7 @@ also works after pasting into the console (a page reload would remove Falcon unt
 | `npm run bench` | Replays recorded fights and times each step of the mod's tick. |
 | `npm run stats` | Builds and writes a size and quality report to `stats/report.html`. |
 | `npm run mod:build`, `ext:build`, `inject:build` | Build one part only. |
+| `npm run moo:package` | Builds `mod-source\dist\moo-package\` for `moo push` (see above; not verified live). |
 
 ## Troubleshooting
 

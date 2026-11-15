@@ -2,6 +2,7 @@
 import { IMenuItem } from "../types";
 import { CONSOLE_ICON, PACKAGE_ICON, TOMBSTONE_ICON, WIFI_ICON } from "../icons";
 import { CLASSIC_COMBOS } from "@core/events/classicUpgrades";
+import { keybindSettings } from "./keybinds";
 
 export const utilitySettings: IMenuItem[] = [{
     label: "",
@@ -328,4 +329,4 @@ export const utilitySettings: IMenuItem[] = [{
         status: -1
     }],
     status: false
-}];
+}, ...keybindSettings];

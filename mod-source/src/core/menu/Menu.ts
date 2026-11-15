@@ -11,11 +11,13 @@ import drawMenuParagraph from "./utils/drawMenuParagraph";
 import drawMenuSelect from "./utils/drawMenuSelect";
 import drawMenuSlider from "./utils/drawMenuSlider";
 import drawMenuToggle from "./utils/drawMenuToggle";
+import drawMenuKeybind from "./utils/drawMenuKeybind";
 import drawSavedConfigs from "./utils/drawSavedConfigs";
 import { makeKeyboardClickable } from "./utils/keyboard";
 import { IMenuItem } from "./types";
 import { SETTINGS_VERSION, SETTINGS_VERSION_KEY, migrateSettings, isValidSettingValue } from "./settingsVersion";
 import { ChatLog } from "./ChatLog";
+import { readAlwaysSavedSettings, saveAlwaysSavedSettings } from "./persistentSettings";
 import { menuTabs } from "./content/tabs";
 import { menuContent } from "./content";
 
@@ -151,6 +153,9 @@ export default class Menu {
     }
 
     static async saveSettings() {
+        // The Advanced Defence settings and keybinds are kept even with Auto Save Configs off (persistentSettings.ts).
+        saveAlwaysSavedSettings(this.itemMap);
+
         if (!Menu.getValue("autoSaveSettings")) {
             localStorage.removeItem("falcon-settings");
             return;
@@ -278,6 +283,8 @@ export default class Menu {
         this.buildItemMap();
 
         await this.loadSettings();
+        // After "falcon-settings": the same values when Auto Save Configs is on, the only saved copy when it is off.
+        await this.loadSettings(readAlwaysSavedSettings());
         this.loadFavorites();
         this.renderTabs();
     }
@@ -357,6 +364,7 @@ export default class Menu {
                 else if (item.type === "paragraph") drawMenuParagraph(item, contentElement);
                 else if (item.type === "group") drawMenuGroup(item, contentElement, Menu);
                 else if (item.type === "number") drawNumberInput(item, contentElement, Menu);
+                else if (item.type === "keybind") drawMenuKeybind(item, contentElement, Menu);
                 else if (item.type === "chat-log") drawChatLog(Menu);
                 else if (item.type === "config-ui") drawConfigUI(Menu);
                 else if (item.type === "saved-configs") drawSavedConfigs(Menu);

@@ -1,0 +1,79 @@
+import type Menu from "@menu/Menu";
+import type { IMenuItem } from "@menu/Menu";
+import drawItemBody from "./drawItemBody";
+import drawItemLabel from "./drawItemLabel";
+
+/** "KeyF" -> "F", "Digit3" -> "3", "" -> "None"; anything else as the browser names it ("Space", "ShiftLeft"). */
+export function keyLabel(code: string) {
+    if (!code) return "None";
+    return code.replace(/^Key(?=[A-Z]$)/, "").replace(/^Digit(?=\d$)/, "");
+}
+
+/** Stops the key button that is waiting for a key, if any. */
+let stopWaiting: (() => void) | null = null;
+
+/**
+ * A keybind setting: a button showing the key. Click it, then press a key: that key's KeyboardEvent.code is stored.
+ * Esc cancels, Backspace or Delete unbinds. The key press is kept from the game and the menu's own Esc toggle.
+ */
+export default function drawMenuKeybind(item: IMenuItem, contentElement: HTMLElement, menu: typeof Menu) {
+    const isInDropdownContent = contentElement !== menu.contentElement;
+    const body = drawItemBody();
+
+    drawItemLabel(item, body, isInDropdownContent);
+
+    const button = document.createElement("button");
+    button.type = "button";
+    // Same look as the selects next to it.
+    button.classList.add("menuSelector");
+    const show = () => {
+        button.textContent = keyLabel(typeof item.status === "string" ? item.status : "");
+        button.setAttribute("aria-label", `${item.label}: ${button.textContent}. Click to change.`);
+    };
+    show();
+
+    button.onclick = (ev) => {
+        ev.stopPropagation();
+        // Only one button waits at a time: clicking another one stops the first.
+        stopWaiting?.();
+        button.textContent = "Press a key...";
+
+        const stop = () => {
+            window.removeEventListener("keydown", onKey, true);
+            window.removeEventListener("mousedown", onMouseDown, true);
+            if (stopWaiting === stop) stopWaiting = null;
+            show();
+        };
+
+        const onKey = (event: KeyboardEvent) => {
+            // The menu redrew and this button is gone: leave the key to the game.
+            if (!button.isConnected) {
+                stop();
+                return;
+            }
+
+            event.preventDefault();
+            event.stopImmediatePropagation();
+
+            if (event.code === "Backspace" || event.code === "Delete") item.status = "";
+            else if (event.code !== "Escape" && event.code) item.status = event.code;
+
+            stop();
+            menu.saveSettings();
+        };
+
+        // A click anywhere else (closing the menu, another tab, the game) stops waiting, so a later key press in the
+        // game isn't taken as the new key.
+        const onMouseDown = (event: MouseEvent) => {
+            if (event.target !== button) stop();
+        };
+
+        // Capture on window runs before the game's and the menu's document listeners.
+        window.addEventListener("keydown", onKey, true);
+        window.addEventListener("mousedown", onMouseDown, true);
+        stopWaiting = stop;
+    };
+
+    body.appendChild(button);
+    contentElement.appendChild(body);
+}
