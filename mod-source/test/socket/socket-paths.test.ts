@@ -246,21 +246,57 @@ describe("the artificial ping setting", () => {
 });
 
 describe("TaskScheduler (runs the artificial ping's delays)", () => {
-    it("runs a task after its delay, never before, and without a long wait", async () => {
-        vi.useRealTimers();
+    /**
+     * The scheduler with its MessageChannel replaced by one the test delivers by hand, on a fake performance clock:
+     * every poll happens exactly when the test says, so the timing checks don't depend on how busy the PC is.
+     */
+    async function manualScheduler() {
+        vi.useFakeTimers({ toFake: ["performance"] });
         vi.resetModules();
         const { default: TaskScheduler } = await import("@services/event-timer/TaskScheduler");
+        let queued = 0;
+        const port1: { onmessage: null | (() => void) } = { onmessage: null };
+        (TaskScheduler as unknown as { channel: unknown }).channel = { port1, port2: { postMessage: () => { queued++; } } };
         TaskScheduler.init();
+        /** Delivers the queued message `ms` later, as the browser would; false when nothing is queued. */
+        const deliver = (ms: number) => {
+            if (queued === 0) return false;
+            queued--;
+            vi.advanceTimersByTime(ms);
+            port1.onmessage!();
+            return true;
+        };
+        return { TaskScheduler, deliver, queued: () => queued };
+    }
 
+    it("runs a task after its delay, never before, and without a long wait", async () => {
+        // Contract: each poll takes the time since the last one off every task and runs a task once what is left is
+        // within the smallest poll gap seen (minDt), i.e. at the first poll from (delay - minDt) on. With 0.25 ms
+        // polls a 30 ms task must run at 29.75 ms: not before, and not a poll later.
+        const STEP = 0.25;
+        const { TaskScheduler, deliver, queued } = await manualScheduler();
         const start = performance.now();
-        const ranAt = await new Promise<number>(resolve => TaskScheduler.setTimeout(() => resolve(performance.now()), 30));
-        const waited = ranAt - start;
+        let ranAt = -1;
+        TaskScheduler.setTimeout(() => { ranAt = performance.now() - start; }, 30);
+        expect(queued()).toBe(1); // polls through the message loop, not a timer a background tab would slow to 1 s
 
-        expect(waited).toBeGreaterThanOrEqual(29.5);
-        // Real time, so a busy PC (other test runs, a build) adds delay: it measured ~105 ms under load against the
-        // old 50 ms limit. 250 ms still catches what matters: a task that never runs, or one left to a slow
-        // fallback such as the browser's 1-second timer in background tabs.
-        expect(waited).toBeLessThan(250);
+        while (ranAt < 0 && deliver(STEP)) expect(performance.now() - start).toBeLessThanOrEqual(30);
+        expect(TaskScheduler.minDt).toBe(STEP);
+        expect(ranAt).toBe(30 - STEP);
+        expect(queued()).toBe(0); // nothing left to run: the poll loop stops instead of re-posting forever
+    });
+
+    it("with slow polls, runs a task at the first poll within one poll gap of its delay", async () => {
+        // 5 ms polls (a busy page), 12 ms task: at 5 ms 7 ms are left (> minDt 5), so it waits; at 10 ms 2 ms are
+        // left (<= 5), so it runs then rather than a whole poll late at 15 ms. Early by at most one poll gap.
+        const { TaskScheduler, deliver } = await manualScheduler();
+        const start = performance.now();
+        let ranAt = -1;
+        TaskScheduler.setTimeout(() => { ranAt = performance.now() - start; }, 12);
+        deliver(5);
+        expect(ranAt).toBe(-1);
+        deliver(5);
+        expect(ranAt).toBe(10);
     });
 
     it("keeps going after a task throws", async () => {
