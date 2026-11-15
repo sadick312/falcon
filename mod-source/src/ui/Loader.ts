@@ -4,7 +4,7 @@ import ObjectManager from "@core/logic/ObjectManager";
 import PacketReplayer from "@core/PacketReplayer";
 import PacketRecorder from "@services/packet-recorder/PacketRecorder";
 import { checkGameVersion } from "@core/utils/GameVersionCheck";
-import { stopVanillaGame } from "@core/utils/VanillaGameGuard";
+import { addVanillaActionBarStandIns, stopVanillaGame } from "@core/utils/VanillaGameGuard";
 import Endpoints from "@constants/Endpoints";
 import CameraManager from "@rendering/core/CameraManager";
 import SpriteCache from "@rendering/core/SpriteCache";
@@ -274,7 +274,11 @@ export default class Loader {
     static async main() {
         // On sandbox.moomodding.io the vanilla 1.8.2 game can be running underneath (see VanillaGameGuard);
         // stop it before Falcon opens its own connection.
-        if (Endpoints.mode === "moomodding") stopVanillaGame({ isOwnSocket: (socket) => socket === Client.socket });
+        if (Endpoints.mode === "moomodding") {
+            const vanilla = stopVanillaGame({ isOwnSocket: (socket) => socket === Client.socket });
+            // Its icons still load after the swap and look for the action bar Falcon removed.
+            if (vanilla.stoppedDrawLoop) addVanillaActionBarStandIns(items.weapons.length + items.list.length);
+        }
         checkGameVersion();
         importTemporaryObjects();
         this.prepareUI();

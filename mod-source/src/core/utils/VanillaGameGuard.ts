@@ -116,6 +116,31 @@ function guardSend(onSend: SendGuard["onSend"]) {
     Object.defineProperty(proto, WRAPPED, { value: guard, configurable: true });
 }
 
+/**
+ * The vanilla game loads its action bar icons after it starts and then writes each one to #actionBarItem<i>. Falcon's
+ * page swap removed those elements, so late icons threw "Cannot read properties of null (reading 'style')" and
+ * "(setting 'onmouseover')". Hidden stand-ins take those writes; nothing is shown. Falcon's own action bar uses
+ * different ids (action-bar-item-<i>). Call only when the vanilla game ran on this page.
+ */
+export function addVanillaActionBarStandIns(count: number) {
+    const holderId = "falcon-vanilla-action-bar";
+    let holder = document.getElementById(holderId);
+    if (!holder) {
+        holder = document.createElement("div");
+        holder.id = holderId;
+        holder.style.display = "none";
+        holder.setAttribute("aria-hidden", "true");
+        document.body.appendChild(holder);
+    }
+
+    for (let i = 0; i < count; i++) {
+        if (document.getElementById(`actionBarItem${i}`)) continue;
+        const item = document.createElement("div");
+        item.id = `actionBarItem${i}`;
+        holder.appendChild(item);
+    }
+}
+
 let installed: VanillaGuardResult | null = null;
 
 /**
@@ -135,6 +160,12 @@ export function stopVanillaGame(options: VanillaGuardOptions = {}): VanillaGuard
 
         closed.add(value);
         try {
+            // The game's close/error handlers set its socket to null, and its 2.5 s ping then threw
+            // "Cannot read properties of null (reading 'send')" forever. Without them it keeps the closed socket, whose
+            // sends the send guard below drops.
+            const handlers = value as { onclose?: unknown; onerror?: unknown };
+            handlers.onclose = null;
+            handlers.onerror = null;
             value.close(CLOSE_CODE, CLOSE_REASON);
             result.closedSockets++;
         } catch (err) {
@@ -180,7 +211,10 @@ export function stopVanillaGame(options: VanillaGuardOptions = {}): VanillaGuard
 
     // The current page's game socket: closed the first time it sends (its ping comes within 2.5 s).
     guardSend((socket, data) => {
-        if (isOwn(socket) || !isGamePacket(data)) return true;
+        if (isOwn(socket)) return true;
+        // A vanilla socket we closed: drop whatever it still sends, silently.
+        if (closed.has(socket)) return false;
+        if (!isGamePacket(data)) return true;
 
         const before = result.closedSockets;
         closeIfVanilla(socket);
