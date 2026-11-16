@@ -47,6 +47,17 @@ const template = `/* Falcon Quick Inject build. Paste into moomodding.io > Quick
     var startFalconClient = __START__;
 
     function boot() {
+        try {
+            bootUnsafe();
+        } catch (err) {
+            // Let a re-paste try again instead of being skipped as "already loaded" until the page reloads.
+            window.__falconLoaded = false;
+            console.error("[Falcon] Quick Inject failed to start.", err);
+            throw err;
+        }
+    }
+
+    function bootUnsafe() {
         var env = detectEnvironment();
         // Already Falcon's page (e.g. the extension replaced it): don't replace it a second time.
         // Without Turnstile this finishes synchronously; the returned promise is already resolved.
@@ -59,7 +70,8 @@ const template = `/* Falcon Quick Inject build. Paste into moomodding.io > Quick
             runtime.remove();
         }
 
-        startFalconClient();
+        // It returns an error message instead of throwing; it already logged it.
+        if (startFalconClient()) window.__falconLoaded = false;
     }
 
     if (plan === "wait-dom") {

@@ -7,6 +7,9 @@
  * resolves once it has loaded or failed to; without it, resolves straight away.
  */
 export function prepareGamePage(htmlContent: string, cssContent: string, loadTurnstile: boolean) {
+    // Falcon's menu exists: another loader (Quick Inject or the extension) already started it; don't wipe it.
+    if (document.getElementById("scriptMenu")) return Promise.resolve();
+
     window.oldHTML = document.documentElement.innerHTML;
     document.documentElement.innerHTML = htmlContent;
 
@@ -33,6 +36,11 @@ export function prepareGamePage(htmlContent: string, cssContent: string, loadTur
 
 /** Calls the initFalconClient the bundle defined, once. Returns an error message if it could not start, else null. */
 export function startFalconClient(): string | null {
+    if (document.getElementById("scriptMenu")) {
+        console.info("[Falcon] Falcon is already running on this page; not starting it twice.");
+        return null;
+    }
+
     const init = window.initFalconClient;
 
     if (typeof init !== "function") {

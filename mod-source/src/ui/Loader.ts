@@ -272,6 +272,11 @@ export default class Loader {
     }
 
     static async main() {
+        // Menu.init creates #scriptMenu: if it exists, Falcon already started on this page (Quick Inject + extension).
+        if (document.getElementById("scriptMenu")) {
+            console.info("[Falcon] Falcon is already running on this page; not starting it twice.");
+            return;
+        }
         // On sandbox.moomodding.io the vanilla 1.8.2 game can be running underneath (see VanillaGameGuard);
         // stop it before Falcon opens its own connection.
         if (Endpoints.mode === "moomodding") {
