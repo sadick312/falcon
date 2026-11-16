@@ -66,3 +66,24 @@ describe("DISCONNECT (B)", () => {
         expect(reasonText()).toBe("No reason provided (code 1006)");
     });
 });
+
+describe("close code 4001 (IP connection limit)", () => {
+    it("shows one clear message, before and after the handshake", () => {
+        socket.onclose({ code: 4001, reason: "" } as CloseEvent);
+        expect(reasonText()).toContain("Too many connections from your IP");
+        expect(reasonText()).toContain("code 4001");
+    });
+
+    it("does not reconnect on its own", () => {
+        vi.useFakeTimers();
+        try {
+            const created = vi.spyOn(globalThis, "WebSocket" as never);
+            socket.onclose({ code: 4001, reason: "" } as CloseEvent);
+            vi.advanceTimersByTime(60_000);
+            expect(created).not.toHaveBeenCalled();
+            expect(document.getElementById("disconnected-page")!.style.display).toBe("flex");
+        } finally {
+            vi.useRealTimers();
+        }
+    });
+});

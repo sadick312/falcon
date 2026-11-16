@@ -111,6 +111,11 @@ export default class Socket extends NativeWebSocket {
         socketHooks.onClose();
 
         if (this.errorShown) return;
+        // 4001: the server's per-IP connection limit. Nothing here reconnects on its own; say why, so the user doesn't retry blindly.
+        if (ev.code === 4001) {
+            showConnectionError(this.hasOpened ? "handshake" : "socket-open", "code 4001. Too many connections from your IP. Close other game tabs and try again.");
+            return;
+        }
         const code = `code ${ev.code}`;
         // A reason the server sent in a DISCONNECT packet beats the close frame's (usually empty) one.
         const reason = this.serverReason ?? ev.reason;
