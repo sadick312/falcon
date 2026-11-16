@@ -115,7 +115,8 @@ export default abstract class Placer {
         at(PlacementSystem.usedAngles, PlacementSystem.usedAnglesHead).redefine(item.angle, tickState.tick);
         PlacementSystem.usedAnglesHead = (PlacementSystem.usedAnglesHead + 1) % PlacementSystem.usedAngles.length;
         PlacementSystem.usedAnglesCount = Math.min(PlacementSystem.usedAnglesCount + 1, PlacementSystem.usedAngles.length);
-        if (placementType !== PlacementTypes.PREPLACE) PlacementSystem.totalPlacements++;
+        // Preplacements (predictive ones too) were already counted by AutoPlacer.placePreplacement when queued.
+        if (placementType !== PlacementTypes.PREPLACE && placementType !== PlacementTypes.PREDICTIVE) PlacementSystem.totalPlacements++;
 
         PlacementSystem.sendMarker(item, placementType);
         return true;

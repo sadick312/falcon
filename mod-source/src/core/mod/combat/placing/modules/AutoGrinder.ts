@@ -116,8 +116,12 @@ export default class AutoGrinder {
 
         // Like the other placers, ask the packet budget first; it only says no close to the server's packet limit.
         let allowed = spots.length ? PacketTracker.request("PLACE", spots.length) : 0;
-        for (let i = 0; i < spots.length && allowed > 0; i++) {
-            if (PlacementSystem.checkPlace(tpId, spots[i])) allowed--;
+        // Shares the 4-per-tick cap with the other placements, like Auto Mill and the hotkeys.
+        for (let i = 0; i < spots.length && allowed > 0 && PlacementSystem.totalPlacements < 4; i++) {
+            if (PlacementSystem.checkPlace(tpId, spots[i])) {
+                allowed--;
+                PlacementSystem.totalPlacements++;
+            }
         }
 
         CombatController.selectWeapon(targetId, true);
