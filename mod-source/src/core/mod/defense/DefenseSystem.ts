@@ -419,6 +419,7 @@ export default class DefenseSystem {
     private static secondaryRHitTicks = 0;
     private static normalSpikeSoldiers = 0;
     private static tmpPoint = { x: 0, y: 0 };
+    private static kbEnds: number[] = [];
     private static simActions: KnockbackSimActions = [
         [{ type: "knockback", pos: { x: 0, y: 0 }, knockPower: .2 }]
     ];
@@ -548,6 +549,22 @@ export default class DefenseSystem {
             }
         }
 
+        // Knockback end points depend only on the vector, so compute them once instead of per spike.
+        const kbEnds = this.kbEnds;
+        for (let j = 0, len = knockbackVectors.length + additionalKnockbackVectors.length; j < len; j++) {
+            const vector = knockbackVectors[j] ?? additionalKnockbackVectors[j - knockbackVectors.length];
+            if (vector === undefined) continue;
+
+            const dirComp = getDirComp(player.real_position, vector.pos);
+            const kbPot = vector.kb * ScriptConfig.SERVER_UPDATE_SPEED;
+            kbEnds[j * 4] = player.real_position.x + dirComp.x * kbPot;
+            kbEnds[j * 4 + 1] = player.real_position.y + dirComp.y * kbPot;
+
+            const nextDirComp = getDirComp(player.next_position, vector.pos);
+            kbEnds[j * 4 + 2] = player.next_position.x + nextDirComp.x * kbPot;
+            kbEnds[j * 4 + 3] = player.next_position.y + nextDirComp.y * kbPot;
+        }
+
         for (let i = 0, len = allSpikes.length; i < len; i++) {
             const gameObject = allSpikes[i];
             if (gameObject === undefined) continue;
@@ -592,21 +609,12 @@ export default class DefenseSystem {
                 if (player.trap && willStillBeInTrap) break;
                 if (vector.canceled || vector.used) continue;
 
-                const dirComp = getDirComp(player.real_position, vector.pos);
-                const kbPot = vector.kb * ScriptConfig.SERVER_UPDATE_SPEED;
-                const tmpX = player.real_position.x + dirComp.x * kbPot;
-                const tmpY = player.real_position.y + dirComp.y * kbPot;
-
-                const nextDirComp = getDirComp(player.next_position, vector.pos);
-                const nextTmpX = player.next_position.x + nextDirComp.x * kbPot;
-                const nextTmpY = player.next_position.y + nextDirComp.y * kbPot;
-
-                this.tmpPoint.x = tmpX;
-                this.tmpPoint.y = tmpY;
+                this.tmpPoint.x = kbEnds[j * 4]!;
+                this.tmpPoint.y = kbEnds[j * 4 + 1]!;
                 const isHitSpike = lineInCircle(player.real_position, this.tmpPoint, gameObject, PLAYER_SCALE + objectScale);
 
-                this.tmpPoint.x = nextTmpX;
-                this.tmpPoint.y = nextTmpY;
+                this.tmpPoint.x = kbEnds[j * 4 + 2]!;
+                this.tmpPoint.y = kbEnds[j * 4 + 3]!;
                 const willHitSpike = lineInCircle(player.real_position, this.tmpPoint, gameObject, PLAYER_SCALE + objectScale);
 
                 if (!isHitSpike && !willHitSpike) continue;

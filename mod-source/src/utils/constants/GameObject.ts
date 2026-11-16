@@ -114,10 +114,8 @@ export default class GameObject implements Entity {
         this.spawnPoint = data.spawnPoint ?? false;
     }
 
-    private static typeIds = new Set([2, 3, 4]);
-
     getScale(sM = 1, ig = false): number {
-        const isSimpleItem = this.isItem || GameObject.typeIds.has(this.type);
+        const isSimpleItem = this.isItem || this.type === 2 || this.type === 3 || this.type === 4;
         const baseScale = this.scale * (isSimpleItem ? 1 : 0.6 * sM);
         return ig ? baseScale : baseScale * this.colDiv;
     }

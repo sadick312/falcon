@@ -139,6 +139,7 @@ export default class ModManager {
      * Per visible player, what their weapons could do to an object this tick, filled once by updateObjects:
      * range, and the object damage if the weapon will be reloaded (0 if not, or for a secondary that isn't a great hammer).
      */
+    private static activePlayerIndices: number[] = [];
     private static breakPotential = { primaryRange: [] as number[], primaryDamage: [] as number[], secondaryRange: [] as number[], secondaryDamage: [] as number[] };
 
     private static updateBreakPotential(players: Player[]) {
@@ -184,6 +185,16 @@ export default class ModManager {
         this.updateBreakPotential(players);
         const { primaryRange, primaryDamage, secondaryRange, secondaryDamage } = this.breakPotential;
 
+        // Another player that can't damage anything this tick does nothing below, so leave them out up front.
+        const activePlayers = this.activePlayerIndices;
+        activePlayers.length = 0;
+        for (let j = 0, player_len = players.length; j < player_len; j++) {
+            const player = players[j];
+            if (player === undefined) continue;
+            if (player.sid !== Client.mySID && !primaryDamage[j] && !secondaryDamage[j]) continue;
+            activePlayers.push(j);
+        }
+
         for (let i = 0; i < totalLength; i++) {
             // Widened on purpose: without it TypeScript assumes every entry is a real GameObject.
             const gameObject = (closeObjects[i] ?? onRenderObjects[i - closeObjectsLength]) as GameObject | PotentialObject | undefined;
@@ -192,9 +203,9 @@ export default class ModManager {
             gameObject.totalDamagePotential = 0;
             gameObject.isBreaking = false;
 
-            for (let j = 0, player_len = players.length; j < player_len; j++) {
-                const player = players[j];
-                if (player === undefined) continue;
+            for (let k = 0, active_len = activePlayers.length; k < active_len; k++) {
+                const j = activePlayers[k]!;
+                const player = players[j]!;
                 const isMe = player.sid === Client.mySID;
 
                 if (isMe) {

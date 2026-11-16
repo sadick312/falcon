@@ -27,6 +27,8 @@ export default class SpikeGrader extends Grader {
     private get distanceSqMap() { return this.internalCache.enemies.distanceSqMap; }
     private get directionMap() { return this.internalCache.enemies.directionMap; }
 
+    private readonly projection = { x: 0, y: 0 };
+
     private factorBlockedMovement(spike: Angle, enemy: Player) {
         const player = Client.player;
         const moveDir = MovementManager.getMoveDir(true);
@@ -34,7 +36,7 @@ export default class SpikeGrader extends Grader {
 
         // With 1.8.2's snow and water slowdowns and the river current (as Safe Walk), so in the snow or the river the
         // step we'd take is measured at the speed we really have there.
-        const projection = MovementManager.project(player, moveDir, false, undefined, true);
+        const projection = MovementManager.project(player, moveDir, false, undefined, true, this.projection);
         const spikesNear = this.trapsNearMap[enemy.sid]!;
         const isEnemyInTrap = enemy.trap && enemy.trap.active && !enemy.trap.isGhost && (!spike.preplace || !enemy.trap.willBreak);
 

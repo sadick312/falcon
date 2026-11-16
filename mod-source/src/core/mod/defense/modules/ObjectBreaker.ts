@@ -90,17 +90,14 @@ export default class ObjectBreaker {
         for (let i = 0, len = closeObjects.length; i < len; i++) {
             const gameObject = closeObjects[i];
             if (gameObject === undefined) continue;
-            const isNearEnemyTrap = withinDist(enemyTrap, gameObject, 75 + gameObject.scale);
-            const isNotEnemyTrap = gameObject !== enemyTrap;
-            const canAttack = BreakerUtils.getObjectAttackDistance(player, gameObject, wpn.range - 1);
-            const isSpike = gameObject.dmg && !Client.isTeam(nearestEnemy, gameObject.ownerSID ?? -1);
-
+            // All filters are pure, so the cheap property checks go first.
+            if (gameObject === enemyTrap) continue;
+            if (!gameObject.hasHealth || !isFinite(gameObject.health) || isNaN(gameObject.health)) continue;
+            if (gameObject.dmg && !Client.isTeam(nearestEnemy, gameObject.ownerSID ?? -1)) continue;
+            if (!withinDist(enemyTrap, gameObject, 75 + gameObject.scale)) continue;
             if (withinDist(gameObject, player.real_position, 30 + gameObject.scale)) continue;
             if (withinDist(gameObject, player.next_position, 30 + gameObject.scale)) continue;
-            if (isSpike) continue;
-            if (!canAttack) continue;
-            if (!gameObject.hasHealth || !isFinite(gameObject.health) || isNaN(gameObject.health)) continue;
-            if (!isNearEnemyTrap || !isNotEnemyTrap) continue;
+            if (!BreakerUtils.getObjectAttackDistance(player, gameObject, wpn.range - 1)) continue;
             if (this.inQueueObjects.has(gameObject.sid)) continue;
 
             const withinArc = getAngleDist(trapDir, getDir(gameObject, player.real_position)) <= ScriptConfig.GATHER_ANGLE;
@@ -237,12 +234,14 @@ export default class ObjectBreaker {
             const isTeleport = gameObject.teleport;
             const isBoost = gameObject.boostSpeed;
             const isTrap = gameObject.trap;
-            const isNotFriendly = !Client.isFriendly(gameObject.ownerSID ?? -1);
 
             const isTarget = isSpike || isTeleport || isBoost || isTrap;
+            if (!isTarget) continue;
+
+            const isNotFriendly = !Client.isFriendly(gameObject.ownerSID ?? -1);
             const canAttack = BreakerUtils.getObjectAttackDistance(player, gameObject, wpn.range - 1);
 
-            if (isTarget && isNotFriendly && canAttack) {
+            if (isNotFriendly && canAttack) {
                 this.inQueueObjects.add(gameObject.sid);
 
                 if (isSpike) {
@@ -250,7 +249,7 @@ export default class ObjectBreaker {
                 } else {
                     this.gameObjectQueue.push(gameObject);
                 }
-            } else if (isTarget && isNotFriendly && detectExtra > 0 && gameObject.hasHealth &&
+            } else if (isNotFriendly && detectExtra > 0 && gameObject.hasHealth &&
                 BreakerUtils.getObjectAttackDistance(player, gameObject, wpn.range - 1 + detectExtra)) {
                 // Spikes first, then the closest, then the lowest health (the Closest First order). Walk To Targets
                 // skips a building it gave up on (couldn't get closer), so it tries the next one.

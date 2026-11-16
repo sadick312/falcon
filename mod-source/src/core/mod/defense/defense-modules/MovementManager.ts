@@ -17,6 +17,7 @@ import ScriptConfig from "@utils/config/ScriptConfig";
 import lineInCircle from "@utils/geometry/lineInCircle";
 import { isCactusObject, isInWater, PLAYER_SCALE, SNOW_SPEED, WATER_CURRENT } from "@constants/world";
 import type { Hat } from "@constants/store";
+import type { Point } from "@mod-types/index";
 
 export default class MovementManager {
     private static lastMoveDir: number | null = null;
@@ -51,12 +52,12 @@ export default class MovementManager {
         moveDir: number,
         includeDecel?: boolean,
         customData?: [skinIndex: number | undefined, tailIndex: number | undefined, weaponIndex: number | undefined],
-        withTerrain = false
+        withTerrain = false,
+        out: Point = { x: 0, y: 0 }
     ) {
-        if (typeof customData === "undefined") customData = [undefined, undefined, undefined];
-        const skinIndex = customData[0] ?? player.skinIndex;
-        const tailIndex = customData[1] ?? player.tailIndex;
-        const weaponIndex = customData[2] ?? player.weaponIndex;
+        const skinIndex = customData?.[0] ?? player.skinIndex;
+        const tailIndex = customData?.[1] ?? player.tailIndex;
+        const weaponIndex = customData?.[2] ?? player.weaponIndex;
         const delta = ScriptConfig.SERVER_UPDATE_SPEED;
 
         const wpn = items.weapons[weaponIndex];
@@ -91,7 +92,9 @@ export default class MovementManager {
             travelY = momentumY + accelY;
         }
 
-        return { x: realPos.x + travelX, y: realPos.y + travelY };
+        out.x = realPos.x + travelX;
+        out.y = realPos.y + travelY;
+        return out;
     }
 
     static getMoveDir(peek = false) {
@@ -135,7 +138,9 @@ export default class MovementManager {
         let best = player.skinIndex;
         let bestMult = -1;
 
-        for (const id of [...this.SPEED_HATS, player.skinIndex]) {
+        const hats = this.SPEED_HATS;
+        for (let i = 0; i <= hats.length; i++) {
+            const id = hats[i] ?? player.skinIndex;
             // Booster hat always counts, as before (Safe Walk assumed it whether owned or not); the others only if owned.
             if (id !== player.skinIndex && id !== STORE_HAT_MAP.BOOSTER_HAT && !player.skins[id]) continue;
             const skin = hatMap.get(id);
@@ -173,6 +178,7 @@ export default class MovementManager {
         for (let i = 0; i < closeObjects.length; i++) {
             const gameObject = closeObjects[i];
             if (gameObject === undefined) continue;
+            if (!gameObject.dmg && !gameObject.boostSpeed && !gameObject.teleport && !isCactusObject(gameObject)) continue;
 
             const isEnemy = !Client.isFriendly(gameObject.ownerSID ?? -1);
             const isSpike = gameObject.dmg;
