@@ -14,6 +14,7 @@ import { tickState } from "@core/TickState";
 import { profileEnd, profileStart } from "@services/profiler/Profiler";
 import ScriptConfig from "@utils/config/ScriptConfig";
 import { PLAYER_SCALE, RIVER_HALF_WIDTH } from "@constants/world";
+import { combatDebug } from "@utils/debug/combatDebug";
 
 type AngleItemContextIntervals = "open" | "raw" | "invalid" | "valid";
 type AngleItemContextIndexs = `${AngleItemContextIntervals}Index`;
@@ -740,7 +741,8 @@ export default class AngleFinder {
                 // Stop while there is still room: a Float32Array silently drops writes past its end.
                 const limit = AngleFinder.MAX_INTERVALS * 2 - AngleFinder.INTERVAL_HEADROOM;
                 if (ctx.spike.rawIndex > limit || ctx.trap.rawIndex > limit || ctx.spike.openIndex > limit || ctx.trap.openIndex > limit) {
-                    console.log(`AngleFinder: more than ${AngleFinder.MAX_INTERVALS} blocked intervals; ignoring the remaining objects`);
+                    // Behind "Combat Debug Log": this can fire on every call in a crowded base, flooding the console.
+                    combatDebug("angleFinder", { intervalOverflow: AngleFinder.MAX_INTERVALS });
                     stoppedEarly = true;
                     break;
                 }

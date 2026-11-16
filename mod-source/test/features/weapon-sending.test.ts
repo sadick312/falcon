@@ -2,14 +2,15 @@
 // Every sample recording is replayed (with "Resync Predicted Speed" off and on) and each tick's SELECT_TO_BUILD
 // packets with the weapon flag are counted. Hook.ts's digit keys are manual and never replayed, so they can't count.
 // Not counted: the re-select of the weapon right after using an item (item select, SEND_HIT, weapon), which every item use
-// sends. Known: Auto Heal eating 2-3 foods in a tick re-selects the same weapon after each one (3 identical packets);
+// sends, but only when it re-selects the weapon held before the item use, and at most one per item use in that tick. Known: Auto Heal eating 2-3 foods in a tick re-selects the same weapon after each one (3 identical packets);
 // the second check pins that those are never a switch to a different weapon.
 import fs from "fs";
 import path from "path";
 import { describe, expect, it } from "vitest";
+import PacketMap from "@root/utils/socket/PacketMap";
 import { readRecording, recordingsDir, replay, type ModApi } from "../../bench/replay";
 
-const SELECT_TO_BUILD = "z"; // PacketMap.CLIENT_TO_SERVER.SELECT_TO_BUILD
+const { SELECT_TO_BUILD, SEND_HIT } = PacketMap.CLIENT_TO_SERVER;
 
 const recordings = fs.readdirSync(recordingsDir).filter(f => f.endsWith(".fpl")).sort();
 
@@ -32,13 +33,24 @@ describe("weapon switch sending", () => {
 
                 const switches = new Map<number, number>();
                 const weapons = new Map<number, Set<unknown>>();
+                const itemUses = new Map<number, number>();
+                const exempt = new Map<number, number>();
+                const isItemSelect = (q: typeof sent[number] | undefined) => q?.type === SELECT_TO_BUILD && q.args[1] === false;
+                /** The weapon last selected before this packet; item selects (flag false) don't change it. */
+                let held: unknown;
                 sent.forEach((p, i) => {
+                    if (p.type === SEND_HIT && isItemSelect(sent[i - 1])) itemUses.set(p.tick, (itemUses.get(p.tick) ?? 0) + 1);
                     if (p.type !== SELECT_TO_BUILD || p.args[1] !== true) return;
                     const ids = weapons.get(p.tick) ?? new Set();
                     weapons.set(p.tick, ids.add(p.args[0]));
-                    const before = sent[i - 2];
-                    const afterItemUse = sent[i - 1]?.type === "F" && before?.type === SELECT_TO_BUILD && before.args[1] === false;
-                    if (!afterItemUse) switches.set(p.tick, (switches.get(p.tick) ?? 0) + 1);
+                    const afterItemUse = sent[i - 1]?.type === SEND_HIT && isItemSelect(sent[i - 2]);
+                    const tickExempt = exempt.get(p.tick) ?? 0;
+                    if (afterItemUse && p.args[0] === held && tickExempt < (itemUses.get(p.tick) ?? 0)) {
+                        exempt.set(p.tick, tickExempt + 1);
+                    } else {
+                        switches.set(p.tick, (switches.get(p.tick) ?? 0) + 1);
+                    }
+                    held = p.args[0];
                 });
 
                 expect([...switches].filter(([, count]) => count > 1)).toEqual([]);
