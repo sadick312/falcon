@@ -401,7 +401,7 @@ export default class Player implements Entity {
         const oHandDist = (this.buildIndex === -1) ? (weapon.hndD ?? 1) : 1;
 
         if (this.tailIndex > 0) {
-            RendererUtils.renderTail(this.tailIndex, mainContext);
+            RendererUtils.renderTail(this.tailIndex, mainContext, this);
         }
 
         // RENDER WEAPON BELOW HANDS:

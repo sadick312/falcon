@@ -21,3 +21,20 @@ describe("renderSkin", () => {
         RendererUtils.spinHats = old;
     });
 });
+
+describe("renderTail", () => {
+    it("spin tail (Sawblade) rotates only with spinHats on and an owner", () => {
+        const old = RendererUtils.spinHats;
+        RendererUtils.accessSprites[16] = { isLoaded: true } as never;
+        const spins = (on: boolean, owner?: object) => {
+            RendererUtils.spinHats = on;
+            const c = ctx();
+            RendererUtils.renderTail(16, c, owner as never);
+            return (c.rotate as ReturnType<typeof vi.fn>).mock.calls.length;
+        };
+        expect(spins(true, { skinRot: 1 })).toBe(1);
+        expect(spins(false, { skinRot: 1 })).toBe(0);
+        expect(spins(true)).toBe(0);
+        RendererUtils.spinHats = old;
+    });
+});
