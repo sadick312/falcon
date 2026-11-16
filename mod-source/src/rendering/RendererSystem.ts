@@ -107,6 +107,7 @@ export default class RendererSystem {
                 PacketReplayer.update(delta);
 
             this.updateFPS();
+            RendererUtils.spinHats = Menu.getValue("classicHats") !== false;
 
             CameraManager.lerpEntities(delta);
             const buf = CameraManager.getOffset();

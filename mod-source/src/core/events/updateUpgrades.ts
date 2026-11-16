@@ -131,6 +131,12 @@ function chooseAutoUpgrade(offered: readonly number[], age: number): AutoUpgrade
     return { later: fallback };
 }
 
+// Auto-pick paths return early after clearing the bar: hide it so no empty "SELECT ITEMS (n)" stays.
+function hideUpgradeBar() {
+    upgradeHolder.style.display = "none";
+    upgradeCounter.style.display = "none";
+}
+
 export default function updateUpgrades(points: number, age: number) {
     Client.player.upgradePoints = points;
     Client.player.upgrAge = age;
@@ -184,6 +190,7 @@ export default function updateUpgrades(points: number, age: number) {
             const id = classicPick(age, tmpList);
             if (id !== undefined) {
                 Client.socket.sendMsg(PacketMap.CLIENT_TO_SERVER.SEND_UPGRADE, id);
+                hideUpgradeBar();
                 return;
             }
         }
@@ -192,6 +199,7 @@ export default function updateUpgrades(points: number, age: number) {
             const planned = buildPick(age, tmpList);
             if (planned !== undefined) {
                 Client.socket.sendMsg(PacketMap.CLIENT_TO_SERVER.SEND_UPGRADE, planned);
+                hideUpgradeBar();
                 return;
             }
 
@@ -200,6 +208,7 @@ export default function updateUpgrades(points: number, age: number) {
             const choice = chooseAutoUpgrade(offered, age);
             if (choice.now !== undefined) {
                 Client.socket.sendMsg(PacketMap.CLIENT_TO_SERVER.SEND_UPGRADE, choice.now);
+                hideUpgradeBar();
                 return;
             }
 

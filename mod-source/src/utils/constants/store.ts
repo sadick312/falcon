@@ -124,6 +124,13 @@ export const hats: Hat[] = [{
     scale: 120,
     desc: "like and subscribe"
 }, {
+    // Present in 1.8.2 (moomodding data); missing before -> crashed hat rendering when worn.
+    id: 59,
+    name: "Megalodon Hat",
+    price: 0,
+    scale: 120,
+    desc: "when make chicken v5, me fan"
+}, {
     id: 57,
     name: "Pumpkin",
     price: 50,

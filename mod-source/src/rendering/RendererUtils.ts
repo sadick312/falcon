@@ -292,7 +292,10 @@ export default class RendererUtils {
     static accessSprites: Record<number, HTMLImageElement> = {};
     static accessPointers: Record<number, Accessory> = {};
 
-    static renderTail(id: number, mainContext: CanvasRenderingContext2D) {
+    // Spinning hat parts (top sprites, Sawblade) turn with the player; off keeps them still.
+    static spinHats = true;
+
+    static renderTail(id: number, mainContext: CanvasRenderingContext2D, owner?: Player) {
         let tmpAccessory = this.accessSprites[id];
 
         if (!tmpAccessory) {
@@ -315,6 +318,7 @@ export default class RendererUtils {
         if (tmpAccessory.isLoaded) {
             mainContext.save();
             mainContext.translate(-20 - (tmpObj.xOff ?? 0), 0);
+            if (tmpObj.spin && this.spinHats && owner) mainContext.rotate(owner.skinRot);
             mainContext.drawImage(tmpAccessory, -tmpObj.scale / 2, -tmpObj.scale / 2, tmpObj.scale, tmpObj.scale);
             mainContext.restore();
         }
@@ -340,6 +344,8 @@ export default class RendererUtils {
         let tmpObj = parent || this.skinPointers[id];
         if (!tmpObj) {
             tmpObj = store.hatMap.get(+id)!;
+            // Unknown hat id (newer server): draw nothing rather than throw.
+            if (!tmpObj) return;
             this.skinPointers[id] = tmpObj;
         }
 
@@ -349,7 +355,7 @@ export default class RendererUtils {
 
         if (!parent && tmpObj.topSprite) {
             mainContext.save();
-            mainContext.rotate(owner.skinRot);
+            if (this.spinHats) mainContext.rotate(owner.skinRot);
             this.renderSkin(id, mainContext, owner, tmpObj, true);
             mainContext.restore();
         }
