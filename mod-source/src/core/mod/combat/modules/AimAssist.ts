@@ -2,6 +2,8 @@ import Player from "@entities/Player";
 import { getProjectile, getWeapon } from "@constants/items";
 import Client from "@core/Client";
 import { tickState } from "@core/TickState";
+import PingTracker from "@core/mod/utils/PingTracker";
+import Timing from "@core/mod/utils/Timing";
 import Menu from "@menu/Menu";
 import { Input } from "@ui/Input";
 import getAngleDist from "@utils/angle/getAngleDist";
@@ -102,6 +104,21 @@ export function predictHit(from: Point, target: AimCandidate, speed: number, out
         out.y = startY + vy * flight;
     }
     return out;
+}
+
+/** The most ticks a shot is led for its send delay (a 444 ms round trip); a longer one is too stale to aim on. */
+export const MAX_SHOT_DELAY_TICKS = 4;
+
+/**
+ * Whole server ticks from the position Falcon saw to its own shot leaving: the answer reaches the server one round
+ * trip after that tick, so it acts on the first tick after it (at least 1, the old fixed delay). Before the first
+ * ping sample, or with a ping that isn't a sane number, it stays at that 1 tick.
+ */
+export function shotDelayTicks() {
+    if (PingTracker.sampleCount === 0) return 1;
+    const ticks = Timing.roundTripTicks();
+    if (!isFinite(ticks)) return 1;
+    return Math.min(MAX_SHOT_DELAY_TICKS, Math.max(1, ticks));
 }
 
 /**
@@ -221,10 +238,10 @@ export default class AimAssist {
     }
 
     /** The direction to aim at `target` with the held weapon: its centre for melee, its predicted spot for ranged. */
-    static aimAt(target: AimCandidate, weaponId: number = Client.weaponIndex) {
+    static aimAt(target: AimCandidate, weaponId: number = Client.weaponIndex, delayMs = ScriptConfig.SERVER_UPDATE_SPEED) {
         const from = Client.player.real_position;
         const speed = this.heldProjectileSpeed(weaponId);
-        const point = speed > 0 ? predictHit(from, target, speed, this.aimBuffer, ScriptConfig.SERVER_UPDATE_SPEED) : target.real_position;
+        const point = speed > 0 ? predictHit(from, target, speed, this.aimBuffer, delayMs) : target.real_position;
         this.aimPoint = point;
         return Math.atan2(point.y - from.y, point.x - from.x);
     }
@@ -248,6 +265,6 @@ export default class AimAssist {
     static leadOwnShot(plainDir: number, nearest: Player | null, weaponId: number = Client.weaponIndex) {
         if (!nearest || !this.enabled() || !Menu.getValue("aimAssist:leadOwnShots")) return plainDir;
         if (this.heldProjectileSpeed(weaponId) === 0) return plainDir;
-        return this.aimAt(nearest, weaponId);
+        return this.aimAt(nearest, weaponId, shotDelayTicks() * ScriptConfig.SERVER_UPDATE_SPEED);
     }
 }

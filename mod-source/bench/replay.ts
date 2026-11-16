@@ -72,6 +72,8 @@ export interface ReplayOptions {
     mode?: "modules" | "bundle";
     /** Called after every server tick ("a" packet), with the loaded mod (used by the soak test to sample memory). */
     onTick?: (tick: number, mod: ModApi) => void;
+    /** Called for every packet the mod sends, with the tick count at that moment (used by the weapon-switch test). */
+    onSend?: (tick: number, type: unknown, args: unknown[]) => void;
 }
 
 export interface ModApi {
@@ -244,6 +246,7 @@ export async function replay(packets: Packet[], options: ReplayOptions = {}): Pr
         socket.sendMsg = (type, ...args) => {
             sentHash.update((sentPackets++ ? "," : "[") + JSON.stringify([tick, type, args]));
             sentByType[String(type)] = (sentByType[String(type)] ?? 0) + 1;
+            options.onSend?.(tick, type, args);
         };
 
         let now = 0;

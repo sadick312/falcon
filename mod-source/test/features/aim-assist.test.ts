@@ -271,3 +271,54 @@ describe("in the game", () => {
         }
     });
 });
+
+describe("Lead Falcon's Ranged Shots: the send delay follows the ping", () => {
+    async function delayWith(pings: number[]) {
+        game = await startGame();
+        const { default: PingTracker } = await import("@core/mod/utils/PingTracker");
+        const { shotDelayTicks, MAX_SHOT_DELAY_TICKS } = await import("@core/mod/combat/modules/AimAssist");
+        PingTracker.reset();
+        for (const ping of pings) PingTracker.update(ping);
+        return { ticks: shotDelayTicks(), max: MAX_SHOT_DELAY_TICKS };
+    }
+
+    it("no ping sample yet: the old one tick", async () => expect((await delayWith([])).ticks).toBe(1));
+    it("a round trip under a tick (50 ms): one tick", async () => expect((await delayWith([50, 50, 50])).ticks).toBe(1));
+    it("a round trip just over a tick (112 ms): two ticks", async () => expect((await delayWith([112, 112, 112])).ticks).toBe(2));
+    it("250 ms: three ticks", async () => expect((await delayWith([250, 250, 250])).ticks).toBe(3));
+
+    it("a huge ping is clamped to the maximum", async () => {
+        const { ticks, max } = await delayWith([5000, 5000, 5000]);
+        expect(ticks).toBe(max);
+    });
+
+    it("a ping that isn't a number (NaN, Infinity): the old one tick", async () => {
+        expect((await delayWith([NaN, NaN, NaN])).ticks).toBe(1);
+        game!.done();
+        expect((await delayWith([Infinity, Infinity, Infinity])).ticks).toBe(1);
+    });
+
+    it("with a 250 ms ping the shot is led further than with no ping", async () => {
+        const POLEARM = 5, MUSKET = 15;
+        const lead = async (pings: number[]) => {
+            game?.done();
+            game = await startGame({ enable: ["aimAssist", "aimAssist:leadOwnShots"] });
+            game.spawn({ sid: ME, x: 1000, y: 1000, weaponIndex: POLEARM });
+            game.setLoadout([POLEARM, MUSKET], [0, 3, 6, 10, 15]);
+            game.spawn({ sid: 2, x: 1300, y: 1000, weaponIndex: POLEARM });
+            game.update();
+            game.update([{ sid: 2, x: 1300, y: 1040 }]); // runs down 40 px a tick
+            const { default: PingTracker } = await import("@core/mod/utils/PingTracker");
+            const { default: PlayerManager } = await import("@core/logic/players/PlayerManager");
+            const { default: AimAssist } = await import("@core/mod/combat/modules/AimAssist");
+            PingTracker.reset();
+            for (const ping of pings) PingTracker.update(ping);
+            return AimAssist.leadOwnShot(Math.atan2(40, 300), PlayerManager.get(2)!, MUSKET);
+        };
+        const noPing = await lead([]);
+        const lowPing = await lead([50, 50, 50]);
+        const highPing = await lead([250, 250, 250]);
+        expect(lowPing).toBe(noPing);
+        expect(highPing).toBeGreaterThan(noPing + 0.01);
+    });
+});
