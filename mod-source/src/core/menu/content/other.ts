@@ -26,6 +26,7 @@ export const configsSettings: IMenuItem[] = [{
     label: "Combat Debug Log",
     description: "Writes combat details to the browser console (F12): each swing seen (who, weapon, its reload time) and how many server ticks the reload took. For testing only; leave it off while playing.",
     id: "combatDebugLog",
+    hidden: true,
     type: "toggle",
     status: false,
     icon: gearIcon(22)

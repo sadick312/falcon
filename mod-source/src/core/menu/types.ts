@@ -26,6 +26,8 @@ export interface IMenuItem {
     isFavorited?: boolean;
     unchangable?: boolean;
     neverSave?: boolean;
+    /** Left out of every menu list (tabs, groups, dropdowns, Favorites); the setting itself still loads, saves and works. */
+    hidden?: boolean;
     update?: () => void;
     /** Set while the item is drawn: shows or hides its reset-to-default button. */
 }

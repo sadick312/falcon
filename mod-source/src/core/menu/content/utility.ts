@@ -127,6 +127,7 @@ export const utilitySettings: IMenuItem[] = [{
         }, {
             label: "Manual Pick Wait",
             id: "upgradeManualWait",
+            hidden: true,
             type: "slider",
             description: "With Spend Every Point: seconds to wait for your own pick at a Manual age before Auto Upgrade picks.",
             min: 3,
@@ -171,6 +172,7 @@ export const utilitySettings: IMenuItem[] = [{
     }, {
         label: "Send Movement Instantly",
         id: "sendMovementInstantly",
+        hidden: true,
         description: "Sends a new walking direction the moment you press or release a movement key, instead of with the next server tick (about 55 ms sooner on average). Only while your keys steer (not during one ticks or auto push), Safe Walk still applies, and it waits for the next tick as before when the packet budget is full.",
         icon: WIFI_ICON,
         type: "toggle",
@@ -192,6 +194,7 @@ export const utilitySettings: IMenuItem[] = [{
     }, {
         label: "Tick-Based Shot Window",
         id: "tickShotWindow",
+        hidden: true,
         description: "Counts \"two enemy shots close together = bow insta\" in server ticks (within 4) instead of a 444 ms timer. With lag or jitter the ticks arrive late, so the timer ran out between two shots of a real bow insta and the defense didn't react. Off: the classic timer.",
         icon: WIFI_ICON,
         type: "toggle",
@@ -242,6 +245,7 @@ export const utilitySettings: IMenuItem[] = [{
     }, {
         label: "Show Breaker State",
         id: "autoBreak:debugHud",
+        hidden: true,
         description: "Shows a line on the left of the screen with what Auto Break is doing (idle, breaking, waiting for reload, holding Soldier Helmet), its target and the weapon. Combat Debug Log (Configs) also logs each change.",
         type: "toggle",
         status: false
@@ -254,12 +258,14 @@ export const utilitySettings: IMenuItem[] = [{
     }, {
         label: "Use Real Hit Damage",
         id: "autoBreak:realHitDamage",
+        hidden: true,
         description: "When choosing between the trap and a spike next to you, \"has this already taken a full hit?\" uses one hit of your real breaking weapon (with Tank Gear if you own it). Off (classic): always a great hammer hit (247.5), even without a hammer, so with only a katana a half-broken spike can be left for the trap.",
         type: "toggle",
         status: false
     }, {
         label: "Break Traps From Any Angle",
         id: "trapBreakAnyAngle",
+        hidden: true,
         description: "While trapped, turns the swing to hit as many enemy spikes and traps at once as possible (a swing hits everything in reach within about 69 degrees of the aim), while still hitting every enemy spike and trap the usual aim hits. Avoids hitting your own buildings when it can. Only while trapped.",
         type: "toggle",
         status: false

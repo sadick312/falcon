@@ -60,6 +60,7 @@ function renderItems(items, depth, lines) {
     const indent = "  ".repeat(depth);
 
     for (const item of items) {
+        if (item.hidden) continue; // hidden settings still work but are not in the menu
         if (item.type === "group") {
             lines.push(`${indent}- **${plain(item.label)}** (group)${item.description ? ` — ${plain(item.description)}` : ""}`);
             renderItems(item.settings ?? [], depth + 1, lines);

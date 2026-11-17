@@ -35,6 +35,7 @@ export const defenseSettings: IMenuItem[] = [{
         }, {
             label: "Exact Threat Reload",
             id: "exactThreatReload",
+            hidden: true,
             description: "Counts an enemy weapon's damage for the next tick only when it is fully reloaded now, which is exactly when its hit can land next tick. Off: counts it from 90% reloaded, which sometimes counts a slow weapon a tick early (extra heals and soldier helmets for nothing). On a laggy server a fast weapon can very rarely be a tick sooner than counted.",
             type: "toggle",
             status: false
@@ -53,18 +54,21 @@ export const defenseSettings: IMenuItem[] = [{
         }, {
             label: "Exact Trap Distance",
             id: "exactTrapDistance",
+            hidden: true,
             description: "Counts you as stuck in an enemy trap only within 45 px of it, the distance at which the game really locks you. Off (classic): within 50.5 px, so for the last few pixels before a trap Falcon thinks you're stuck when you aren't (Auto Break swings at it, hats and instas act as if you can't move). Affects everything that checks whether you're trapped.",
             type: "toggle",
             status: false
         }, {
             label: "Resync Predicted Speed",
             id: "resyncPredictedSpeed",
+            hidden: true,
             description: "Starts each tick's prediction of where you'll be with your real speed. Off (classic): the speed is kept from the last prediction, so after one predicted spike bounce Falcon thinks you hit the spike every tick, and Auto Heal eats right after hits (+1 shame each time) for damage that never comes.",
             type: "toggle",
             status: false
         }, {
             label: "Exact Break Hit Count",
             id: "exactBreakHits",
+            hidden: true,
             description: "Counts how many hits break a trap or spike exactly: one whose health is an exact multiple of a hit's damage breaks on that hit. Off: counts one hit too many in that case (the classic count). Used by the Hat System (can a trapped dagger enemy get out) and Auto Breaker.",
             type: "toggle",
             status: false
@@ -87,6 +91,7 @@ export const defenseSettings: IMenuItem[] = [{
     }, {
         label: "Remember Sent Equips",
         id: "rememberSentEquips",
+        hidden: true,
         description: "Doesn't send the same hat or accessory again while the last one is still on its way to the server (useful above ~110 ms ping). Saves packets and lets the accessory go out sooner. Which items are worn doesn't change.",
         icon: SHIELD_ICON,
         type: "toggle",
@@ -107,6 +112,7 @@ export const defenseSettings: IMenuItem[] = [{
     }, {
         label: "Angel Wings Regen",
         id: "angelWingsRegen",
+        hidden: true,
         description: "While hurt and no enemy is close, wears Angel Wings (3 health a second, without shame) instead of Monkey Tail.",
         type: "toggle",
         status: false,

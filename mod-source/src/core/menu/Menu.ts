@@ -358,8 +358,11 @@ export default class Menu {
             this.oldItems = items; // This will help with the GC
         }
 
-        if (items.length) {
-            for (const item of items) {
+        // A group whose settings are all hidden has nothing to show, so it is hidden too.
+        const shown = items.filter((item) => !item.hidden && !(item.type === "group" && item.settings?.length && item.settings.every((s) => s.hidden)));
+
+        if (shown.length) {
+            for (const item of shown) {
                 if (item.type === "toggle") drawMenuToggle(item, contentElement, isNested, Menu);
                 else if (item.type === "select") drawMenuSelect(item, contentElement, Menu);
                 else if (item.type === "slider") drawMenuSlider(item, contentElement, Menu);
@@ -429,7 +432,7 @@ export default class Menu {
                     const favoriteItems = [];
 
                     for (const item of Object.values(this.itemMap)) {
-                        if (!item.isFavorited) continue;
+                        if (!item.isFavorited || item.hidden) continue;
                         favoriteItems.push(item);
                     }
 

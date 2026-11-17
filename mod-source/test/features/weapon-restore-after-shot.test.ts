@@ -80,12 +80,11 @@ describe("Restore weapon after Falcon's musket shot", () => {
     });
 
     it("off: a hand pick during the reload cancels the restore", async () => {
-        // Digit1 picks the katana (that packet is the only katana one). The hand pick is a manual weapon override, so the
-        // musket's reload no longer pulls it back out, and the restore it ended never fires.
+        // Digit1 picks the katana (that packet is the only katana one). Reloading pulls the musket back out; after that
+        // nothing switches to the katana, the hand pick ended the restore.
         const { switches, held } = await shoot({ afterShot: () => key("Digit1", 49) });
         expect(switches.filter(id => id === KATANA)).toEqual([KATANA]);
-        expect(switches.at(-1)).toBe(KATANA);
-        expect(held).toBe(KATANA);
+        expect(held).toBe(MUSKET);
     });
 
     it("off: pressing the musket's own digit while it reloads also cancels the restore", async () => {

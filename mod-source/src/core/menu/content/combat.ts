@@ -51,6 +51,7 @@ export const combatSettings: IMenuItem[] = [{
         }, {
             label: "Insta Uses Enemy Health",
             id: "instaUsesEnemyHealth",
+            hidden: true,
             description: "Also runs the insta when its two hits together (soldier helmet assumed for the second) reach the enemy's current health. Off: only when spikes, a pit trap or 100+ damage in one tick finish them, so a hurt enemy is often left alone. An enemy who heals between the two hits survives.",
             type: "toggle",
             status: false
@@ -78,6 +79,7 @@ export const combatSettings: IMenuItem[] = [{
     }, {
         label: "EMP-Aware Instas",
         id: "empAwareInstas",
+        hidden: true,
         description: "Musket Insta and Knockback Instakills leave out the turret bullet when the enemy wears an EMP Helmet (it blocks turret damage), so they don't fire an insta that can't kill. Off: the turret's 25 is always counted.",
         type: "toggle",
         status: false
@@ -189,6 +191,7 @@ export const combatSettings: IMenuItem[] = [{
     }, {
         label: "Sync Hits Use Enemy Health",
         id: "syncHitsUseHealth",
+        hidden: true,
         description: "Velocity Hits and Projectile Sync decide \"does it kill\" with the enemy's current health and their hat (Soldier Helmet takes 0.75 of the damage). So they also hit a hurt enemy, and skip a bull hit a Soldier Helmet would survive. An enemy who heals in the same tick first can still survive. Off: the classic check (100 damage or more).",
         type: "toggle",
         status: false
