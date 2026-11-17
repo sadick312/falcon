@@ -43,8 +43,7 @@
 ## Known open issues
 - (b) WON'T FIX: Auto Heal multi-food weapon re-send. d0ed492 was reverted in e73a2e6: a server-refused middle food
   would make the next use swing the weapon. Unsafe under server refusal.
-- (d) Suspected: Classic Upgrades on public servers is unverified; a rejected upgrade blocks manual retry
-  (`upgradesObtained` is added before the server confirms).
+- Rejected upgrade blocks retry until next level-up: investigated 17 Nov, left as is — the server only rejects wrong-age/no-point upgrades, so a retry would fail anyway; a fix (0563dfd, 535f08f) added race handling for no real gain and was reverted.
 - (e) Classic Hats spin and Megalodon wear were not checked live.
 
 ## Remaining
