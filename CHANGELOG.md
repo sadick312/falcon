@@ -2,6 +2,27 @@
 
 What changed in Falcon, newest first. Each entry names the commit(s) for the details.
 
+## Unreleased (branch claude/combat-defense-perf)
+
+### Added
+- **Classic Hats** (Visual, on by default): hats and accessories spin, as in the original Falcon. Off = they stay still.
+  (7813f67, 6d8be26)
+- **Megalodon Hat** (id 59). (7813f67)
+
+### Changed
+- "Lead Falcon's Ranged Shots" now waits the round-trip time in ticks (1 to 4; 1 when ping is unknown). The setting is
+  still off by default. (b090f1b)
+- The AngleFinder overflow message is logged only when Combat Debug Log is on. (8f740a0)
+- Internal speed tweaks in the combat and defence tick paths. Replays are identical; no measurable gain. (fc2bc72)
+
+### Fixed
+- Placement counting: a predictive placement is counted once, Auto Grind obeys the 4-per-tick cap, Auto Mill checks the
+  packet budget. (7e994dc) Note: Auto Grind may now place fewer turrets when other placements used the per-tick cap.
+- The upgrade bar is hidden after an auto-pick. (7813f67)
+- An unknown hat id no longer breaks drawing. (7813f67)
+- Boot: retry after a failed Quick Inject boot, and no double boot. (17de457)
+- Clear message for WebSocket close code 4001 (IP connection limit). (536f6d9, 8dc70fc)
+
 ## Unreleased (branch classic-age-weapons)
 
 ### Added
