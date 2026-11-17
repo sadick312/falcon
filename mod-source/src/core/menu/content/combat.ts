@@ -74,6 +74,12 @@ export const combatSettings: IMenuItem[] = [{
             description: "Also runs it with any other primary but the tool hammer (great axe, short sword, ...), with that weapon's damage and reach; it only fires when that damage kills.",
             type: "toggle",
             status: false
+        }, {
+            label: "Any Ranged Weapon",
+            id: "musketInsta:anyRanged",
+            description: "Also runs it with a hunting bow, crossbow or repeater crossbow in place of the musket, with that weapon's shot damage; only when the enemy is close enough for the slower shot to land within one tick.",
+            type: "toggle",
+            status: false
         }],
         status: false
     }, {
