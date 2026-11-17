@@ -65,7 +65,8 @@ describe("Keybinds", () => {
         expect(KEYBIND_DEFAULTS).toEqual({
             macroTrap: "KeyF", macroSpike: "KeyV", macroFood: "KeyQ", macroSeven: "KeyH", macroSpawnPad: "KeyK", macroWall: "",
             autoInsta: "KeyR", oneTickMode: "KeyT", autoBreakManual: "KeyG", bullSpam: "Space", autoMill: "KeyZ", autoGather: "KeyE",
-            resetZoom: "Equal", replayPause: "Space", tankSpam: "Mouse0", override: "ShiftLeft"
+            resetZoom: "Equal", replayPause: "Space", tankSpam: "Mouse0", override: "ShiftLeft",
+            resumeAutomation: "" // new action, unbound
         });
         for (const id of Object.keys(KEYBIND_DEFAULTS) as KeybindId[]) {
             expect(Keybinds.get(id)).toBe(KEYBIND_DEFAULTS[id]);

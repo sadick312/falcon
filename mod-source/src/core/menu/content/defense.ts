@@ -151,6 +151,32 @@ export const defenseSettings: IMenuItem[] = [{
         </svg>
         `,
     type: "toggle",
+    settings: [{
+        label: "Manual Weapon Override — Resume",
+        id: "manualOverride:resume",
+        description: "Picking a weapon with a number key pauses automatic weapon switching; this sets when it resumes.",
+        type: "select",
+        options: [{
+            label: "When I re-enable (press primary weapon key or Resume key)",
+            value: "reenable"
+        }, {
+            label: "On my next attack",
+            value: "attack"
+        }, {
+            label: "After N seconds",
+            value: "seconds"
+        }],
+        status: "reenable"
+    }, {
+        label: "Manual Override Seconds",
+        id: "manualOverride:seconds",
+        description: "With \"After N seconds\", how long a manual weapon pick pauses automatic weapon switching.",
+        type: "slider",
+        min: 1,
+        max: 30,
+        step: 1,
+        status: 3
+    }],
     status: true
 }, {
     label: "Auto Object Breaker",

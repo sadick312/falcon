@@ -23,7 +23,8 @@ export const KEYBIND_DEFAULTS = {
     replayPause: "Space",
     // Mouse buttons are "Mouse0" (left), "Mouse1" (middle), "Mouse2" (right), as in the original.
     tankSpam: "Mouse0",
-    override: "ShiftLeft"
+    override: "ShiftLeft",
+    resumeAutomation: ""
 } as const;
 
 export type KeybindId = keyof typeof KEYBIND_DEFAULTS;
@@ -53,6 +54,7 @@ const ACTIONS: Record<KeybindId, [category: Category, label: string, description
     autoBreakManual: ["Combat", "Auto Break Manual (hold)", "With Auto Break set to Manual, it only breaks while this key is held."],
     bullSpam: ["Combat", "Bull Spam (hold)", "Hits with your primary weapon and Bull Helmet whenever it's reloaded."],
     override: ["Combat", "Override Automation (hold)", "Pauses auto-push, auto-movement and auto-break aiming; with Tank attacking, uses your primary."],
+    resumeAutomation: ["Combat", "Resume Weapon Automation", "Ends a manual weapon override, so Falcon switches weapons again. Not bound by default."],
     macroFood: ["Placement", "Eat Food (hold)", "Eats your food."],
     macroTrap: ["Placement", "Place Trap (hold)", "Places your trap / boost pad (slot 5) towards the mouse."],
     macroSpike: ["Placement", "Place Spike (hold)", "Places your spike towards the mouse."],

@@ -123,6 +123,8 @@ The **Favorites** tab lists the settings you starred; **Credits** has no setting
   - **Ignore My Teleports** (`safeWalkIgnoreMyTps`, toggle, default: on) — Safe walk doesn't stop you from walking into your own teleports.
   - **Ignore Allied Boost Pads** (`safeWalkIgnoreAllyBoostPads`, toggle, default: on) — Safe walk doesn't stop you from walking into boost pads placed by allies.
 - **Always Pick Best Weapon** (`selectBestWeapon`, toggle, default: on) — Automatically selects the best weapon for every scenario.
+  - **Manual Weapon Override — Resume** (`manualOverride:resume`, select, default: When I re-enable (press primary weapon key or Resume key)) — Picking a weapon with a number key pauses automatic weapon switching; this sets when it resumes. Options: When I re-enable (press primary weapon key or Resume key) / On my next attack / After N seconds.
+  - **Manual Override Seconds** (`manualOverride:seconds`, slider 1–30, default: 3) — With "After N seconds", how long a manual weapon pick pauses automatic weapon switching.
 - **Auto Object Breaker** (`walkBreaker`, toggle, default: on) — Automatically breaks spikes, traps, and teleports.
   - **Closest First** (`walkBreaker:closestFirst`, toggle, default: off) — When several enemy buildings are in reach: spikes first, then the closest, then the one with the least health. Off = the classic order (spikes first, the rest as stored).
   - **Detection Range** (`walkBreaker:detectRange`, slider 0–300, default: 0) — How much farther than your weapon's reach the breaker looks for enemy buildings. It still only swings at buildings in real reach. 0 = classic (only buildings in reach).
@@ -195,6 +197,7 @@ The **Favorites** tab lists the settings you starred; **Credits** has no setting
 - **Auto Break Manual (hold)** (`keybind:autoBreakManual`, keybind, default: G) — With Auto Break set to Manual, it only breaks while this key is held.
 - **Bull Spam (hold)** (`keybind:bullSpam`, keybind, default: Space) — Hits with your primary weapon and Bull Helmet whenever it's reloaded.
 - **Override Automation (hold)** (`keybind:override`, keybind, default: ShiftLeft) — Pauses auto-push, auto-movement and auto-break aiming; with Tank attacking, uses your primary.
+- **Resume Weapon Automation** (`keybind:resumeAutomation`, keybind, default: unbound) — Ends a manual weapon override, so Falcon switches weapons again. Not bound by default.
 - _Placement_
 - **Eat Food (hold)** (`keybind:macroFood`, keybind, default: Q) — Eats your food.
 - **Place Trap (hold)** (`keybind:macroTrap`, keybind, default: F) — Places your trap / boost pad (slot 5) towards the mouse.

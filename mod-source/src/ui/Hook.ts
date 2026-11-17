@@ -162,7 +162,9 @@ function toggleChat() {
 
 // Mouse buttons held on the game, as "Mouse<button>" in Input.keys, so a keybind can be a mouse button.
 gameCanvas.addEventListener("mousedown", (event) => {
-    Input.keys[`Mouse${event.button}`] = true;
+    const button = `Mouse${event.button}`;
+    Input.keys[button] = true;
+    if (button === Keybinds.get("tankSpam") || button === Keybinds.get("bullSpam")) CombatController.onUserAttackInput();
 });
 window.addEventListener("mouseup", (event) => {
     Input.keys[`Mouse${event.button}`] = false;
@@ -220,6 +222,8 @@ document.addEventListener("keydown", (event) => {
             if (event.repeat) return;
 
             if (pressed("tankSpam")) CombatController.tankSpam = !CombatController.tankSpam;
+            if (pressed("tankSpam") || pressed("autoGather") || pressed("bullSpam")) CombatController.onUserAttackInput();
+            if (pressed("resumeAutomation")) CombatController.clearManualOverride();
 
             if (pressed("autoInsta")) {
                 AttackManager.autoInstaToggle = !AttackManager.autoInstaToggle;
@@ -262,6 +266,11 @@ document.addEventListener("keydown", (event) => {
 
                 if (typeof weapon === "number") {
                     Client.weaponIndex = AutoGrinder.weaponIndex = weapon;
+                    // A hand pick pauses automatic weapon switching; in "When I re-enable" mode the primary key resumes it.
+                    if (id === 0 && Menu.getValue("manualOverride:resume") === "reenable" && CombatController.isManualOverride())
+                        CombatController.clearManualOverride();
+                    else
+                        CombatController.startManualOverride();
                     CombatController.weaponBeforeShot = null; // a hand pick, even the same weapon, cancels the restore
                     Client.socket.sendMsg(
                         PacketMap.CLIENT_TO_SERVER.SELECT_TO_BUILD,

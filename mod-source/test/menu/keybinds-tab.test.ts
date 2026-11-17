@@ -36,7 +36,7 @@ describe("Keybinds tab", () => {
         expect([...content.querySelectorAll(".keybindCategory")].map(h => h.textContent)).toEqual(["Combat", "Placement", "Utility"]);
         expect([...content.querySelectorAll("button.keybindButton")].map(b => b.textContent)).toEqual([
             "Reset all",
-            "Left Click", "R", "T", "G", "Space", "ShiftLeft", // tank, insta, one tick, auto break manual, bull spam, override
+            "Left Click", "R", "T", "G", "Space", "ShiftLeft", "None", // tank, insta, one tick, auto break manual, bull spam, override, resume automation
             "Q", "F", "V", "H", "K", "None", "Z", // eat, trap, spike, seven, spawn pads, wall, auto mill
             "E", "Equal", "Space" // auto gather, reset zoom, replay pause
         ]);

@@ -470,7 +470,8 @@ export default class SocketListener {
                 CombatController.manualGather = false;
                 CombatController.weaponBeforeShot = null;
                 CombatController.weaponBeforeBreak = null;
-    
+                CombatController.clearManualOverride();
+
                 if (Client.player) Client.lastDeath = {
                     x: Client.player.render_position.x,
                     y: Client.player.render_position.y

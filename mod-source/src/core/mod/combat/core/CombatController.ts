@@ -11,6 +11,7 @@ import Keybinds from "@menu/Keybinds";
 import Menu from "@menu/Menu";
 import AutoGrinder from "@placing/modules/AutoGrinder";
 import PacketMap from "@root/utils/socket/PacketMap";
+import ScriptConfig from "@utils/config/ScriptConfig";
 import { SOLDIER_DAMAGE_TAKEN, TURRET_BULLET_DAMAGE } from "@constants/hatNumbers";
 
 type CombatControllerMode = "autobreak" | "tankspam" | "autobreakspike" | "bullspam" | "autogrind" | "object breaking" | "pit object breaking" | "none";
@@ -26,6 +27,41 @@ export default class CombatController {
         confirm: false,
         status: false
     };
+
+    /**
+     * Manual weapon override: a digit-key weapon pick (Hook.ts) pauses Falcon's automatic weapon switching (attack
+     * actions, Object Breaker, reload checks, restores, Always Pick Best Weapon) until the "manualOverride:resume"
+     * setting lets it resume. Auto Break while trapped, Tank attacking, Bull Spam and Auto Grind still switch.
+     * `untilTick` is the tick it ends at ("After N seconds"), Infinity otherwise.
+     */
+    static manualOverride = { active: false, untilTick: Infinity };
+
+    static isManualOverride() {
+        const override = this.manualOverride;
+        if (override.active && tickState.tick >= override.untilTick) this.clearManualOverride();
+        return override.active;
+    }
+
+    static startManualOverride() {
+        const seconds = Number(Menu.getValue("manualOverride:seconds"));
+        this.manualOverride.active = true;
+        this.manualOverride.untilTick = Menu.getValue("manualOverride:resume") === "seconds"
+            ? tickState.tick + Math.ceil(seconds * 1000 / ScriptConfig.SERVER_UPDATE_SPEED)
+            : Infinity;
+        // The hand pick replaces any weapon Falcon meant to go back to.
+        this.weaponBeforeBreak = null;
+        this.weaponBeforeShot = null;
+    }
+
+    static clearManualOverride() {
+        this.manualOverride.active = false;
+        this.manualOverride.untilTick = Infinity;
+    }
+
+    /** The user pressed an attack input (Toggle Attacking, Auto Gather, Bull Spam): ends the override in "attack" mode. */
+    static onUserAttackInput() {
+        if (Menu.getValue("manualOverride:resume") === "attack") this.clearManualOverride();
+    }
 
     static mustBeSoldier = false;
     static currentMode: CombatControllerMode = "none";
@@ -187,7 +223,10 @@ export default class CombatController {
 
             if (!AttackManager.currentAttackAction) this.heldBeforeAttack = Client.weaponIndex;
 
-            if (this.manageHitAction(AttackManager.currentAttackAction)) return;
+            // A manual override drops attack actions (combos switch weapons) instead of running them.
+            const manualOverride = this.isManualOverride();
+            if (manualOverride) AttackManager.stopAttackAction();
+            else if (this.manageHitAction(AttackManager.currentAttackAction)) return;
 
             // The server's view: Client.weaponIndex stays 0 until we first switch ourselves.
             const heldBeforeBreak = player.weaponIndex;
@@ -231,6 +270,9 @@ export default class CombatController {
 
                 return;
             }
+
+            // Everything below picks weapons on its own, so it waits while the user's hand pick stands.
+            if (manualOverride) return;
 
             if (ObjectBreaker.main()) {
                 this.currentMode = ObjectBreaker.isObjectBreaking ? "object breaking" : "pit object breaking";
