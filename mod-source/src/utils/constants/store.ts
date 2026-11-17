@@ -558,6 +558,7 @@ export const STORE_HAT_MAP = {
     ENIGMA_HAT: 42,
     BLITZ_HAT: 43,
     BOB_XIII_HAT: 49,
+    MEGALODON: 59,
     PUMPKIN: 57,
     BUMMLE_HAT: 8,
     STRAW_HAT: 2,
