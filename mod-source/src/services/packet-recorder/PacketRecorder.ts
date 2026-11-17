@@ -42,6 +42,7 @@ export default class PacketRecorder {
         this.permanentData.clear();
         for (const slot of this.timeSlots) slot.length = 0;
         this.idToSidMap = {};
+        this.sidToIdMap = {};
         this.lastSlotTime = performance.now();
     }
 

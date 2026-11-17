@@ -52,6 +52,15 @@ describe("PacketRecorder -> PacketReplayer", () => {
         expect(times).toEqual([...times].sort((a, b) => a - b));
     });
 
+    it("clearSession forgets the sid/id maps along with the logs", () => {
+        const maps = PacketRecorder as unknown as { idToSidMap: object; sidToIdMap: object };
+        log(S2C.ADD_PLAYER, [[9, 33, "n"], false]);
+        expect(maps.sidToIdMap).toEqual({ 33: 9 });
+        PacketRecorder.clearSession();
+        expect(maps.idToSidMap).toEqual({});
+        expect(maps.sidToIdMap).toEqual({});
+    });
+
     it("leaves out ignored packets", () => {
         log(S2C.UPDATE_STORE_ITEMS, [0, 1, 0]);
         log(S2C.UPDATE_HEALTH, [1, 50]);
