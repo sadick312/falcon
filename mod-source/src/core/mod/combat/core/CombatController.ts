@@ -51,7 +51,11 @@ export default class CombatController {
         if (requiredSwitchCheck && this.isHolding(id)) return;
         Client.socket.sendMsg(PacketMap.CLIENT_TO_SERVER.SELECT_TO_BUILD, id, true);
         Client.weaponIndex = id;
+        this.lastPicked = id;
     }
+
+    /** The last weapon we picked; Client.weaponIndex differing means the player picked by hand (Hook.ts digit keys). */
+    private static lastPicked = 0;
 
     /** True when we already hold weapon `id` (it was named needsWeaponSwitch, the opposite of what it returns). */
     static isHolding(id: number) {
@@ -99,7 +103,12 @@ export default class CombatController {
         if (currentKillAction.reason !== "don't do 1234")
             tickState.activityList.push(currentKillAction.reason);
 
-        this.selectWeapon(currentKillAction.wpnId);
+        const wpnId = currentKillAction.wpnId;
+        if (this.weaponBeforeShot === null && !currentKillAction.noAttack && this.heldBeforeAttack !== wpnId &&
+            getWeapon(wpnId).projectile !== undefined && !Menu.getValue("selectBestWeapon"))
+            this.weaponBeforeShot = this.heldBeforeAttack;
+
+        this.selectWeapon(wpnId);
         if (!currentKillAction.noAttack)
             this.hitOnce();
 
@@ -147,6 +156,24 @@ export default class CombatController {
         return true;
     }
 
+    /** The weapon we held on the last tick without an attack, so a 2-step attack remembers the weapon from before it. */
+    private static heldBeforeAttack = 0;
+    /** The weapon held before our own attack switched to a projectile weapon (musket) and shot; null when none. */
+    static weaponBeforeShot: number | null = null;
+
+    /**
+     * With "Always Pick Best Weapon" off: once both weapons are reloaded after our own projectile shot, hold the weapon
+     * we had before it, once. A hand pick by the player in between cancels it (checked at the start of main).
+     */
+    private static restoreWeaponAfterShot() {
+        const id = this.weaponBeforeShot;
+        if (id === null) return false;
+        this.weaponBeforeShot = null;
+        if (Menu.getValue("selectBestWeapon") || !Client.player.weapons.includes(id)) return false;
+        this.selectWeapon(id, true);
+        return true;
+    }
+
     static main() {
         try {
             const player = Client.player;
@@ -157,6 +184,10 @@ export default class CombatController {
             ObjectBreaker.resetTick();
             this.skinIndex = STORE_HAT_MAP.IGNORE;
             this.tailIndex = STORE_ACCESSORY_MAP.IGNORE;
+
+            // shortcut: also cancels on a weapon upgrade (PacketManager sets Client.weaponIndex), harmless.
+            if (Client.weaponIndex !== this.lastPicked) this.weaponBeforeShot = null;
+            if (!AttackManager.currentAttackAction) this.heldBeforeAttack = Client.weaponIndex;
 
             if (this.manageHitAction(AttackManager.currentAttackAction)) return;
 
@@ -212,6 +243,7 @@ export default class CombatController {
             if (this.checkReload(1)) return;
             if (this.checkReload(0)) return;
             if (this.restoreWeaponAfterBreak()) return;
+            if (this.restoreWeaponAfterShot()) return;
             if (!Menu.getValue("selectBestWeapon")) return;
 
             if (weapons[1] === WEAPON_ID_MAP.GREAT_HAMMER && (weapons[0] === WEAPON_ID_MAP.POLEARM || weapons[0] === WEAPON_ID_MAP.KATANA)) {
