@@ -16,6 +16,7 @@ import BreakerUtils from "@core/mod/defense/utils/BreakerUtils";
 import ObjectUtils from "@core/mod/defense/utils/ObjectUtils";
 import { tickState } from "@core/TickState";
 import Menu from "@menu/Menu";
+import Keybinds from "@menu/Keybinds";
 import { Point } from "@mod-types/index";
 import AngleFinder, { FinderOptions } from "@placing/AngleFinder";
 import { Input } from "@ui/Input";
@@ -409,7 +410,7 @@ export default class AutoBreaker {
         if (!Menu.getValue("autoBreak")) return false;
         if (!player.trap) return false;
         // "Mode: Manual": only while G is held.
-        if (Number(Menu.getValue("autoBreak:mode")) === 1 && !Input.keys["KeyG"]) return false;
+        if (Number(Menu.getValue("autoBreak:mode")) === 1 && !Keybinds.isDown("autoBreakManual")) return false;
 
         const originalBestId = CombatController.bestWeaponForBreak();
         const group = this.currentBestGroup;

@@ -1,6 +1,6 @@
 // The menu's tabs, in order.
 import { IMenuTab } from "../types";
-import { CONSOLE_ICON, SHIELD_ICON, SWORD_ICON, gearIcon } from "../icons";
+import { CONSOLE_ICON, KEYBOARD_ICON, SHIELD_ICON, SWORD_ICON, gearIcon } from "../icons";
 
 export const menuTabs: IMenuTab[] = [{
     label: "Favorites",
@@ -36,6 +36,9 @@ export const menuTabs: IMenuTab[] = [{
 }, {
     label: "Configs",
     icon: gearIcon(15.5)
+}, {
+    label: "Keybinds",
+    icon: KEYBOARD_ICON
 }, {
     label: "Experimentals",
     icon: `

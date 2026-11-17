@@ -1,0 +1,100 @@
+// The restored Keybinds tab (original Falcon's look and grouping) and importing the original Falcon's keybinds
+// ("falcon-keybinds") in the version 3 settings migration.
+import Menu from "@menu/Menu";
+import Keybinds from "@menu/Keybinds";
+import { menuTabs } from "@menu/content/tabs";
+import { utilitySettings } from "@menu/content/utility";
+import { ORIGINAL_KEYBINDS_KEY, SETTINGS_VERSION, SETTINGS_VERSION_KEY, migrateSettings } from "@menu/settingsVersion";
+import { afterEach, beforeAll, describe, expect, it } from "vitest";
+
+let initial: Record<string, unknown>;
+
+beforeAll(async () => {
+    await Menu.init();
+    initial = Object.fromEntries(Object.entries(Menu.itemMap).map(([id, item]) => [id, item.status]));
+});
+
+afterEach(() => {
+    for (const [id, status] of Object.entries(initial)) Menu.itemMap[id]!.status = status;
+    localStorage.clear();
+});
+
+describe("Keybinds tab", () => {
+    it("sits between Configs and Experimentals, like the original", () => {
+        const labels = menuTabs.map(tab => tab.label);
+        expect(labels.indexOf("Keybinds")).toBe(labels.indexOf("Configs") + 1);
+        expect(labels[labels.indexOf("Keybinds") + 1]).toBe("Experimentals");
+        // The Console tab's index is used by the chat log; it must not move.
+        expect(labels[5]).toBe("Console");
+    });
+
+    it("renders the Combat / Placement / Utility headings and one key button per action", () => {
+        document.getElementById(`menuTab:${menuTabs.findIndex(tab => tab.label === "Keybinds")}`)!.click();
+        const content = Menu.contentElement;
+        expect([...content.querySelectorAll(".keybindCategory")].map(h => h.textContent)).toEqual(["Combat", "Placement", "Utility"]);
+        expect([...content.querySelectorAll("button.keybindButton")].map(b => b.textContent)).toEqual([
+            "R", "T", "G", // insta, one tick, auto break manual
+            "Q", "F", "V", "H", "K", "None", "Z", // eat, trap, spike, seven, spawn pads, wall, auto mill
+            "E", "Equal", "Space" // auto gather, reset zoom, replay pause
+        ]);
+        document.getElementById("menuTab:1")!.click();
+    });
+
+    it("the Utility tab no longer has its own Keybinds group", () => {
+        expect(utilitySettings.some(item => item.label === "Keybinds")).toBe(false);
+    });
+
+    it("a moved macro keeps its setting id, so a saved binding still loads", async () => {
+        await Menu.loadSettings({ [SETTINGS_VERSION_KEY]: 2, "keybind:macroTrap": "KeyN" });
+        expect(Keybinds.get("macroTrap")).toBe("KeyN");
+    });
+});
+
+describe("importing the original Falcon's keybinds", () => {
+    const storeOld = (value: string) => localStorage.setItem(ORIGINAL_KEYBINDS_KEY, value);
+
+    it("converts plain keys to the current ids and leaves the old key in place", () => {
+        const old = JSON.stringify({ eat: "KeyC", placeTrap: "KeyX", place7th: "", autoInsta: "KeyY", replayPause: "KeyP", autoMill: "KeyZ" });
+        storeOld(old);
+        const data = migrateSettings({ classicHats: false });
+        expect(data).toEqual({
+            classicHats: false,
+            "keybind:macroFood": "KeyC",
+            "keybind:macroTrap": "KeyX",
+            "keybind:macroSeven": "",
+            "keybind:autoInsta": "KeyY",
+            "keybind:replayPause": "KeyP",
+            "keybind:autoMill": "KeyZ"
+        });
+        expect(localStorage.getItem(ORIGINAL_KEYBINDS_KEY)).toBe(old);
+    });
+
+    it("skips actions with no equivalent, mouse buttons and Shift combos", () => {
+        storeOld(JSON.stringify({ tankSpam: "Mouse0", bullSpam: "Space", override: "ShiftLeft", reloadSprites: "Shift+KeyZ", chat: "Enter", placeSpike: "Mouse2", resetZoom: "Shift+Equal", unknownAction: "KeyU", autoGather: 5 }));
+        expect(migrateSettings({})).toEqual({});
+    });
+
+    it("ignores invalid JSON and non-object data", () => {
+        for (const bad of ["{not json", "null", "[\"KeyF\"]", "\"KeyF\""]) {
+            storeOld(bad);
+            expect(migrateSettings({})).toEqual({});
+        }
+    });
+
+    it("does nothing when settings already hold a keybind, or are already at the current version", () => {
+        storeOld(JSON.stringify({ eat: "KeyC", placeTrap: "KeyX" }));
+        expect(migrateSettings({ "keybind:macroSpike": "KeyB" })).toEqual({ "keybind:macroSpike": "KeyB" });
+        expect(migrateSettings({ [SETTINGS_VERSION_KEY]: SETTINGS_VERSION })).toEqual({});
+        // Running it again on its own output changes nothing.
+        const once = migrateSettings({});
+        expect(migrateSettings({ ...once, [SETTINGS_VERSION_KEY]: SETTINGS_VERSION })).toEqual(once);
+    });
+
+    it("on load, the imported keys are used", async () => {
+        storeOld(JSON.stringify({ eat: "KeyC", autoInsta: "KeyY" }));
+        await Menu.loadSettings({});
+        expect(Keybinds.get("macroFood")).toBe("KeyC");
+        expect(Keybinds.get("autoInsta")).toBe("KeyY");
+        expect(Keybinds.get("macroTrap")).toBe("KeyF");
+    });
+});

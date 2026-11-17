@@ -41,6 +41,28 @@ describe("Input", () => {
         expect(game!.Client.lastMoveDir).toBeNull();
     });
 
+    it("R toggles auto insta by default; rebound to Y (Keybinds tab), only Y does", async () => {
+        await setUp();
+        const { default: AttackManager } = await import("@core/mod/combat/core/AttackManager");
+        const { default: Menu } = await import("@menu/Menu");
+        const start = AttackManager.autoInstaToggle;
+        key("keydown", "KeyR", 82);
+        key("keyup", "KeyR", 82);
+        expect(AttackManager.autoInstaToggle).toBe(!start);
+
+        Menu.itemMap["keybind:autoInsta"]!.status = "KeyY";
+        try {
+            key("keydown", "KeyR", 82);
+            key("keyup", "KeyR", 82);
+            expect(AttackManager.autoInstaToggle).toBe(!start);
+            key("keydown", "KeyY", 89);
+            key("keyup", "KeyY", 89);
+            expect(AttackManager.autoInstaToggle).toBe(start);
+        } finally {
+            Menu.itemMap["keybind:autoInsta"]!.status = "KeyR";
+        }
+    });
+
     it("selects the weapon on a number key", async () => {
         await setUp();
         const before = game!.sent.length;

@@ -2,7 +2,6 @@
 import { IMenuItem } from "../types";
 import { CONSOLE_ICON, PACKAGE_ICON, TOMBSTONE_ICON, WIFI_ICON } from "../icons";
 import { upgradeOptionsAt, WEAPON_AGES, weaponOptions } from "@core/events/classicUpgrades";
-import { keybindSettings } from "./keybinds";
 
 export const utilitySettings: IMenuItem[] = [{
     label: "",
@@ -230,13 +229,13 @@ export const utilitySettings: IMenuItem[] = [{
     settings: [{
         label: "Mode",
         id: "autoBreak:mode",
-        description: "Auto (classic): breaks whenever you're stuck in a trap. Manual: breaks only while you hold G.",
+        description: "Auto (classic): breaks whenever you're stuck in a trap. Manual: breaks only while you hold the Auto Break Manual key (G by default, Keybinds tab).",
         type: "select",
         options: [{
             label: "Auto",
             value: 0
         }, {
-            label: "Manual (hold G)",
+            label: "Manual (hold key, G by default)",
             value: 1
         }],
         status: 0
@@ -308,4 +307,4 @@ export const utilitySettings: IMenuItem[] = [{
         status: -1
     }],
     status: false
-}, ...keybindSettings];
+}];

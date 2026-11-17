@@ -511,3 +511,34 @@ input[type=number] {
     color: var(--generic-white-2);
     font-size: 12px;
 }
+
+/* Keybinds tab (restored from the original Falcon) */
+.keybindCategory {
+    /* The menu column is a scrolling flex box; without this the heading is squeezed to 0 height. */
+    flex-shrink: 0;
+    width: 100%;
+    color: var(--theme-primary);
+    font-size: 15px;
+    margin: 14px 4px 6px;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+}
+
+.keybindButton {
+    min-width: 110px;
+    padding: 6px 10px;
+    margin-left: 10px;
+    border-radius: 6px;
+    background: rgba(255, 255, 255, 0.08);
+    border: 1px solid rgba(255, 255, 255, 0.15);
+    color: var(--generic-white);
+    /* A <button> here (the original used a div): take the menu's font, not the browser's button font. */
+    font: inherit;
+    text-align: center;
+    cursor: pointer;
+    white-space: nowrap;
+    pointer-events: all;
+}
+
+.keybindButton:hover { background: rgba(255, 255, 255, 0.16); }
+.keybindCapturing { border-color: var(--theme-primary); color: var(--theme-primary); }

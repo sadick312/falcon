@@ -1,6 +1,8 @@
 // Versioning and validation of saved settings ("falcon-settings" and saved configs).
 import items from "@constants/items";
 import { comboFromValue } from "@core/events/classicUpgrades";
+import readJson from "@utils/storage/readJson";
+import { KEYBIND_SETTING_PREFIX, type KeybindId } from "./content/keybinds";
 import { IMenuItem } from "./types";
 
 /** Slot of each weapon id (0 primary, 1 secondary), for the version 2 migration. */
@@ -10,8 +12,29 @@ const WEAPON_TYPES: readonly number[] = items.weapons.map(w => w.type);
  * Format version of saved settings ("falcon-settings" and each saved config), stored under SETTINGS_VERSION_KEY.
  * When a setting's id or kind of value changes, bump this and add a step to SETTINGS_MIGRATIONS.
  */
-export const SETTINGS_VERSION = 2;
+export const SETTINGS_VERSION = 3;
 export const SETTINGS_VERSION_KEY = "__version";
+
+/** localStorage key of the original Falcon's keybinds: its action id -> binding. Read, never written or removed. */
+export const ORIGINAL_KEYBINDS_KEY = "falcon-keybinds";
+
+/**
+ * The original Falcon's keybind action ids that have a rebindable equivalent here. Not imported (feature missing,
+ * key still fixed or behaves differently): tankSpam, bullSpam, override, reloadSprites, chat.
+ */
+const ORIGINAL_KEYBIND_IDS: Readonly<Record<string, KeybindId>> = {
+    eat: "macroFood",
+    placeTrap: "macroTrap",
+    placeSpike: "macroSpike",
+    place7th: "macroSeven",
+    placeSpawnPads: "macroSpawnPad",
+    autoInsta: "autoInsta",
+    oneTickMode: "oneTickMode",
+    autoMill: "autoMill",
+    autoGather: "autoGather",
+    resetZoom: "resetZoom",
+    replayPause: "replayPause"
+};
 
 /** SETTINGS_MIGRATIONS[n] upgrades settings saved at version n to version n + 1, in place. */
 const SETTINGS_MIGRATIONS: Record<number, (data: Record<string, unknown>) => void> = {
@@ -30,6 +53,24 @@ const SETTINGS_MIGRATIONS: Record<number, (data: Record<string, unknown>) => voi
         }
         delete data.classicPreset;
         delete data.classicAutoPick;
+    },
+    // Version 3: the original Falcon's keybinds become this Keybinds tab's "keybind:<id>" settings, only when these
+    // settings hold no keybind of their own. Its other settings need nothing: classicHats is the same id here; the
+    // rest (pingCompensation*, showPingDisplay, weaponBuild, debugMode, debugLogPackets) have no equivalent and are
+    // skipped on load like any unknown id.
+    2: data => {
+        if (Object.keys(data).some(id => id.startsWith(KEYBIND_SETTING_PREFIX))) return;
+        const old = readJson<unknown>(ORIGINAL_KEYBINDS_KEY, null);
+        if (!old || typeof old !== "object" || Array.isArray(old)) return;
+
+        for (const [oldId, id] of Object.entries(ORIGINAL_KEYBIND_IDS)) {
+            const binding: unknown = Object.hasOwn(old, oldId) ? (old as Record<string, unknown>)[oldId] : undefined;
+            // Plain KeyboardEvent.code values ("" = unbound) only: the original also allowed "Shift+KeyZ" and mouse
+            // buttons ("Mouse0"), which these keybinds can't hold.
+            if (typeof binding === "string" && !binding.includes("+") && !binding.startsWith("Mouse")) {
+                data[KEYBIND_SETTING_PREFIX + id] = binding;
+            }
+        }
     }
 };
 

@@ -24,8 +24,8 @@ export default function drawMenuKeybind(item: IMenuItem, contentElement: HTMLEle
 
     const button = document.createElement("button");
     button.type = "button";
-    // Same look as the selects next to it.
-    button.classList.add("menuSelector");
+    // The original Falcon Keybinds tab's key button.
+    button.classList.add("keybindButton");
     const show = () => {
         button.textContent = keyLabel(typeof item.status === "string" ? item.status : "");
         button.setAttribute("aria-label", `${item.label}: ${button.textContent}. Click to change.`);
@@ -37,11 +37,13 @@ export default function drawMenuKeybind(item: IMenuItem, contentElement: HTMLEle
         // Only one button waits at a time: clicking another one stops the first.
         stopWaiting?.();
         button.textContent = "Press a key...";
+        button.classList.add("keybindCapturing");
 
         const stop = () => {
             window.removeEventListener("keydown", onKey, true);
             window.removeEventListener("mousedown", onMouseDown, true);
             if (stopWaiting === stop) stopWaiting = null;
+            button.classList.remove("keybindCapturing");
             show();
         };
 
@@ -76,4 +78,12 @@ export default function drawMenuKeybind(item: IMenuItem, contentElement: HTMLEle
 
     body.appendChild(button);
     contentElement.appendChild(body);
+}
+
+/** A category heading in the Keybinds tab ("Combat", "Placement", "Utility"). */
+export function drawKeybindCategory(item: IMenuItem, contentElement: HTMLElement) {
+    const header = document.createElement("div");
+    header.classList.add("keybindCategory");
+    header.textContent = item.label;
+    contentElement.appendChild(header);
 }

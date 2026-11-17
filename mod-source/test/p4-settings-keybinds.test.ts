@@ -2,7 +2,7 @@
 // keeping both across reloads with Auto Save Configs off (F-11, partial).
 import Menu from "@menu/Menu";
 import Keybinds from "@menu/Keybinds";
-import { KEYBIND_DEFAULTS, keybindSettings, type KeybindId } from "@menu/content/keybinds";
+import { KEYBIND_DEFAULTS, type KeybindId } from "@menu/content/keybinds";
 import { readAlwaysSavedSettings } from "@menu/persistentSettings";
 import { keyLabel } from "@menu/utils/drawMenuKeybind";
 import { Input } from "@ui/Input";
@@ -22,6 +22,9 @@ afterEach(() => {
     for (const key of Object.keys(Input.keys)) delete Input.keys[key];
     localStorage.clear();
 });
+
+/** The placement macros' key settings, in the order these tests expect their buttons. */
+const macroItems = () => ["macroTrap", "macroSpike", "macroFood", "macroSeven", "macroSpawnPad", "macroWall"].map(id => Menu.itemMap[`keybind:${id}`]!);
 
 /** What Menu.init() loads on a page reload. */
 async function reload() {
@@ -57,9 +60,12 @@ describe("Advanced Defence settings", () => {
 });
 
 describe("Keybinds", () => {
-    it("default to the keys PlacementSystem.macro() has always used", () => {
+    it("default to the keys used before they could be rebound", () => {
+        // Each is the key the action used before it could be rebound, so default play is unchanged.
         expect(KEYBIND_DEFAULTS).toEqual({
-            macroTrap: "KeyF", macroSpike: "KeyV", macroFood: "KeyQ", macroSeven: "KeyH", macroSpawnPad: "KeyK", macroWall: ""
+            macroTrap: "KeyF", macroSpike: "KeyV", macroFood: "KeyQ", macroSeven: "KeyH", macroSpawnPad: "KeyK", macroWall: "",
+            autoInsta: "KeyR", oneTickMode: "KeyT", autoBreakManual: "KeyG", autoMill: "KeyZ", autoGather: "KeyE",
+            resetZoom: "Equal", replayPause: "Space"
         });
         for (const id of Object.keys(KEYBIND_DEFAULTS) as KeybindId[]) {
             expect(Keybinds.get(id)).toBe(KEYBIND_DEFAULTS[id]);
@@ -98,7 +104,7 @@ describe("Keybinds", () => {
         // On the page, like the real menu: a button that is no longer on the page ignores key presses.
         const holder = document.createElement("div");
         document.body.appendChild(holder);
-        Menu.renderItems(keybindSettings[0]!.settings!, holder, undefined, true);
+        Menu.renderItems(macroItems(), holder, undefined, true);
         const buttons = holder.querySelectorAll("button");
         expect([...buttons].map(b => b.textContent)).toEqual(["F", "V", "Q", "H", "K", "None"]);
         const trap = buttons[0]!;
@@ -133,7 +139,7 @@ describe("Keybinds", () => {
         function draw() {
             const holder = document.createElement("div");
             document.body.appendChild(holder);
-            Menu.renderItems(keybindSettings[0]!.settings!, holder, undefined, true);
+            Menu.renderItems(macroItems(), holder, undefined, true);
             return { holder, buttons: holder.querySelectorAll("button") };
         }
 

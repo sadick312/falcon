@@ -91,7 +91,7 @@ The **Favorites** tab lists the settings you starred; **Credits** has no setting
   - **Artificial Ping** (`artificialPing`, toggle, default: off, not saved) — Artificially increases ping. This toggle does actually make your ping worse. Unlike with other toggles, this toggle will not be automatically saved.
     - **Artificial Amount** (`artificialPingAmt`, slider 10–80, default: 35) — Extra delay added to your connection, in ms (half on sending, half on receiving).
 - **Auto Break** (`autoBreak`, toggle, default: on) — Automatically breaks buildings while trapped.
-  - **Mode** (`autoBreak:mode`, select, default: Auto) — Auto (classic): breaks whenever you're stuck in a trap. Manual: breaks only while you hold G. Options: Auto / Manual (hold G).
+  - **Mode** (`autoBreak:mode`, select, default: Auto) — Auto (classic): breaks whenever you're stuck in a trap. Manual: breaks only while you hold the Auto Break Manual key (G by default, Keybinds tab). Options: Auto / Manual (hold key, G by default).
   - **Show Breaker State** (`autoBreak:debugHud`, toggle, default: off) — Shows a line on the left of the screen with what Auto Break is doing (idle, breaking, waiting for reload, holding Soldier Helmet), its target and the weapon. Combat Debug Log (Configs) also logs each change.
   - **Restore Weapon After Break** (`autoBreak:restoreWeapon`, toggle, default: off) — Once the trap is gone and your weapons are reloaded, switches back to the weapon you held before breaking. Off (classic): you keep holding the breaking weapon (usually the great hammer). Does nothing while "Always Pick Best Weapon" is on, which picks your weapon itself.
   - **Use Real Hit Damage** (`autoBreak:realHitDamage`, toggle, default: off) — When choosing between the trap and a spike next to you, "has this already taken a full hit?" uses one hit of your real breaking weapon (with Tank Gear if you own it). Off (classic): always a great hammer hit (247.5), even without a hammer, so with only a katana a half-broken spike can be left for the trap.
@@ -101,7 +101,6 @@ The **Favorites** tab lists the settings you starred; **Credits** has no setting
 - **Kill Chat** (`killChat`, toggle, default: off) — Automatically chats something whenever your killCount increases.
 - **Auto Play** (`autoPlay`, toggle, default: off) — Auto play? Might as well, the whole client basically does everything for you. Now let's automate movement too! Requires you to enable all the other modules for this to be good.
   - **Follow** (`followTo`, number -1–500, default: -1, not saved) — Follow ANY player with via their in-game SID. To follow with no one, set the value to -1.
-- **Keybinds** (group) — Keys for the placement macros. Click a key, then press the new key. Esc cancels, Backspace unbinds. Remembered after a reload and saved with configs.
 
 ## Defense
 

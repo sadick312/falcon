@@ -1,4 +1,4 @@
-// Keybind registry (F-08): which key each macro uses, chosen in the menu's Keybinds group (utility tab).
+// Keybind registry (F-08): which key each action uses, chosen in the menu's Keybinds tab.
 // isDown reads the same Input.keys state the hard-coded keys did, so with the default keys nothing changes.
 import Menu from "./Menu";
 import { Input } from "@ui/Input";

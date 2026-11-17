@@ -13,7 +13,7 @@ export interface IMenuItem {
     label: string;
     description?: string;
     id: string;
-    type: "toggle" | "select" | "number" | "slider" | "paragraph" | "group" | "chat-log" | "saved-configs" | "config-ui" | "keybind";
+    type: "toggle" | "select" | "number" | "slider" | "paragraph" | "group" | "chat-log" | "saved-configs" | "config-ui" | "keybind" | "category";
     settings?: IMenuItem[];
     icon?: string;
     options?: IMenuOptions[];
@@ -41,6 +41,7 @@ export interface IMenuContent {
     visual: IMenuItem[];
     console: IMenuItem[];
     configs: IMenuItem[];
+    keybinds: IMenuItem[];
     experimentals: IMenuItem[];
     credits: IMenuItem[];
 }

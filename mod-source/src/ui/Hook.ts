@@ -18,6 +18,7 @@ import Loader, { loadingCirclePage } from "@ui/Loader";
 import getElem from "@utils/dom/getElem";
 import { enterGameBtn } from "@ui/enterGameBtn";
 import { Input } from "@ui/Input";
+import Keybinds, { type KeybindId } from "@menu/Keybinds";
 
 const moveKeys: Record<number, [number, number]> = {
     87: [0, -1],
@@ -202,14 +203,17 @@ document.addEventListener("keydown", (event) => {
         Input.keys[event.keyCode] = true;
         Input.keys[event.key] = true;
 
+        // Whether this key press is the one bound to `id` (never for an unbound action).
+        const pressed = (id: KeybindId) => event.code !== "" && event.code === Keybinds.get(id);
+
         if (moveKeys[event.keyCode]) {
             sendMoveDir();
         } else {
-            if (event.code === "KeyR") {
+            if (pressed("autoInsta")) {
                 AttackManager.autoInstaToggle = !AttackManager.autoInstaToggle;
-            } else if (event.code === "Equal") {
+            } else if (pressed("resetZoom")) {
                 resetScreenSize();
-            } else if (event.code === "KeyE") {
+            } else if (pressed("autoGather")) {
                 Client.socket.sendMsg(
                     PacketMap.CLIENT_TO_SERVER.AUTO_GATHER,
                     1
@@ -218,7 +222,7 @@ document.addEventListener("keydown", (event) => {
             } else if (event.shiftKey && event.code === "KeyZ") {
                 SpriteCache.reset();
                 SpriteCache.renderIcons();
-            } else if (event.code === "KeyT" && Menu.getValue("dynamicOneTick")) {
+            } else if (pressed("oneTickMode") && Menu.getValue("dynamicOneTick")) {
                 AttackManager.oneTicker.tapMode = !AttackManager.oneTicker.tapMode;
                 TextManager.add(
                     Client.player.render_position.x,
@@ -226,7 +230,7 @@ document.addEventListener("keydown", (event) => {
                     AttackManager.oneTicker.tapMode ? "Active" : "Passive",
                     0
                 );
-            } else if (event.code === "KeyZ") {
+            } else if (pressed("autoMill")) {
                 AutoMiller.data.status = !AutoMiller.data.status;
             } else if (event.code === "KeyL" && AimAssist.enabled()) {
                 AimAssist.toggleLock();
@@ -258,7 +262,7 @@ document.addEventListener("keydown", (event) => {
                         false
                     );
                 }
-            } else if (event.code === "Space") {
+            } else if (pressed("replayPause")) {
                 PacketReplayer.isPaused = !PacketReplayer.isPaused;
 
                 const pauseMaterialIcon = pauseIcon.querySelector(".material-symbols-outlined");

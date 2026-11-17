@@ -11,7 +11,7 @@ import drawMenuParagraph from "./utils/drawMenuParagraph";
 import drawMenuSelect from "./utils/drawMenuSelect";
 import drawMenuSlider from "./utils/drawMenuSlider";
 import drawMenuToggle from "./utils/drawMenuToggle";
-import drawMenuKeybind from "./utils/drawMenuKeybind";
+import drawMenuKeybind, { drawKeybindCategory } from "./utils/drawMenuKeybind";
 import drawSavedConfigs from "./utils/drawSavedConfigs";
 import { makeKeyboardClickable } from "./utils/keyboard";
 import { IMenuItem } from "./types";
@@ -366,6 +366,7 @@ export default class Menu {
                 else if (item.type === "group") drawMenuGroup(item, contentElement, Menu);
                 else if (item.type === "number") drawNumberInput(item, contentElement, Menu);
                 else if (item.type === "keybind") drawMenuKeybind(item, contentElement, Menu);
+                else if (item.type === "category") drawKeybindCategory(item, contentElement);
                 else if (item.type === "chat-log") drawChatLog(Menu);
                 else if (item.type === "config-ui") drawConfigUI(Menu);
                 else if (item.type === "saved-configs") drawSavedConfigs(Menu);

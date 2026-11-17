@@ -4,6 +4,7 @@ import { combatSettings } from "./combat";
 import { utilitySettings } from "./utility";
 import { defenseSettings } from "./defense";
 import { visualSettings } from "./visual";
+import { keybindSettings } from "./keybinds";
 import { consoleSettings, configsSettings, experimentalsSettings, creditsSettings } from "./other";
 
 export const menuContent: IMenuContent = {
@@ -14,6 +15,7 @@ export const menuContent: IMenuContent = {
     visual: visualSettings,
     console: consoleSettings,
     configs: configsSettings,
+    keybinds: keybindSettings,
     experimentals: experimentalsSettings,
     credits: creditsSettings
 };

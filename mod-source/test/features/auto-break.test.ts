@@ -113,20 +113,20 @@ describe("Auto Break", () => {
     });
 
     // Breaker brief B1: "Mode: Manual" breaks only while G is held; "Auto" (default) always.
-    async function trappedHolding(enable: string[], mode: number, holdG: boolean) {
+    async function trappedHolding(enable: string[], mode: number, holdG: boolean, heldKey = "KeyG", settings: Record<string, unknown> = {}) {
         const { LIST_ID_MAP } = await import("@constants/items");
-        game = await startGame({ enable: ["autoBreak", ...enable], settings: { "autoBreak:mode": mode } });
+        game = await startGame({ enable: ["autoBreak", ...enable], settings: { "autoBreak:mode": mode, ...settings } });
         game.spawn({ sid: ME, x: 1000, y: 1000, weaponIndex: 5 });
         game.spawn({ sid: 2, x: 1400, y: 1000 });
         game.setLoadout([5, GREAT_HAMMER], [0, 3, 6, 10, 15]);
         game.addObjects([{ sid: 600, x: 1000, y: 1000, itemId: LIST_ID_MAP.PIT_TRAP as number, owner: 2 }]);
         const { Input } = await import("@ui/Input");
-        if (holdG) Input.keys["KeyG"] = true;
+        if (holdG) Input.keys[heldKey] = true;
         try {
             game.update();
             game.update();
         } finally {
-            delete Input.keys["KeyG"];
+            delete Input.keys[heldKey];
         }
         const { default: CombatController } = await import("@core/mod/combat/core/CombatController");
         return CombatController.currentMode;
@@ -142,6 +142,12 @@ describe("Auto Break", () => {
 
     it("Mode Manual: breaks while G is held", async () => {
         expect(await trappedHolding([], 1, true)).toBe("autobreak");
+    });
+
+    it("Mode Manual rebound to X (Keybinds tab): G does nothing, X breaks", async () => {
+        const rebound = { "keybind:autoBreakManual": "KeyX" };
+        expect(await trappedHolding([], 1, true, "KeyG", rebound)).not.toBe("autobreak");
+        expect(await trappedHolding([], 1, true, "KeyX", rebound)).toBe("autobreak");
     });
 
     // Breaker brief C: what the debug HUD shows.
