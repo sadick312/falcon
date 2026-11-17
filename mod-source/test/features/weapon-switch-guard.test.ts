@@ -38,9 +38,9 @@ describe("weapon switch loop guard", () => {
             tickState.tick = 100 + i;
             CombatController.selectWeapon(i % 2 === 0 ? MUSKET : KATANA, true, i % 2 === 0 ? "reload" : "best");
         }
-        // 4 switches make the loop; the next 4 are held back.
+        // 4 switches make the loop; of the next 4, the 2 that would change the weapon are held back (re-picking the held one is not counted).
         expect(weaponPackets().slice(start)).toEqual([MUSKET, KATANA, MUSKET, KATANA]);
-        expect(CombatController.switchStats.loopSuppressed).toBe(4);
+        expect(CombatController.switchStats.loopSuppressed).toBe(2);
 
         // Attack still goes out while suppressed; once the window ends, best switches again.
         tickState.tick = 108;

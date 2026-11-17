@@ -16,6 +16,7 @@ interface Scenario {
     weapons: number[];
     enemyX?: number;
     enemyHealth?: number;
+    wood?: number;
 }
 
 /** Returns the queued musket-insta combo as [weapon, hat] steps, or null. */
@@ -27,6 +28,7 @@ async function play(s: Scenario) {
     game.spawn({ sid: ME, x: 1000, y: 1000, weaponIndex: s.weapons[0] });
     game.spawn({ sid: 2, x: s.enemyX ?? 1120, y: 1000, weaponIndex: POLEARM });
     game.setLoadout(s.weapons, [0, 3, 6, 10, 15]);
+    if (s.wood !== undefined) (await import("@core/Client")).default.player.wood = s.wood;
 
     const { default: AttackManager } = await import("@core/mod/combat/core/AttackManager");
     let combo: [number, number][] | null = null;
@@ -74,6 +76,15 @@ describe("Musket Insta: Any Ranged Weapon", () => {
         expect(await play({ anyRanged: true, weapons: [POLEARM, BOW], enemyX: 1200 })).toBeNull();
         // The musket isn't held to that: 3.6 px/ms covers all of melee reach.
         expect(await play({ anyRanged: true, weapons: [POLEARM, MUSKET], enemyX: 1200 })).toEqual([[POLEARM, BULL], [MUSKET, TURRET_GEAR]]);
+    });
+
+    it("needs the shot's ammo: no wood, no insta (bow 4, crossbow 5, repeater 10)", async () => {
+        expect(await play({ anyRanged: true, weapons: [KATANA, CROSSBOW], wood: 4 })).toBeNull();
+        expect(await play({ anyRanged: true, weapons: [KATANA, CROSSBOW], wood: 5 })).toEqual([[KATANA, BULL], [CROSSBOW, TURRET_GEAR]]);
+        expect(await play({ anyRanged: true, weapons: [GREAT_AXE, BOW], enemyHealth: 50, wood: 0 })).toBeNull();
+        expect(await play({ anyRanged: true, weapons: [SHORT_SWORD, REPEATER], enemyX: 1150, enemyHealth: 50, wood: 9 })).toBeNull();
+        // The musket path is unchanged.
+        expect(await play({ anyRanged: true, weapons: [KATANA, MUSKET], wood: 0 })).toEqual([[KATANA, BULL], [MUSKET, TURRET_GEAR]]);
     });
 
     it("never runs without a projectile secondary", async () => {

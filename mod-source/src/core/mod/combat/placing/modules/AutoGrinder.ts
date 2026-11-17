@@ -1,6 +1,7 @@
 import CombatUtils from "@combat-utils/CombatUtils";
 import { getWeapon, LIST_ID_MAP, WEAPON_ID_MAP } from "@constants/items";
 import { STORE_HAT_MAP } from "@constants/store";
+import { slot } from "@constants/weaponCaps";
 import Client from "@core/Client";
 import ObjectManager from "@core/logic/ObjectManager";
 import CombatController from "@core/mod/combat/core/CombatController";
@@ -125,7 +126,7 @@ export default class AutoGrinder {
         }
 
         CombatController.selectWeapon(targetId, true, "grind");
-        if (player.getReload(targetId < 9 ? 0 : 1) === 1) {
+        if (player.getReload(slot(targetId)) === 1) {
             CombatController.skinIndex = STORE_HAT_MAP.TANK_GEAR;
             CombatController.hitOnce();
         }

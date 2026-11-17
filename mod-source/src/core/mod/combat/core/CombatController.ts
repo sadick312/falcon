@@ -1,4 +1,5 @@
 import { getWeapon, WEAPON_ID_MAP } from "@constants/items";
+import { slot } from "@constants/weaponCaps";
 import { STORE_ACCESSORY_ID, STORE_ACCESSORY_MAP, STORE_HAT_ID, STORE_HAT_MAP } from "@constants/store";
 import Client from "@core/Client";
 import AttackManager from "@core/mod/combat/core/AttackManager";
@@ -17,7 +18,7 @@ import { SOLDIER_DAMAGE_TAKEN, TURRET_BULLET_DAMAGE } from "@constants/hatNumber
 type CombatControllerMode = "autobreak" | "tankspam" | "autobreakspike" | "bullspam" | "autogrind" | "object breaking" | "pit object breaking" | "none";
 
 /** Why selectWeapon was called (diagnostics and the loop guard). */
-export type WeaponSwitchReason = "attack" | "autoBreak" | "tank" | "grind" | "bull" | "objectBreaker" | "reload" |
+type WeaponSwitchReason = "attack" | "autoBreak" | "tank" | "grind" | "bull" | "objectBreaker" | "reload" |
     "restoreBreak" | "restoreShot" | "best" | "placement" | "manual";
 
 /** Switches the loop guard may hold back; attack, Auto Break, manual and the rest always go out. */
@@ -130,18 +131,21 @@ export default class CombatController {
     static selectWeapon(id: number = Client.weaponIndex, requiredSwitchCheck?: boolean, reason: WeaponSwitchReason = this.moduleReason) {
         // With requiredSwitchCheck, nothing is sent when we already hold it.
         if (requiredSwitchCheck && this.isHolding(id)) return;
+        const previous = Client.weaponIndex;
         const tick = tickState.tick;
         if (tick < this.loopSuppressUntil && LOOP_SUPPRESSIBLE.has(reason)) {
-            this.switchStats.loopSuppressed++;
+            // Holding it already: nothing was held back.
+            if (id !== previous) this.switchStats.loopSuppressed++;
             return;
         }
-        const previous = Client.weaponIndex;
+        const previousReason = this.switchStats.lastReason;
         Client.socket.sendMsg(PacketMap.CLIENT_TO_SERVER.SELECT_TO_BUILD, id, true);
         Client.weaponIndex = id;
         this.switchStats.lastReason = reason;
         this.switchStats.lastTick = tick;
         if (id === previous || reason === "manual") return;
-        if (reason !== "best" && reason !== "placement") this.weaponBeforeAutoSwitch = previous;
+        // A combo (polearm then musket) must return to the weapon held before it, so only a switch that follows a "best"/"manual"/no switch records.
+        if (reason !== "best" && reason !== "placement" && (previousReason === null || previousReason === "best" || previousReason === "manual")) this.weaponBeforeAutoSwitch = previous;
         this.recordSwitch(id, tick);
     }
 
@@ -340,7 +344,7 @@ export default class CombatController {
                 this.selectWeapon(bestId, true, "tank");
                 activityList.push("tankSpam");
 
-                if (player.getReload(bestId < 9 ? 0 : 1) === 1) {
+                if (player.getReload(slot(bestId)) === 1) {
                     this.skinIndex = STORE_HAT_MAP.TANK_GEAR;
                     this.hitOnce();
                 }

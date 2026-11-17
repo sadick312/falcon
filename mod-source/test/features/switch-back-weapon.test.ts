@@ -68,6 +68,15 @@ describe("Always Pick Best Weapon: Switch Back To", () => {
         expect(held).toBe(GREAT_HAMMER);
     });
 
+    it("last: a polearm-then-musket combo returns to the weapon held before the combo", async () => {
+        const held = await settle("last", [POLEARM, MUSKET], MUSKET, controller => {
+            controller.selectWeapon(POLEARM, false, "attack"); // remembers the musket
+            controller.selectWeapon(MUSKET, false, "attack"); // the combo's second step must not overwrite it
+            controller.selectWeapon(KATANA, false, "best");
+        });
+        expect(held).toBe(MUSKET);
+    });
+
     it("last with nothing remembered: falls back to classic", async () => {
         expect(await settle("last", [POLEARM, GREAT_HAMMER], POLEARM)).toBe(GREAT_HAMMER);
     });
