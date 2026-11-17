@@ -1,4 +1,5 @@
 // Shapes of the menu's tabs and settings.
+import type Menu from "./Menu";
 export interface IMenuTab {
     label: string;
     icon: string;
@@ -29,6 +30,8 @@ export interface IMenuItem {
     /** Left out of every menu list (tabs, groups, dropdowns, Favorites); the setting itself still loads, saves and works. */
     hidden?: boolean;
     update?: () => void;
+    /** Selects only: runs after the user picks an option in the menu, before it saves. Never on load. */
+    onChange?: (menu: typeof Menu) => void;
     /** Set while the item is drawn: shows or hides its reset-to-default button. */
 }
 

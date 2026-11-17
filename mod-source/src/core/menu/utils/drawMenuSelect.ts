@@ -42,6 +42,7 @@ export default function drawMenuSelect(item: IMenuItem, contentElement: HTMLElem
     selector.onchange = (ev) => {
         if (ev.target === selector) {
             item.status = selector.value;
+            item.onChange?.(menu);
             menu.saveSettings();
         }
     }
