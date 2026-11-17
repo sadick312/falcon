@@ -20,7 +20,7 @@ export const ORIGINAL_KEYBINDS_KEY = "falcon-keybinds";
 
 /**
  * The original Falcon's keybind action ids that have a rebindable equivalent here. Not imported (feature missing,
- * key still fixed or behaves differently): tankSpam, bullSpam, override, reloadSprites, chat.
+ * key still fixed or behaves differently): tankSpam, override, reloadSprites, chat.
  */
 const ORIGINAL_KEYBIND_IDS: Readonly<Record<string, KeybindId>> = {
     eat: "macroFood",
@@ -29,6 +29,7 @@ const ORIGINAL_KEYBIND_IDS: Readonly<Record<string, KeybindId>> = {
     place7th: "macroSeven",
     placeSpawnPads: "macroSpawnPad",
     autoInsta: "autoInsta",
+    bullSpam: "bullSpam",
     oneTickMode: "oneTickMode",
     autoMill: "autoMill",
     autoGather: "autoGather",

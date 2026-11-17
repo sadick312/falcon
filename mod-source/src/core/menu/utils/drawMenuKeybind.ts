@@ -9,12 +9,15 @@ export function keyLabel(code: string) {
     return code.replace(/^Key(?=[A-Z]$)/, "").replace(/^Digit(?=\d$)/, "");
 }
 
+/** Keys the game and Falcon always use (movement, chat, menu): never bindable. */
+const FIXED_KEYS = /^(Key[WASD]|Arrow\w+|Enter|Escape)$/;
+
 /** Stops the key button that is waiting for a key, if any. */
 let stopWaiting: (() => void) | null = null;
 
 /**
  * A keybind setting: a button showing the key. Click it, then press a key: that key's KeyboardEvent.code is stored.
- * Esc cancels, Backspace or Delete unbinds. The key press is kept from the game and the menu's own Esc toggle.
+ * Esc cancels (and so do the fixed keys WASD, arrows and Enter: the old key stays), Backspace or Delete unbinds. The key press is kept from the game and the menu's own Esc toggle.
  */
 export default function drawMenuKeybind(item: IMenuItem, contentElement: HTMLElement, menu: typeof Menu) {
     const isInDropdownContent = contentElement !== menu.contentElement;
@@ -58,7 +61,7 @@ export default function drawMenuKeybind(item: IMenuItem, contentElement: HTMLEle
             event.stopImmediatePropagation();
 
             if (event.code === "Backspace" || event.code === "Delete") item.status = "";
-            else if (event.code !== "Escape" && event.code) item.status = event.code;
+            else if (event.code && !FIXED_KEYS.test(event.code)) item.status = event.code;
 
             stop();
             menu.saveSettings();

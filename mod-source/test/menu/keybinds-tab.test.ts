@@ -54,7 +54,7 @@ describe("importing the original Falcon's keybinds", () => {
     const storeOld = (value: string) => localStorage.setItem(ORIGINAL_KEYBINDS_KEY, value);
 
     it("converts plain keys to the current ids and leaves the old key in place", () => {
-        const old = JSON.stringify({ eat: "KeyC", placeTrap: "KeyX", place7th: "", autoInsta: "KeyY", replayPause: "KeyP", autoMill: "KeyZ" });
+        const old = JSON.stringify({ eat: "KeyC", placeTrap: "KeyX", place7th: "", autoInsta: "KeyY", replayPause: "KeyP", autoMill: "KeyZ", bullSpam: "KeyB" });
         storeOld(old);
         const data = migrateSettings({ classicHats: false });
         expect(data).toEqual({
@@ -64,13 +64,19 @@ describe("importing the original Falcon's keybinds", () => {
             "keybind:macroSeven": "",
             "keybind:autoInsta": "KeyY",
             "keybind:replayPause": "KeyP",
-            "keybind:autoMill": "KeyZ"
+            "keybind:autoMill": "KeyZ",
+            "keybind:bullSpam": "KeyB"
         });
         expect(localStorage.getItem(ORIGINAL_KEYBINDS_KEY)).toBe(old);
     });
 
     it("skips actions with no equivalent, mouse buttons and Shift combos", () => {
-        storeOld(JSON.stringify({ tankSpam: "Mouse0", bullSpam: "Space", override: "ShiftLeft", reloadSprites: "Shift+KeyZ", chat: "Enter", placeSpike: "Mouse2", resetZoom: "Shift+Equal", unknownAction: "KeyU", autoGather: 5 }));
+        storeOld(JSON.stringify({ tankSpam: "Mouse0", override: "ShiftLeft", reloadSprites: "Shift+KeyZ", chat: "Enter", placeSpike: "Mouse2", resetZoom: "Shift+Equal", unknownAction: "KeyU", autoGather: 5 }));
+        expect(migrateSettings({})).toEqual({});
+    });
+
+    it("imports a bullSpam mouse binding as nothing", () => {
+        storeOld(JSON.stringify({ bullSpam: "Mouse0" }));
         expect(migrateSettings({})).toEqual({});
     });
 
@@ -96,5 +102,22 @@ describe("importing the original Falcon's keybinds", () => {
         expect(Keybinds.get("macroFood")).toBe("KeyC");
         expect(Keybinds.get("autoInsta")).toBe("KeyY");
         expect(Keybinds.get("macroTrap")).toBe("KeyF");
+    });
+});
+
+describe("capturing a key", () => {
+    const press = (code: string) => window.dispatchEvent(new KeyboardEvent("keydown", { code, bubbles: true, cancelable: true }));
+
+    it("takes a free key but ignores keys the game always uses", () => {
+        document.getElementById(`menuTab:${menuTabs.findIndex(tab => tab.label === "Keybinds")}`)!.click();
+        const button = Menu.contentElement.querySelector<HTMLButtonElement>("button.keybindButton")!;
+        for (const code of ["KeyW", "KeyA", "KeyS", "KeyD", "ArrowUp", "ArrowLeft", "Enter", "Escape"]) {
+            button.click();
+            press(code);
+            expect(Keybinds.get("autoInsta")).toBe("KeyR");
+        }
+        button.click();
+        press("KeyJ");
+        expect(Keybinds.get("autoInsta")).toBe("KeyJ");
     });
 });

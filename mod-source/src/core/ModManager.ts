@@ -499,6 +499,7 @@ export default class ModManager {
         if (__DEV__) lap = profileLap("tick.AutoPlacer.preStart", lap);
         // After preStart (emergency spikes use this tick's graded spots), before anything that reads its flags or queue.
         DefenceController.update();
+        if (__DEV__) lap = profileLap("tick.DefenceController", lap);
 
         // less important stuff
         AutoPusher.main();
