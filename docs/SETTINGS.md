@@ -189,10 +189,12 @@ The **Favorites** tab lists the settings you starred; **Credits** has no setting
 ## Keybinds
 
 - _Combat_
+- **Toggle Attacking (Tank Gear)** (`keybind:tankSpam`, keybind, default: Mouse0) — Starts/stops attacking with Tank Gear and the best weapon (on release).
 - **Insta Toggle** (`keybind:autoInsta`, keybind, default: R) — Turns the auto insta-kill on or off.
 - **One Tick: Active/Passive** (`keybind:oneTickMode`, keybind, default: T) — Switches Dynamic One Tick between active and passive (needs Dynamic One Tick on).
 - **Auto Break Manual (hold)** (`keybind:autoBreakManual`, keybind, default: G) — With Auto Break set to Manual, it only breaks while this key is held.
 - **Bull Spam (hold)** (`keybind:bullSpam`, keybind, default: Space) — Hits with your primary weapon and Bull Helmet whenever it's reloaded.
+- **Override Automation (hold)** (`keybind:override`, keybind, default: ShiftLeft) — Pauses auto-push, auto-movement and auto-break aiming; with Tank attacking, uses your primary.
 - _Placement_
 - **Eat Food (hold)** (`keybind:macroFood`, keybind, default: Q) — Eats your food.
 - **Place Trap (hold)** (`keybind:macroTrap`, keybind, default: F) — Places your trap / boost pad (slot 5) towards the mouse.
