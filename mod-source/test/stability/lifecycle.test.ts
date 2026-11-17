@@ -160,3 +160,62 @@ describe("a module that throws during the mod tick", () => {
         }
     });
 });
+
+describe("a failed prepare step or queued action", () => {
+    it("skips the rest of the tick when prepare throws, but still runs the end-of-tick cleanup", async () => {
+        const { default: Player } = await import("@entities/Player");
+        const { default: Client } = await import("@core/Client");
+        const { default: ModManager } = await import("@core/ModManager");
+        const { default: AttackManager } = await import("@core/mod/combat/core/AttackManager");
+        const { default: DefenseSystem } = await import("@core/mod/defense/DefenseSystem");
+        const { default: PlacementSystem } = await import("@core/mod/combat/core/PlacementSystem");
+        const { default: PacketTracker } = await import("@core/utils/PacketTracker");
+        const { default: GameEventTracker } = await import("@core/mod/utils/GameEventTracker");
+        Client.player = new Player("me", 1);
+        Client.isAlive = true;
+
+        vi.spyOn(console, "error").mockImplementation(() => { });
+        vi.spyOn(ModManager as unknown as { updateStates(): void }, "updateStates").mockImplementation(() => { throw new Error("boom"); });
+        const attack = vi.spyOn(AttackManager, "main");
+        const respond = vi.spyOn(DefenseSystem, "respond");
+        const placement = vi.spyOn(PlacementSystem, "main");
+        const allocate = vi.spyOn(PacketTracker, "allocate");
+        const clean = vi.spyOn(GameEventTracker, "clean");
+        try {
+            ModManager.main();
+
+            expect(attack).not.toHaveBeenCalled();
+            expect(respond).not.toHaveBeenCalled();
+            expect(placement).not.toHaveBeenCalled();
+            expect(allocate).toHaveBeenCalledTimes(1);
+            expect(clean).toHaveBeenCalledTimes(1);
+        } finally {
+            vi.restoreAllMocks();
+            Client.isAlive = false;
+        }
+    });
+
+    it("clears the queue when a queued action throws, so actions that ran don't run again next tick", async () => {
+        const { default: Player } = await import("@entities/Player");
+        const { default: Client } = await import("@core/Client");
+        const { default: ModManager } = await import("@core/ModManager");
+        Client.player = new Player("me", 1);
+        Client.isAlive = true;
+
+        vi.spyOn(console, "error").mockImplementation(() => { });
+        const ran = vi.fn();
+        const throws = vi.fn(() => { throw new Error("boom"); });
+        try {
+            ModManager.nextTick(ran);
+            ModManager.nextTick(throws);
+            ModManager.main();
+            ModManager.main();
+
+            expect(ran).toHaveBeenCalledTimes(1);
+            expect(throws).toHaveBeenCalledTimes(1);
+        } finally {
+            vi.restoreAllMocks();
+            Client.isAlive = false;
+        }
+    });
+});

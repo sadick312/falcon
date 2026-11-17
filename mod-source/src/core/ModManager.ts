@@ -265,7 +265,10 @@ export default class ModManager {
 
     private static resolveQueuedActions() {
         const queue = tickState.tickQueue;
-        for (let i = 0, len = queue.length; i < len; i++) queue[i]?.();
+        // Each action catches its own error so the queue is always cleared; otherwise the ones that ran would run again next tick.
+        for (let i = 0, len = queue.length; i < len; i++) {
+            try { queue[i]?.(); } catch (err) { this.reportTickError("queued action", err); }
+        }
         queue.length = 0;
     }
 
@@ -494,7 +497,11 @@ export default class ModManager {
                 this.resolveQueuedActions();
                 this.updateStates();
                 GameEventTracker.prepare();
-            } catch (err) { this.reportTickError("prepare", err); }
+            } catch (err) {
+                // Every later step reads this state; running them on last tick's leftovers would send wrong packets.
+                this.reportTickError("prepare", err);
+                return;
+            }
             if (__DEV__) lap = profileLap("tick.prepare", lap);
 
             // not important but "player" inputs go first
@@ -541,10 +548,8 @@ export default class ModManager {
             try { DefenseSystem.conclude(); } catch (err) { this.reportTickError("DefenseSystem.conclude", err); }
             if (__DEV__) lap = profileLap("tick.DefenseSystem.conclude", lap);
             try { CombatController.postTick(); } catch (err) { this.reportTickError("CombatController.postTick", err); }
-            try {
-                this.updateDirection();
-                this.resolveAttackState();
-            } catch (err) { this.reportTickError("finish", err); }
+            try { this.updateDirection(); } catch (err) { this.reportTickError("updateDirection", err); }
+            try { this.resolveAttackState(); } catch (err) { this.reportTickError("resolveAttackState", err); }
         } finally {
             try { this.postTick(); } catch (err) { this.reportTickError("postTick", err); }
 
