@@ -203,6 +203,13 @@ function hashAngles(hash: Hash, buffer: TracedAngle[], count: number) {
 export async function replay(packets: Packet[], options: ReplayOptions = {}): Promise<ReplayResult> {
     vi.resetModules();
     document.documentElement.innerHTML = gamePage;
+    // The game UI's action bar slots (Loader.prepareUI), which updateItems looks up by id.
+    const { default: items } = await import("@constants/items");
+    for (let i = 0; i < items.weapons.length + items.list.length; i++) {
+        const slot = document.createElement("div");
+        slot.id = `action-bar-item-${i}`;
+        document.getElementById("action-bar")!.appendChild(slot);
+    }
     localStorage.clear();
     if (options.settings) localStorage.setItem("falcon-settings", options.settings);
 
