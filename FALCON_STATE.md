@@ -54,5 +54,4 @@ Done: boot, double boot, Classic Hats setting, upgrade bar, Keybinds tab. `hat_5
 Not done: hat spin, Megalodon wear, fights.
 
 ## Next recommended tasks
-1. Fix (d): add `upgradesObtained` only after server confirmation.
-2. Check (e) live, plus fights and Classic Upgrades on a public server.
+1. Check (e) live, plus fights and Classic Upgrades on a public server.
