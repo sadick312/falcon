@@ -12,7 +12,7 @@ import { tickState } from "@core/TickState";
 import PacketTracker from "@core/utils/PacketTracker";
 import Menu from "@menu/Menu";
 import PacketMap from "@root/utils/socket/PacketMap";
-import { Input } from "@ui/Input";
+import Keybinds from "@menu/Keybinds";
 import ScriptConfig from "@utils/config/ScriptConfig";
 import lineInCircle from "@utils/geometry/lineInCircle";
 import { isCactusObject, isInWater, PLAYER_SCALE, SNOW_SPEED, WATER_CURRENT } from "@constants/world";
@@ -218,7 +218,7 @@ export default class MovementManager {
         let moveDir = this.getMoveDir(true);
         if (moveDir !== Client.lastMoveDir) return false; // a module steers this tick
 
-        if (typeof moveDir === "number" && Menu.getValue("safeWalk") && !Input.keys["ShiftLeft"] && this.checkAngleCollision(moveDir)) {
+        if (typeof moveDir === "number" && Menu.getValue("safeWalk") && !Keybinds.isDown("override") && this.checkAngleCollision(moveDir)) {
             moveDir = null;
         }
         if (moveDir === this.lastMoveDir) return false;
@@ -235,7 +235,7 @@ export default class MovementManager {
         try {
             if (typeof moveDir !== "number") return;
             if (!Menu.getValue("safeWalk")) return;
-            if (Input.keys["ShiftLeft"]) return;
+            if (Keybinds.isDown("override")) return;
 
             const activityList = tickState.activityList;
             const isBlocked = this.checkAngleCollision(moveDir);

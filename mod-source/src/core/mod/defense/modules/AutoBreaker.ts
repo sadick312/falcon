@@ -19,7 +19,6 @@ import Menu from "@menu/Menu";
 import Keybinds from "@menu/Keybinds";
 import { Point } from "@mod-types/index";
 import AngleFinder, { FinderOptions } from "@placing/AngleFinder";
-import { Input } from "@ui/Input";
 import getAngleDist from "@utils/angle/getAngleDist";
 import getDir from "@utils/angle/getDir";
 import ScriptConfig from "@utils/config/ScriptConfig";
@@ -331,7 +330,7 @@ export default class AutoBreaker {
 
         this.setTarget(player.trap.x, player.trap.y, LIST_ID_MAP.PIT_TRAP, 50, player.trap.health);
 
-        if (!Input.keys["ShiftLeft"]) {
+        if (!Keybinds.isDown("override")) {
             this.processSpikes(player, player.trap, originalBestId, canEnemyReplaceTrap);
             if (!this.allSpikesBuffer.length) this.processKatanaSpikes(player, player.trap);
 

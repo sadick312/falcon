@@ -36,7 +36,7 @@ describe("Keybinds tab", () => {
         expect([...content.querySelectorAll(".keybindCategory")].map(h => h.textContent)).toEqual(["Combat", "Placement", "Utility"]);
         expect([...content.querySelectorAll("button.keybindButton")].map(b => b.textContent)).toEqual([
             "Reset all",
-            "R", "T", "G", "Space", // insta, one tick, auto break manual, bull spam
+            "Left Click", "R", "T", "G", "Space", "ShiftLeft", // tank, insta, one tick, auto break manual, bull spam, override
             "Q", "F", "V", "H", "K", "None", "Z", // eat, trap, spike, seven, spawn pads, wall, auto mill
             "E", "Equal", "Space" // auto gather, reset zoom, replay pause
         ]);
@@ -73,8 +73,13 @@ describe("importing the original Falcon's keybinds", () => {
         expect(localStorage.getItem(ORIGINAL_KEYBINDS_KEY)).toBe(old);
     });
 
-    it("skips actions with no equivalent, mouse buttons and Shift combos", () => {
-        storeOld(JSON.stringify({ tankSpam: "Mouse0", override: "ShiftLeft", reloadSprites: "Shift+KeyZ", chat: "Enter", placeSpike: "Mouse2", resetZoom: "Shift+Equal", unknownAction: "KeyU", autoGather: 5 }));
+    it("imports Toggle Attacking and Override, mouse buttons included", () => {
+        storeOld(JSON.stringify({ tankSpam: "Mouse2", override: "KeyX" }));
+        expect(migrateSettings({})).toEqual({ "keybind:tankSpam": "Mouse2", "keybind:override": "KeyX" });
+    });
+
+    it("skips actions with no equivalent, other mouse buttons and Shift combos", () => {
+        storeOld(JSON.stringify({ tankSpam: "Shift+KeyA", reloadSprites: "Shift+KeyZ", chat: "Enter", placeSpike: "Mouse2", resetZoom: "Shift+Equal", unknownAction: "KeyU", autoGather: 5 }));
         expect(migrateSettings({})).toEqual({});
     });
 
@@ -114,7 +119,7 @@ describe("capturing a key", () => {
     it("takes a free key but ignores keys the game always uses", () => {
         document.getElementById(`menuTab:${menuTabs.findIndex(tab => tab.label === "Keybinds")}`)!.click();
         // Re-found each time: a capture redraws the tab.
-        const button = () => Menu.contentElement.querySelectorAll<HTMLButtonElement>("button.keybindButton")[1]!;
+        const button = () => Menu.contentElement.querySelectorAll<HTMLButtonElement>("button.keybindButton")[2]!;
         for (const code of ["KeyW", "KeyA", "KeyS", "KeyD", "ArrowUp", "ArrowLeft", "Enter", "Escape"]) {
             button().click();
             press(code);
@@ -138,7 +143,7 @@ describe("Reset all", () => {
         const saved = readAlwaysSavedSettings();
         expect(saved["keybind:autoInsta"]).toBe("KeyR");
         expect(saved["keybind:macroWall"]).toBe("");
-        expect(Menu.contentElement.querySelectorAll("button.keybindButton")[1]!.textContent).toBe("R");
+        expect(Menu.contentElement.querySelectorAll("button.keybindButton")[2]!.textContent).toBe("R");
         document.getElementById("menuTab:1")!.click();
     });
 });
@@ -161,10 +166,40 @@ describe("duplicate keys", () => {
         Menu.itemMap["keybind:macroSpawnPad"]!.status = "";
         openTab();
         expect(marked()).toEqual([]); // macroWall and macroSpawnPad both unbound: not a duplicate
-        const insta = Menu.contentElement.querySelectorAll<HTMLButtonElement>("button.keybindButton")[1]!;
+        const insta = Menu.contentElement.querySelectorAll<HTMLButtonElement>("button.keybindButton")[2]!;
         insta.click();
         window.dispatchEvent(new KeyboardEvent("keydown", { code: "KeyF", bubbles: true, cancelable: true }));
         expect(marked()).toEqual(["F", "F"]); // insta and trap
+        document.getElementById("menuTab:1")!.click();
+    });
+});
+
+describe("capturing a mouse button or Shift", () => {
+    const keyButton = (label: string) => [...Menu.contentElement.querySelectorAll<HTMLButtonElement>("button.keybindButton")]
+        .find(b => b.getAttribute("aria-label")?.startsWith(label + ":"))!;
+    const realClick = (target: HTMLElement, button = 0) => {
+        target.dispatchEvent(new MouseEvent("mousedown", { button, bubbles: true }));
+        target.dispatchEvent(new MouseEvent("mouseup", { button, bubbles: true }));
+        target.dispatchEvent(new MouseEvent("click", { button, bubbles: true }));
+    };
+
+    it("ignores the click that started waiting, then takes a mouse button pressed on it", () => {
+        document.getElementById(`menuTab:${menuTabs.findIndex(tab => tab.label === "Keybinds")}`)!.click();
+        realClick(keyButton("Eat Food (hold)"));
+        expect(Keybinds.get("macroFood")).toBe("KeyQ");
+        expect(keyButton("Eat Food (hold)").classList.contains("keybindCapturing")).toBe(true);
+
+        realClick(keyButton("Eat Food (hold)"), 1);
+        expect(Keybinds.get("macroFood")).toBe("Mouse1");
+        expect(keyButton("Eat Food (hold)").textContent).toBe("Middle Click");
+        document.getElementById("menuTab:1")!.click();
+    });
+
+    it("takes Shift", () => {
+        document.getElementById(`menuTab:${menuTabs.findIndex(tab => tab.label === "Keybinds")}`)!.click();
+        keyButton("Bull Spam (hold)").click();
+        window.dispatchEvent(new KeyboardEvent("keydown", { code: "ShiftRight", bubbles: true, cancelable: true }));
+        expect(Keybinds.get("bullSpam")).toBe("ShiftRight");
         document.getElementById("menuTab:1")!.click();
     });
 });

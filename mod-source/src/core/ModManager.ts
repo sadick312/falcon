@@ -35,6 +35,7 @@ import PacketMap from "@root/utils/socket/PacketMap";
 import { profileEnd, profileLap, profileStart } from "@services/profiler/Profiler";
 import MovementPhysicsSimulator from "@simulation/MovementPhysicsSimulator";
 import { Input } from "@ui/Input";
+import Keybinds from "@menu/Keybinds";
 import getAngleDist from "@utils/angle/getAngleDist";
 import getDir from "@utils/angle/getDir";
 import ScriptConfig from "@utils/config/ScriptConfig";
@@ -396,7 +397,7 @@ export default class ModManager {
     }
 
     private static postTick() {
-        if (Input.keys["ShiftLeft"])
+        if (Keybinds.isDown("override"))
             this.activityList.push("overrideOn");
 
         Client.player.hadProjDamages = Client.player.projDamages.length !== 0;
@@ -419,7 +420,7 @@ export default class ModManager {
     }
 
     private static autoPlayMovement() {
-        if (Input.keys["ShiftLeft"]) return;
+        if (Keybinds.isDown("override")) return;
         if (!Menu.getValue("autoPlay")) return;
 
         const followTo = parseInt(Menu.getValue("followTo"));

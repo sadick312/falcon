@@ -65,7 +65,7 @@ describe("Keybinds", () => {
         expect(KEYBIND_DEFAULTS).toEqual({
             macroTrap: "KeyF", macroSpike: "KeyV", macroFood: "KeyQ", macroSeven: "KeyH", macroSpawnPad: "KeyK", macroWall: "",
             autoInsta: "KeyR", oneTickMode: "KeyT", autoBreakManual: "KeyG", bullSpam: "Space", autoMill: "KeyZ", autoGather: "KeyE",
-            resetZoom: "Equal", replayPause: "Space"
+            resetZoom: "Equal", replayPause: "Space", tankSpam: "Mouse0", override: "ShiftLeft"
         });
         for (const id of Object.keys(KEYBIND_DEFAULTS) as KeybindId[]) {
             expect(Keybinds.get(id)).toBe(KEYBIND_DEFAULTS[id]);
@@ -187,12 +187,15 @@ describe("Keybinds", () => {
             expect(event.defaultPrevented).toBe(false);
         });
 
-        it("clicking the waiting button itself keeps it waiting", () => {
+        it("pressing the waiting button again binds that mouse button (and its click doesn't start waiting again)", () => {
             const { holder, buttons } = draw();
             buttons[0]!.click();
-            buttons[0]!.dispatchEvent(new MouseEvent("mousedown", { bubbles: true }));
+            buttons[0]!.dispatchEvent(new MouseEvent("mousedown", { button: 2, bubbles: true }));
+            buttons[0]!.click();
+            expect(Keybinds.get("macroTrap")).toBe("Mouse2");
+            expect(buttons[0]!.textContent).toBe("Right Click");
             press("KeyJ");
-            expect(Keybinds.get("macroTrap")).toBe("KeyJ");
+            expect(Keybinds.get("macroTrap")).toBe("Mouse2");
             holder.remove();
         });
     });
@@ -203,6 +206,7 @@ describe("Keybinds", () => {
         expect(keyLabel("Space")).toBe("Space");
         expect(keyLabel("Keyboard")).toBe("Keyboard");
         expect(keyLabel("")).toBe("None");
+        expect(keyLabel("Mouse0")).toBe("Left Click");
     });
 });
 

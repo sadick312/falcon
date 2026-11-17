@@ -20,7 +20,7 @@ export const ORIGINAL_KEYBINDS_KEY = "falcon-keybinds";
 
 /**
  * The original Falcon's keybind action ids that have a rebindable equivalent here. Not imported (feature missing,
- * key still fixed or behaves differently): tankSpam, override, reloadSprites, chat.
+ * key still fixed or behaves differently): reloadSprites, chat.
  */
 const ORIGINAL_KEYBIND_IDS: Readonly<Record<string, KeybindId>> = {
     eat: "macroFood",
@@ -34,8 +34,13 @@ const ORIGINAL_KEYBIND_IDS: Readonly<Record<string, KeybindId>> = {
     autoMill: "autoMill",
     autoGather: "autoGather",
     resetZoom: "resetZoom",
-    replayPause: "replayPause"
+    replayPause: "replayPause",
+    tankSpam: "tankSpam",
+    override: "override"
 };
+
+/** The keybinds here that can hold a mouse button too (Toggle Attacking and Override check it like a key). */
+const MOUSE_IMPORTS: ReadonlySet<KeybindId> = new Set(["tankSpam", "override"]);
 
 /** SETTINGS_MIGRATIONS[n] upgrades settings saved at version n to version n + 1, in place. */
 const SETTINGS_MIGRATIONS: Record<number, (data: Record<string, unknown>) => void> = {
@@ -66,9 +71,9 @@ const SETTINGS_MIGRATIONS: Record<number, (data: Record<string, unknown>) => voi
 
         for (const [oldId, id] of Object.entries(ORIGINAL_KEYBIND_IDS)) {
             const binding: unknown = Object.hasOwn(old, oldId) ? (old as Record<string, unknown>)[oldId] : undefined;
-            // Plain KeyboardEvent.code values ("" = unbound) only: the original also allowed "Shift+KeyZ" and mouse
-            // buttons ("Mouse0"), which these keybinds can't hold.
-            if (typeof binding === "string" && !binding.includes("+") && !binding.startsWith("Mouse")) {
+            // Plain KeyboardEvent.code values ("" = unbound) only, plus mouse buttons ("Mouse0") for MOUSE_IMPORTS: the
+            // original also allowed "Shift+KeyZ", which these keybinds can't hold.
+            if (typeof binding === "string" && !binding.includes("+") && (!binding.startsWith("Mouse") || MOUSE_IMPORTS.has(id))) {
                 data[KEYBIND_SETTING_PREFIX + id] = binding;
             }
         }

@@ -4,9 +4,13 @@ import drawItemBody from "./drawItemBody";
 import drawItemLabel from "./drawItemLabel";
 import { KEYBIND_DEFAULTS, KEYBIND_SETTING_PREFIX, type KeybindId } from "../content/keybinds";
 
-/** "KeyF" -> "F", "Digit3" -> "3", "" -> "None"; anything else as the browser names it ("Space", "ShiftLeft"). */
+/** Names of the mouse buttons a keybind can hold ("Mouse<MouseEvent.button>"), as the original showed them. */
+const MOUSE_LABELS: Record<string, string> = { Mouse0: "Left Click", Mouse1: "Middle Click", Mouse2: "Right Click" };
+
+/** "KeyF" -> "F", "Digit3" -> "3", "Mouse0" -> "Left Click", "" -> "None"; anything else as the browser names it ("Space", "ShiftLeft"). */
 export function keyLabel(code: string) {
     if (!code) return "None";
+    if (MOUSE_LABELS[code]) return MOUSE_LABELS[code];
     return code.replace(/^Key(?=[A-Z]$)/, "").replace(/^Digit(?=\d$)/, "");
 }
 
@@ -17,8 +21,9 @@ const FIXED_KEYS = /^(Key[WASD]|Arrow\w+|Enter|Escape)$/;
 let stopWaiting: (() => void) | null = null;
 
 /**
- * A keybind setting: a button showing the key. Click it, then press a key: that key's KeyboardEvent.code is stored.
- * Esc cancels (and so do the fixed keys WASD, arrows and Enter: the old key stays), Backspace or Delete unbinds. The key press is kept from the game and the menu's own Esc toggle.
+ * A keybind setting: a button showing the key. Click it, then press a key (its KeyboardEvent.code is stored) or press
+ * the waiting button again with a mouse button ("Mouse<button>"). The click that started waiting is never taken as
+ * the new key; a click anywhere else stops waiting. Esc cancels (and so do the fixed keys WASD, arrows and Enter: the old key stays), Backspace or Delete unbinds. The key press is kept from the game and the menu's own Esc toggle.
  */
 export default function drawMenuKeybind(item: IMenuItem, contentElement: HTMLElement, menu: typeof Menu) {
     const isInDropdownContent = contentElement !== menu.contentElement;
@@ -44,8 +49,15 @@ export default function drawMenuKeybind(item: IMenuItem, contentElement: HTMLEle
     };
     show();
 
+    // The click that follows a mouse button being bound on this button must not start waiting again.
+    let skipClick = false;
+
     button.onclick = (ev) => {
         ev.stopPropagation();
+        if (skipClick) {
+            skipClick = false;
+            return;
+        }
         // Only one button waits at a time: clicking another one stops the first.
         stopWaiting?.();
         button.textContent = "Press a key...";
@@ -72,16 +84,30 @@ export default function drawMenuKeybind(item: IMenuItem, contentElement: HTMLEle
             if (event.code === "Backspace" || event.code === "Delete") item.status = "";
             else if (event.code && !FIXED_KEYS.test(event.code)) item.status = event.code;
 
+            done();
+        };
+
+        const done = () => {
             stop();
             menu.saveSettings();
             // Redraw the tab so every button's duplicate marking follows the change.
             menu.rerender();
         };
 
-        // A click anywhere else (closing the menu, another tab, the game) stops waiting, so a later key press in the
-        // game isn't taken as the new key.
+        // A mouse press on this waiting button binds that mouse button. Not anywhere, as in the original: a click
+        // anywhere else (closing the menu, another tab, the game) stops waiting instead, so a later key press in the
+        // game isn't taken as the new key. Added during the starting click, after its mousedown: it can't bind itself.
         const onMouseDown = (event: MouseEvent) => {
-            if (event.target !== button) stop();
+            if (event.target !== button || !button.isConnected) {
+                stop();
+                return;
+            }
+
+            event.preventDefault();
+            event.stopImmediatePropagation();
+            skipClick = true;
+            item.status = `Mouse${event.button}`;
+            done();
         };
 
         // Capture on window runs before the game's and the menu's document listeners.
@@ -104,8 +130,15 @@ export function drawKeybindReset(item: IMenuItem, contentElement: HTMLElement, m
     button.classList.add("keybindButton");
     button.textContent = "Reset all";
     button.style.minWidth = "90px";
+    // The click that follows a mouse button being bound on this button must not start waiting again.
+    let skipClick = false;
+
     button.onclick = (ev) => {
         ev.stopPropagation();
+        if (skipClick) {
+            skipClick = false;
+            return;
+        }
         for (const id of Object.keys(KEYBIND_DEFAULTS) as KeybindId[]) {
             const setting = menu.itemMap[KEYBIND_SETTING_PREFIX + id];
             if (setting) setting.status = KEYBIND_DEFAULTS[id];

@@ -6,7 +6,7 @@ import { tickState } from "@core/TickState";
 import Menu from "@menu/Menu";
 import Vec2 from "@mod-types/geometry/Vec2";
 import { Point } from "@mod-types/index";
-import { Input } from "@ui/Input";
+import Keybinds from "@menu/Keybinds";
 import getDir from "@utils/angle/getDir";
 import getDist from "@utils/geometry/getDist";
 import getDistSq from "@utils/geometry/getDistSq";
@@ -56,7 +56,7 @@ export default class AutoPusher {
 
         if (!Menu.getValue("autoPush")) return null;
         if (!nearestEnemy || !nearestEnemy.trap) return null;
-        if (Input.keys["ShiftLeft"]) return null;
+        if (Keybinds.isDown("override")) return null;
 
         const playerPos = Client.player.real_position;
         const enemyPos = nearestEnemy.real_position;

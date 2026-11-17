@@ -20,7 +20,10 @@ export const KEYBIND_DEFAULTS = {
     autoMill: "KeyZ",
     autoGather: "KeyE",
     resetZoom: "Equal",
-    replayPause: "Space"
+    replayPause: "Space",
+    // Mouse buttons are "Mouse0" (left), "Mouse1" (middle), "Mouse2" (right), as in the original.
+    tankSpam: "Mouse0",
+    override: "ShiftLeft"
 } as const;
 
 export type KeybindId = keyof typeof KEYBIND_DEFAULTS;
@@ -32,10 +35,12 @@ type Category = "Combat" | "Placement" | "Utility";
 
 /** Category, label, description per keybind, in the order the tab shows them (the original Falcon's grouping). */
 const ACTIONS: Record<KeybindId, [category: Category, label: string, description: string]> = {
+    tankSpam: ["Combat", "Toggle Attacking (Tank Gear)", "Starts/stops attacking with Tank Gear and the best weapon (on release)."],
     autoInsta: ["Combat", "Insta Toggle", "Turns the auto insta-kill on or off."],
     oneTickMode: ["Combat", "One Tick: Active/Passive", "Switches Dynamic One Tick between active and passive (needs Dynamic One Tick on)."],
     autoBreakManual: ["Combat", "Auto Break Manual (hold)", "With Auto Break set to Manual, it only breaks while this key is held."],
     bullSpam: ["Combat", "Bull Spam (hold)", "Hits with your primary weapon and Bull Helmet whenever it's reloaded."],
+    override: ["Combat", "Override Automation (hold)", "Pauses auto-push, auto-movement and auto-break aiming; with Tank attacking, uses your primary."],
     macroFood: ["Placement", "Eat Food (hold)", "Eats your food."],
     macroTrap: ["Placement", "Place Trap (hold)", "Places your trap / boost pad (slot 5) towards the mouse."],
     macroSpike: ["Placement", "Place Spike (hold)", "Places your spike towards the mouse."],
@@ -53,7 +58,7 @@ export const keybindSettings: IMenuItem[] = [{
     id: "",
     // The intro row with the original's "Reset all" button.
     type: "keybind-reset",
-    description: "Click a key, then press the new key. Esc cancels, Backspace unbinds (turns that action off). Remembered after a reload and saved with configs. Movement (WASD/arrows), hotbar (1-9), chat (Enter), Shift and the menu (Esc) are fixed."
+    description: "Click a key, then press the new key (or click it again with the mouse button you want). Esc cancels, Backspace unbinds (turns that action off). Remembered after a reload and saved with configs. Movement (WASD/arrows), hotbar (1-9), chat (Enter) and the menu (Esc) are fixed."
 }, ...(["Combat", "Placement", "Utility"] as const).flatMap((category): IMenuItem[] => [
     { label: category, id: "", type: "category" },
     ...(Object.keys(ACTIONS) as KeybindId[]).filter(id => ACTIONS[id][0] === category).map((id): IMenuItem => ({

@@ -11,7 +11,6 @@ import Keybinds from "@menu/Keybinds";
 import Menu from "@menu/Menu";
 import AutoGrinder from "@placing/modules/AutoGrinder";
 import PacketMap from "@root/utils/socket/PacketMap";
-import { Input } from "@ui/Input";
 import { SOLDIER_DAMAGE_TAKEN, TURRET_BULLET_DAMAGE } from "@constants/hatNumbers";
 
 type CombatControllerMode = "autobreak" | "tankspam" | "autobreakspike" | "bullspam" | "autogrind" | "object breaking" | "pit object breaking" | "none";
@@ -171,7 +170,7 @@ export default class CombatController {
 
             if (this.tankSpam) {
                 this.currentMode = "tankspam";
-                const bestId = Input.keys["ShiftLeft"] ? (player.weapons[0] ?? NaN) : this.bestWeaponForBreak();
+                const bestId = Keybinds.isDown("override") ? (player.weapons[0] ?? NaN) : this.bestWeaponForBreak();
                 this.selectWeapon(bestId, true);
                 activityList.push("tankSpam");
 

@@ -13,7 +13,7 @@ import getDir from "@utils/angle/getDir";
 import ScriptConfig from "@utils/config/ScriptConfig";
 import withinDist from "@utils/geometry/withinDist";
 import { isCactusObject } from "@constants/world";
-import { Input } from "@ui/Input";
+import Keybinds from "@menu/Keybinds";
 import getDistSq from "@utils/geometry/getDistSq";
 import { combatDebug, combatDebugOn } from "@utils/debug/combatDebug";
 
@@ -193,7 +193,7 @@ export default class ObjectBreaker {
 
         if (!Menu.getValue("walkBreaker:walkToTarget")) return;
         if (Client.lastMoveDir !== null && Client.lastMoveDir !== undefined) return;
-        if (Input.keys["ShiftLeft"]) return;
+        if (Keybinds.isDown("override")) return;
         const enemy = tickState.enemyData.nearest;
         if (enemy && withinDist(enemy.real_position, playerPos, WALK_ENEMY_CLEARANCE)) return;
 

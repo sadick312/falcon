@@ -160,8 +160,16 @@ function toggleChat() {
     }
 }
 
+// Mouse buttons held on the game, as "Mouse<button>" in Input.keys, so a keybind can be a mouse button.
+gameCanvas.addEventListener("mousedown", (event) => {
+    Input.keys[`Mouse${event.button}`] = true;
+});
+window.addEventListener("mouseup", (event) => {
+    Input.keys[`Mouse${event.button}`] = false;
+});
+
 gameCanvas.addEventListener("mouseup", (event) => {
-    if (event.button === 0) {
+    if (`Mouse${event.button}` === Keybinds.get("tankSpam")) {
         CombatController.tankSpam = !CombatController.tankSpam;
     }
 });
@@ -209,6 +217,9 @@ document.addEventListener("keydown", (event) => {
         if (moveKeys[event.keyCode]) {
             sendMoveDir();
         } else {
+            // Toggle Attacking bound to a key: once per press, not on auto-repeat.
+            if (pressed("tankSpam") && !event.repeat) CombatController.tankSpam = !CombatController.tankSpam;
+
             if (pressed("autoInsta")) {
                 AttackManager.autoInstaToggle = !AttackManager.autoInstaToggle;
             } else if (pressed("resetZoom")) {

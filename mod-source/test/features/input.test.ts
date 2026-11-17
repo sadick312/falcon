@@ -70,3 +70,63 @@ describe("Input", () => {
         expect(game!.sent.slice(before).filter(p => p.type === "z").map(p => p.args)).toEqual([[10, true]]);
     });
 });
+
+describe("Toggle Attacking and Override keybinds", () => {
+    const mouse = (type: "mousedown" | "mouseup", button: number) =>
+        document.getElementById("game-canvas")!.dispatchEvent(new MouseEvent(type, { button, bubbles: true }));
+
+    it("defaults: left click release toggles Tank attacking, Left Shift (only) is Override", async () => {
+        await setUp();
+        const { default: CombatController } = await import("@core/mod/combat/core/CombatController");
+        const { default: Keybinds } = await import("@menu/Keybinds");
+        expect(Keybinds.get("tankSpam")).toBe("Mouse0");
+        expect(Keybinds.get("override")).toBe("ShiftLeft");
+
+        const start = CombatController.tankSpam;
+        mouse("mousedown", 0);
+        expect(Keybinds.isDown("tankSpam")).toBe(true);
+        mouse("mouseup", 0);
+        expect(Keybinds.isDown("tankSpam")).toBe(false);
+        expect(CombatController.tankSpam).toBe(!start);
+        mouse("mouseup", 2);
+        expect(CombatController.tankSpam).toBe(!start);
+        CombatController.tankSpam = start;
+
+        key("keydown", "ShiftRight", 16);
+        expect(Keybinds.isDown("override")).toBe(false);
+        key("keyup", "ShiftRight", 16);
+        key("keydown", "ShiftLeft", 16);
+        expect(Keybinds.isDown("override")).toBe(true);
+        key("keyup", "ShiftLeft", 16);
+        expect(Keybinds.isDown("override")).toBe(false);
+    });
+
+    it("rebound: Override to X, Toggle Attacking to right click", async () => {
+        await setUp();
+        const { default: CombatController } = await import("@core/mod/combat/core/CombatController");
+        const { default: Keybinds } = await import("@menu/Keybinds");
+        const { default: Menu } = await import("@menu/Menu");
+        Menu.itemMap["keybind:override"]!.status = "KeyX";
+        Menu.itemMap["keybind:tankSpam"]!.status = "Mouse2";
+        try {
+            key("keydown", "ShiftLeft", 16);
+            expect(Keybinds.isDown("override")).toBe(false);
+            key("keyup", "ShiftLeft", 16);
+            key("keydown", "KeyX", 88);
+            expect(Keybinds.isDown("override")).toBe(true);
+            key("keyup", "KeyX", 88);
+
+            const start = CombatController.tankSpam;
+            mouse("mousedown", 0);
+            mouse("mouseup", 0);
+            expect(CombatController.tankSpam).toBe(start);
+            mouse("mousedown", 2);
+            mouse("mouseup", 2);
+            expect(CombatController.tankSpam).toBe(!start);
+            CombatController.tankSpam = start;
+        } finally {
+            Menu.itemMap["keybind:override"]!.status = "ShiftLeft";
+            Menu.itemMap["keybind:tankSpam"]!.status = "Mouse0";
+        }
+    });
+});
