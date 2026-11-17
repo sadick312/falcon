@@ -33,7 +33,7 @@ describe("Keybinds tab", () => {
         const content = Menu.contentElement;
         expect([...content.querySelectorAll(".keybindCategory")].map(h => h.textContent)).toEqual(["Combat", "Placement", "Utility"]);
         expect([...content.querySelectorAll("button.keybindButton")].map(b => b.textContent)).toEqual([
-            "R", "T", "G", // insta, one tick, auto break manual
+            "R", "T", "G", "Space", // insta, one tick, auto break manual, bull spam
             "Q", "F", "V", "H", "K", "None", "Z", // eat, trap, spike, seven, spawn pads, wall, auto mill
             "E", "Equal", "Space" // auto gather, reset zoom, replay pause
         ]);

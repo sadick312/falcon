@@ -7,6 +7,7 @@ import HatSystem from "@core/mod/defense/defense-modules/HatSystem";
 import AutoBreaker from "@core/mod/defense/modules/AutoBreaker";
 import ObjectBreaker from "@core/mod/defense/modules/ObjectBreaker";
 import { tickState } from "@core/TickState";
+import Keybinds from "@menu/Keybinds";
 import Menu from "@menu/Menu";
 import AutoGrinder from "@placing/modules/AutoGrinder";
 import PacketMap from "@root/utils/socket/PacketMap";
@@ -187,7 +188,7 @@ export default class CombatController {
                 return;
             }
 
-            if (Input.keys["Space"]) {
+            if (Keybinds.isDown("bullSpam")) {
                 this.currentMode = "bullspam";
                 activityList.push("bullSpam");
                 const id = player.weapons[0];

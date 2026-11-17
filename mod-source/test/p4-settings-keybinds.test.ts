@@ -64,7 +64,7 @@ describe("Keybinds", () => {
         // Each is the key the action used before it could be rebound, so default play is unchanged.
         expect(KEYBIND_DEFAULTS).toEqual({
             macroTrap: "KeyF", macroSpike: "KeyV", macroFood: "KeyQ", macroSeven: "KeyH", macroSpawnPad: "KeyK", macroWall: "",
-            autoInsta: "KeyR", oneTickMode: "KeyT", autoBreakManual: "KeyG", autoMill: "KeyZ", autoGather: "KeyE",
+            autoInsta: "KeyR", oneTickMode: "KeyT", autoBreakManual: "KeyG", bullSpam: "Space", autoMill: "KeyZ", autoGather: "KeyE",
             resetZoom: "Equal", replayPause: "Space"
         });
         for (const id of Object.keys(KEYBIND_DEFAULTS) as KeybindId[]) {
