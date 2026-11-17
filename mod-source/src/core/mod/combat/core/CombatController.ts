@@ -31,10 +31,19 @@ export default class CombatController {
     /**
      * Manual weapon override: a digit-key weapon pick (Hook.ts) pauses Falcon's automatic weapon switching (attack
      * actions, Object Breaker, reload checks, restores, Always Pick Best Weapon) until the "manualOverride:resume"
-     * setting lets it resume. Auto Break while trapped, Tank attacking, Bull Spam and Auto Grind still switch.
+     * setting lets it resume. Auto Break while trapped, Tank attacking, Bull Spam, Auto Grind and defensive attack
+     * actions still switch; after Auto Break we go back to the hand-picked `weapon`.
      * `untilTick` is the tick it ends at ("After N seconds"), Infinity otherwise.
      */
-    static manualOverride = { active: false, untilTick: Infinity };
+    static manualOverride = { active: false, untilTick: Infinity, weapon: 0 };
+
+    /** Attack action reasons that defend us (DefensiveKnockbacker, AntiBuller): a manual override keeps them. */
+    static readonly DEFENSIVE_ATTACK_REASONS: ReadonlySet<string> = new Set(["defKB", "pAB"]);
+
+    /** Whether a manual override drops this attack action (every one but the defensive ones). */
+    static dropsAttackAction(action: Readonly<AttackAction>) {
+        return this.isManualOverride() && !this.DEFENSIVE_ATTACK_REASONS.has(action.reason);
+    }
 
     static isManualOverride() {
         const override = this.manualOverride;
@@ -42,15 +51,15 @@ export default class CombatController {
         return override.active;
     }
 
-    static startManualOverride() {
+    static startManualOverride(weapon: number) {
         const seconds = Number(Menu.getValue("manualOverride:seconds"));
         this.manualOverride.active = true;
+        this.manualOverride.weapon = weapon;
         this.manualOverride.untilTick = Menu.getValue("manualOverride:resume") === "seconds"
             ? tickState.tick + Math.ceil(seconds * 1000 / ScriptConfig.SERVER_UPDATE_SPEED)
             : Infinity;
-        // The hand pick replaces any weapon Falcon meant to go back to.
+        // The hand pick replaces the weapon Auto Break meant to go back to (Hook.ts clears weaponBeforeShot).
         this.weaponBeforeBreak = null;
-        this.weaponBeforeShot = null;
     }
 
     static clearManualOverride() {
@@ -177,13 +186,15 @@ export default class CombatController {
     /**
      * "Restore Weapon After Break" (off by default): once the trap is gone and both weapons are reloaded, hold the weapon
      * we had before breaking. Skipped with "Always Pick Best Weapon", which picks the weapon itself.
+     * During a manual override it always goes back to the hand-picked weapon, right when the trap is gone.
      */
-    private static restoreWeaponAfterBreak() {
-        const id = this.weaponBeforeBreak;
+    private static restoreWeaponAfterBreak(manualOverride = false) {
+        let id = this.weaponBeforeBreak;
         if (id === null || Client.player.trap) return false;
         this.weaponBeforeBreak = null;
         this.weaponBeforeShot = null; // one restore, not a second switch next tick
-        if (!Menu.getValue("autoBreak:restoreWeapon") || Menu.getValue("selectBestWeapon")) return false;
+        if (manualOverride) id = this.manualOverride.weapon;
+        else if (!Menu.getValue("autoBreak:restoreWeapon") || Menu.getValue("selectBestWeapon")) return false;
         if (!Client.player.weapons.includes(id)) return false;
         this.selectWeapon(id, true);
         return true;
@@ -223,10 +234,11 @@ export default class CombatController {
 
             if (!AttackManager.currentAttackAction) this.heldBeforeAttack = Client.weaponIndex;
 
-            // A manual override drops attack actions (combos switch weapons) instead of running them.
+            // A manual override drops offensive attack actions (combos switch weapons) instead of running them.
             const manualOverride = this.isManualOverride();
-            if (manualOverride) AttackManager.stopAttackAction();
-            else if (this.manageHitAction(AttackManager.currentAttackAction)) return;
+            const action = AttackManager.currentAttackAction;
+            if (action && this.dropsAttackAction(action)) AttackManager.stopAttackAction();
+            else if (this.manageHitAction(action)) return;
 
             // The server's view: Client.weaponIndex stays 0 until we first switch ourselves.
             const heldBeforeBreak = player.weaponIndex;
@@ -271,8 +283,12 @@ export default class CombatController {
                 return;
             }
 
-            // Everything below picks weapons on its own, so it waits while the user's hand pick stands.
-            if (manualOverride) return;
+            // Everything below picks weapons on its own, so it waits while the user's hand pick stands; only the
+            // weapon Auto Break took goes back to the hand pick.
+            if (manualOverride) {
+                this.restoreWeaponAfterBreak(true);
+                return;
+            }
 
             if (ObjectBreaker.main()) {
                 this.currentMode = ObjectBreaker.isObjectBreaking ? "object breaking" : "pit object breaking";

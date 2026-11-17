@@ -8,7 +8,6 @@ let game: Game | undefined;
 afterEach(() => game?.done());
 
 const POLEARM = 5;
-const GREAT_HAMMER = 10;
 const MUSKET = 15;
 
 /** A key press through Hook.ts (digit keys pick weapons by hotbar slot). */
@@ -96,24 +95,80 @@ describe("Manual weapon override", () => {
         expect(g.sent.slice(start).some(p => p.type === "K")).toBe(false); // no hit either
     });
 
-    it("Auto Break while trapped still switches to the hammer", async () => {
+    it("Auto Break while trapped still switches, then goes back to the hand pick when the trap is gone", async () => {
         const { LIST_ID_MAP } = await import("@constants/items");
-        game = await startGame({ enable: ["selectBestWeapon", "autoBreak"] });
-        await import("@ui/Hook");
-        const g = game;
-        g.spawn({ sid: ME, x: 1000, y: 1000, weaponIndex: POLEARM });
-        g.spawn({ sid: 2, x: 1400, y: 1000 });
-        g.setLoadout([POLEARM, GREAT_HAMMER], [0, 3, 6, 10, 15]);
-        g.update();
-        key("Digit1", 49); // starts the override (it wasn't active)
+        // "Restore Weapon After Break" off and "Always Pick Best Weapon" on: the override restores anyway.
+        const { g, tick } = await setup({}, ["autoBreak"]);
+        key("Digit2", 50);
         expect((await controller()).isManualOverride()).toBe(true);
         g.addObjects([{ sid: 600, x: 1000, y: 1000, itemId: LIST_ID_MAP.PIT_TRAP as number, owner: 2 }]);
-        const start = g.sent.length;
-        g.update();
-        g.update();
-        const perTick = weaponPackets(g, start);
+        let start = g.sent.length;
+        tick();
+        tick();
+        let perTick = weaponPackets(g, start);
         expectOnePerTick(perTick);
-        expect([...perTick.values()].flat()).toContain(GREAT_HAMMER);
+        expect([...perTick.values()].flat()).toContain(POLEARM); // the breaking weapon
+        expect(g.Client.weaponIndex).toBe(POLEARM);
+
+        g.handlers.Q(600); // the trap breaks
+        start = g.sent.length;
+        for (let i = 0; i < 5; i++) tick();
+        perTick = weaponPackets(g, start);
+        expectOnePerTick(perTick);
+        expect([...perTick.values()].flat()).toEqual([MUSKET]);
+        expect(g.Client.weaponIndex).toBe(MUSKET);
+    });
+
+    it("a defensive attack action (Defensive Knockback) still runs during the override", async () => {
+        const { g, tick } = await setup();
+        const { default: AttackManager } = await import("@core/mod/combat/core/AttackManager");
+        const { default: AttackQueuePool } = await import("@core/mod/combat/core/AttackQueuePool");
+        const queue = AttackQueuePool.createAttackQueue();
+        let fire = false;
+        AttackManager.modules = [{ init() { }, update() { }, run() {
+            if (!fire) return;
+            AttackManager.prepareBullHitSequence(queue.sequence, "defKB");
+            AttackManager.addAttackQueue(queue);
+            fire = false;
+        } }] as unknown as typeof AttackManager.modules;
+
+        key("Digit2", 50);
+        tick();
+        const start = g.sent.length;
+        fire = true;
+        tick();
+        expect(weaponPackets(g, start).get(g.tick)).toEqual([POLEARM]);
+    });
+
+    it("an attack action dropped by the override doesn't run its onSelect", async () => {
+        const { tick } = await setup();
+        const { default: AttackManager } = await import("@core/mod/combat/core/AttackManager");
+        const { default: AttackQueuePool } = await import("@core/mod/combat/core/AttackQueuePool");
+        const selected: string[] = [];
+        const queue = AttackQueuePool.createAttackQueue();
+        queue.sequence[0].wpnId = POLEARM;
+        queue.sequence[0].reason = "appleInsta";
+        queue.sequence[0].dontUse = false;
+        queue.sequence[1].dontUse = true;
+        queue.onSelect = () => { selected.push(queue.sequence[0].reason); };
+        AttackManager.modules = [{ init() { }, update() { }, run() { AttackManager.addAttackQueue(queue); } }] as unknown as typeof AttackManager.modules;
+
+        key("Digit2", 50);
+        tick();
+        expect(selected).toEqual([]);
+        key("Digit1", 49); // resumes
+        tick();
+        expect(selected).toEqual(["appleInsta"]);
+    });
+
+    it("\"When I re-enable\": the primary key never starts an override", async () => {
+        const { g, tick } = await setup();
+        key("Digit1", 49);
+        expect((await controller()).isManualOverride()).toBe(false);
+        g.Client.weaponIndex = MUSKET;
+        const start = g.sent.length;
+        tick();
+        expect(weaponPackets(g, start).get(g.tick)).toEqual([POLEARM]);
     });
 
     it("\"When I re-enable\": the primary key resumes automation", async () => {

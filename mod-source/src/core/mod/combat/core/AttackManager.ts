@@ -9,6 +9,7 @@ import { STORE_HAT_MAP } from "@constants/store";
 import Client from "@core/Client";
 import AttackQueuePool, { AttackAction, AttackQueue, AttackSequence } from "@core/mod/combat/core/AttackQueuePool";
 import AutoPusher from "@core/mod/combat/core/AutoPusher";
+import CombatController from "@core/mod/combat/core/CombatController";
 import PlacementSystem from "@core/mod/combat/core/PlacementSystem";
 import ModModule from "@core/mod/utils/ModModule";
 import { getAttackModules } from "@core/mod/combat/core/attackModuleRegistry";
@@ -177,7 +178,8 @@ export default class AttackManager {
 
             AttackQueuePool.copySequenceOver(bestQueue.sequence, this._currentAttackActions)
             this.currentAttackActionHead = 0;
-            bestQueue.onSelect?.();
+            // CombatController drops it during a manual weapon override, so don't run its side effects either.
+            if (!CombatController.dropsAttackAction(bestQueue.sequence[0])) bestQueue.onSelect?.();
         }
 
         if (this.currentAttackActionHead < 2) {

@@ -266,11 +266,12 @@ document.addEventListener("keydown", (event) => {
 
                 if (typeof weapon === "number") {
                     Client.weaponIndex = AutoGrinder.weaponIndex = weapon;
-                    // A hand pick pauses automatic weapon switching; in "When I re-enable" mode the primary key resumes it.
-                    if (id === 0 && Menu.getValue("manualOverride:resume") === "reenable" && CombatController.isManualOverride())
+                    // A hand pick pauses automatic weapon switching; in "When I re-enable" mode the primary key only
+                    // ever resumes it.
+                    if (id === 0 && Menu.getValue("manualOverride:resume") === "reenable")
                         CombatController.clearManualOverride();
                     else
-                        CombatController.startManualOverride();
+                        CombatController.startManualOverride(weapon);
                     CombatController.weaponBeforeShot = null; // a hand pick, even the same weapon, cancels the restore
                     Client.socket.sendMsg(
                         PacketMap.CLIENT_TO_SERVER.SELECT_TO_BUILD,
