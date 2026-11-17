@@ -51,7 +51,8 @@ const ACTIONS: Record<KeybindId, [category: Category, label: string, description
 export const keybindSettings: IMenuItem[] = [{
     label: "Keybinds",
     id: "",
-    type: "paragraph",
+    // The intro row with the original's "Reset all" button.
+    type: "keybind-reset",
     description: "Click a key, then press the new key. Esc cancels, Backspace unbinds (turns that action off). Remembered after a reload and saved with configs. Movement (WASD/arrows), hotbar (1-9), chat (Enter), Shift and the menu (Esc) are fixed."
 }, ...(["Combat", "Placement", "Utility"] as const).flatMap((category): IMenuItem[] => [
     { label: category, id: "", type: "category" },

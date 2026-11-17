@@ -2,6 +2,8 @@
 // ("falcon-keybinds") in the version 3 settings migration.
 import Menu from "@menu/Menu";
 import Keybinds from "@menu/Keybinds";
+import { KEYBIND_DEFAULTS, type KeybindId } from "@menu/content/keybinds";
+import { readAlwaysSavedSettings } from "@menu/persistentSettings";
 import { menuTabs } from "@menu/content/tabs";
 import { utilitySettings } from "@menu/content/utility";
 import { ORIGINAL_KEYBINDS_KEY, SETTINGS_VERSION, SETTINGS_VERSION_KEY, migrateSettings } from "@menu/settingsVersion";
@@ -33,6 +35,7 @@ describe("Keybinds tab", () => {
         const content = Menu.contentElement;
         expect([...content.querySelectorAll(".keybindCategory")].map(h => h.textContent)).toEqual(["Combat", "Placement", "Utility"]);
         expect([...content.querySelectorAll("button.keybindButton")].map(b => b.textContent)).toEqual([
+            "Reset all",
             "R", "T", "G", "Space", // insta, one tick, auto break manual, bull spam
             "Q", "F", "V", "H", "K", "None", "Z", // eat, trap, spike, seven, spawn pads, wall, auto mill
             "E", "Equal", "Space" // auto gather, reset zoom, replay pause
@@ -110,7 +113,7 @@ describe("capturing a key", () => {
 
     it("takes a free key but ignores keys the game always uses", () => {
         document.getElementById(`menuTab:${menuTabs.findIndex(tab => tab.label === "Keybinds")}`)!.click();
-        const button = Menu.contentElement.querySelector<HTMLButtonElement>("button.keybindButton")!;
+        const button = Menu.contentElement.querySelectorAll<HTMLButtonElement>("button.keybindButton")[1]!;
         for (const code of ["KeyW", "KeyA", "KeyS", "KeyD", "ArrowUp", "ArrowLeft", "Enter", "Escape"]) {
             button.click();
             press(code);
@@ -119,5 +122,22 @@ describe("capturing a key", () => {
         button.click();
         press("KeyJ");
         expect(Keybinds.get("autoInsta")).toBe("KeyJ");
+    });
+});
+
+describe("Reset all", () => {
+    it("puts every keybind back to its default, saves and redraws", () => {
+        document.getElementById(`menuTab:${menuTabs.findIndex(tab => tab.label === "Keybinds")}`)!.click();
+        Menu.itemMap["keybind:autoInsta"]!.status = "KeyJ";
+        Menu.itemMap["keybind:macroWall"]!.status = "KeyB";
+        Menu.itemMap["keybind:bullSpam"]!.status = "";
+        const reset = [...Menu.contentElement.querySelectorAll<HTMLButtonElement>("button.keybindButton")].find(b => b.textContent === "Reset all")!;
+        reset.click();
+        for (const id of Object.keys(KEYBIND_DEFAULTS) as KeybindId[]) expect(Keybinds.get(id)).toBe(KEYBIND_DEFAULTS[id]);
+        const saved = readAlwaysSavedSettings();
+        expect(saved["keybind:autoInsta"]).toBe("KeyR");
+        expect(saved["keybind:macroWall"]).toBe("");
+        expect(Menu.contentElement.querySelectorAll("button.keybindButton")[1]!.textContent).toBe("R");
+        document.getElementById("menuTab:1")!.click();
     });
 });

@@ -2,6 +2,7 @@ import type Menu from "@menu/Menu";
 import type { IMenuItem } from "@menu/Menu";
 import drawItemBody from "./drawItemBody";
 import drawItemLabel from "./drawItemLabel";
+import { KEYBIND_DEFAULTS, KEYBIND_SETTING_PREFIX, type KeybindId } from "../content/keybinds";
 
 /** "KeyF" -> "F", "Digit3" -> "3", "" -> "None"; anything else as the browser names it ("Space", "ShiftLeft"). */
 export function keyLabel(code: string) {
@@ -77,6 +78,30 @@ export default function drawMenuKeybind(item: IMenuItem, contentElement: HTMLEle
         window.addEventListener("keydown", onKey, true);
         window.addEventListener("mousedown", onMouseDown, true);
         stopWaiting = stop;
+    };
+
+    body.appendChild(button);
+    contentElement.appendChild(body);
+}
+
+/** The Keybinds tab's intro with the original's "Reset all" button: every keybind back to its default key. */
+export function drawKeybindReset(item: IMenuItem, contentElement: HTMLElement, menu: typeof Menu) {
+    const body = drawItemBody();
+    drawItemLabel(item, body);
+
+    const button = document.createElement("button");
+    button.type = "button";
+    button.classList.add("keybindButton");
+    button.textContent = "Reset all";
+    button.style.minWidth = "90px";
+    button.onclick = (ev) => {
+        ev.stopPropagation();
+        for (const id of Object.keys(KEYBIND_DEFAULTS) as KeybindId[]) {
+            const setting = menu.itemMap[KEYBIND_SETTING_PREFIX + id];
+            if (setting) setting.status = KEYBIND_DEFAULTS[id];
+        }
+        menu.saveSettings();
+        menu.rerender();
     };
 
     body.appendChild(button);
