@@ -7,7 +7,7 @@ import { readAlwaysSavedSettings } from "@menu/persistentSettings";
 import { menuTabs } from "@menu/content/tabs";
 import { utilitySettings } from "@menu/content/utility";
 import { ORIGINAL_KEYBINDS_KEY, SETTINGS_VERSION, SETTINGS_VERSION_KEY, migrateSettings } from "@menu/settingsVersion";
-import { afterEach, beforeAll, describe, expect, it } from "vitest";
+import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
 let initial: Record<string, unknown>;
 
@@ -160,11 +160,18 @@ describe("duplicate keys", () => {
     const marked = () => [...Menu.contentElement.querySelectorAll<HTMLButtonElement>("button.keybindConflict")].map(b => b.textContent);
 
     it("marks both buttons red when two actions share a key", () => {
-        // Defaults: Bull Spam and Pause Packet Replay both use Space.
+        Menu.itemMap["keybind:bullSpam"]!.status = "KeyQ";
         openTab();
-        expect(marked()).toEqual(["Space", "Space"]);
+        expect(marked()).toEqual(["Q", "Q"]); // bull spam, eat
         const title = Menu.contentElement.querySelector<HTMLButtonElement>("button.keybindConflict")!.title;
-        expect(title).toBe("Also used by: Pause Packet Replay");
+        expect(title).toBe("Also used by: Eat Food (hold)");
+        document.getElementById("menuTab:1")!.click();
+    });
+
+    it("never marks Pause Packet Replay (replays only): the default Space / Space shows no red", () => {
+        openTab();
+        expect(Keybinds.get("bullSpam")).toBe(Keybinds.get("replayPause"));
+        expect(marked()).toEqual([]);
         document.getElementById("menuTab:1")!.click();
     });
 
@@ -191,15 +198,43 @@ describe("capturing a mouse button or Shift", () => {
     };
 
     it("ignores the click that started waiting, then takes a mouse button pressed on it", () => {
-        document.getElementById(`menuTab:${menuTabs.findIndex(tab => tab.label === "Keybinds")}`)!.click();
-        realClick(keyButton("Eat Food (hold)"));
-        expect(Keybinds.get("macroFood")).toBe("KeyQ");
-        expect(keyButton("Eat Food (hold)").classList.contains("keybindCapturing")).toBe(true);
+        vi.useFakeTimers();
+        try {
+            document.getElementById(`menuTab:${menuTabs.findIndex(tab => tab.label === "Keybinds")}`)!.click();
+            realClick(keyButton("Eat Food (hold)"));
+            expect(Keybinds.get("macroFood")).toBe("KeyQ");
+            expect(keyButton("Eat Food (hold)").classList.contains("keybindCapturing")).toBe(true);
 
-        realClick(keyButton("Eat Food (hold)"), 1);
-        expect(Keybinds.get("macroFood")).toBe("Mouse1");
-        expect(keyButton("Eat Food (hold)").textContent).toBe("Middle Click");
-        document.getElementById("menuTab:1")!.click();
+            // The press's own click lands on the old button and doesn't start waiting again; the redraw comes after.
+            const old = keyButton("Eat Food (hold)");
+            realClick(old, 1);
+            expect(Keybinds.get("macroFood")).toBe("Mouse1");
+            expect(old.classList.contains("keybindCapturing")).toBe(false);
+            vi.runAllTimers();
+            expect(old.isConnected).toBe(false);
+            expect(keyButton("Eat Food (hold)").textContent).toBe("Middle Click");
+            expect(keyButton("Eat Food (hold)").classList.contains("keybindCapturing")).toBe(false);
+            document.getElementById("menuTab:1")!.click();
+        } finally {
+            vi.useRealTimers();
+        }
+    });
+
+    it("a pressed-once action ignores mouse buttons and keeps waiting for a key", () => {
+        vi.useFakeTimers();
+        try {
+            document.getElementById(`menuTab:${menuTabs.findIndex(tab => tab.label === "Keybinds")}`)!.click();
+            realClick(keyButton("Insta Toggle"));
+            realClick(keyButton("Insta Toggle"), 0);
+            vi.runAllTimers();
+            expect(Keybinds.get("autoInsta")).toBe("KeyR");
+            expect(keyButton("Insta Toggle").classList.contains("keybindCapturing")).toBe(true);
+            window.dispatchEvent(new KeyboardEvent("keydown", { code: "KeyY", bubbles: true, cancelable: true }));
+            expect(Keybinds.get("autoInsta")).toBe("KeyY");
+            document.getElementById("menuTab:1")!.click();
+        } finally {
+            vi.useRealTimers();
+        }
     });
 
     it("takes Shift", () => {

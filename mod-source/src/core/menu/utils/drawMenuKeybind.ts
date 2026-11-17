@@ -2,7 +2,7 @@ import type Menu from "@menu/Menu";
 import type { IMenuItem } from "@menu/Menu";
 import drawItemBody from "./drawItemBody";
 import drawItemLabel from "./drawItemLabel";
-import { KEYBIND_DEFAULTS, KEYBIND_SETTING_PREFIX, type KeybindId } from "../content/keybinds";
+import { CONTEXT_ONLY, KEYBIND_DEFAULTS, KEYBIND_SETTING_PREFIX, MOUSE_OK, type KeybindId } from "../content/keybinds";
 
 /** Names of the mouse buttons a keybind can hold ("Mouse<MouseEvent.button>"), as the original showed them. */
 const MOUSE_LABELS: Record<string, string> = { Mouse0: "Left Click", Mouse1: "Middle Click", Mouse2: "Right Click" };
@@ -35,11 +35,14 @@ export default function drawMenuKeybind(item: IMenuItem, contentElement: HTMLEle
     button.type = "button";
     // The original Falcon Keybinds tab's key button.
     button.classList.add("keybindButton");
+    const ownId = item.id.slice(KEYBIND_SETTING_PREFIX.length) as KeybindId;
     const show = () => {
         const code = typeof item.status === "string" ? item.status : "";
         button.textContent = keyLabel(code);
-        // Like the original: a key used by another action too shows in red, with who else uses it.
-        const others = code ? (Object.keys(KEYBIND_DEFAULTS) as KeybindId[])
+        // Like the original: a key used by another action too shows in red, with who else uses it. Replay-only
+        // keybinds never conflict.
+        const others = code && !CONTEXT_ONLY.has(ownId) ? (Object.keys(KEYBIND_DEFAULTS) as KeybindId[])
+            .filter(id => !CONTEXT_ONLY.has(id))
             .map(id => menu.itemMap[KEYBIND_SETTING_PREFIX + id])
             .filter(other => other && other !== item && other.status === code)
             .map(other => other!.label) : [];
@@ -85,13 +88,13 @@ export default function drawMenuKeybind(item: IMenuItem, contentElement: HTMLEle
             else if (event.code && !FIXED_KEYS.test(event.code)) item.status = event.code;
 
             done();
+            // Redraw the tab so every button's duplicate marking follows the change.
+            menu.rerender();
         };
 
         const done = () => {
             stop();
             menu.saveSettings();
-            // Redraw the tab so every button's duplicate marking follows the change.
-            menu.rerender();
         };
 
         // A mouse press on this waiting button binds that mouse button. Not anywhere, as in the original: a click
@@ -102,12 +105,16 @@ export default function drawMenuKeybind(item: IMenuItem, contentElement: HTMLEle
                 stop();
                 return;
             }
+            // A pressed-once action can't fire from a mouse button: keep waiting for a key.
+            if (!MOUSE_OK.has(ownId)) return;
 
             event.preventDefault();
             event.stopImmediatePropagation();
             skipClick = true;
             item.status = `Mouse${event.button}`;
             done();
+            // Redrawn after this press's click, which the old button takes (skipClick): it can't re-arm a new one.
+            setTimeout(() => menu.rerender(), 0);
         };
 
         // Capture on window runs before the game's and the menu's document listeners.
@@ -130,15 +137,8 @@ export function drawKeybindReset(item: IMenuItem, contentElement: HTMLElement, m
     button.classList.add("keybindButton");
     button.textContent = "Reset all";
     button.style.minWidth = "90px";
-    // The click that follows a mouse button being bound on this button must not start waiting again.
-    let skipClick = false;
-
     button.onclick = (ev) => {
         ev.stopPropagation();
-        if (skipClick) {
-            skipClick = false;
-            return;
-        }
         for (const id of Object.keys(KEYBIND_DEFAULTS) as KeybindId[]) {
             const setting = menu.itemMap[KEYBIND_SETTING_PREFIX + id];
             if (setting) setting.status = KEYBIND_DEFAULTS[id];

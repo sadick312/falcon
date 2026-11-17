@@ -6,7 +6,7 @@ import { KEYBIND_DEFAULTS, type KeybindId } from "@menu/content/keybinds";
 import { readAlwaysSavedSettings } from "@menu/persistentSettings";
 import { keyLabel } from "@menu/utils/drawMenuKeybind";
 import { Input } from "@ui/Input";
-import { afterEach, beforeAll, describe, expect, it } from "vitest";
+import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
 const ALWAYS = "falcon-settings-always";
 
@@ -188,6 +188,7 @@ describe("Keybinds", () => {
         });
 
         it("pressing the waiting button again binds that mouse button (and its click doesn't start waiting again)", () => {
+            vi.useFakeTimers();
             const { holder, buttons } = draw();
             buttons[0]!.click();
             buttons[0]!.dispatchEvent(new MouseEvent("mousedown", { button: 2, bubbles: true }));
@@ -196,6 +197,8 @@ describe("Keybinds", () => {
             expect(buttons[0]!.textContent).toBe("Right Click");
             press("KeyJ");
             expect(Keybinds.get("macroTrap")).toBe("Mouse2");
+            vi.runAllTimers();
+            vi.useRealTimers();
             holder.remove();
         });
     });

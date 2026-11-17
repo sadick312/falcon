@@ -28,6 +28,18 @@ export const KEYBIND_DEFAULTS = {
 
 export type KeybindId = keyof typeof KEYBIND_DEFAULTS;
 
+/**
+ * Keybinds that can be a mouse button: the held ones (read through Keybinds.isDown) and Toggle Attacking (mouse
+ * release). Pressed-once actions only fire from keyboard keys.
+ */
+export const MOUSE_OK: ReadonlySet<KeybindId> = new Set<KeybindId>([
+    "macroTrap", "macroSpike", "macroFood", "macroSeven", "macroSpawnPad", "macroWall", "autoBreakManual", "bullSpam",
+    "override", "tankSpam"
+]);
+
+/** Keybinds that only act in a context of their own (replays), so sharing a key with another isn't a conflict. */
+export const CONTEXT_ONLY: ReadonlySet<KeybindId> = new Set<KeybindId>(["replayPause"]);
+
 /** Each keybind's menu setting is "keybind:<id>". */
 export const KEYBIND_SETTING_PREFIX = "keybind:";
 
