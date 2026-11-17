@@ -47,6 +47,7 @@ function resetGameState() {
     CombatController.attackState.status = false;
     CombatController.manualGather = false;
     CombatController.clearManualOverride();
+    CombatController.resetSwitchGuard();
 
     Client.player = undefined as unknown as Player;
     Client.mySID = -1;

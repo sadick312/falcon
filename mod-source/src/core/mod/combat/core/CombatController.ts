@@ -16,6 +16,17 @@ import { SOLDIER_DAMAGE_TAKEN, TURRET_BULLET_DAMAGE } from "@constants/hatNumber
 
 type CombatControllerMode = "autobreak" | "tankspam" | "autobreakspike" | "bullspam" | "autogrind" | "object breaking" | "pit object breaking" | "none";
 
+/** Why selectWeapon was called (diagnostics and the loop guard). */
+export type WeaponSwitchReason = "attack" | "autoBreak" | "tank" | "grind" | "bull" | "objectBreaker" | "reload" |
+    "restoreBreak" | "restoreShot" | "best" | "placement" | "manual";
+
+/** Switches the loop guard may hold back; attack, Auto Break, manual and the rest always go out. */
+const LOOP_SUPPRESSIBLE: ReadonlySet<WeaponSwitchReason> = new Set<WeaponSwitchReason>(["best", "reload", "restoreBreak", "restoreShot", "objectBreaker"]);
+/** A-B-A-B within this many ticks, with no attack in between, is a loop. */
+const LOOP_WINDOW_TICKS = 6;
+/** How long suppressible switches are held back once a loop is seen. */
+const LOOP_SUPPRESS_TICKS = 4;
+
 export default class CombatController {
     static tankSpam = false;
     /**
@@ -91,11 +102,72 @@ export default class CombatController {
         return (hasHammer ? 1 : 0) as (0 | 1 | 2);
     }
 
-    static selectWeapon(id: number = Client.weaponIndex, requiredSwitchCheck?: boolean) {
+    /**
+     * The reason used when a caller passes none: main() sets it around Auto Break and Object Breaker, which call
+     * selectWeapon themselves; outside main() it's "placement" (PlacementSystem re-selecting the weapon).
+     */
+    private static moduleReason: WeaponSwitchReason = "placement";
+
+    /** Weapon-switch diagnostics (read by the dev-only window.__falconDebug). */
+    static readonly switchStats = {
+        lastReason: null as WeaponSwitchReason | null,
+        lastTick: -1,
+        /** Switches the loop guard held back. */
+        loopSuppressed: 0,
+        /** Attack actions stopped before they ran (manual override, hat switch not allowed, failed one tick). */
+        droppedActions: 0
+    };
+
+    /** The last 4 weapon-changing switches (ring buffer, oldest at `next`), for the loop guard. */
+    private static readonly loopIds = [0, 0, 0, 0];
+    private static readonly loopTicks = [0, 0, 0, 0];
+    private static loopCount = 0;
+    private static loopNext = 0;
+    private static loopSuppressUntil = -1;
+    /** The tick hitOnce last asked for an attack. */
+    private static lastAttackTick = -1;
+
+    static selectWeapon(id: number = Client.weaponIndex, requiredSwitchCheck?: boolean, reason: WeaponSwitchReason = this.moduleReason) {
         // With requiredSwitchCheck, nothing is sent when we already hold it.
         if (requiredSwitchCheck && this.isHolding(id)) return;
+        const tick = tickState.tick;
+        if (tick < this.loopSuppressUntil && LOOP_SUPPRESSIBLE.has(reason)) {
+            this.switchStats.loopSuppressed++;
+            return;
+        }
+        const previous = Client.weaponIndex;
         Client.socket.sendMsg(PacketMap.CLIENT_TO_SERVER.SELECT_TO_BUILD, id, true);
         Client.weaponIndex = id;
+        this.switchStats.lastReason = reason;
+        this.switchStats.lastTick = tick;
+        if (id !== previous && reason !== "manual") this.recordSwitch(id, tick);
+    }
+
+    /** Loop guard: automation going A-B-A-B within LOOP_WINDOW_TICKS with no attack holds back suppressible switches. */
+    private static recordSwitch(id: number, tick: number) {
+        const ids = this.loopIds, ticks = this.loopTicks;
+        const slot = this.loopNext;
+        ids[slot] = id;
+        ticks[slot] = tick;
+        this.loopNext = (slot + 1) & 3;
+        if (this.loopCount < 4) this.loopCount++;
+        if (this.loopCount < 4) return;
+
+        const oldest = this.loopNext; // after the write, the oldest of the 4
+        const a = ids[oldest]!, b = ids[(oldest + 1) & 3]!;
+        const firstTick = ticks[oldest]!;
+        if (a !== b && ids[(oldest + 2) & 3] === a && id === b &&
+            tick - firstTick <= LOOP_WINDOW_TICKS && this.lastAttackTick < firstTick) {
+            this.loopSuppressUntil = tick + 1 + LOOP_SUPPRESS_TICKS;
+            this.loopCount = 0;
+        }
+    }
+
+    /** Clears the loop guard (new game). */
+    static resetSwitchGuard() {
+        this.loopCount = 0;
+        this.loopSuppressUntil = -1;
+        this.lastAttackTick = -1;
     }
 
     /** True when we already hold weapon `id` (it was named needsWeaponSwitch, the opposite of what it returns). */
@@ -110,10 +182,17 @@ export default class CombatController {
     static hitOnce() {
         if (Client.player.health <= 0) return;
         this.attackState.confirm = true;
+        this.lastAttackTick = tickState.tick;
     }
 
     private static mainEnd() {
         ObjectBreaker.gameObjectQueue.length = 0;
+        this.moduleReason = "placement";
+    }
+
+    private static dropAttackAction() {
+        this.switchStats.droppedActions++;
+        AttackManager.stopAttackAction();
     }
 
     private static manageHitAction(currentKillAction: Readonly<AttackAction | undefined>) {
@@ -121,7 +200,7 @@ export default class CombatController {
         const nearestEnemy = tickState.enemyData.nearest;
 
         if (!HatSystem.allowHatSwitch()) {
-            AttackManager.stopAttackAction();
+            this.dropAttackAction();
             return false;
         }
 
@@ -135,7 +214,7 @@ export default class CombatController {
 
                 if (Math.abs(dmgAfterSoldier - TURRET_BULLET_DAMAGE) <= .001 || dmg === TURRET_BULLET_DAMAGE) {
                     // one tick failed (turret damage should register after all actions end lol)
-                    AttackManager.stopAttackAction();
+                    this.dropAttackAction();
                     return false;
                 }
             }
@@ -149,7 +228,7 @@ export default class CombatController {
             getWeapon(wpnId).projectile !== undefined && !Menu.getValue("selectBestWeapon"))
             this.weaponBeforeShot = this.heldBeforeAttack;
 
-        this.selectWeapon(wpnId);
+        this.selectWeapon(wpnId, false, "attack");
         if (!currentKillAction.noAttack)
             this.hitOnce();
 
@@ -173,7 +252,7 @@ export default class CombatController {
 
         if (player.getReload(group) !== 1) {
             tickState.activityList.push(`reloading${group === 1 ? "Secondary" : "Primary"}`);
-            this.selectWeapon(weapons[group], true);
+            this.selectWeapon(weapons[group], true, "reload");
             return true;
         }
 
@@ -196,7 +275,7 @@ export default class CombatController {
         if (manualOverride) id = this.manualOverride.weapon;
         else if (!Menu.getValue("autoBreak:restoreWeapon") || Menu.getValue("selectBestWeapon")) return false;
         if (!Client.player.weapons.includes(id)) return false;
-        this.selectWeapon(id, true);
+        this.selectWeapon(id, true, manualOverride ? "manual" : "restoreBreak");
         return true;
     }
 
@@ -217,7 +296,7 @@ export default class CombatController {
         if (id === null) return false;
         this.weaponBeforeShot = null;
         if (Menu.getValue("selectBestWeapon") || !Client.player.weapons.includes(id)) return false;
-        this.selectWeapon(id, true);
+        this.selectWeapon(id, true, "restoreShot");
         return true;
     }
 
@@ -237,11 +316,12 @@ export default class CombatController {
             // A manual override drops offensive attack actions (combos switch weapons) instead of running them.
             const manualOverride = this.isManualOverride();
             const action = AttackManager.currentAttackAction;
-            if (action && this.dropsAttackAction(action)) AttackManager.stopAttackAction();
+            if (action && this.dropsAttackAction(action)) this.dropAttackAction();
             else if (this.manageHitAction(action)) return;
 
             // The server's view: Client.weaponIndex stays 0 until we first switch ourselves.
             const heldBeforeBreak = player.weaponIndex;
+            this.moduleReason = "autoBreak";
             if (player.trap && AutoBreaker.main()) {
                 activityList.push("autoBreak");
                 if (this.weaponBeforeBreak === null) this.weaponBeforeBreak = heldBeforeBreak;
@@ -251,7 +331,7 @@ export default class CombatController {
             if (this.tankSpam) {
                 this.currentMode = "tankspam";
                 const bestId = Keybinds.isDown("override") ? (player.weapons[0] ?? NaN) : this.bestWeaponForBreak();
-                this.selectWeapon(bestId, true);
+                this.selectWeapon(bestId, true, "tank");
                 activityList.push("tankSpam");
 
                 if (player.getReload(bestId < 9 ? 0 : 1) === 1) {
@@ -271,7 +351,7 @@ export default class CombatController {
                 this.currentMode = "bullspam";
                 activityList.push("bullSpam");
                 const id = player.weapons[0];
-                this.selectWeapon(id, true);
+                this.selectWeapon(id, true, "bull");
 
                 if (player.getReload(0) === 1) {
                     this.skinIndex = STORE_HAT_MAP.BULL_HELMET;
@@ -290,6 +370,7 @@ export default class CombatController {
                 return;
             }
 
+            this.moduleReason = "objectBreaker";
             if (ObjectBreaker.main()) {
                 this.currentMode = ObjectBreaker.isObjectBreaking ? "object breaking" : "pit object breaking";
                 activityList.push("objectBreaker");
@@ -303,9 +384,9 @@ export default class CombatController {
             if (!Menu.getValue("selectBestWeapon")) return;
 
             if (weapons[1] === WEAPON_ID_MAP.GREAT_HAMMER && (weapons[0] === WEAPON_ID_MAP.POLEARM || weapons[0] === WEAPON_ID_MAP.KATANA)) {
-                this.selectWeapon(weapons[1], true);
+                this.selectWeapon(weapons[1], true, "best");
             } else {
-                this.selectWeapon(weapons[0], true);
+                this.selectWeapon(weapons[0], true, "best");
             }
         } finally {
             this.mainEnd();
