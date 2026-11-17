@@ -121,3 +121,11 @@ export function isValidSettingValue(item: IMenuItem, value: unknown) {
             return true;
     }
 }
+
+/** Pulls a valid slider or number value back into the item's min/max, if it has any; other values pass through. */
+export function clampSettingValue(item: IMenuItem, value: unknown) {
+    if ((item.type !== "slider" && item.type !== "number") || typeof value === "boolean") return value;
+    const n = Number(value);
+    const clamped = Math.min(item.max ?? n, Math.max(item.min ?? n, n));
+    return clamped === n ? value : clamped;
+}

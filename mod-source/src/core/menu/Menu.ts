@@ -15,7 +15,7 @@ import drawMenuKeybind, { drawKeybindCategory, drawKeybindReset } from "./utils/
 import drawSavedConfigs from "./utils/drawSavedConfigs";
 import { makeKeyboardClickable } from "./utils/keyboard";
 import { IMenuItem } from "./types";
-import { SETTINGS_VERSION, SETTINGS_VERSION_KEY, migrateSettings, isValidSettingValue } from "./settingsVersion";
+import { SETTINGS_VERSION, SETTINGS_VERSION_KEY, migrateSettings, isValidSettingValue, clampSettingValue } from "./settingsVersion";
 import { ChatLog } from "./ChatLog";
 import { readAlwaysSavedSettings, saveAlwaysSavedSettings } from "./persistentSettings";
 import { menuTabs } from "./content/tabs";
@@ -95,7 +95,7 @@ export default class Menu {
 
             // A value that no longer fits its setting (e.g. a toggle that became a slider) keeps the default.
             if (isValidSettingValue(item, data[id])) {
-                item.status = data[id];
+                item.status = clampSettingValue(item, data[id]);
                 applied++;
             } else {
                 skipped++;

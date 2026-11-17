@@ -163,13 +163,17 @@ describe("settings migration and validation", () => {
     });
 
     it("isValidSettingValue accepts only values the menu could have stored", async () => {
-        const { isValidSettingValue } = await import("@menu/settingsVersion");
+        const { isValidSettingValue, clampSettingValue } = await import("@menu/settingsVersion");
         const item = (type: string, extra = {}) => ({ label: "", id: "x", type, ...extra }) as Parameters<typeof isValidSettingValue>[0];
 
         expect(isValidSettingValue(item("toggle"), true)).toBe(true);
         expect(isValidSettingValue(item("toggle"), "true")).toBe(false);
         expect(["5", 5, "2.5"].every((v) => isValidSettingValue(item("slider"), v))).toBe(true);
         expect(["", "abc", null, {}].some((v) => isValidSettingValue(item("number"), v))).toBe(false);
+
+        const ranged = item("slider", { min: 1, max: 10 });
+        expect([clampSettingValue(ranged, 99), clampSettingValue(ranged, "-4"), clampSettingValue(ranged, "5"), clampSettingValue(item("slider"), 99)]).toEqual([10, 1, "5", 99]);
+        expect(clampSettingValue(item("toggle", { min: 1 }), true)).toBe(true);
 
         const select = item("select", { options: [{ label: "A", value: 0 }, { label: "B", value: "1" }] });
         expect([0, "0", 1, "1"].every((v) => isValidSettingValue(select, v))).toBe(true);
