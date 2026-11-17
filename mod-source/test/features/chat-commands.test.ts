@@ -1,6 +1,6 @@
 // Feature #54, Chat commands (ChatCommands): "!" commands (!help, !clear, !plog / !pl, !ping, !packets, !shame) run
-// locally and are never sent; their reply shows in the chat log and over our head. "/" commands are moomodding.io
-// server commands and go to the server as typed. Typing "!" or "/" lists matching commands.
+// locally and are never sent; their reply shows in the chat log and over our head. "\" commands are moomodding.io
+// server commands and go to the server as typed. Typing "!" or "\" lists matching commands.
 import { afterEach, describe, expect, it } from "vitest";
 import { type Game, ME, startGame } from "../helpers/game";
 
@@ -24,10 +24,10 @@ describe("Chat commands", () => {
         expect(ChatCommands.run("!PING")).toBe(true);
     });
 
-    it("leaves normal chat, / commands and unknown ! words to be sent", async () => {
+    it("leaves normal chat, backslash commands and unknown ! words to be sent", async () => {
         const ChatCommands = await setUp();
         expect(ChatCommands.run("hello")).toBe(false);
-        expect(ChatCommands.run("/bot")).toBe(false);
+        expect(ChatCommands.run("\\bot")).toBe(false);
         expect(ChatCommands.run("!nope")).toBe(false);
     });
 
@@ -42,7 +42,10 @@ describe("Chat commands", () => {
     it("suggests matching commands", async () => {
         const ChatCommands = await setUp();
         expect(ChatCommands.suggest("!p").map(([c]) => c)).toEqual(["!plog", "!pl", "!ping", "!packets"]);
-        expect(ChatCommands.suggest("/f").map(([c]) => c)).toEqual(["/fight"]);
+        expect(ChatCommands.suggest("\\f").map(([c]) => c)).toEqual(["\\f"]);
+        expect(ChatCommands.suggest("\\").map(([c]) => c)).toContain("\\ip");
+        expect(ChatCommands.suggest("/f")).toEqual([]);
+        expect(ChatCommands.suggest("/")).toEqual([]);
         expect(ChatCommands.suggest("hi")).toEqual([]);
     });
 });

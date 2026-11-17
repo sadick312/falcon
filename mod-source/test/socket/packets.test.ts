@@ -187,9 +187,9 @@ describe("PacketManager.manage (outgoing filter)", () => {
         expect(m.manage(C2S.SEND_CHAT, chat)).toBe(true);
         expect(chat[0]).toBe("what the f\0uck");
 
-        const command = ["/bot fuck"];
+        const command = ["\\bot fuck"];
         m.manage(C2S.SEND_CHAT, command);
-        expect(command[0]).toBe("/bot fuck");
+        expect(command[0]).toBe("\\bot fuck");
     });
 });
 

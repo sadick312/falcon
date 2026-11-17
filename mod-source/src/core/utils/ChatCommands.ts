@@ -55,19 +55,21 @@ export default class ChatCommands {
         },
     };
 
-    /** moomodding.io server commands, offered as suggestions only. */
+    /** moomodding.io server commands (typed with a backslash), offered as suggestions only. */
     private static readonly serverCommands: Record<string, string> = {
-        bot: "spawn a bot (server)",
-        fight: "start a fight (server)",
-        var: "set a server variable",
-        clear: "clear (server)",
+        f: "start a fight (server)",
+        a: "arena (server)",
+        b: "spawn a bot (server)",
+        c: "clear (server)",
+        v: "variant (server)",
         help: "server help",
+        ip: "show your IP (server)",
     };
 
     /** Commands matching what has been typed so far, as `[command, description]`. Empty for normal chat. */
     static suggest(input: string): [string, string][] {
         const prefix = input[0];
-        if (prefix !== "!" && prefix !== "/") return [];
+        if (prefix !== "!" && prefix !== "\\") return [];
 
         const typed = (input.slice(1).split(" ")[0] ?? "").toLowerCase();
         const source = prefix === "!" ?

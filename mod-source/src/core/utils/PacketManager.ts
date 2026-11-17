@@ -226,9 +226,9 @@ export default class PacketManager {
             // Local "!" commands (!help, !clear, !plog, ...) never reach the server.
             if (ChatCommands.run(chatInput)) return false;
 
-            // Server commands (moomodding.io: /fight, /bot, /var, /clear, /help) must reach the server
+            // Server commands (moomodding.io: \f, \b, \help, ...) must reach the server
             // exactly as typed, so skip the filter rewrites below.
-            if (chatInput.startsWith("/")) return true;
+            if (chatInput.startsWith("\\")) return true;
 
             data[0] = this.filterChat(chatInput);
         } else if (type === PacketMap.CLIENT_TO_SERVER.JOIN_GAME) {
