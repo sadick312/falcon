@@ -108,6 +108,7 @@ The **Favorites** tab lists the settings you starred; **Credits** has no setting
   - **Ignore My Teleports** (`safeWalkIgnoreMyTps`, toggle, default: on) — Safe walk doesn't stop you from walking into your own teleports.
   - **Ignore Allied Boost Pads** (`safeWalkIgnoreAllyBoostPads`, toggle, default: on) — Safe walk doesn't stop you from walking into boost pads placed by allies.
 - **Always Pick Best Weapon** (`selectBestWeapon`, toggle, default: on) — Automatically selects the best weapon for every scenario.
+  - **Switch Back To** (`selectBestWeapon:switchBack`, select, default: Classic) — The weapon held when nothing else needs one. Classic: Great Hammer with a Polearm or Katana, otherwise the primary. Options: Classic / Primary / Secondary / Last (the weapon before Falcon's last automatic switch).
   - **Manual Weapon Override — Resume** (`manualOverride:resume`, select, default: When I re-enable (press primary weapon key or Resume key)) — Picking a weapon with a number key pauses automatic weapon switching; this sets when it resumes. Options: When I re-enable (press primary weapon key or Resume key) / On my next attack / After N seconds.
   - **Manual Override Seconds** (`manualOverride:seconds`, slider 1–30, default: 3) — With "After N seconds", how long a manual weapon pick pauses automatic weapon switching.
 - **Auto Object Breaker** (`walkBreaker`, toggle, default: on) — Automatically breaks spikes, traps, and teleports.

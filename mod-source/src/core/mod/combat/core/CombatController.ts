@@ -140,8 +140,13 @@ export default class CombatController {
         Client.weaponIndex = id;
         this.switchStats.lastReason = reason;
         this.switchStats.lastTick = tick;
-        if (id !== previous && reason !== "manual") this.recordSwitch(id, tick);
+        if (id === previous || reason === "manual") return;
+        if (reason !== "best" && reason !== "placement") this.weaponBeforeAutoSwitch = previous;
+        this.recordSwitch(id, tick);
     }
+
+    /** The weapon held before Falcon's last automatic switch (not counting Always Pick Best Weapon's), for "Switch Back To: Last". */
+    static weaponBeforeAutoSwitch: number | null = null;
 
     /** Loop guard: automation going A-B-A-B within LOOP_WINDOW_TICKS with no attack holds back suppressible switches. */
     private static recordSwitch(id: number, tick: number) {
@@ -168,6 +173,7 @@ export default class CombatController {
         this.loopCount = 0;
         this.loopSuppressUntil = -1;
         this.lastAttackTick = -1;
+        this.weaponBeforeAutoSwitch = null;
     }
 
     /** True when we already hold weapon `id` (it was named needsWeaponSwitch, the opposite of what it returns). */
@@ -383,7 +389,16 @@ export default class CombatController {
             if (this.restoreWeaponAfterShot()) return;
             if (!Menu.getValue("selectBestWeapon")) return;
 
-            if (weapons[1] === WEAPON_ID_MAP.GREAT_HAMMER && (weapons[0] === WEAPON_ID_MAP.POLEARM || weapons[0] === WEAPON_ID_MAP.KATANA)) {
+            const switchBack = Menu.getValue("selectBestWeapon:switchBack");
+            const last = this.weaponBeforeAutoSwitch;
+            if (switchBack === "primary" && weapons[0] !== undefined) {
+                this.selectWeapon(weapons[0], true, "best");
+            } else if (switchBack === "secondary" && weapons[1] !== undefined) {
+                this.selectWeapon(weapons[1], true, "best");
+            } else if (switchBack === "last" && last !== null && weapons.includes(last)) {
+                this.selectWeapon(last, true, "best");
+            } else if (weapons[1] === WEAPON_ID_MAP.GREAT_HAMMER && (weapons[0] === WEAPON_ID_MAP.POLEARM || weapons[0] === WEAPON_ID_MAP.KATANA)) {
+                // "classic" (and the fallback when the chosen weapon is missing)
                 this.selectWeapon(weapons[1], true, "best");
             } else {
                 this.selectWeapon(weapons[0], true, "best");

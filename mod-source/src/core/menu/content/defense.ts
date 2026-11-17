@@ -158,6 +158,25 @@ export const defenseSettings: IMenuItem[] = [{
         `,
     type: "toggle",
     settings: [{
+        label: "Switch Back To",
+        id: "selectBestWeapon:switchBack",
+        description: "The weapon held when nothing else needs one. Classic: Great Hammer with a Polearm or Katana, otherwise the primary.",
+        type: "select",
+        options: [{
+            label: "Classic",
+            value: "classic"
+        }, {
+            label: "Primary",
+            value: "primary"
+        }, {
+            label: "Secondary",
+            value: "secondary"
+        }, {
+            label: "Last (the weapon before Falcon's last automatic switch)",
+            value: "last"
+        }],
+        status: "classic"
+    }, {
         label: "Manual Weapon Override — Resume",
         id: "manualOverride:resume",
         description: "Picking a weapon with a number key pauses automatic weapon switching; this sets when it resumes.",
