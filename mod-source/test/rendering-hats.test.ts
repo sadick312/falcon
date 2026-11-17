@@ -17,7 +17,7 @@ describe("renderSkin", () => {
         for (const on of [true, false]) {
             RendererUtils.spinHats = on;
             const c = ctx();
-            RendererUtils.renderSkin(11, c, { skinRot: 1 } as never); // Windmill Hat has a top sprite
+            RendererUtils.renderSkin(14, c, { skinRot: 1 } as never); // Windmill Hat (id 14) has a top sprite
             expect((c.rotate as ReturnType<typeof vi.fn>).mock.calls.length).toBe(on ? 1 : 0);
         }
     });
