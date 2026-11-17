@@ -23,6 +23,29 @@ type WeaponSwitchReason = "attack" | "autoBreak" | "tank" | "grind" | "bull" | "
 
 /** Switches the loop guard may hold back; attack, Auto Break, manual and the rest always go out. */
 const LOOP_SUPPRESSIBLE: ReadonlySet<WeaponSwitchReason> = new Set<WeaponSwitchReason>(["best", "reload", "restoreBreak", "restoreShot", "objectBreaker"]);
+/**
+ * Weapon switch priority within one tick: once a switch went out this tick, a later one with a lower number is
+ * blocked (switchStats.blockedSwitches). A higher one later in the tick still goes out, as before, and counts as a
+ * priority inversion. Only switches to another weapon count: re-sending the selected weapon (PlacementSystem.place
+ * after every placement, which inside main() carries main's moduleReason) never blocks and is never blocked.
+ * Resets by itself each tick (keyed on tickState.tick) and with resetSwitchGuard.
+ *
+ * | reason                    | prio | why                                                                       |
+ * |---------------------------|------|---------------------------------------------------------------------------|
+ * | manual, autoBreak         | 6    | the user's hand pick; getting out of a trap (survival)                     |
+ * | attack                    | 5    | attack actions, defensive ones (defKB, pAB) and combos                     |
+ * | tank, bull, grind         | 4    | modes the user turned on                                                  |
+ * | restoreBreak, restoreShot | 3    | going back to the weapon held before Auto Break / a shot                   |
+ * | placement                 | 3    | switch-back after a placement (restore level); in practice always a        |
+ * |                           |      | re-send of the selected weapon, so exempt by the rule above               |
+ * | objectBreaker             | 2    | automatic object breaking                                                 |
+ * | reload                    | 1    | reload checks                                                             |
+ * | best                      | 0    | Always Pick Best Weapon                                                   |
+ */
+const SWITCH_PRIORITY: Readonly<Record<WeaponSwitchReason, number>> = {
+    manual: 6, autoBreak: 6, attack: 5, tank: 4, bull: 4, grind: 4,
+    restoreBreak: 3, restoreShot: 3, placement: 3, objectBreaker: 2, reload: 1, best: 0
+};
 /** A-B-A-B within this many ticks, with no attack in between, is a loop. */
 const LOOP_WINDOW_TICKS = 6;
 /** How long suppressible switches are held back once a loop is seen. */
@@ -116,8 +139,17 @@ export default class CombatController {
         /** Switches the loop guard held back. */
         loopSuppressed: 0,
         /** Attack actions stopped before they ran (manual override, hat switch not allowed, failed one tick). */
-        droppedActions: 0
+        droppedActions: 0,
+        /** Switches held back because a higher-priority one already went out this tick (SWITCH_PRIORITY). */
+        blockedSwitches: 0,
+        lastBlockedReason: null as WeaponSwitchReason | null,
+        /** A higher-priority switch sent after a lower one in the same tick (both went out). */
+        priorityInversions: 0
     };
+
+    /** The tick and highest priority of the switches sent in it, for SWITCH_PRIORITY. */
+    private static priorityTick = -1;
+    private static tickPriority = -1;
 
     /** The last 4 weapon-changing switches (ring buffer, oldest at `next`), for the loop guard. */
     private static readonly loopIds = [0, 0, 0, 0];
@@ -137,6 +169,21 @@ export default class CombatController {
             // Holding it already: nothing was held back.
             if (id !== previous) this.switchStats.loopSuppressed++;
             return;
+        }
+        // Only weapon-changing switches take part: a re-send of the selected weapon decides nothing.
+        if (id !== previous) {
+            const priority = SWITCH_PRIORITY[reason];
+            if (this.priorityTick !== tick) {
+                this.priorityTick = tick;
+                this.tickPriority = priority;
+            } else if (priority < this.tickPriority) {
+                this.switchStats.blockedSwitches++;
+                this.switchStats.lastBlockedReason = reason;
+                return;
+            } else if (priority > this.tickPriority) {
+                this.switchStats.priorityInversions++;
+                this.tickPriority = priority;
+            }
         }
         const previousReason = this.switchStats.lastReason;
         Client.socket.sendMsg(PacketMap.CLIENT_TO_SERVER.SELECT_TO_BUILD, id, true);
@@ -178,6 +225,7 @@ export default class CombatController {
         this.loopSuppressUntil = -1;
         this.lastAttackTick = -1;
         this.weaponBeforeAutoSwitch = null;
+        this.priorityTick = -1;
     }
 
     /** True when we already hold weapon `id` (it was named needsWeaponSwitch, the opposite of what it returns). */

@@ -57,9 +57,12 @@ describe("weapon switch loop guard", () => {
             tickState.tick = 200 + i;
             CombatController.selectWeapon(i % 2 === 0 ? MUSKET : KATANA, true, "best");
         }
+        // One per tick (all inside the suppress window): in one tick, attack after manual would be priority-blocked.
         tickState.tick = 204;
         CombatController.selectWeapon(MUSKET, true, "autoBreak");
+        tickState.tick = 205;
         CombatController.selectWeapon(KATANA, true, "manual");
+        tickState.tick = 206;
         CombatController.selectWeapon(MUSKET, false, "attack");
         expect(weaponPackets().slice(start)).toEqual([MUSKET, KATANA, MUSKET, KATANA, MUSKET, KATANA, MUSKET]);
         expect(CombatController.switchStats.loopSuppressed).toBe(0);

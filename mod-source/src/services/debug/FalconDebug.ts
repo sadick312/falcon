@@ -22,6 +22,11 @@ export function installFalconDebug() {
         get loopSuppressed() { return CombatController.switchStats.loopSuppressed; },
         /** Attack actions stopped before they ran (manual override, hat switch not allowed, failed one tick). */
         get droppedActions() { return CombatController.switchStats.droppedActions; },
+        /** Switches blocked because a higher-priority one already went out this tick. */
+        get blockedSwitches() { return CombatController.switchStats.blockedSwitches; },
+        get lastBlockedReason() { return CombatController.switchStats.lastBlockedReason; },
+        /** Higher-priority switches sent after a lower one in the same tick. */
+        get priorityInversions() { return CombatController.switchStats.priorityInversions; },
         /** The mod's last tick decision time in ms (ModManager), null before the first one. */
         get lastTickMs() {
             const ms = tickState.brainState.modBrainRuntime;
