@@ -1,9 +1,9 @@
 {
     "sample-base": {
-        "packets": "0db9a1ab514ed21b",
+        "packets": "23a154a24573ed6c",
         "angles": "1aea6ad4e359c69f",
         "state": "69113655ace6e5f2",
-        "sentPackets": 1533,
+        "sentPackets": 1617,
         "angleComputes": 2692,
         "finalState": {
             "players": 5,
@@ -23,10 +23,10 @@
         }
     },
     "sample-busy": {
-        "packets": "b251bd20e3dc3115",
+        "packets": "c0427ed3be9988ca",
         "angles": "28ae9c538c3881a1",
         "state": "a765230643d4a18a",
-        "sentPackets": 2744,
+        "sentPackets": 2884,
         "angleComputes": 7141,
         "finalState": {
             "players": 7,
@@ -46,10 +46,10 @@
         }
     },
     "sample-synthetic": {
-        "packets": "26ad099988fc246c",
+        "packets": "f815fbedf6756a5e",
         "angles": "c07e48756ddbe4ef",
         "state": "51374b0b43d7dacd",
-        "sentPackets": 350,
+        "sentPackets": 372,
         "angleComputes": 368,
         "finalState": {
             "players": 3,

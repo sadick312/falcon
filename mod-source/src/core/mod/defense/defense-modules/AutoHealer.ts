@@ -50,10 +50,7 @@ export default class AutoHealer {
         const times = Math.ceil(remainingHealth / amount);
 
         DefenseSystem.alreadyHealed = true;
-        // One weapon re-select after the last food, not one per food (the end state is the same). Food is only refused
-        // at full health and `times` rounds up the missing health, so a refused food (whose selection the next select
-        // would toggle off) only happens when the server's health is ahead of ours.
-        for (let i = 0; i < times; i++) PlacementSystem.place(foodId, undefined, undefined, i === times - 1);
+        for (let i = 0; i < times; i++) PlacementSystem.place(foodId);
         tickState.brainState.healingUsed = times;
         tickState.activityList.push(`autoHealing x${times}`);
     }

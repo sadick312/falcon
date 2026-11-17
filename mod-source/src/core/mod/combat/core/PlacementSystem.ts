@@ -148,10 +148,9 @@ export default class PlacementSystem {
     /**
      * Sends the packets that place item `id` at `angle` (select it, then "hit"). Nothing is sent when we don't have the
      * item ("not-owned") or its group is at the building limit ("full"). `itemCount` overrides how many of the group we
-     * own, for callers placing several in one tick before the server's count arrives. `restoreWeapon` false skips the
-     * weapon re-select; only for a caller that places again right away and re-selects after its last one (Auto Heal).
+     * own, for callers placing several in one tick before the server's count arrives.
      */
-    static place(id: number, angle: number = Input.getAttackDir(), itemCount?: number, restoreWeapon = true): PlaceResult {
+    static place(id: number, angle: number = Input.getAttackDir(), itemCount?: number): PlaceResult {
         const player = Client.player;
         if (!player.items.includes(id)) return "not-owned";
 
@@ -166,7 +165,7 @@ export default class PlacementSystem {
         // placement 1.8.2 puts the building away itself, but a refused one (blocked spot) leaves it selected, and the
         // server toggles a building off when it's selected again (tested live on moomodding.io, 9 Nov 2026). Without
         // this, the next "select + hit" after a blocked spot would swing the weapon instead of placing.
-        if (restoreWeapon) CombatController.selectWeapon();
+        CombatController.selectWeapon();
         return "placed";
     }
 
