@@ -1,6 +1,7 @@
 import CombatModule from "@combat-utils/CombatModule";
 import CombatUtils from "@combat-utils/CombatUtils";
 import { getWeapon } from "@constants/items";
+import { isRanged, slot } from "@constants/weaponCaps";
 import { STORE_HAT_MAP } from "@constants/store";
 import Client from "@core/Client";
 import PlayerCombatManager from "@core/logic/players/core/PlayerCombatManager";
@@ -60,11 +61,11 @@ export default class BarbarianKnockbacker extends CombatModule {
         const nearestEnemy = tickState.enemyData.nearest!;
 
         const wpnData = getWeapon(nearestEnemy.weaponIndex);
-        if (wpnData.projectile !== undefined) return;
+        if (isRanged(nearestEnemy.weaponIndex)) return;
         if (nearestEnemy.trap) return;
 
-        const wasWeaponReloaded = nearestEnemy.getLastReload(nearestEnemy.weaponIndex < 9 ? 0 : 1) === 1;
-        const enemyWeapon = PlayerCombatManager.fetch(nearestEnemy, nearestEnemy.weaponIndex < 9 ? 0 : 1);
+        const wasWeaponReloaded = nearestEnemy.getLastReload(slot(nearestEnemy.weaponIndex)) === 1;
+        const enemyWeapon = PlayerCombatManager.fetch(nearestEnemy, slot(nearestEnemy.weaponIndex));
 
         if (!CombatUtils.getCombatDistance(player, nearestEnemy, wpnData.range - 1)) return;
         if (enemyWeapon.reload < 1) return;

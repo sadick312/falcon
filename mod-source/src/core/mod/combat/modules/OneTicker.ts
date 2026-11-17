@@ -1,6 +1,7 @@
 import CombatModule from "@combat-utils/CombatModule";
 import CombatUtils from "@combat-utils/CombatUtils";
 import { getWeapon, WEAPON_ID_MAP, WEAPON_VARIANT_MAP } from "@constants/items";
+import { slot } from "@constants/weaponCaps";
 import Player from "@entities/Player";
 import { STORE_ACCESSORY_MAP, STORE_HAT_ID, STORE_HAT_MAP } from "@constants/store";
 import Client from "@core/Client";
@@ -117,7 +118,7 @@ export default class OneTicker extends CombatModule {
 
         const wpnIndex = enemy.weaponIndex;
         const speed = getWeapon(wpnIndex).speed;
-        const wpnReload = enemy.getReload(wpnIndex < 9 ? 0 : 1);
+        const wpnReload = enemy.getReload(slot(wpnIndex));
 
         const tickReload = ScriptConfig.SERVER_UPDATE_SPEED / speed;
         // Still reloading next tick, so no reason to leave soldier for tank gear yet.

@@ -1,5 +1,5 @@
 import Player from "@entities/Player";
-import { getProjectile, getWeapon } from "@constants/items";
+import { projectileSpeed } from "@constants/weaponCaps";
 import Client from "@core/Client";
 import { tickState } from "@core/TickState";
 import PingTracker from "@core/mod/utils/PingTracker";
@@ -229,12 +229,7 @@ export default class AimAssist {
 
     /** The projectile speed of `weaponId` (default: the weapon we hold), or 0 for melee. */
     private static heldProjectileSpeed(weaponId: number = Client.weaponIndex) {
-        try {
-            const projectile = getWeapon(weaponId).projectile;
-            return projectile === undefined ? 0 : getProjectile(projectile).speed ?? 0;
-        } catch {
-            return 0;
-        }
+        return projectileSpeed(weaponId);
     }
 
     /** The direction to aim at `target` with the held weapon: its centre for melee, its predicted spot for ranged. */

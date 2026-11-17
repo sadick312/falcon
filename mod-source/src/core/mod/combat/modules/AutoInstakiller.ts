@@ -1,4 +1,5 @@
 import { getWeapon, WEAPON_ID_MAP } from "@constants/items";
+import { isGreatHammer, isRanged } from "@constants/weaponCaps";
 import Player from "@entities/Player";
 import { STORE_HAT_MAP } from "@constants/store";
 import Client from "@core/Client";
@@ -265,13 +266,13 @@ export default class AutoInstakiller extends CombatModule {
         if (nearestEnemy.trap && !AttackManager.autoInstaToggle) return;
 
         const hasSpikeGear = nearestEnemy.skinIndex === STORE_HAT_MAP.SPIKE_GEAR;
-        const hasGreatHammer = secondary.id === WEAPON_ID_MAP.GREAT_HAMMER;
+        const hasGreatHammer = isGreatHammer(secondary.id);
         const weaponRange = hasGreatHammer ? getWeapon(secondary.id).range : getWeapon(primary.id).range;
         if (!CombatUtils.getCombatDistance(player, nearestEnemy, weaponRange - 1)) return;
 
         const shouldReverseInsta = hasGreatHammer || hasSpikeGear;
         // The hunting bow's arrow is projectile 0, so a truthiness check read it as "no projectile".
-        const hasProjectile = getWeapon(secondary.id).projectile !== undefined;
+        const hasProjectile = isRanged(secondary.id);
         if (!hasGreatHammer && !hasProjectile) return;
 
         // Whether our hits land before the enemy moves this tick; unknown on fake ticks, so wait for a real one.

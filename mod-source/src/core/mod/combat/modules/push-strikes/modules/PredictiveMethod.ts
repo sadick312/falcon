@@ -1,5 +1,6 @@
 import Player from "@entities/Player";
 import { STORE_HAT_MAP } from "@constants/store";
+import { slot } from "@constants/weaponCaps";
 import Client from "@core/Client";
 import PlayerCombatManager from "@core/logic/players/core/PlayerCombatManager";
 import AttackManager from "@core/mod/combat/core/AttackManager";
@@ -73,7 +74,7 @@ export default class PredictiveMethod extends PushSpikeMethod {
             nearestEnemy.skinIndex === STORE_HAT_MAP.TANK_GEAR &&
             GameEventTracker.confirm(nearestEnemy.sid, PacketMap.SERVER_TO_CLIENT.GATHER_ANIMATION)
         ) {
-            const tickSinceReloaded = nearestEnemy.weaponIndex < 9 ? nearestEnemy.weaponData.lastTickSincePrimaryReloaded : nearestEnemy.weaponData.lastTickSinceSecondaryReloaded;
+            const tickSinceReloaded = slot(nearestEnemy.weaponIndex) === 0 ? nearestEnemy.weaponData.lastTickSincePrimaryReloaded : nearestEnemy.weaponData.lastTickSinceSecondaryReloaded;
             const dt = tickState.tick - tickSinceReloaded;
             const hits = nearestEnemy.profilingData.tankUseHits[nearestEnemy.weaponIndex];
             // One slot per tick since reload (9). Later ticks used to grow the list with NaN entries.
@@ -113,7 +114,7 @@ export default class PredictiveMethod extends PushSpikeMethod {
 
         if (!isFinite(highestIndex)) return;
 
-        const tickSinceReloaded = nearestEnemy.weaponIndex < 9 ? nearestEnemy.weaponData.lastTickSincePrimaryReloaded : nearestEnemy.weaponData.lastTickSinceSecondaryReloaded;
+        const tickSinceReloaded = slot(nearestEnemy.weaponIndex) === 0 ? nearestEnemy.weaponData.lastTickSincePrimaryReloaded : nearestEnemy.weaponData.lastTickSinceSecondaryReloaded;
         const dt = tickState.tick - tickSinceReloaded;
         if (dt !== highestIndex - 1) return;
 

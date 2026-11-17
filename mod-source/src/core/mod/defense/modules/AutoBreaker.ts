@@ -1,6 +1,7 @@
 import { at } from "@utils/array/at";
 import GameObject from "@constants/GameObject";
 import { getItem, getWeapon, LIST_ID_MAP, WEAPON_ID_MAP } from "@constants/items";
+import { slot } from "@constants/weaponCaps";
 import Player from "@entities/Player";
 import { STORE_HAT_MAP } from "@constants/store";
 import Client from "@core/Client";
@@ -212,7 +213,7 @@ export default class AutoBreaker {
         const canEnemyReplaceSpike = this.isReplaceable(playerPos, targetSpike);
         // A plain great hammer hit in tank gear; "Use Real Hit Damage" uses one hit of our actual best weapon instead.
         const fullGreatHammerHit = Menu.getValue("autoBreak:realHitDamage")
-            ? BreakerUtils.getObjectDamage(player, originalBestId < 9 ? 0 : 1)
+            ? BreakerUtils.getObjectDamage(player, slot(originalBestId))
             : 247.5;
 
         tickState.brainState.breakerInternal.replaceTrap = canEnemyReplaceTrap;
@@ -344,7 +345,7 @@ export default class AutoBreaker {
         const id = buf[0];
         const twoHitRequireTank = buf[1];
 
-        this.currentBestGroup = id < 9 ? 0 : 1;
+        this.currentBestGroup = slot(id);
         this.currentBestId = id;
         this.twoHitRequireTank = twoHitRequireTank;
     }

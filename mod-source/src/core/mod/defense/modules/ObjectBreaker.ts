@@ -1,5 +1,6 @@
 import GameObject from "@constants/GameObject";
 import { getItem, getWeapon, Weapon } from "@constants/items";
+import { slot } from "@constants/weaponCaps";
 import { STORE_HAT_MAP } from "@constants/store";
 import Client from "@core/Client";
 import ObjectManager from "@core/logic/ObjectManager";
@@ -283,7 +284,7 @@ export default class ObjectBreaker {
                 dist: Math.sqrt(getDistSq(currentTarget, playerPos)),
                 reach: wpn.range - 1 + currentTarget.scale,
                 health: currentTarget.health,
-                reload: player.getReload(bestWpnId < 9 ? 0 : 1)
+                reload: player.getReload(slot(bestWpnId))
             });
         }
         const toTarget = getDir(currentTarget, playerPos);
@@ -325,7 +326,7 @@ export default class ObjectBreaker {
         const twoHitRequireTank = buf[1];
 
         CombatController.selectWeapon(id, true);
-        if (player.getReload(id < 9 ? 0 : 1) === 1) {
+        if (player.getReload(slot(id)) === 1) {
             CombatController.skinIndex = bestWpnId === id || twoHitRequireTank ? STORE_HAT_MAP.TANK_GEAR : STORE_HAT_MAP.SOLDIER_HELMET;
             this.aimAngle = getDir(this.targetObject, player.real_position);
             CombatController.hitOnce();
