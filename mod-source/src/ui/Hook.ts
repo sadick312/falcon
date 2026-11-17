@@ -146,7 +146,7 @@ function toggleChat() {
         if (!msg || !Client.socket || !Client.player) return;
 
         rememberChat(msg);
-        const isCommand = msg.startsWith("/") || msg.startsWith("!");
+        const isCommand = msg.startsWith("/") || msg.startsWith("\\") || msg.startsWith("!");
         Client.socket.sendMsg(
             PacketMap.CLIENT_TO_SERVER.SEND_CHAT,
             msg.slice(0, isCommand ? MAX_COMMAND_LENGTH : MAX_CHAT_LENGTH)

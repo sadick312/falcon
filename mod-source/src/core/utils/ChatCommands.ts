@@ -12,7 +12,7 @@ interface ChatCommand {
 
 /**
  * Client-side "!" chat commands. They run locally and are never sent, so other players don't see them.
- * "/" commands (moomodding.io: /fight, /bot, /var, /clear, /help) are server commands and are sent as typed.
+ * "\" commands (moomodding.io: \f, \b, \help, ...) and "/" commands (other servers) are server commands and are sent as typed.
  */
 export default class ChatCommands {
     private static readonly commands: Record<string, ChatCommand> = {

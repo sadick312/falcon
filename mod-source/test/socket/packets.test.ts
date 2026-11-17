@@ -190,6 +190,10 @@ describe("PacketManager.manage (outgoing filter)", () => {
         const command = ["\\bot fuck"];
         m.manage(C2S.SEND_CHAT, command);
         expect(command[0]).toBe("\\bot fuck");
+
+        const slash = ["/bot fuck"];
+        m.manage(C2S.SEND_CHAT, slash);
+        expect(slash[0]).toBe("/bot fuck");
     });
 });
 
