@@ -165,7 +165,7 @@ export default class PlacementSystem {
         // placement 1.8.2 puts the building away itself, but a refused one (blocked spot) leaves it selected, and the
         // server toggles a building off when it's selected again (tested live on moomodding.io, 9 Nov 2026). Without
         // this, the next "select + hit" after a blocked spot would swing the weapon instead of placing.
-        CombatController.selectWeapon();
+        CombatController.selectWeapon(undefined, undefined, "placement");
         return "placed";
     }
 

@@ -116,4 +116,28 @@ describe("weapon switch priority", () => {
         expect(debug.lastBlockedReason).toBe("objectBreaker");
         expect(debug.priorityInversions).toBe(stats.priorityInversions);
     });
+
+    // Placement re-selects with an explicit "placement" reason: moduleReason is stale ("objectBreaker") after the Object Breaker ran.
+    it("a placement re-select is not dropped by the loop guard when a stale objectBreaker reason is set", async () => {
+        const { CombatController, tickState, weaponPackets } = await setup();
+        const { default: PlacementSystem } = await import("@core/mod/combat/core/PlacementSystem");
+        const c = CombatController as unknown as { loopSuppressUntil: number; moduleReason: string };
+        tickState.tick = 700;
+        c.loopSuppressUntil = 800;
+        c.moduleReason = "objectBreaker";
+        const start = weaponPackets().length;
+        expect(PlacementSystem.place(3)).toBe("placed");
+        expect(weaponPackets().slice(start)).toEqual([KATANA]);
+    });
+
+    it("a placement re-send of the held weapon does not overwrite the last switch reason or tick", async () => {
+        const { CombatController, tickState, stats } = await setup();
+        const { default: PlacementSystem } = await import("@core/mod/combat/core/PlacementSystem");
+        tickState.tick = 710;
+        CombatController.selectWeapon(MUSKET, false, "attack");
+        tickState.tick = 711;
+        expect(PlacementSystem.place(3)).toBe("placed");
+        expect(stats.lastReason).toBe("attack");
+        expect(stats.lastTick).toBe(710);
+    });
 });

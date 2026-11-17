@@ -188,9 +188,11 @@ export default class CombatController {
         const previousReason = this.switchStats.lastReason;
         Client.socket.sendMsg(PacketMap.CLIENT_TO_SERVER.SELECT_TO_BUILD, id, true);
         Client.weaponIndex = id;
+        // A re-send of the held weapon changed nothing, so it must not overwrite lastReason (Switch Back "last" reads it).
+        if (id === previous) return;
         this.switchStats.lastReason = reason;
         this.switchStats.lastTick = tick;
-        if (id === previous || reason === "manual") return;
+        if (reason === "manual") return;
         // A combo (polearm then musket) must return to the weapon held before it, so only a switch that follows a "best"/"manual"/no switch records.
         if (reason !== "best" && reason !== "placement" && (previousReason === null || previousReason === "best" || previousReason === "manual")) this.weaponBeforeAutoSwitch = previous;
         this.recordSwitch(id, tick);

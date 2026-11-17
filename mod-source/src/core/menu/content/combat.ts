@@ -11,7 +11,7 @@ export const combatSettings: IMenuItem[] = [{
 }, {
     label: "Combat Profile",
     id: "combatProfile",
-    description: "Picking a profile sets a few combat settings at once. Classic: the shipped defaults. Balanced: Musket Insta's \"Any Ranged Weapon\" on, Always Pick Best Weapon switches back to the last weapon, EMP-Aware Instas on. Aggressive: Balanced plus Musket Insta's \"Any other melee + musket\", Insta Uses Enemy Health and Sync Hits Use Enemy Health. You can still change any of them afterwards; the dropdown keeps showing the profile picked last. Loading settings or a config never re-applies a profile.",
+    description: "Picking a profile sets a few combat settings at once. Classic: the shipped defaults. Balanced: Musket Insta's \"Any Ranged Weapon\" on, Always Pick Best Weapon switches back to the last weapon, EMP-Aware Instas on. Aggressive: Balanced plus Musket Insta's \"Any other melee + musket\", Insta Uses Enemy Health and Sync Hits Use Enemy Health. You can still change any of them afterwards; the dropdown keeps showing the profile picked last. Loading settings or a config never re-applies a profile. To re-apply one after manual edits, pick another profile and then back.",
     type: "select",
     options: [{
         label: "Classic",

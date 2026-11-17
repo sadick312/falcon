@@ -175,4 +175,25 @@ describe("Auto Break", () => {
         expect(held).not.toContain(GREAT_HAMMER);
         expect(tank).toBe(false);
     });
+
+describe("Auto Break claims the tick", () => {
+    // AutoBreaker.main() only returns false before it picks a weapon, so after a switch it always returns true;
+    // CombatController then skips every later module, and a lower-priority switch in the same tick is blocked.
+    it("returns true after switching, and blocks a later lower-priority switch in that tick", async () => {
+        await trapped();
+        const { default: CombatController } = await import("@core/mod/combat/core/CombatController");
+        const { default: AutoBreaker } = await import("@core/mod/defense/modules/AutoBreaker");
+        const { tickState } = await import("@core/TickState");
+        const c = CombatController as unknown as { moduleReason: string };
+        game!.Client.weaponIndex = 5;
+        tickState.tick += 100;
+        c.moduleReason = "autoBreak";
+        const blocked = CombatController.switchStats.blockedSwitches;
+        expect(AutoBreaker.main()).toBe(true);
+        expect(game!.Client.weaponIndex).toBe(GREAT_HAMMER);
+        CombatController.selectWeapon(5, false, "best");
+        expect(game!.Client.weaponIndex).toBe(GREAT_HAMMER);
+        expect(CombatController.switchStats.blockedSwitches - blocked).toBe(1);
+    });
+});
 });
