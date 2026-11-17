@@ -191,9 +191,8 @@ export function resetScreenSize() {
 
 // Keys held while the window lost focus never get their keyup. This only cleared the keys, so the last direction
 // stayed and we kept walking after alt-tabbing out with a movement key down.
-window.onblur = () => {
-    resetMovementDir();
-};
+// A listener, not window.onblur, so the game or another script assigning onblur can't remove it. Module code runs once.
+window.addEventListener("blur", resetMovementDir);
 
 function isKeyboardActive() {
     return chatInput.style.display !== "block" && allianceHolder.style.display !== "flex" && document.activeElement?.tagName !== "INPUT" && !document.activeElement?.classList.contains("menuConfigUIInput");

@@ -41,6 +41,14 @@ describe("Input", () => {
         expect(game!.Client.lastMoveDir).toBeNull();
     });
 
+    it("still stops moving on blur after the page replaces window.onblur", async () => {
+        await setUp();
+        window.onblur = null;
+        key("keydown", "KeyW", 87);
+        window.dispatchEvent(new Event("blur"));
+        expect(game!.Client.lastMoveDir).toBeNull();
+    });
+
     it("R toggles auto insta by default; rebound to Y (Keybinds tab), only Y does", async () => {
         await setUp();
         const { default: AttackManager } = await import("@core/mod/combat/core/AttackManager");
