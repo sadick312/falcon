@@ -1,6 +1,7 @@
 import { ais } from "@entities/Ai";
 import Player from "@entities/Player";
 import Client from "@core/Client";
+import { resetUpgradeBar } from "@core/events/updateUpgrades";
 import ObjectManager from "@core/logic/ObjectManager";
 import PlayerManager from "@core/logic/players/PlayerManager";
 import PotentialObjectManager from "@core/logic/PotentialObjectManager";
@@ -59,6 +60,7 @@ function resetGameState() {
     Client.markers.length = 0;
     Client.buildingsHit = [];
     Client.upgradesObtained.clear();
+    resetUpgradeBar();
     Client.minimapData = [];
 }
 

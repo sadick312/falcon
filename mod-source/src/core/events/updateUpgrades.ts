@@ -137,6 +137,14 @@ function hideUpgradeBar() {
     upgradeCounter.style.display = "none";
 }
 
+/** On death or a new session: drop the waiting fallback pick and the clicked combo, and hide the bar. */
+export function resetUpgradeBar() {
+    clearTimeout(fallbackTimer);
+    fallbackTimer = undefined;
+    clickedCombo = undefined;
+    hideUpgradeBar();
+}
+
 export default function updateUpgrades(points: number, age: number) {
     Client.player.upgradePoints = points;
     Client.player.upgrAge = age;

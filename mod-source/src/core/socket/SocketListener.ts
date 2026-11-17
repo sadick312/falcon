@@ -7,7 +7,7 @@ import updateClanMenu, { allianceHolder } from "@core/events/updateClanMenu";
 import updateItems from "@core/events/updateItems";
 import updateNotifications from "@core/events/updateNotifications";
 import updatePlayerValue from "@core/events/updatePlayerValue";
-import updateUpgrades from "@core/events/updateUpgrades";
+import updateUpgrades, { resetUpgradeBar } from "@core/events/updateUpgrades";
 import ObjectManager from "@core/logic/ObjectManager";
 import PlayerManager from "@core/logic/players/PlayerManager";
 import PotentialObjectManager from "@core/logic/PotentialObjectManager";
@@ -464,6 +464,7 @@ export default class SocketListener {
             [PacketMap.SERVER_TO_CLIENT.KILL_PLAYER]: () => {
                 Client.isAlive = false;
                 Client.upgradesObtained.clear();
+                resetUpgradeBar();
                 CombatController.attackState.confirm = false;
                 CombatController.attackState.status = false;
                 CombatController.manualGather = false;
