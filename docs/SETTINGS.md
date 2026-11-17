@@ -186,6 +186,26 @@ The **Favorites** tab lists the settings you starred; **Credits** has no setting
 - **Combat Debug Log** (`combatDebugLog`, toggle, default: off) — Writes combat details to the browser console (F12): each swing seen (who, weapon, its reload time) and how many server ticks the reload took. For testing only; leave it off while playing.
 - **Auto Save Configs** (`autoSaveSettings`, toggle, default: off) — Automatically saves setting configurations to local storage.
 
+## Keybinds
+
+- _Combat_
+- **Insta Toggle** (`keybind:autoInsta`, keybind, default: R) — Turns the auto insta-kill on or off.
+- **One Tick: Active/Passive** (`keybind:oneTickMode`, keybind, default: T) — Switches Dynamic One Tick between active and passive (needs Dynamic One Tick on).
+- **Auto Break Manual (hold)** (`keybind:autoBreakManual`, keybind, default: G) — With Auto Break set to Manual, it only breaks while this key is held.
+- **Bull Spam (hold)** (`keybind:bullSpam`, keybind, default: Space) — Hits with your primary weapon and Bull Helmet whenever it's reloaded.
+- _Placement_
+- **Eat Food (hold)** (`keybind:macroFood`, keybind, default: Q) — Eats your food.
+- **Place Trap (hold)** (`keybind:macroTrap`, keybind, default: F) — Places your trap / boost pad (slot 5) towards the mouse.
+- **Place Spike (hold)** (`keybind:macroSpike`, keybind, default: V) — Places your spike towards the mouse.
+- **Place Seven-Slot Item (hold)** (`keybind:macroSeven`, keybind, default: H) — Places your turret, platform, healing pad, blocker or teleporter towards the mouse.
+- **Spawn Pads Around (hold)** (`keybind:macroSpawnPad`, keybind, default: K) — Places four spawn pads around you.
+- **Place Wall (hold)** (`keybind:macroWall`, keybind, default: unbound) — Places your wall. Not bound by default.
+- **Toggle Auto Mill** (`keybind:autoMill`, keybind, default: Z) — Starts/stops automatically placing windmills behind you.
+- _Utility_
+- **Toggle Auto Gather** (`keybind:autoGather`, keybind, default: E) — The game's auto-gather/auto-hit toggle.
+- **Reset Zoom** (`keybind:resetZoom`, keybind, default: =) — Back to the normal game's zoom level.
+- **Pause Packet Replay** (`keybind:replayPause`, keybind, default: Space) — Pauses/resumes the packet replayer.
+
 ## Experimentals
 
 - **preplacer dont round** (`prenorounding`, toggle, default: off, not saved) — makes preplace not round timing to the nearest int.

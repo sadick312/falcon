@@ -35,7 +35,12 @@ function plain(text = "") {
     return text.replace(/<br\s*\/?>/gi, " ").replace(/<[^>]*>/g, "").replace(/\s+/g, " ").trim();
 }
 
+function keyName(code) {
+    return code === "" ? "unbound" : code.replace(/^Key|^Digit/, "").replace("Equal", "=");
+}
+
 function describeValue(item, value) {
+    if (item.type === "keybind") return keyName(String(value));
     if (item.type === "toggle") return value ? "on" : "off";
     if (item.type === "select") return item.options?.find((option) => String(option.value) === String(value))?.label ?? String(value);
     return String(value);
@@ -49,7 +54,7 @@ function describeKind(item) {
     return item.type;
 }
 
-const SETTING_TYPES = new Set(["toggle", "select", "slider", "number"]);
+const SETTING_TYPES = new Set(["toggle", "select", "slider", "number", "keybind"]);
 
 function renderItems(items, depth, lines) {
     const indent = "  ".repeat(depth);
@@ -58,6 +63,11 @@ function renderItems(items, depth, lines) {
         if (item.type === "group") {
             lines.push(`${indent}- **${plain(item.label)}** (group)${item.description ? ` — ${plain(item.description)}` : ""}`);
             renderItems(item.settings ?? [], depth + 1, lines);
+            continue;
+        }
+
+        if (item.type === "category") {
+            lines.push(`${indent}- _${plain(item.label)}_`);
             continue;
         }
 
@@ -82,6 +92,7 @@ const TAB_TITLES = {
     visual: "Visual",
     console: "Console",
     configs: "Configs",
+    keybinds: "Keybinds",
     experimentals: "Experimentals"
 };
 

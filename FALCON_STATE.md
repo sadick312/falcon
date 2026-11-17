@@ -19,9 +19,8 @@
   - sample-busy: off c0427ed3be99, on 7d7dafc11a30
   - sample-synthetic: off f815fbedf675, on cec8acb34bc0
 
-## Test status (at 8f740a0)
-- 170 test files, 1386 passed, 1 skipped.
-- Typecheck, lint and `inject:build` clean.
+## Test status
+173 files, 1404 passed, 1 skipped at b6be077; typecheck/lint/inject:build clean; fingerprints unchanged.
 
 ## Performance
 - Whole mod tick is about 300 us, against a 111 ms server tick.
@@ -38,26 +37,23 @@
 - 7e994dc fix: count each placement once; Auto Grind cap, Auto Mill packet budget
 - 8f740a0 chore: gate AngleFinder overflow log; tighten weapon-sending test
 - 8dc70fc Socket: pick 4001 screen by connection stage; restore spinHats in afterEach
+- bd58542 fix: emergency spikes use this tick's graded spot (was open issue a)
+- fe49b14, 88ecd15, b6be077 Keybinds tab, original-Falcon keybind import, fixed keys (was open issue c)
 
-## Known open issues (need owner approval to change)
-- (a) `DefenceController.update` runs before `AutoPlacer.preStart` (`ModManager.ts` ~482 vs ~488), so emergency
-  placement never uses graded spots.
-- (b) Auto Heal multi-food tick re-sends the same weapon select up to 3x (`PlacementSystem.place` via
-  `AutoHealer.heal`).
-- (c) Original Falcon Keybinds tab (16 actions) and settings/keybind import are not migrated (localStorage
-  `falcon-keybinds`; ids classicHats, weaponBuild, pingCompensation*, showPingDisplay, debugMode, debugLogPackets).
-  G key is not rebindable.
+## Known open issues
+- (b) WON'T FIX: Auto Heal multi-food weapon re-send. d0ed492 was reverted in e73a2e6: a server-refused middle food
+  would make the next use swing the weapon. Unsafe under server refusal.
 - (d) Suspected: Classic Upgrades on public servers is unverified; a rejected upgrade blocks manual retry
   (`upgradesObtained` is added before the server confirms).
 - (e) Classic Hats spin and Megalodon wear were not checked live.
 
+## Remaining
+- Shift (override) and Mouse0 (tank spam) are not rebindable, by design.
+
 ## Live check (17 Nov 2026)
-Sandbox Frankfurt, Playwright inline inject: boots, 0 Falcon errors, no double boot, Classic Hats shown in Visual,
-upgrade bar OK, `hat_59.png` exists.
+Done: boot, double boot, Classic Hats setting, upgrade bar, Keybinds tab. `hat_59.png` exists.
+Not done: hat spin, Megalodon wear, fights.
 
 ## Next recommended tasks
-1. Decide on (a): move `AutoPlacer.preStart` before `DefenceController.update`; re-record fingerprints if approved.
-2. Fix (b) by sending the weapon select once per tick.
-3. Fix (d): add `upgradesObtained` only after server confirmation.
-4. Check (e) live, and Classic Upgrades on a public server.
-5. Migrate the Keybinds tab and settings import (c); make G rebindable.
+1. Fix (d): add `upgradesObtained` only after server confirmation.
+2. Check (e) live, plus fights and Classic Upgrades on a public server.

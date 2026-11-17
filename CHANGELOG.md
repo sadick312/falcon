@@ -8,6 +8,10 @@ What changed in Falcon, newest first. Each entry names the commit(s) for the det
 - **Classic Hats** (Visual, on by default): hats and accessories spin, as in the original Falcon. Off = they stay still.
   (7813f67, 6d8be26)
 - **Megalodon Hat** (id 59). (7813f67)
+- **Keybinds tab** restored (between Configs and Experimentals): Insta Toggle R, One Tick T, Auto Break Manual G, Bull
+  Spam Space, Auto Mill Z, Auto Gather E, Reset Zoom Equal, Replay Pause Space, plus the K/H/Q/F/V macros. Imports the
+  original Falcon "falcon-keybinds" (settings version 3). Fixed keys (WASD, arrows, Enter, Esc) can't be bound.
+  (fe49b14, 88ecd15, b6be077)
 
 ### Changed
 - "Lead Falcon's Ranged Shots" now waits the round-trip time in ticks (1 to 4; 1 when ping is unknown). The setting is
@@ -16,12 +20,18 @@ What changed in Falcon, newest first. Each entry names the commit(s) for the det
 - Internal speed tweaks in the combat and defence tick paths. Replays are identical; no measurable gain. (fc2bc72)
 
 ### Fixed
+- Emergency defence spikes use this tick's graded spot (DefenceController runs after AutoPlacer.preStart). (bd58542)
 - Placement counting: a predictive placement is counted once, Auto Grind obeys the 4-per-tick cap, Auto Mill checks the
   packet budget. (7e994dc) Note: Auto Grind may now place fewer turrets when other placements used the per-tick cap.
 - The upgrade bar is hidden after an auto-pick. (7813f67)
 - An unknown hat id no longer breaks drawing. (7813f67)
 - Boot: retry after a failed Quick Inject boot, and no double boot. (17de457)
 - Clear message for WebSocket close code 4001 (IP connection limit). (536f6d9, 8dc70fc)
+
+### Notes
+- d0ed492 (one weapon re-select per heal tick) was reverted in e73a2e6: if the server refuses a middle food, the next
+  use would swing the weapon.
+- This section was merged into falcon-v2 (fast-forward to b6be077).
 
 ## Unreleased (branch classic-age-weapons)
 
