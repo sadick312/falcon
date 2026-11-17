@@ -455,6 +455,15 @@ export default class ModManager {
     private static lastWeaponIndex = 0;
     static justAttacked: Player[] = [];
 
+    private static readonly failedTickSteps = new Set<string>();
+
+    /** Logs only the first error of each tick step, so a module that throws every tick can't flood the console. */
+    private static reportTickError(step: string, err: unknown) {
+        if (this.failedTickSteps.has(step)) return;
+        this.failedTickSteps.add(step);
+        console.error(`[Falcon] Tick step '${step}' failed; the rest of the tick still ran. Later errors from it are not logged.`, err);
+    }
+
     /**
      * One mod tick, run after every UPDATE_PLAYERS (real, or faked by PacketBatcher when a tick is late).
      *
@@ -476,67 +485,76 @@ export default class ModManager {
         const tickStart = __DEV__ ? profileStart() : 0;
         let lap = tickStart;
 
-        // prep the tick
-        this.preTick();
-        this.resolveQueuedActions();
-        this.updateStates();
-        GameEventTracker.prepare();
-        if (__DEV__) lap = profileLap("tick.prepare", lap);
+        // Each group catches its own errors so one broken module can't skip the rest of the tick,
+        // and the cleanup in finally always hands the packet budget to the next tick.
+        try {
+            // prep the tick
+            try {
+                this.preTick();
+                this.resolveQueuedActions();
+                this.updateStates();
+                GameEventTracker.prepare();
+            } catch (err) { this.reportTickError("prepare", err); }
+            if (__DEV__) lap = profileLap("tick.prepare", lap);
 
-        // not important but "player" inputs go first
-        this.autoPlayMovement();
-        if (__DEV__) lap = profileLap("tick.autoPlayMovement", lap);
+            // not important but "player" inputs go first
+            try { this.autoPlayMovement(); } catch (err) { this.reportTickError("autoPlayMovement", err); }
+            if (__DEV__) lap = profileLap("tick.autoPlayMovement", lap);
 
-        // important stuff
-        AutoBreaker.preTick();
-        if (__DEV__) lap = profileLap("tick.AutoBreaker.preTick", lap);
-        DefenseSystem.start();
-        if (__DEV__) lap = profileLap("tick.DefenseSystem.start", lap);
+            // important stuff
+            try { AutoBreaker.preTick(); } catch (err) { this.reportTickError("AutoBreaker.preTick", err); }
+            if (__DEV__) lap = profileLap("tick.AutoBreaker.preTick", lap);
+            try { DefenseSystem.start(); } catch (err) { this.reportTickError("DefenseSystem.start", err); }
+            if (__DEV__) lap = profileLap("tick.DefenseSystem.start", lap);
 
-        // important preprocessing
-        this.updateObjects();
-        if (__DEV__) lap = profileLap("tick.updateObjects", lap);
-        PlacementSystem.AutoPlacer.preStart(Client.player);
-        if (__DEV__) lap = profileLap("tick.AutoPlacer.preStart", lap);
-        // After preStart (emergency spikes use this tick's graded spots), before anything that reads its flags or queue.
-        DefenceController.update();
-        if (__DEV__) lap = profileLap("tick.DefenceController", lap);
+            // important preprocessing
+            try { this.updateObjects(); } catch (err) { this.reportTickError("updateObjects", err); }
+            if (__DEV__) lap = profileLap("tick.updateObjects", lap);
+            try { PlacementSystem.AutoPlacer.preStart(Client.player); } catch (err) { this.reportTickError("AutoPlacer.preStart", err); }
+            if (__DEV__) lap = profileLap("tick.AutoPlacer.preStart", lap);
+            // After preStart (emergency spikes use this tick's graded spots), before anything that reads its flags or queue.
+            try { DefenceController.update(); } catch (err) { this.reportTickError("DefenceController", err); }
+            if (__DEV__) lap = profileLap("tick.DefenceController", lap);
 
-        // less important stuff
-        AutoPusher.main();
-        if (__DEV__) lap = profileLap("tick.AutoPusher", lap);
-        AttackManager.main();
-        if (__DEV__) lap = profileLap("tick.AttackManager", lap);
-        CombatController.main();
-        if (__DEV__) lap = profileLap("tick.CombatController", lap);
+            // less important stuff
+            try { AutoPusher.main(); } catch (err) { this.reportTickError("AutoPusher", err); }
+            if (__DEV__) lap = profileLap("tick.AutoPusher", lap);
+            try { AttackManager.main(); } catch (err) { this.reportTickError("AttackManager", err); }
+            if (__DEV__) lap = profileLap("tick.AttackManager", lap);
+            try { CombatController.main(); } catch (err) { this.reportTickError("CombatController", err); }
+            if (__DEV__) lap = profileLap("tick.CombatController", lap);
 
-        if (this.lastWeaponIndex === Client.weaponIndex) PacketTracker.free("WEAPON_SELECT", "ALL");
-        this.lastWeaponIndex = Client.weaponIndex;
+            if (this.lastWeaponIndex === Client.weaponIndex) PacketTracker.free("WEAPON_SELECT", "ALL");
+            this.lastWeaponIndex = Client.weaponIndex;
 
-        // respond to the threats while factoring in what the other modules are trying to do
-        DefenseSystem.respond();
-        if (__DEV__) lap = profileLap("tick.DefenseSystem.respond", lap);
+            // respond to the threats while factoring in what the other modules are trying to do
+            try { DefenseSystem.respond(); } catch (err) { this.reportTickError("DefenseSystem.respond", err); }
+            if (__DEV__) lap = profileLap("tick.DefenseSystem.respond", lap);
 
-        // resolve all the important modules
-        DefenseSystem.resolve();
-        if (__DEV__) lap = profileLap("tick.DefenseSystem.resolve", lap);
-        PlacementSystem.main();
-        if (__DEV__) lap = profileLap("tick.PlacementSystem", lap);
+            // resolve all the important modules
+            try { DefenseSystem.resolve(); } catch (err) { this.reportTickError("DefenseSystem.resolve", err); }
+            if (__DEV__) lap = profileLap("tick.DefenseSystem.resolve", lap);
+            try { PlacementSystem.main(); } catch (err) { this.reportTickError("PlacementSystem", err); }
+            if (__DEV__) lap = profileLap("tick.PlacementSystem", lap);
 
-        // do final actions and clean up
-        DefenseSystem.conclude();
-        if (__DEV__) lap = profileLap("tick.DefenseSystem.conclude", lap);
-        CombatController.postTick();
-        this.updateDirection();
-        this.resolveAttackState();
-        this.postTick();
+            // do final actions and clean up
+            try { DefenseSystem.conclude(); } catch (err) { this.reportTickError("DefenseSystem.conclude", err); }
+            if (__DEV__) lap = profileLap("tick.DefenseSystem.conclude", lap);
+            try { CombatController.postTick(); } catch (err) { this.reportTickError("CombatController.postTick", err); }
+            try {
+                this.updateDirection();
+                this.resolveAttackState();
+            } catch (err) { this.reportTickError("finish", err); }
+        } finally {
+            try { this.postTick(); } catch (err) { this.reportTickError("postTick", err); }
 
-        // prep the next tick
-        PacketTracker.allocate();
-        GameEventTracker.clean();
-        if (__DEV__) {
-            profileLap("tick.finish", lap);
-            profileEnd("tick", tickStart);
+            // prep the next tick
+            try { PacketTracker.allocate(); } catch (err) { this.reportTickError("PacketTracker.allocate", err); }
+            try { GameEventTracker.clean(); } catch (err) { this.reportTickError("GameEventTracker.clean", err); }
+            if (__DEV__) {
+                profileLap("tick.finish", lap);
+                profileEnd("tick", tickStart);
+            }
         }
         this.brainState.modBrainRuntime = performance.now() - startTime;
     }

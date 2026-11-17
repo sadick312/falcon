@@ -123,3 +123,40 @@ describe("attack modules", () => {
             .toEqual([false, false, false]);
     });
 });
+
+describe("a module that throws during the mod tick", () => {
+    it("doesn't skip later steps or the end-of-tick cleanup, and is logged only once", async () => {
+        const { default: Player } = await import("@entities/Player");
+        const { default: Client } = await import("@core/Client");
+        const { default: ModManager } = await import("@core/ModManager");
+        const { default: AttackManager } = await import("@core/mod/combat/core/AttackManager");
+        const { default: CombatController } = await import("@core/mod/combat/core/CombatController");
+        const { default: PacketTracker } = await import("@core/utils/PacketTracker");
+        const { default: GameEventTracker } = await import("@core/mod/utils/GameEventTracker");
+        Client.player = new Player("me", 1);
+        Client.isAlive = true;
+
+        const error = vi.spyOn(console, "error").mockImplementation(() => { });
+        const boom = vi.spyOn(AttackManager, "main").mockImplementation(() => { throw new Error("boom"); });
+        const combat = vi.spyOn(CombatController, "main");
+        const postTick = vi.spyOn(ModManager as unknown as { postTick(): void }, "postTick");
+        const allocate = vi.spyOn(PacketTracker, "allocate");
+        const clean = vi.spyOn(GameEventTracker, "clean");
+        try {
+            ModManager.main();
+            ModManager.main();
+
+            expect(boom).toHaveBeenCalledTimes(2);
+            expect(combat).toHaveBeenCalledTimes(2);
+            expect(postTick).toHaveBeenCalledTimes(2);
+            expect(allocate).toHaveBeenCalledTimes(2);
+            expect(clean).toHaveBeenCalledTimes(2);
+            const attackErrors = error.mock.calls.filter(call => String(call[0]).includes("'AttackManager'"));
+            expect(attackErrors).toHaveLength(1);
+            expect(String(attackErrors[0][0])).toContain("[Falcon]");
+        } finally {
+            vi.restoreAllMocks();
+            Client.isAlive = false;
+        }
+    });
+});
