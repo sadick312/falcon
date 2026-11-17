@@ -59,7 +59,7 @@ describe("importing the original Falcon's keybinds", () => {
     it("converts plain keys to the current ids and leaves the old key in place", () => {
         const old = JSON.stringify({ eat: "KeyC", placeTrap: "KeyX", place7th: "", autoInsta: "KeyY", replayPause: "KeyP", autoMill: "KeyZ", bullSpam: "KeyB" });
         storeOld(old);
-        const data = migrateSettings({ classicHats: false });
+        const data = migrateSettings({ classicHats: false }, true);
         expect(data).toEqual({
             classicHats: false,
             "keybind:macroFood": "KeyC",
@@ -75,38 +75,45 @@ describe("importing the original Falcon's keybinds", () => {
 
     it("imports Toggle Attacking and Override, mouse buttons included", () => {
         storeOld(JSON.stringify({ tankSpam: "Mouse2", override: "KeyX" }));
-        expect(migrateSettings({})).toEqual({ "keybind:tankSpam": "Mouse2", "keybind:override": "KeyX" });
+        expect(migrateSettings({}, true)).toEqual({ "keybind:tankSpam": "Mouse2", "keybind:override": "KeyX" });
     });
 
     it("skips actions with no equivalent, other mouse buttons and Shift combos", () => {
         storeOld(JSON.stringify({ tankSpam: "Shift+KeyA", reloadSprites: "Shift+KeyZ", chat: "Enter", placeSpike: "Mouse2", resetZoom: "Shift+Equal", unknownAction: "KeyU", autoGather: 5 }));
-        expect(migrateSettings({})).toEqual({});
+        expect(migrateSettings({}, true)).toEqual({});
     });
 
     it("imports a bullSpam mouse binding as nothing", () => {
         storeOld(JSON.stringify({ bullSpam: "Mouse0" }));
-        expect(migrateSettings({})).toEqual({});
+        expect(migrateSettings({}, true)).toEqual({});
+    });
+
+    it("only for this browser's own settings: a saved or imported old config doesn't take this browser's keys", async () => {
+        storeOld(JSON.stringify({ eat: "KeyC" }));
+        expect(migrateSettings({ classicHats: false })).toEqual({ classicHats: false });
+        await Menu.applySettings({ [SETTINGS_VERSION_KEY]: 2, classicHats: false });
+        expect(Keybinds.get("macroFood")).toBe("KeyQ");
     });
 
     it("ignores invalid JSON and non-object data", () => {
         for (const bad of ["{not json", "null", "[\"KeyF\"]", "\"KeyF\""]) {
             storeOld(bad);
-            expect(migrateSettings({})).toEqual({});
+            expect(migrateSettings({}, true)).toEqual({});
         }
     });
 
     it("does nothing when settings already hold a keybind, or are already at the current version", () => {
         storeOld(JSON.stringify({ eat: "KeyC", placeTrap: "KeyX" }));
-        expect(migrateSettings({ "keybind:macroSpike": "KeyB" })).toEqual({ "keybind:macroSpike": "KeyB" });
-        expect(migrateSettings({ [SETTINGS_VERSION_KEY]: SETTINGS_VERSION })).toEqual({});
+        expect(migrateSettings({ "keybind:macroSpike": "KeyB" }, true)).toEqual({ "keybind:macroSpike": "KeyB" });
+        expect(migrateSettings({ [SETTINGS_VERSION_KEY]: SETTINGS_VERSION }, true)).toEqual({});
         // Running it again on its own output changes nothing.
-        const once = migrateSettings({});
-        expect(migrateSettings({ ...once, [SETTINGS_VERSION_KEY]: SETTINGS_VERSION })).toEqual(once);
+        const once = migrateSettings({}, true);
+        expect(migrateSettings({ ...once, [SETTINGS_VERSION_KEY]: SETTINGS_VERSION }, true)).toEqual(once);
     });
 
     it("on load, the imported keys are used", async () => {
         storeOld(JSON.stringify({ eat: "KeyC", autoInsta: "KeyY" }));
-        await Menu.loadSettings({});
+        await Menu.loadSettings();
         expect(Keybinds.get("macroFood")).toBe("KeyC");
         expect(Keybinds.get("autoInsta")).toBe("KeyY");
         expect(Keybinds.get("macroTrap")).toBe("KeyF");

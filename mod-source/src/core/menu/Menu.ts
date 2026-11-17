@@ -78,7 +78,8 @@ export default class Menu {
     /** Applies saved settings (the stored ones by default). Returns how many values were used and skipped. */
     static async loadSettings(customSettings?: Record<string, unknown>) {
         const saved = customSettings ?? readJson<Record<string, unknown>>("falcon-settings", {});
-        const data = migrateSettings(saved);
+        // Only the stored settings are this browser's own (imports its original Falcon keybinds); not a config.
+        const data = migrateSettings(saved, customSettings === undefined);
         let applied = 0;
         let skipped = 0;
 

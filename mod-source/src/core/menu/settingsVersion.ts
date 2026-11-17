@@ -42,8 +42,11 @@ const ORIGINAL_KEYBIND_IDS: Readonly<Record<string, KeybindId>> = {
 /** The keybinds here that can hold a mouse button too (Toggle Attacking and Override check it like a key). */
 const MOUSE_IMPORTS: ReadonlySet<KeybindId> = new Set(["tankSpam", "override"]);
 
-/** SETTINGS_MIGRATIONS[n] upgrades settings saved at version n to version n + 1, in place. */
-const SETTINGS_MIGRATIONS: Record<number, (data: Record<string, unknown>) => void> = {
+/**
+ * SETTINGS_MIGRATIONS[n] upgrades settings saved at version n to version n + 1, in place. `ownSettings`: they are this
+ * browser's own settings, not a saved or imported config.
+ */
+const SETTINGS_MIGRATIONS: Record<number, (data: Record<string, unknown>, ownSettings: boolean) => void> = {
     // Version 0: saved before versioning existed. Same ids and kinds of values as version 1.
     0: () => { },
     // Version 2: Classic Upgrades' "Favourite Combo" + "Auto Pick Favourite" became Auto Upgrade's Primary / Secondary
@@ -60,12 +63,13 @@ const SETTINGS_MIGRATIONS: Record<number, (data: Record<string, unknown>) => voi
         delete data.classicPreset;
         delete data.classicAutoPick;
     },
-    // Version 3: the original Falcon's keybinds become this Keybinds tab's "keybind:<id>" settings, only when these
-    // settings hold no keybind of their own. Its other settings need nothing: classicHats is the same id here; the
+    // Version 3: the original Falcon's keybinds (this browser's) become this Keybinds tab's "keybind:<id>" settings,
+    // only for this browser's own settings and when they hold no keybind of their own: an imported old config doesn't
+    // take this browser's old keys. Its other settings need nothing: classicHats is the same id here; the
     // rest (pingCompensation*, showPingDisplay, weaponBuild, debugMode, debugLogPackets) have no equivalent and are
     // skipped on load like any unknown id.
-    2: data => {
-        if (Object.keys(data).some(id => id.startsWith(KEYBIND_SETTING_PREFIX))) return;
+    2: (data, ownSettings) => {
+        if (!ownSettings || Object.keys(data).some(id => id.startsWith(KEYBIND_SETTING_PREFIX))) return;
         const old = readJson<unknown>(ORIGINAL_KEYBINDS_KEY, null);
         if (!old || typeof old !== "object" || Array.isArray(old)) return;
 
@@ -80,8 +84,11 @@ const SETTINGS_MIGRATIONS: Record<number, (data: Record<string, unknown>) => voi
     }
 };
 
-/** A copy of saved settings upgraded to SETTINGS_VERSION, without the version key. Non-objects become {}. */
-export function migrateSettings(saved: unknown): Record<string, unknown> {
+/**
+ * A copy of saved settings upgraded to SETTINGS_VERSION, without the version key. Non-objects become {}.
+ * `ownSettings`: this browser's own "falcon-settings" (not a saved or imported config).
+ */
+export function migrateSettings(saved: unknown, ownSettings = false): Record<string, unknown> {
     if (!saved || typeof saved !== "object" || Array.isArray(saved)) return {};
 
     const data: Record<string, unknown> = { ...saved };
@@ -90,7 +97,7 @@ export function migrateSettings(saved: unknown): Record<string, unknown> {
 
     // Settings from a newer Falcon load as they are: unknown ids and misfitting values are skipped anyway.
     let version = typeof savedVersion === "number" ? savedVersion : 0;
-    for (; version < SETTINGS_VERSION; version++) SETTINGS_MIGRATIONS[version]?.(data);
+    for (; version < SETTINGS_VERSION; version++) SETTINGS_MIGRATIONS[version]?.(data, ownSettings);
 
     return data;
 }
