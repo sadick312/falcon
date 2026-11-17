@@ -491,13 +491,14 @@ export default class ModManager {
         if (__DEV__) lap = profileLap("tick.AutoBreaker.preTick", lap);
         DefenseSystem.start();
         if (__DEV__) lap = profileLap("tick.DefenseSystem.start", lap);
-        DefenceController.update();
 
         // important preprocessing
         this.updateObjects();
         if (__DEV__) lap = profileLap("tick.updateObjects", lap);
         PlacementSystem.AutoPlacer.preStart(Client.player);
         if (__DEV__) lap = profileLap("tick.AutoPlacer.preStart", lap);
+        // After preStart (emergency spikes use this tick's graded spots), before anything that reads its flags or queue.
+        DefenceController.update();
 
         // less important stuff
         AutoPusher.main();

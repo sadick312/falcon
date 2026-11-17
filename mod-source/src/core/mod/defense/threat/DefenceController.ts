@@ -1,5 +1,5 @@
 /**
- * Advanced Defence controller (plan section 6). Runs once per tick right after DefenseSystem.start and only DECIDES:
+ * Advanced Defence controller (plan section 6). Runs once per tick right after AutoPlacer.preStart and only DECIDES:
  * it never sends a packet. Its decisions reach the game through the existing executors:
  *   - emergency wall/spike: Package 1's PlacementSystem.requestPriorityPlacement (guarded adapter, no-op if missing)
  *   - escape movement: escapeDir, read by MovementManager.getMoveDir (the only mover; Safe Walk still applies)
@@ -126,7 +126,7 @@ export default class DefenceController {
         this.placementTick = -1;
     }
 
-    /** One tick. Called by ModManager.main right after DefenseSystem.start. */
+    /** One tick. Called by ModManager.main right after AutoPlacer.preStart. */
     static update() {
         // Package 1's placement gating ("defencePlacement") ranks by our threats. Registered here, not at module
         // load: PlacementAdapters -> Player -> ... -> ModManager -> this file is an import cycle, so at load time
