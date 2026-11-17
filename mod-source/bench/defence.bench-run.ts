@@ -1,21 +1,38 @@
 /**
  * Package 2 (defence) bench: what DefenseSystem.start (damage sum, O-01) and the Advanced Defence controller
  * (DefenceController.update) cost per tick with 4 enemies around us. Budget for the controller: 0.05 ms per tick.
- * Each part runs ROUNDS rounds of TICKS calls; the median round is reported.
+ * Each part runs WARMUP unmeasured rounds, then ROUNDS rounds of TICKS calls; median, p90 and min round are reported.
+ * The budget fails only when the median AND the best round are both over it: a busy PC inflates the median but rarely
+ * the best round, while a real regression raises both. Budget override: FALCON_BENCH_DEFENCE_BUDGET_US.
  *
  * Run: npx vitest run --config vitest.bench.config.mts mod-source/bench/defence.bench-run.ts
  */
+import os from "os";
 import { performance } from "perf_hooks";
 import { describe, expect, it } from "vitest";
 import { ME, startGame } from "../test/helpers/game";
 
 const TICKS = 2000;
-const ROUNDS = 7;
+const ROUNDS = 9;
+const WARMUP = 3;
+const BUDGET_US = Number(process.env.FALCON_BENCH_DEFENCE_BUDGET_US) || 50;
 const ENEMIES = 4;
 
-function median(values: number[]) {
+function stats(values: number[]) {
     const sorted = [...values].sort((a, b) => a - b);
-    return sorted[Math.floor(sorted.length / 2)]!;
+    return { med: sorted[Math.floor(sorted.length / 2)]!, p90: sorted[Math.min(sorted.length - 1, Math.ceil(sorted.length * 0.9) - 1)]!, min: sorted[0]! };
+}
+
+function conditions() {
+    const load = os.loadavg()[0]!;
+    return `rounds ${ROUNDS}, warmup ${WARMUP}, cpus ${os.cpus().length}${load ? `, loadavg ${load.toFixed(2)}` : ""}`;
+}
+
+function report(name: string, rounds: number[], budget?: number) {
+    const { med, p90, min } = stats(rounds);
+    process.stdout.write(`[defence bench] ${name}: median ${med.toFixed(2)} / p90 ${p90.toFixed(2)} / min ${min.toFixed(2)} µs/tick${budget ? ` (budget ${budget} µs)` : ""} [${conditions()}]
+`);
+    return { med, min };
 }
 
 async function setup(defenceOn: boolean) {
@@ -42,7 +59,7 @@ describe("defence cost per tick (4 enemies)", () => {
         const { tickState } = await import("@core/TickState");
 
         const rounds: number[] = [];
-        for (let r = 0; r < ROUNDS; r++) {
+        for (let r = -WARMUP; r < ROUNDS; r++) {
             let ms = 0;
             for (let t = 0; t < TICKS; t++) {
                 tickState.brainState.randomHitStates.length = 0;
@@ -51,9 +68,9 @@ describe("defence cost per tick (4 enemies)", () => {
                 DefenseSystem.conclude();
                 ms += performance.now() - a;
             }
-            rounds.push(ms / TICKS * 1000);
+            if (r >= 0) rounds.push(ms / TICKS * 1000);
         }
-        process.stdout.write(`[defence bench] DefenseSystem.start+conclude: median ${median(rounds).toFixed(2)} µs/tick (rounds: ${rounds.map(v => v.toFixed(2)).join(", ")})\n`);
+        report("DefenseSystem.start+conclude", rounds);
         game.done();
     });
 
@@ -63,7 +80,7 @@ describe("defence cost per tick (4 enemies)", () => {
         const { tickState } = await import("@core/TickState");
 
         const rounds: number[] = [];
-        for (let r = 0; r < ROUNDS; r++) {
+        for (let r = -WARMUP; r < ROUNDS; r++) {
             let ms = 0;
             for (let t = 0; t < TICKS; t++) {
                 // A new tick every call, so the tracker takes a sample each time (positions move a little).
@@ -80,11 +97,10 @@ describe("defence cost per tick (4 enemies)", () => {
                 DefenceController.update();
                 ms += performance.now() - a;
             }
-            rounds.push(ms / TICKS * 1000);
+            if (r >= 0) rounds.push(ms / TICKS * 1000);
         }
-        const med = median(rounds);
-        process.stdout.write(`[defence bench] DefenceController.update: median ${med.toFixed(2)} µs/tick (rounds: ${rounds.map(v => v.toFixed(2)).join(", ")}; budget 50 µs)\n`);
-        expect(med).toBeLessThan(50);
+        const { med, min } = report("DefenceController.update", rounds, BUDGET_US);
+        expect(med < BUDGET_US || min < BUDGET_US, `median ${med.toFixed(2)} and best ${min.toFixed(2)} µs both over ${BUDGET_US} µs`).toBe(true);
         game.done();
     });
 });
