@@ -217,8 +217,10 @@ document.addEventListener("keydown", (event) => {
         if (moveKeys[event.keyCode]) {
             sendMoveDir();
         } else {
-            // Toggle Attacking bound to a key: once per press, not on auto-repeat.
-            if (pressed("tankSpam") && !event.repeat) CombatController.tankSpam = !CombatController.tankSpam;
+            // Everything below acts once per press; holding a key auto-repeats keydown (held keys are already in Input.keys).
+            if (event.repeat) return;
+
+            if (pressed("tankSpam")) CombatController.tankSpam = !CombatController.tankSpam;
 
             if (pressed("autoInsta")) {
                 AttackManager.autoInstaToggle = !AttackManager.autoInstaToggle;

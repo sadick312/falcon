@@ -7,8 +7,8 @@ import { type Game, ME, startGame } from "../helpers/game";
 let game: Game | undefined;
 afterEach(() => game?.done());
 
-function key(type: "keydown" | "keyup", code: string, keyCode: number) {
-    const event = new KeyboardEvent(type, { code, key: code });
+function key(type: "keydown" | "keyup", code: string, keyCode: number, repeat = false) {
+    const event = new KeyboardEvent(type, { code, key: code, repeat });
     Object.defineProperty(event, "keyCode", { value: keyCode });
     document.dispatchEvent(event);
 }
@@ -61,6 +61,32 @@ describe("Input", () => {
         } finally {
             Menu.itemMap["keybind:autoInsta"]!.status = "KeyR";
         }
+    });
+
+    it("one-press actions ignore key auto-repeat, but the held key still counts as down", async () => {
+        await setUp();
+        const { default: AttackManager } = await import("@core/mod/combat/core/AttackManager");
+        const { Input } = await import("@ui/Input");
+        const start = AttackManager.autoInstaToggle;
+        key("keydown", "KeyR", 82);
+        key("keydown", "KeyR", 82, true);
+        expect(AttackManager.autoInstaToggle).toBe(!start);
+        expect(Input.keys["KeyR"]).toBe(true);
+        key("keyup", "KeyR", 82);
+        expect(Input.keys["KeyR"]).toBe(false);
+
+        const before = game!.sent.length;
+        key("keydown", "Digit2", 50);
+        key("keydown", "Digit2", 50, true);
+        key("keyup", "Digit2", 50);
+        expect(game!.sent.slice(before).filter(p => p.type === "z")).toHaveLength(1);
+    });
+
+    it("moving still follows a held key's auto-repeat", async () => {
+        await setUp();
+        key("keydown", "KeyD", 68, true);
+        expect(game!.Client.lastMoveDir).toBe(0);
+        key("keyup", "KeyD", 68);
     });
 
     it("selects the weapon on a number key", async () => {
