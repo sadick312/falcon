@@ -17,6 +17,7 @@ import getElem from "@utils/dom/getElem";
 import Menu from "../core/menu/Menu";
 import RendererSystem from "../rendering/RendererSystem";
 import { NATURAL_OBJECT_OWNER } from "@constants/world";
+import { installFalconDebug } from "@services/debug/FalconDebug";
 
 declare global {
     interface HTMLImageElement {
@@ -293,6 +294,7 @@ export default class Loader {
         DisclaimerDisplay.show();
 
         Hook();
+        if (__DEV__) installFalconDebug();
 
         const moo_skin = localStorage.getItem("moo_skin");
         if (typeof moo_skin === "string" && !isNaN(parseInt(moo_skin))) {
