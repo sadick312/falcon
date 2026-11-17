@@ -468,6 +468,8 @@ export default class SocketListener {
                 CombatController.attackState.confirm = false;
                 CombatController.attackState.status = false;
                 CombatController.manualGather = false;
+                CombatController.weaponBeforeShot = null;
+                CombatController.weaponBeforeBreak = null;
     
                 if (Client.player) Client.lastDeath = {
                     x: Client.player.render_position.x,

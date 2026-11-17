@@ -12,13 +12,24 @@ const MUSKET = 15;
 interface Scenario {
     bestWeapon?: boolean;
     holding?: number;
+    enable?: string[];
     /** Runs after the shot tick, before the reload ticks. */
-    afterShot?: (g: Game) => void;
+    afterShot?: (g: Game) => void | Promise<void>;
 }
+
+/** A key press through Hook.ts (digit keys pick weapons by hotbar slot). */
+function key(code: string, keyCode: number) {
+    const event = new KeyboardEvent("keydown", { code, key: code });
+    Object.defineProperty(event, "keyCode", { value: keyCode });
+    document.dispatchEvent(event);
+}
+
+const controller = async () => (await import("@core/mod/combat/core/CombatController")).default;
 
 /** Holds `holding`, a stub attack module shoots the musket once, then 40 ticks pass; returns weapon packets per tick. */
 async function shoot(s: Scenario = {}) {
-    game = await startGame({ enable: s.bestWeapon ? ["selectBestWeapon"] : [] });
+    game = await startGame({ enable: [...(s.bestWeapon ? ["selectBestWeapon"] : []), ...(s.enable ?? [])] });
+    await import("@ui/Hook");
     const g = game;
     const holding = s.holding ?? KATANA;
     g.spawn({ sid: ME, x: 1000, y: 1000, weaponIndex: holding });
@@ -42,7 +53,7 @@ async function shoot(s: Scenario = {}) {
     const start = g.sent.length;
     fire = true;
     tick();
-    s.afterShot?.(g);
+    await s.afterShot?.(g);
     for (let i = 0; i < 40; i++) tick();
 
     const perTick = new Map<number, number[]>();
@@ -69,11 +80,41 @@ describe("Restore weapon after Falcon's musket shot", () => {
     });
 
     it("off: a hand pick during the reload cancels the restore", async () => {
-        // Hook.ts digit key 1 sets Client.weaponIndex (its own packet isn't ours). Reloading pulls the musket back out;
-        // after that nothing switches to the katana, the hand pick ended the restore.
-        const { switches, held } = await shoot({ afterShot: g => { g.Client.weaponIndex = KATANA; } });
+        // Digit1 picks the katana (that packet is the only katana one). Reloading pulls the musket back out; after that
+        // nothing switches to the katana, the hand pick ended the restore.
+        const { switches, held } = await shoot({ afterShot: () => key("Digit1", 49) });
+        expect(switches.filter(id => id === KATANA)).toEqual([KATANA]);
+        expect(held).toBe(MUSKET);
+    });
+
+    it("off: pressing the musket's own digit while it reloads also cancels the restore", async () => {
+        const { switches, held } = await shoot({ afterShot: () => key("Digit2", 50) });
         expect(switches).not.toContain(KATANA);
         expect(held).toBe(MUSKET);
+    });
+
+    it("dying (KILL_PLAYER) clears both pending restores", async () => {
+        let after: (number | null)[] = [];
+        await shoot({
+            afterShot: async g => {
+                const CombatController = await controller();
+                CombatController.weaponBeforeBreak = MUSKET;
+                expect(CombatController.weaponBeforeShot).toBe(KATANA);
+                g.handlers.P();
+                after = [CombatController.weaponBeforeShot, CombatController.weaponBeforeBreak];
+            }
+        });
+        expect(after).toEqual([null, null]);
+    });
+
+    it("Restore Weapon After Break firing drops the shot restore (no second switch the next tick)", async () => {
+        const { switches, held } = await shoot({
+            enable: ["autoBreak:restoreWeapon"],
+            afterShot: async () => { (await controller()).weaponBeforeBreak = MUSKET; }
+        });
+        expect(switches).not.toContain(KATANA);
+        expect(held).toBe(MUSKET);
+        expect((await controller()).weaponBeforeShot).toBeNull();
     });
 
     it("off: no restore to a weapon we no longer own", async () => {

@@ -261,6 +261,7 @@ document.addEventListener("keydown", (event) => {
 
                 if (typeof weapon === "number") {
                     Client.weaponIndex = AutoGrinder.weaponIndex = weapon;
+                    CombatController.weaponBeforeShot = null; // a hand pick, even the same weapon, cancels the restore
                     Client.socket.sendMsg(
                         PacketMap.CLIENT_TO_SERVER.SELECT_TO_BUILD,
                         weapon,
