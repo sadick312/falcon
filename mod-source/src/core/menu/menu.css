@@ -542,3 +542,5 @@ input[type=number] {
 
 .keybindButton:hover { background: rgba(255, 255, 255, 0.16); }
 .keybindCapturing { border-color: var(--theme-primary); color: var(--theme-primary); }
+/* A key two actions share (the original's style). */
+.keybindConflict { border-color: #e05555; color: #ff8a8a; }

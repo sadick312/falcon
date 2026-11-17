@@ -113,13 +113,14 @@ describe("capturing a key", () => {
 
     it("takes a free key but ignores keys the game always uses", () => {
         document.getElementById(`menuTab:${menuTabs.findIndex(tab => tab.label === "Keybinds")}`)!.click();
-        const button = Menu.contentElement.querySelectorAll<HTMLButtonElement>("button.keybindButton")[1]!;
+        // Re-found each time: a capture redraws the tab.
+        const button = () => Menu.contentElement.querySelectorAll<HTMLButtonElement>("button.keybindButton")[1]!;
         for (const code of ["KeyW", "KeyA", "KeyS", "KeyD", "ArrowUp", "ArrowLeft", "Enter", "Escape"]) {
-            button.click();
+            button().click();
             press(code);
             expect(Keybinds.get("autoInsta")).toBe("KeyR");
         }
-        button.click();
+        button().click();
         press("KeyJ");
         expect(Keybinds.get("autoInsta")).toBe("KeyJ");
     });
@@ -138,6 +139,32 @@ describe("Reset all", () => {
         expect(saved["keybind:autoInsta"]).toBe("KeyR");
         expect(saved["keybind:macroWall"]).toBe("");
         expect(Menu.contentElement.querySelectorAll("button.keybindButton")[1]!.textContent).toBe("R");
+        document.getElementById("menuTab:1")!.click();
+    });
+});
+
+describe("duplicate keys", () => {
+    const openTab = () => document.getElementById(`menuTab:${menuTabs.findIndex(tab => tab.label === "Keybinds")}`)!.click();
+    const marked = () => [...Menu.contentElement.querySelectorAll<HTMLButtonElement>("button.keybindConflict")].map(b => b.textContent);
+
+    it("marks both buttons red when two actions share a key", () => {
+        // Defaults: Bull Spam and Pause Packet Replay both use Space.
+        openTab();
+        expect(marked()).toEqual(["Space", "Space"]);
+        const title = Menu.contentElement.querySelector<HTMLButtonElement>("button.keybindConflict")!.title;
+        expect(title).toBe("Also used by: Pause Packet Replay");
+        document.getElementById("menuTab:1")!.click();
+    });
+
+    it("updates every button after capturing a key, and never counts unbound", () => {
+        Menu.itemMap["keybind:replayPause"]!.status = "KeyP";
+        Menu.itemMap["keybind:macroSpawnPad"]!.status = "";
+        openTab();
+        expect(marked()).toEqual([]); // macroWall and macroSpawnPad both unbound: not a duplicate
+        const insta = Menu.contentElement.querySelectorAll<HTMLButtonElement>("button.keybindButton")[1]!;
+        insta.click();
+        window.dispatchEvent(new KeyboardEvent("keydown", { code: "KeyF", bubbles: true, cancelable: true }));
+        expect(marked()).toEqual(["F", "F"]); // insta and trap
         document.getElementById("menuTab:1")!.click();
     });
 });

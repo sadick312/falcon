@@ -31,8 +31,16 @@ export default function drawMenuKeybind(item: IMenuItem, contentElement: HTMLEle
     // The original Falcon Keybinds tab's key button.
     button.classList.add("keybindButton");
     const show = () => {
-        button.textContent = keyLabel(typeof item.status === "string" ? item.status : "");
-        button.setAttribute("aria-label", `${item.label}: ${button.textContent}. Click to change.`);
+        const code = typeof item.status === "string" ? item.status : "";
+        button.textContent = keyLabel(code);
+        // Like the original: a key used by another action too shows in red, with who else uses it.
+        const others = code ? (Object.keys(KEYBIND_DEFAULTS) as KeybindId[])
+            .map(id => menu.itemMap[KEYBIND_SETTING_PREFIX + id])
+            .filter(other => other && other !== item && other.status === code)
+            .map(other => other!.label) : [];
+        button.classList.toggle("keybindConflict", others.length > 0);
+        button.title = others.length ? "Also used by: " + others.join(", ") : "";
+        button.setAttribute("aria-label", `${item.label}: ${button.textContent}.${others.length ? ` ${button.title}.` : ""} Click to change.`);
     };
     show();
 
@@ -66,6 +74,8 @@ export default function drawMenuKeybind(item: IMenuItem, contentElement: HTMLEle
 
             stop();
             menu.saveSettings();
+            // Redraw the tab so every button's duplicate marking follows the change.
+            menu.rerender();
         };
 
         // A click anywhere else (closing the menu, another tab, the game) stops waiting, so a later key press in the
