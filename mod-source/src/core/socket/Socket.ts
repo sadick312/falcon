@@ -113,7 +113,9 @@ export default class Socket extends NativeWebSocket {
         if (this.errorShown) return;
         // 4001: the server's per-IP connection limit. Nothing here reconnects on its own; say why, so the user doesn't retry blindly.
         if (ev.code === 4001) {
-            showConnectionError(this.hasOpened ? "handshake" : "socket-open", "code 4001. Too many connections from your IP. Close other game tabs and try again.");
+            const text = "Too many connections from your IP. Close other game tabs and try again.";
+            if (this.handshakeDone) this.showDisconnected(`${text} (code 4001)`);
+            else showConnectionError(this.hasOpened ? "handshake" : "socket-open", `code 4001. ${text}`);
             return;
         }
         const code = `code ${ev.code}`;
@@ -126,14 +128,18 @@ export default class Socket extends NativeWebSocket {
         } else if (!this.handshakeDone) {
             showConnectionError("handshake", `${code}${reason ? `, ${reason}` : ""}. Closed before the server sent its init packet.`);
         } else {
-            respawnPage.style.display = "flex";
-            disconnectedPage.style.display = "flex";
-            respawnMainCard.style.display = "none";
-            deathText.style.display = "none";
-            gameUI.style.display = "none";
-
-            disconnectedReason.innerText = reason ? `${reason} (${code})` : `No reason provided (${code})`;
+            this.showDisconnected(reason ? `${reason} (${code})` : `No reason provided (${code})`);
         }
+    }
+
+    private showDisconnected(text: string) {
+        respawnPage.style.display = "flex";
+        disconnectedPage.style.display = "flex";
+        respawnMainCard.style.display = "none";
+        deathText.style.display = "none";
+        gameUI.style.display = "none";
+
+        disconnectedReason.innerText = text;
     }
 
     private onOpen(_ev: Event) {

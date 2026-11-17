@@ -74,6 +74,13 @@ describe("close code 4001 (IP connection limit)", () => {
         expect(reasonText()).toContain("code 4001");
     });
 
+    it("after the handshake, shows the normal disconnected screen with the 4001 text", () => {
+        receive(["io-init", ["socket-id"]]);
+        socket.onclose({ code: 4001, reason: "" } as CloseEvent);
+        expect(reasonText()).toBe("Too many connections from your IP. Close other game tabs and try again. (code 4001)");
+        expect(document.getElementById("disconnected-page")!.style.display).toBe("flex");
+    });
+
     it("does not reconnect on its own", () => {
         vi.useFakeTimers();
         try {
