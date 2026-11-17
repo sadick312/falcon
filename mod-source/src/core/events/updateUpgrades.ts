@@ -137,9 +137,28 @@ function hideUpgradeBar() {
     upgradeCounter.style.display = "none";
 }
 
+/**
+ * Forgets sent upgrades we don't own. The server ignores a rejected upgrade without a reply, and sends V before U for
+ * an accepted one (UPGRADES.md), so at each U a sent upgrade we don't own was rejected: let it be sent again, and stop
+ * holding the weapon PacketManager switched to when it was sent.
+ */
+function forgetRejectedUpgrades() {
+    const player = Client.player;
+    for (const id of Client.upgradesObtained) {
+        const owned = id < items.weapons.length
+            ? player.weapons.includes(id)
+            : player.items.includes(items.list[id - items.weapons.length]?.id ?? -1);
+        if (owned) continue;
+
+        Client.upgradesObtained.delete(id);
+        if (Client.weaponIndex === id) Client.weaponIndex = player.weapons[items.weapons[id]?.type ?? 0] ?? player.weapons[0] ?? 0;
+    }
+}
+
 export default function updateUpgrades(points: number, age: number) {
     Client.player.upgradePoints = points;
     Client.player.upgrAge = age;
+    forgetRejectedUpgrades();
     if (age === 2) Client.upgradesObtained.clear();
     if (age < CLASSIC_AGES[0]) clickedCombo = undefined;
 

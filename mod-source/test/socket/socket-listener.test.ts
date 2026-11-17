@@ -142,6 +142,31 @@ describe("players leaving", () => {
     });
 });
 
+describe("upgrades the server ignores", () => {
+    // UPGRADES.md: a rejected upgrade gets no reply; an accepted one gets V (new weapons) and then U.
+    it("can be sent again after the next U, and don't leave us holding the rejected weapon", async () => {
+        const { h, Client } = await spawned();
+        const { default: PacketManager } = await import("@core/utils/PacketManager");
+        const m = new PacketManager();
+        const send = (id: number) => m.manage("H", [id]);
+        Client.weaponIndex = 5; // polearm
+
+        h.U(2, 8);
+        expect(send(4)).toBe(true); // katana: swaps the held polearm early
+        expect(Client.weaponIndex).toBe(4);
+        expect(send(4)).toBe(false); // same pending upgrade: not sent twice
+
+        h.U(3, 8); // no V, same age: the server ignored it
+        expect(Client.weaponIndex).toBe(5);
+        expect(send(4)).toBe(true); // a retry goes out
+
+        h.V([4], true);
+        h.U(2, 9); // accepted
+        expect(Client.weaponIndex).toBe(4);
+        expect(send(4)).toBe(false);
+    });
+});
+
 describe("our own values", () => {
     it("updates XP and age, and forgets upgrades when we're back to age 1", async () => {
         const { h, Client } = await spawned();
