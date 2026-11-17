@@ -165,6 +165,23 @@ describe("upgrades the server ignores", () => {
         expect(Client.weaponIndex).toBe(4);
         expect(send(4)).toBe(false);
     });
+
+    it("holds the new weapon when a level-up U comes before an accepted upgrade's V", async () => {
+        const { h, Client } = await spawned();
+        const { default: PacketManager } = await import("@core/utils/PacketManager");
+        const m = new PacketManager();
+        Client.weaponIndex = 5; // polearm
+
+        h.U(2, 8);
+        m.manage("H", [4]); // katana in flight
+        h.U(3, 8); // level-up before the reply: the switch is undone
+        expect(Client.weaponIndex).toBe(5);
+
+        h.V([4], true); // accepted after all
+        h.U(2, 9);
+        expect(Client.weaponIndex).toBe(4);
+        expect(Client.player.weapons).toContain(Client.weaponIndex);
+    });
 });
 
 describe("our own values", () => {

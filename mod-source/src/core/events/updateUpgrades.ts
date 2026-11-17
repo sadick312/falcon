@@ -137,6 +137,9 @@ function hideUpgradeBar() {
     upgradeCounter.style.display = "none";
 }
 
+/** Weapons forgetRejectedUpgrades stopped holding at the last U. */
+const letGo = new Set<number>();
+
 /**
  * Forgets sent upgrades we don't own. The server ignores a rejected upgrade without a reply, and sends V before U for
  * an accepted one (UPGRADES.md), so at each U a sent upgrade we don't own was rejected: let it be sent again, and stop
@@ -144,6 +147,16 @@ function hideUpgradeBar() {
  */
 function forgetRejectedUpgrades() {
     const player = Client.player;
+    // A weapon let go at the last U whose reply was only late (a level-up U came first): hold it again once owned.
+    for (const id of letGo) {
+        const type = items.weapons[id]?.type;
+        if (player.weapons.includes(id) && items.weapons[Client.weaponIndex]?.type === type) {
+            Client.weaponIndex = id;
+            Client.upgradesObtained.add(id);
+        }
+    }
+    letGo.clear();
+
     for (const id of Client.upgradesObtained) {
         const owned = id < items.weapons.length
             ? player.weapons.includes(id)
@@ -151,7 +164,10 @@ function forgetRejectedUpgrades() {
         if (owned) continue;
 
         Client.upgradesObtained.delete(id);
-        if (Client.weaponIndex === id) Client.weaponIndex = player.weapons[items.weapons[id]?.type ?? 0] ?? player.weapons[0] ?? 0;
+        if (Client.weaponIndex === id) {
+            Client.weaponIndex = player.weapons[items.weapons[id]?.type ?? 0] ?? player.weapons[0] ?? 0;
+            letGo.add(id);
+        }
     }
 }
 
