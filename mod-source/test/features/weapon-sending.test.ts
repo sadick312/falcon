@@ -26,7 +26,8 @@ describe("weapon switch sending", () => {
                         if (applied) return;
                         applied = true;
                         const item = (mod.Menu as unknown as { itemMap: Record<string, { status: unknown }> }).itemMap["resyncPredictedSpeed"];
-                        if (item) item.status = resync;
+                        expect(item).toBeDefined();
+                        item!.status = resync;
                     },
                     onSend: (tick, type, args) => sent.push({ tick, type, args })
                 });

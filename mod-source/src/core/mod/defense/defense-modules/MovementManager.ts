@@ -53,6 +53,7 @@ export default class MovementManager {
         includeDecel?: boolean,
         customData?: [skinIndex: number | undefined, tailIndex: number | undefined, weaponIndex: number | undefined],
         withTerrain = false,
+        // When `out` is passed, the returned point IS `out` and is overwritten on the next call; callers must not store it.
         out: Point = { x: 0, y: 0 }
     ) {
         const skinIndex = customData?.[0] ?? player.skinIndex;
