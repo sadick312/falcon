@@ -211,7 +211,7 @@ export const visualSettings: IMenuItem[] = [{
 }, {
     label: "Classic Hats",
     id: "classicHats",
-    description: "On: hats and accessories look exactly like the original MooMoo.io game (same sprites, sizes, offsets, layering; Turret Gear, Windmill Hat, Spike Gear and Sawblade spin). Off: same look but spinning parts stay still.",
+    description: "On: spinning hat and accessory parts turn with the player like in the original game (Turret Gear, Windmill Hat, Spike Gear, Sawblade). Off: those parts stay still. The picture style comes from Original MooMoo Artwork.",
     type: "toggle",
     icon: NAME_TAG_ICON,
     status: true

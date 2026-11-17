@@ -174,7 +174,7 @@ The **Favorites** tab lists the settings you starred; **Credits** has no setting
 - **Shame Counter** (`renderShameCounter`, toggle, default: on) — Draws a entities' shame count.
 - **Stacked Text** (`stackedText`, toggle, default: off) — Damage and healing text are merged.
 - **Render Names** (`renderNames`, toggle, default: on) — Draws player and ai names.
-- **Classic Hats** (`classicHats`, toggle, default: on) — On: hats and accessories look exactly like the original MooMoo.io game (same sprites, sizes, offsets, layering; Turret Gear, Windmill Hat, Spike Gear and Sawblade spin). Off: same look but spinning parts stay still.
+- **Classic Hats** (`classicHats`, toggle, default: on) — On: spinning hat and accessory parts turn with the player like in the original game (Turret Gear, Windmill Hat, Spike Gear, Sawblade). Off: those parts stay still. The picture style comes from Original MooMoo Artwork.
 
 ## Console
 
