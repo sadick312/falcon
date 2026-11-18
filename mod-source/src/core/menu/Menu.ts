@@ -75,8 +75,8 @@ export default class Menu {
         this.saveSettings();
     }
 
-    /** Applies saved settings (the stored ones by default). Returns what was imported, renamed, dropped (unknown) and reset to default (misfit); a notice goes to the chat log. */
-    static async loadSettings(customSettings?: Record<string, unknown>) {
+    /** Applies saved settings (the stored ones by default). Returns what was imported, renamed, dropped (unknown) and reset to default (misfit); a notice goes to the chat log. A `startup` load only mentions dropped or reset settings, not silent renames. */
+    static async loadSettings(customSettings?: Record<string, unknown>, startup = false) {
         const saved = customSettings ?? readJson<Record<string, unknown>>("falcon-settings", {});
         // Only the stored settings are this browser's own (imports its original Falcon keybinds); not a config.
         const report = newImportReport();
@@ -101,7 +101,7 @@ export default class Menu {
             }
         }
 
-        const notice = formatImportNotice(report);
+        const notice = startup && !report.dropped.length && !report.defaulted.length ? undefined : formatImportNotice(report);
         if (notice) this.addChatLog(new ChatLog(notice));
         return report;
     }
@@ -302,9 +302,11 @@ export default class Menu {
         this.makeDraggable(menuElement, headerElement);
         this.buildItemMap();
 
-        await this.loadSettings();
+        await this.loadSettings(undefined, true);
         // After "falcon-settings": the same values when Auto Save Configs is on, the only saved copy when it is off.
-        await this.loadSettings(readAlwaysSavedSettings());
+        await this.loadSettings(readAlwaysSavedSettings(), true);
+        // Rewrite the cleaned store with the current version stamp, so what the loads dropped or migrated is told once.
+        if (this.getValue("autoSaveSettings")) this.saveSettings();
         this.loadFavorites();
         this.renderTabs();
     }
