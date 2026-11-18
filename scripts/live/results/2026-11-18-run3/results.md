@@ -36,8 +36,15 @@ Packet notation: `z1` = select item 1 (food), `F1` = use, `z5w` = select weapon 
 1. **Two different hats in one server tick during Tank Spam.** Seen in `run3-s3b.json`: tick 922 sent `c6` then
    `c40`, and tick 1032 sent `c40` then `c6`. That is Soldier Helmet and Tank Gear, in 2 of 96 ticks. Tick 398 in
    `run3-s3.json` sent Soldier Helmet twice. The tick count comes from incoming server tick packets, so two Falcon
-   ticks that land between two server packets would look the same. Treat this as a lead to check, not a confirmed
-   bug. Code: `HatSystem.ts` (tank spam path).
+   ticks that land between two server packets would look the same.
+   **Checked: a counting artifact, not a bug.** Each pair is two Falcon ticks, one hat packet each. The second one
+   is PacketBatcher's fake update, which runs a tick when a server update is late. The page counts only real `a`
+   packets, so the fake tick gets the same number. The timestamps show it: tick 922 sent `c6` at 115178 ms and
+   `c40` at 115300 ms (122 ms later, more than one server tick), and the late real update ran at 115365 ms (`c40`
+   again, logged as 923). Tick 1032: `c40` at 127422, `c6` at 127540, then the real update at 127545 (`c6`, 1033).
+   In `run3-s3.json` the two Soldier Helmet sends are 146 ms apart. In code, `HatSystem.storeEquip` sends at most
+   one store packet per Falcon tick (`sentHatPacket`, cleared in `ModManager.preTick`), and `HatSystem.main` has one
+   caller (`DefenseSystem.resolve`). Test: `hat-sending.test.ts` "with Tank Spam and defence forcing soldier".
 2. **Left mouse is a toggle.** A Playwright `mouse.down/up` turned on Tank Spam (`tankSpam`), and it stayed on: the
    tool hammer was selected (reason `tank`) and hats changed nearly every tick until a second click. This matches
    the documented keybind (Toggle Attacking). It is easy to trip over in tests.

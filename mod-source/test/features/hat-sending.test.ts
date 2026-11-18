@@ -2,7 +2,7 @@
 // store packet a tick (the hat first), nothing when it's already on, what happens with items we don't own, the bull
 // helmet cycle, every insta's hat sequence, a combo's hat arriving in the same tick as its hit, and the reset on
 // respawn / reconnect.
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { type Game, ME, startGame } from "../helpers/game";
 
 let game: Game | undefined;
@@ -82,6 +82,38 @@ describe("Hat System sending rules", () => {
         expect(equipsLastTick()).toEqual([[MONKEY_TAIL, true]]);
         game!.update([{ sid: ME, skinIndex: BOOSTER, tailIndex: MONKEY_TAIL }]);
         expect(equipsLastTick()).toEqual([]);
+    });
+
+    // Live run 3 saw Soldier Helmet and Tank Gear in one counted tick during Tank Spam. The page counted only real
+    // server updates; the extra send came from a separate mod tick (PacketBatcher's fake update for a late packet).
+    it("with Tank Spam and defence forcing soldier, sends at most one store packet each mod tick, defence first", async () => {
+        const g = await setup();
+        const { default: CombatController } = await import("@core/mod/combat/core/CombatController");
+        const { default: DefenseSystem } = await import("@core/mod/defense/DefenseSystem");
+        g.player.skins[SOLDIER] = g.player.skins[TANK] = true;
+        CombatController.tankSpam = true;
+        // Defence forces soldier on even ticks only, so the wanted hat flips every tick as it did live.
+        let forceSoldier = false;
+        const resolve = DefenseSystem.resolve.bind(DefenseSystem);
+        vi.spyOn(DefenseSystem, "resolve").mockImplementation(() => {
+            if (forceSoldier) DefenseSystem.skinIndex = SOLDIER;
+            resolve();
+        });
+
+        const worn = [0, TANK, SOLDIER, 0, SOLDIER, TANK, 0, TANK, SOLDIER, SOLDIER, TANK, 0];
+        const hats = new Set<number>();
+        for (let i = 0; i < worn.length; i++) {
+            forceSoldier = i % 2 === 0;
+            game!.update([{ sid: ME, skinIndex: worn[i], tailIndex: 0 }]);
+            const equips = equipsLastTick();
+            expect(equips.length, `tick ${i}`).toBeLessThanOrEqual(1);
+            const hat = equips.find(([, acc]) => acc === false)?.[0];
+            if (hat === undefined) continue;
+            hats.add(hat as number);
+            if (forceSoldier) expect(hat, `tick ${i}`).toBe(SOLDIER);
+        }
+        CombatController.tankSpam = false;
+        expect([...hats].sort((a, b) => a - b)).toEqual([SOLDIER, TANK]);
     });
 
     it("sends nothing for an item that's already on", async () => {
