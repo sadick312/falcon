@@ -20,18 +20,12 @@ export function renderProjectile(x: number, y: number, obj: Projectile | IProjec
 
             sprite.onload = () => {
                 sprite.isLoaded = true;
-            }
+            };
             projectileSprites[tmpSrc] = tmpSprite;
         }
 
         if (tmpSprite.isLoaded) {
-            ctx.drawImage(
-                tmpSprite,
-                x - (obj.scale / 2),
-                y - (obj.scale / 2),
-                obj.scale,
-                obj.scale
-            );
+            ctx.drawImage(tmpSprite, x - obj.scale / 2, y - obj.scale / 2, obj.scale, obj.scale);
         }
     } else if (obj.indx == 1) {
         ctx.fillStyle = "#939393";

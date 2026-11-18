@@ -6,5 +6,5 @@ export default function renderStone(obj: GameObject, ctx: CanvasRenderingContext
     drawPolygon(ctx, 6, 0, 0, obj.scale);
 
     ctx.fillStyle = innerBodyColor;
-    drawStar(ctx, 3, 0, 0, obj.scale * .55, obj.scale * .65, false, true);
+    drawStar(ctx, 3, 0, 0, obj.scale * 0.55, obj.scale * 0.65, false, true);
 }

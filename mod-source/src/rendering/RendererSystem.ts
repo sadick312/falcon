@@ -36,7 +36,13 @@ import { profileEnd, profileLap, profileStart } from "@services/profiler/Profile
 import { frameStats } from "@rendering/FrameStats";
 import { at } from "@utils/array/at";
 
-CanvasRenderingContext2D.prototype.roundRect = function (x: number, y: number, width: number, height: number, radius: number): CanvasRenderingContext2D {
+CanvasRenderingContext2D.prototype.roundRect = function (
+    x: number,
+    y: number,
+    width: number,
+    height: number,
+    radius: number
+): CanvasRenderingContext2D {
     radius = Math.max(0, Math.min(radius, width / 2, height / 2));
 
     this.beginPath();
@@ -49,7 +55,6 @@ CanvasRenderingContext2D.prototype.roundRect = function (x: number, y: number, w
 
     return this;
 };
-
 
 export default class RendererSystem {
     static pixelDensity = pixelDensity;
@@ -91,8 +96,7 @@ export default class RendererSystem {
         const now = performance.now();
         let delta = Client.mode === "replay" && PacketReplayer.isPaused ? 0 : now - this.lastUpdate;
 
-        if (Client.mode === "replay" && !PacketReplayer.runForOneTick)
-            delta *= at(PacketReplayer.speeds, PacketReplayer.currentSpeedIndex);
+        if (Client.mode === "replay" && !PacketReplayer.runForOneTick) delta *= at(PacketReplayer.speeds, PacketReplayer.currentSpeedIndex);
 
         if (delta > 0 && PacketReplayer.slowTime !== 0) {
             delta = PacketReplayer.slowTime;
@@ -104,8 +108,7 @@ export default class RendererSystem {
         let lap = frameStart;
 
         try {
-            if (Client.mode === "replay")
-                PacketReplayer.update(delta);
+            if (Client.mode === "replay") PacketReplayer.update(delta);
 
             this.updateFPS();
             RendererUtils.spinHats = Menu.getValue("classicHats") !== false;
@@ -155,7 +158,7 @@ export default class RendererSystem {
             renderMapBorders(mainContext);
 
             mainContext.globalAlpha = 1;
-            mainContext.fillStyle = `rgba(0, 0, 70, ${Menu.getValue("nightMode") ? .55 : .35})`;
+            mainContext.fillStyle = `rgba(0, 0, 70, ${Menu.getValue("nightMode") ? 0.55 : 0.35})`;
             mainContext.fillRect(0, 0, RenderingConfig.maxScreenWidth, RenderingConfig.maxScreenHeight);
             if (__DEV__) lap = profileLap("draw.health+placements+border+tint", lap);
 
@@ -187,8 +190,7 @@ export default class RendererSystem {
         } finally {
             if (__DEV__) profileEnd("frame", frameStart);
 
-            if (PacketReplayer.slowTime !== 0)
-                PacketReplayer.slowTime = 0;
+            if (PacketReplayer.slowTime !== 0) PacketReplayer.slowTime = 0;
 
             if (PacketReplayer.runForOneTick) {
                 PacketReplayer.runForOneTick = false;

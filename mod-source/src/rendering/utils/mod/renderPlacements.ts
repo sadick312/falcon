@@ -30,7 +30,7 @@ export default function renderPlacements(dt: number) {
         mainContext.translate(marker.x - xOffset, marker.y - yOffset);
 
         mainContext.rotate(marker.dir);
-        mainContext.globalAlpha = marker.type !== PlacementTypes.NORMAL ? 1 : marker.id === 15 ? .45 : .65;
+        mainContext.globalAlpha = marker.type !== PlacementTypes.NORMAL ? 1 : marker.id === 15 ? 0.45 : 0.65;
 
         if (marker.type !== PlacementTypes.NORMAL) {
             if (marker.type === PlacementTypes.PREDICTIVE) {
@@ -49,11 +49,7 @@ export default function renderPlacements(dt: number) {
 
             RendererUtils.drawCircle(0, 0, mainContext, item.scale);
         } else {
-            mainContext.drawImage(
-                sprite,
-                -sprite.width / 2,
-                -sprite.width / 2
-            );
+            mainContext.drawImage(sprite, -sprite.width / 2, -sprite.width / 2);
         }
 
         mainContext.restore();

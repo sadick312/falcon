@@ -42,7 +42,8 @@ export default function renderBuildingHealth() {
             );
             mainContext.fill();
 
-            mainContext.fillStyle = Client.mySID === gameObject.ownerSID ? "#8ecc51" : Client.isFriendly(gameObject.ownerSID ?? -1) ? "#ffff00" : "#cc5151";
+            mainContext.fillStyle =
+                Client.mySID === gameObject.ownerSID ? "#8ecc51" : Client.isFriendly(gameObject.ownerSID ?? -1) ? "#ffff00" : "#cc5151";
             mainContext.roundRect(
                 gameObject.x + gameObject.xWiggle - xOffset - healthBarWidth / 2,
                 gameObject.y + gameObject.yWiggle - yOffset,

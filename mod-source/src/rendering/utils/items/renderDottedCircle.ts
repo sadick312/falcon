@@ -5,7 +5,7 @@ import { drawCircle } from "@rendering/shapes";
 
 export default function renderDottedCircle(obj: GameObject | ListItem, ctx: CanvasRenderingContext2D, bodyColor: string, dotColor: string) {
     const chips = 4;
-    const rotVal = Math.PI * 2 / chips;
+    const rotVal = (Math.PI * 2) / chips;
 
     ctx.fillStyle = bodyColor;
     drawCircle(0, 0, ctx, obj.scale);
@@ -15,12 +15,6 @@ export default function renderDottedCircle(obj: GameObject | ListItem, ctx: Canv
     for (let i = 0; i < chips; ++i) {
         const tmpRange = randInt(obj.scale / 2.5, obj.scale / 1.7);
 
-        drawCircle(
-            tmpRange * Math.cos(rotVal * i),
-            tmpRange * Math.sin(rotVal * i),
-            ctx,
-            randInt(4, 5),
-            true
-        );
+        drawCircle(tmpRange * Math.cos(rotVal * i), tmpRange * Math.sin(rotVal * i), ctx, randInt(4, 5), true);
     }
 }

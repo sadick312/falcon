@@ -7,20 +7,22 @@ import FakeSocket from "@core/socket/FakeSocket";
 import RendererUtils from "@rendering/RendererUtils";
 
 function isBreakingMode() {
-    return CombatController.currentMode === "autobreak" || CombatController.currentMode === "autobreakspike" ||
-        CombatController.currentMode === "object breaking" || CombatController.currentMode === "tankspam" ||
-        CombatController.currentMode === "autogrind" || CombatController.currentMode === "pit object breaking";
+    return (
+        CombatController.currentMode === "autobreak" ||
+        CombatController.currentMode === "autobreakspike" ||
+        CombatController.currentMode === "object breaking" ||
+        CombatController.currentMode === "tankspam" ||
+        CombatController.currentMode === "autogrind" ||
+        CombatController.currentMode === "pit object breaking"
+    );
 }
 
 function getHexCode() {
-    if (CombatController.currentMode === "object breaking")
-        return "#e10000";
+    if (CombatController.currentMode === "object breaking") return "#e10000";
 
-    if (CombatController.currentMode === "tankspam" || CombatController.currentMode === "autogrind")
-        return "#00d700";
+    if (CombatController.currentMode === "tankspam" || CombatController.currentMode === "autogrind") return "#00d700";
 
-    if (CombatController.currentMode === "pit object breaking")
-        return "#ecec00";
+    if (CombatController.currentMode === "pit object breaking") return "#ecec00";
 
     return "#0077ff";
 }

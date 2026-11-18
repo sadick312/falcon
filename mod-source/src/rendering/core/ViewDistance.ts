@@ -14,12 +14,12 @@ export function viewPercent() {
 
 /** The current view size in % of the base view. */
 export function currentViewPercent() {
-    return RenderingConfig.maxScreenWidth / RenderingConfig.baseScreenWidth * 100;
+    return (RenderingConfig.maxScreenWidth / RenderingConfig.baseScreenWidth) * 100;
 }
 
 export function setViewPercent(percent: number) {
-    RenderingConfig.maxScreenWidth = RenderingConfig.baseScreenWidth * percent / 100;
-    RenderingConfig.maxScreenHeight = RenderingConfig.baseScreenHeight * percent / 100;
+    RenderingConfig.maxScreenWidth = (RenderingConfig.baseScreenWidth * percent) / 100;
+    RenderingConfig.maxScreenHeight = (RenderingConfig.baseScreenHeight * percent) / 100;
 }
 
 /** The view after one mouse-wheel step (5%), kept within VIEW_MIN-VIEW_MAX only with "Limit Wheel Zoom" on. */

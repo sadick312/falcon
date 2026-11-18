@@ -36,8 +36,8 @@ export default function renderMapBorders(mainContext: CanvasRenderingContext2D) 
     if (bottomEdge <= maxScreenHeight) {
         const left = Math.max(0, -xOffset);
         const bottom = ScriptConfig.MAP_SIZE - yOffset;
-        const minRightClip = (rightEdge <= maxScreenWidth) ? (maxScreenWidth - rightEdge) : 0;
-        const width = (maxScreenWidth - left) - minRightClip;
+        const minRightClip = rightEdge <= maxScreenWidth ? maxScreenWidth - rightEdge : 0;
+        const width = maxScreenWidth - left - minRightClip;
         const height = maxScreenHeight - bottom;
 
         mainContext.fillRect(left, bottom, width, height);

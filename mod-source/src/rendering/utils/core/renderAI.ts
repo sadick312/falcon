@@ -22,12 +22,6 @@ export default function renderAI(ai: Ai, ctx: CanvasRenderingContext2D) {
 
     if (tmpSprite.isLoaded) {
         const tmpScale = ai.scale * 1.2 * (ai.spriteMlt || 1);
-        ctx.drawImage(
-            tmpSprite,
-            -tmpScale,
-            -tmpScale,
-            tmpScale * 2,
-            tmpScale * 2
-        );
+        ctx.drawImage(tmpSprite, -tmpScale, -tmpScale, tmpScale * 2, tmpScale * 2);
     }
 }

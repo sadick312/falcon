@@ -5,8 +5,8 @@ export default function renderWillBreakVisuals(gameObject: GameObject, mainConte
     if (!gameObject.willBreak) return;
 
     mainContext.save();
-    mainContext.globalAlpha = .85;
-    mainContext.strokeStyle = RendererUtils.makeDarker(color, .25);
+    mainContext.globalAlpha = 0.85;
+    mainContext.strokeStyle = RendererUtils.makeDarker(color, 0.25);
     mainContext.lineWidth = 5.5;
 
     const totalArcs = 6;

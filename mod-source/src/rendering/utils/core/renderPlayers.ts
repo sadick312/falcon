@@ -15,12 +15,17 @@ export default function renderPlayers(delta: number, layer: number) {
     for (const player of players) {
         if (player.zIndex == layer) {
             player.animate(delta);
-            player.skinRot += .002 * delta;
+            player.skinRot += 0.002 * delta;
 
             mainContext.save();
             mainContext.translate(player.render_position.x - xOffset, player.render_position.y - yOffset);
 
-            const dir = Client.mode === "normal" && Client.mySID === player.sid ? Menu.getValue("renderRealDir") ? player.dir : Input.getAttackDir() : player.dir;
+            const dir =
+                Client.mode === "normal" && Client.mySID === player.sid
+                    ? Menu.getValue("renderRealDir")
+                        ? player.dir
+                        : Input.getAttackDir()
+                    : player.dir;
             mainContext.rotate(dir + player.dirPlus);
             player.render(mainContext);
             mainContext.restore();

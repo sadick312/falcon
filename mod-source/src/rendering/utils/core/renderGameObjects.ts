@@ -43,13 +43,7 @@ export function drawVolcanoImages() {
     ctxLand.lineWidth = strokeWidth;
     ctxLand.fillStyle = "#7f7f7f";
 
-    RendererUtils.drawPolygon(
-        ctxLand,
-        10,
-        volcanoLandCanvasSize / 2,
-        volcanoLandCanvasSize / 2,
-        (volcanoLandCanvasSize - strokeWidth) / 2
-    );
+    RendererUtils.drawPolygon(ctxLand, 10, volcanoLandCanvasSize / 2, volcanoLandCanvasSize / 2, (volcanoLandCanvasSize - strokeWidth) / 2);
 
     volcanoCanvas.body = volcanoLand;
 
@@ -78,9 +72,7 @@ export function drawVolcanoImages() {
 
 const MAX_OBJECT_MARGIN = 400; // magic number!
 const renderableGameObjects: GameObject[] = [];
-const layerBuckets: GameObject[][] = [
-    [], [], [], [], []
-];
+const layerBuckets: GameObject[][] = [[], [], [], [], []];
 
 export function prepareGameObjects(delta: number) {
     renderableGameObjects.length = 0;
@@ -142,10 +134,11 @@ export default function renderGameObjects(delta: number, layer: number) {
         const tmpX = gameObject.x + gameObject.xWiggle - xOffset;
         const tmpY = gameObject.y + gameObject.yWiggle - yOffset;
 
-        mainContext.globalAlpha = gameObject.hideFromEnemy ? .6 : 1;
+        mainContext.globalAlpha = gameObject.hideFromEnemy ? 0.6 : 1;
 
         if (gameObject.isItem) {
-            const getAllyColor = Client.mySID === gameObject.ownerSID ? "#8ecc51" : Client.isFriendly(gameObject.ownerSID ?? -1) ? "#ffff00" : "#cc5151";
+            const getAllyColor =
+                Client.mySID === gameObject.ownerSID ? "#8ecc51" : Client.isFriendly(gameObject.ownerSID ?? -1) ? "#ffff00" : "#cc5151";
             const tmpSprite = SpriteCache.getItemSprite(gameObject);
 
             mainContext.save();
@@ -217,21 +210,21 @@ export default function renderGameObjects(delta: number, layer: number) {
 
                 if (Client.player && gameObject.type === 0) {
                     mainContext.fillStyle = "rgba(0, 0, 0, .6)";
-                    RendererUtils.drawCircle(tmpX, tmpY, mainContext, gameObject.scale * .6, true, false);
+                    RendererUtils.drawCircle(tmpX, tmpY, mainContext, gameObject.scale * 0.6, true, false);
 
                     const distSq = getDistSq(gameObject, Client.player.real_position);
                     const totalRadius = gameObject.scale + player.scale * 3;
 
                     if (distSq <= totalRadius * totalRadius) {
-                        gameObject.globalAlphaDelta = Math.max(gameObject.globalAlphaDelta - (delta * 0.0025), 0.3);
+                        gameObject.globalAlphaDelta = Math.max(gameObject.globalAlphaDelta - delta * 0.0025, 0.3);
                         mainContext.globalAlpha = gameObject.globalAlphaDelta;
                     } else {
-                        gameObject.globalAlphaDelta = Math.min(gameObject.globalAlphaDelta + (delta * 0.0025), 1);
+                        gameObject.globalAlphaDelta = Math.min(gameObject.globalAlphaDelta + delta * 0.0025, 1);
                         mainContext.globalAlpha = gameObject.globalAlphaDelta;
                     }
                 }
 
-                mainContext.drawImage(tmpSprite, tmpX - (tmpSprite.width / 2), tmpY - (tmpSprite.height / 2));
+                mainContext.drawImage(tmpSprite, tmpX - tmpSprite.width / 2, tmpY - tmpSprite.height / 2);
             }
         }
     }

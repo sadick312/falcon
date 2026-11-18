@@ -18,7 +18,7 @@ export default function renderAis(dt: number) {
 
             mainContext.save();
             mainContext.translate(ai.render_position.x - xOffset, ai.render_position.y - yOffset);
-            mainContext.rotate(ai.dir + ai.dirPlus - (Math.PI / 2));
+            mainContext.rotate(ai.dir + ai.dirPlus - Math.PI / 2);
 
             renderAI(ai, mainContext);
             mainContext.restore();

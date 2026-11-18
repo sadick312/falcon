@@ -47,35 +47,43 @@ export default function renderNames() {
             let nameHalfWidth = 0;
 
             if (tmpName) {
-                mainContext.font = `${(entity.nameScale || 30)}px Hammersmith One`;
+                mainContext.font = `${entity.nameScale || 30}px Hammersmith One`;
                 mainContext.fillStyle = "#ffffff";
                 mainContext.textBaseline = "middle";
                 mainContext.textAlign = "center";
-                mainContext.lineWidth = (entity.nameScale ? 11 : 8);
+                mainContext.lineWidth = entity.nameScale ? 11 : 8;
                 mainContext.lineJoin = "round";
                 nameHalfWidth = mainContext.measureText(tmpName).width / 2;
-                mainContext.strokeText(tmpName, entity.render_position.x - xOffset, (entity.render_position.y - yOffset - entity.scale) - RendererUtils.nameY);
-                mainContext.fillText(tmpName, entity.render_position.x - xOffset, (entity.render_position.y - yOffset - entity.scale) - RendererUtils.nameY);
+                mainContext.strokeText(
+                    tmpName,
+                    entity.render_position.x - xOffset,
+                    entity.render_position.y - yOffset - entity.scale - RendererUtils.nameY
+                );
+                mainContext.fillText(
+                    tmpName,
+                    entity.render_position.x - xOffset,
+                    entity.render_position.y - yOffset - entity.scale - RendererUtils.nameY
+                );
 
                 if ((entity as Player).isLeader && crownIcon?.isLoaded) {
-                    const tmpX = entity.render_position.x - xOffset - (tmpS / 2) - nameHalfWidth - crownPad;
+                    const tmpX = entity.render_position.x - xOffset - tmpS / 2 - nameHalfWidth - crownPad;
 
                     mainContext.drawImage(
                         crownIcon,
                         tmpX,
-                        (entity.render_position.y - yOffset - entity.scale) - RendererUtils.nameY - (tmpS / 2) - 5,
+                        entity.render_position.y - yOffset - entity.scale - RendererUtils.nameY - tmpS / 2 - 5,
                         tmpS,
                         tmpS
                     );
                 }
 
                 if ((entity as Player).iconIndex == 1 && skullIcon?.isLoaded) {
-                    const tmpX = entity.render_position.x - xOffset - (tmpS / 2) + nameHalfWidth + crownPad;
+                    const tmpX = entity.render_position.x - xOffset - tmpS / 2 + nameHalfWidth + crownPad;
 
                     mainContext.drawImage(
                         skullIcon,
                         tmpX,
-                        (entity.render_position.y - yOffset - entity.scale) - RendererUtils.nameY - (tmpS / 2) - 5,
+                        entity.render_position.y - yOffset - entity.scale - RendererUtils.nameY - tmpS / 2 - 5,
                         tmpS,
                         tmpS
                     );
@@ -110,21 +118,19 @@ export default function renderNames() {
                 mainContext.lineWidth = entity.nameScale ? 11 : 8;
                 mainContext.lineJoin = "round";
 
-                const shameXCoords = entity.render_position.x - xOffset + nameHalfWidth + crownPad + (entity.clowned ? crownPad * .5 : 0) + (entity.iconIndex == 1 ? crownPad * 1.5 : 0)
+                const shameXCoords =
+                    entity.render_position.x -
+                    xOffset +
+                    nameHalfWidth +
+                    crownPad +
+                    (entity.clowned ? crownPad * 0.5 : 0) +
+                    (entity.iconIndex == 1 ? crownPad * 1.5 : 0);
                 const shameYCoords = entity.render_position.y - yOffset - 35 - RendererUtils.nameY;
                 const text = entity.clowned ? (entity.shameTimer / 1e3).toFixed(1) : entity.shameCount.toString();
 
-                mainContext.strokeText(
-                    text,
-                    shameXCoords,
-                    shameYCoords
-                );
+                mainContext.strokeText(text, shameXCoords, shameYCoords);
 
-                mainContext.fillText(
-                    text,
-                    shameXCoords,
-                    shameYCoords
-                );
+                mainContext.fillText(text, shameXCoords, shameYCoords);
             }
 
             if (entity.isPlayer && entity.sid === Client.mySID) {
@@ -158,7 +164,7 @@ export default function renderNames() {
                     mainContext.lineJoin = "round";
 
                     const text = `[${Client.placementTime.join(", ")}]`;
-                    const effectiveY = entity.render_position.y - yOffset - entity.scale - (RendererUtils.nameY / 2) + 5;
+                    const effectiveY = entity.render_position.y - yOffset - entity.scale - RendererUtils.nameY / 2 + 5;
 
                     mainContext.strokeText(text, entity.render_position.x - xOffset, effectiveY);
                     mainContext.fillText(text, entity.render_position.x - xOffset, effectiveY);
@@ -175,17 +181,9 @@ export default function renderNames() {
 
                 const text = entity.sid.toString();
 
-                mainContext.strokeText(
-                    text,
-                    entity.render_position.x - xOffset,
-                    entity.render_position.y - yOffset
-                );
+                mainContext.strokeText(text, entity.render_position.x - xOffset, entity.render_position.y - yOffset);
 
-                mainContext.fillText(
-                    text,
-                    entity.render_position.x - xOffset,
-                    entity.render_position.y - yOffset
-                );
+                mainContext.fillText(text, entity.render_position.x - xOffset, entity.render_position.y - yOffset);
             }
 
             if (entity.health > 0) {
@@ -194,18 +192,18 @@ export default function renderNames() {
                 mainContext.fillStyle = RendererUtils.darkOutlineColor;
                 mainContext.roundRect(
                     entity.render_position.x - xOffset - tmpWidth - RendererUtils.healthBarPad,
-                    (entity.render_position.y - yOffset + entity.scale) + RendererUtils.nameY,
+                    entity.render_position.y - yOffset + entity.scale + RendererUtils.nameY,
                     tmpWidth * 2 + RendererUtils.healthBarPad * 2,
                     17,
                     8
                 );
                 mainContext.fill();
 
-                mainContext.fillStyle = (entity == Client.player || (teamName && teamName == Client.player.team)) ? "#8ecc51" : "#cc5151";
+                mainContext.fillStyle = entity == Client.player || (teamName && teamName == Client.player.team) ? "#8ecc51" : "#cc5151";
                 mainContext.roundRect(
                     entity.render_position.x - xOffset - tmpWidth,
-                    (entity.render_position.y - yOffset + entity.scale) + RendererUtils.nameY + RendererUtils.healthBarPad,
-                    (tmpWidth * 2) * (entity.health / entity.maxHealth),
+                    entity.render_position.y - yOffset + entity.scale + RendererUtils.nameY + RendererUtils.healthBarPad,
+                    tmpWidth * 2 * (entity.health / entity.maxHealth),
                     17 - RendererUtils.healthBarPad * 2,
                     7
                 );
@@ -239,7 +237,6 @@ export default function renderNames() {
                         mainContext.fill();
                     }
 
-
                     // PRIMARY BAR:
                     if (primaryReloadPercent !== 1) {
                         mainContext.fillStyle = RendererUtils.darkOutlineColor;
@@ -271,7 +268,7 @@ export default function renderNames() {
                         mainContext.fillStyle = RendererUtils.darkOutlineColor;
                         mainContext.roundRect(
                             entity.render_position.x - xOffset - tmpWidth - RendererUtils.healthBarPad,
-                            (entity.render_position.y - yOffset + entity.scale) + 14 + RendererUtils.nameY,
+                            entity.render_position.y - yOffset + entity.scale + 14 + RendererUtils.nameY,
                             tmpWidth * 2 + RendererUtils.healthBarPad * 2,
                             borderHeight,
                             6
@@ -281,7 +278,7 @@ export default function renderNames() {
                         mainContext.fillStyle = "#a5974c";
                         mainContext.roundRect(
                             entity.render_position.x - xOffset - tmpWidth,
-                            (entity.render_position.y - yOffset + entity.scale) + 14 + RendererUtils.nameY + RendererUtils.healthBarPad / 2,
+                            entity.render_position.y - yOffset + entity.scale + 14 + RendererUtils.nameY + RendererUtils.healthBarPad / 2,
                             tmpWidth * 2 * turretReloadPercent,
                             height - RendererUtils.healthBarPad * 2,
                             5

@@ -19,7 +19,14 @@ export default function renderAimAssist() {
     mainContext.globalAlpha = 0.9;
     mainContext.lineWidth = 4;
     mainContext.strokeStyle = AimAssist.locked ? "#e10000" : "#ecec00";
-    RendererUtils.drawCircle(target.render_position.x - xOffset, target.render_position.y - yOffset, mainContext, target.scale + 12, false, true);
+    RendererUtils.drawCircle(
+        target.render_position.x - xOffset,
+        target.render_position.y - yOffset,
+        mainContext,
+        target.scale + 12,
+        false,
+        true
+    );
 
     const point = AimAssist.aimPoint;
     if (point && (point.x !== target.real_position.x || point.y !== target.real_position.y)) {

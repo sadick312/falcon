@@ -14,19 +14,23 @@ class BiomeHandler {
 
     static fetch(): IBiome[] {
         if (!this.data) {
-            this.data = [{
-                top: 0,
-                bottom: ScriptConfig.SNOW_BIOME_TOP,
-                color: "#ffffff"
-            }, {
-                top: ScriptConfig.SNOW_BIOME_TOP,
-                bottom: ScriptConfig.MAP_SIZE - ScriptConfig.SNOW_BIOME_TOP,
-                color: "#b6db66"
-            }, {
-                top: ScriptConfig.MAP_SIZE - ScriptConfig.SNOW_BIOME_TOP,
-                bottom: ScriptConfig.MAP_SIZE,
-                color: "#dbc666"
-            }];
+            this.data = [
+                {
+                    top: 0,
+                    bottom: ScriptConfig.SNOW_BIOME_TOP,
+                    color: "#ffffff"
+                },
+                {
+                    top: ScriptConfig.SNOW_BIOME_TOP,
+                    bottom: ScriptConfig.MAP_SIZE - ScriptConfig.SNOW_BIOME_TOP,
+                    color: "#b6db66"
+                },
+                {
+                    top: ScriptConfig.MAP_SIZE - ScriptConfig.SNOW_BIOME_TOP,
+                    bottom: ScriptConfig.MAP_SIZE,
+                    color: "#dbc666"
+                }
+            ];
         }
 
         return this.data;
@@ -51,7 +55,8 @@ export default function renderBackground(mainContext: CanvasRenderingContext2D) 
     for (const biome of BiomeHandler.fetch()) {
         if (viewBottom > biome.top && viewTop < biome.bottom) {
             const topCheck = hasPlayer && biome.top > 0 ? player.render_position.y - maxScreenHeight / 2 >= biome.top : hasPlayer;
-            const bottomCheck = hasPlayer && biome.bottom < mapHeight ? player.render_position.y + maxScreenHeight / 2 <= biome.bottom : hasPlayer;
+            const bottomCheck =
+                hasPlayer && biome.bottom < mapHeight ? player.render_position.y + maxScreenHeight / 2 <= biome.bottom : hasPlayer;
 
             if (player && topCheck && bottomCheck) {
                 mainContext.fillStyle = biome.color;

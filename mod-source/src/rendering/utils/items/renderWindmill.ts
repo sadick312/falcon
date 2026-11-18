@@ -10,5 +10,5 @@ export default function renderWindmill(obj: GameObject | ListItem, ctx: CanvasRe
     drawCircleRect(ctx, 0, 0, obj.scale * 1.5, 29, 4);
 
     ctx.fillStyle = "#a5974c";
-    drawCircle(0, 0, ctx, obj.scale * .5);
+    drawCircle(0, 0, ctx, obj.scale * 0.5);
 }

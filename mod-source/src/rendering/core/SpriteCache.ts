@@ -16,19 +16,18 @@ export default class SpriteCache {
     }
 
     static getResSprite(obj: GameObject) {
-        const biomeID = (obj.y >= ScriptConfig.MAP_SIZE - ScriptConfig.SNOW_BIOME_TOP) ? 2 : ((obj.y <= ScriptConfig.SNOW_BIOME_TOP) ? 1 : 0);
-        const objId = (obj.type + "_" + obj.scale + "_" + biomeID);
+        const biomeID = obj.y >= ScriptConfig.MAP_SIZE - ScriptConfig.SNOW_BIOME_TOP ? 2 : obj.y <= ScriptConfig.SNOW_BIOME_TOP ? 1 : 0;
+        const objId = obj.type + "_" + obj.scale + "_" + biomeID;
 
-        if (this.gameResSprites[objId])
-            return this.gameResSprites[objId];
+        if (this.gameResSprites[objId]) return this.gameResSprites[objId];
 
         const canvas = document.createElement("canvas");
-        canvas.width = canvas.height = (obj.scale * 2.1) + RendererUtils.outlineWidth;
+        canvas.width = canvas.height = obj.scale * 2.1 + RendererUtils.outlineWidth;
 
         const tmpContext = canvas.getContext("2d");
         if (!tmpContext) return canvas;
 
-        tmpContext.translate((canvas.width / 2), (canvas.height / 2));
+        tmpContext.translate(canvas.width / 2, canvas.height / 2);
         tmpContext.rotate(randFloat(0, Math.PI));
 
         tmpContext.strokeStyle = RendererUtils.outlineColor;
@@ -58,8 +57,8 @@ export default class SpriteCache {
         if (cached) return cached;
 
         const scale = obj.scale;
-        const padding = (objData.spritePadding || 0);
-        const size = (scale * 2.5) + RendererUtils.outlineWidth + padding;
+        const padding = objData.spritePadding || 0;
+        const size = scale * 2.5 + RendererUtils.outlineWidth + padding;
 
         const canvas = document.createElement("canvas");
         canvas.width = canvas.height = size;
@@ -71,7 +70,7 @@ export default class SpriteCache {
         if (!asIcon) tmpContext.rotate(Math.PI / 2);
 
         tmpContext.strokeStyle = RendererUtils.outlineColor;
-        tmpContext.lineWidth = RendererUtils.outlineWidth * (asIcon ? (size / 81) : 1);
+        tmpContext.lineWidth = RendererUtils.outlineWidth * (asIcon ? size / 81 : 1);
 
         const renderer = itemRenderers[obj.name];
         if (renderer) renderer(obj, tmpContext, objId);
@@ -86,7 +85,12 @@ export default class SpriteCache {
     static renderIcons() {
         for (const icon of this.icons) {
             const img = document.createElement("img");
-            img.src = icon === "oneTickCrosshair" ? "https://i.imgur.com/0bpFKDO.png" : icon === "crosshair" ? "https://upload.wikimedia.org/wikipedia/commons/9/95/Crosshairs_Red.svg" : `../../img/icons/${icon}.png`;
+            img.src =
+                icon === "oneTickCrosshair"
+                    ? "https://i.imgur.com/0bpFKDO.png"
+                    : icon === "crosshair"
+                      ? "https://upload.wikimedia.org/wikipedia/commons/9/95/Crosshairs_Red.svg"
+                      : `../../img/icons/${icon}.png`;
 
             img.onload = () => {
                 img.isLoaded = true;

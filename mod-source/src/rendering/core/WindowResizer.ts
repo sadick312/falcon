@@ -16,19 +16,13 @@ export default class WindowResizer {
         gameCanvas.style.width = `${screenWidth}px`;
         gameCanvas.style.height = `${screenHeight}px`;
 
-        const scaleFillNative = Math.max(
-            screenWidth / RenderingConfig.maxScreenWidth,
-            screenHeight / RenderingConfig.maxScreenHeight
-        ) * pixelDensity;
+        const scaleFillNative =
+            Math.max(screenWidth / RenderingConfig.maxScreenWidth, screenHeight / RenderingConfig.maxScreenHeight) * pixelDensity;
 
-        const transformX = (gameCanvas.width - (RenderingConfig.maxScreenWidth * scaleFillNative)) / 2;
-        const transformY = (gameCanvas.height - (RenderingConfig.maxScreenHeight * scaleFillNative)) / 2;
+        const transformX = (gameCanvas.width - RenderingConfig.maxScreenWidth * scaleFillNative) / 2;
+        const transformY = (gameCanvas.height - RenderingConfig.maxScreenHeight * scaleFillNative) / 2;
 
-        mainContext.setTransform(
-            scaleFillNative, 0,
-            0, scaleFillNative,
-            transformX, transformY
-        );
+        mainContext.setTransform(scaleFillNative, 0, 0, scaleFillNative, transformX, transformY);
     }
     static init() {
         window.addEventListener("resize", () => this.resize());

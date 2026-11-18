@@ -5,7 +5,7 @@ import RenderingConfig from "../../RenderingConfig";
 // The river runs horizontally, so only the vertical camera offset matters.
 export default function renderWaterBodies(yOffset: number, ctx: CanvasRenderingContext2D, padding: number) {
     const riverWidth = RendererUtils.riverWidth + padding;
-    const riverY = (ScriptConfig.MAP_SIZE / 2) - yOffset - (riverWidth / 2);
+    const riverY = ScriptConfig.MAP_SIZE / 2 - yOffset - riverWidth / 2;
 
     const isOnScreen = riverY < RenderingConfig.maxScreenHeight && riverY + riverWidth > 0;
     if (!isOnScreen) return;

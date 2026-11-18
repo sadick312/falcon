@@ -1,7 +1,14 @@
 // Basic shapes used by the item renderers (rendering/utils/items) and RendererUtils. Kept apart from RendererUtils so
 // the item renderers don't import RendererUtils back (its item table imports them). Moved unchanged.
 
-export function drawCircle(x: number, y: number, mainContext: CanvasRenderingContext2D, radius: number, dontStroke?: boolean, dontFill?: boolean) {
+export function drawCircle(
+    x: number,
+    y: number,
+    mainContext: CanvasRenderingContext2D,
+    radius: number,
+    dontStroke?: boolean,
+    dontFill?: boolean
+) {
     mainContext.beginPath();
     mainContext.arc(x, y, radius, 0, Math.PI * 2);
 
@@ -9,7 +16,15 @@ export function drawCircle(x: number, y: number, mainContext: CanvasRenderingCon
     if (!dontStroke) mainContext.stroke();
 }
 
-export function drawPolygon(ctx: CanvasRenderingContext2D, sides: number, centerX: number, centerY: number, radius: number, dontFill?: boolean, dontStroke?: boolean) {
+export function drawPolygon(
+    ctx: CanvasRenderingContext2D,
+    sides: number,
+    centerX: number,
+    centerY: number,
+    radius: number,
+    dontFill?: boolean,
+    dontStroke?: boolean
+) {
     if (sides < 3) {
         throw new Error("Polygon must have at least 3 sides");
     }
@@ -34,7 +49,16 @@ export function drawPolygon(ctx: CanvasRenderingContext2D, sides: number, center
     if (!dontStroke) ctx.stroke();
 }
 
-export function drawStar(mainContext: CanvasRenderingContext2D, points: number, centerX: number, centerY: number, innerRadius: number, outerRadius: number, dontFill?: boolean, dontStroke?: boolean) {
+export function drawStar(
+    mainContext: CanvasRenderingContext2D,
+    points: number,
+    centerX: number,
+    centerY: number,
+    innerRadius: number,
+    outerRadius: number,
+    dontFill?: boolean,
+    dontStroke?: boolean
+) {
     if (points < 2) {
         throw new Error("Star must have at least 2 points");
     }
@@ -69,7 +93,15 @@ export function drawRect(ctx: CanvasRenderingContext2D, x: number, y: number, wi
     if (stroke) ctx.strokeRect(left, top, width, height);
 }
 
-export function drawCircleRect(ctx: CanvasRenderingContext2D, x: number, y: number, rectWidth: number, rectHeight: number, segments: number, stroke = true) {
+export function drawCircleRect(
+    ctx: CanvasRenderingContext2D,
+    x: number,
+    y: number,
+    rectWidth: number,
+    rectHeight: number,
+    segments: number,
+    stroke = true
+) {
     ctx.save();
     ctx.translate(x, y);
 

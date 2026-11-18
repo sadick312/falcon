@@ -2,8 +2,15 @@ import GameObject from "@constants/GameObject";
 import { ListItem } from "@constants/items";
 import { drawCircle, drawStar } from "@rendering/shapes";
 
-export default function renderSpike(obj: GameObject | ListItem, ctx: CanvasRenderingContext2D, bodyColor: string, innerBodyColor: string, spikeColor: string, spikes: number) {
-    const tmpScale = obj.scale * .6;
+export default function renderSpike(
+    obj: GameObject | ListItem,
+    ctx: CanvasRenderingContext2D,
+    bodyColor: string,
+    innerBodyColor: string,
+    spikeColor: string,
+    spikes: number
+) {
+    const tmpScale = obj.scale * 0.6;
 
     ctx.fillStyle = spikeColor;
     drawStar(ctx, spikes, 0, 0, tmpScale, obj.scale);

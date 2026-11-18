@@ -15,7 +15,7 @@ import randInt from "@utils/random/randInt";
 import { loadGameSprite } from "@rendering/core/SpriteSource";
 
 export function isOnScreen(x: number, y: number, s: number) {
-    return (x + s >= 0 && x - s <= RenderingConfig.maxScreenWidth && y + s >= 0 && y - s <= RenderingConfig.maxScreenHeight)
+    return x + s >= 0 && x - s <= RenderingConfig.maxScreenWidth && y + s >= 0 && y - s <= RenderingConfig.maxScreenHeight;
 }
 
 const RED_OVERLAY_HEX = "#890e0e";
@@ -28,13 +28,7 @@ export const itemRenderers: Record<string, (obj: GameObject | ListItem, ctx: Can
         RendererUtils.drawCircle(0, 0, ctx, obj.scale);
 
         ctx.fillStyle = "#89a54c";
-        RendererUtils.drawLeaf(
-            obj.scale * Math.cos(leafDir),
-            obj.scale * Math.sin(leafDir),
-            25,
-            leafDir + Math.PI / 2,
-            ctx
-        );
+        RendererUtils.drawLeaf(obj.scale * Math.cos(leafDir), obj.scale * Math.sin(leafDir), 25, leafDir + Math.PI / 2, ctx);
     },
     cookie: (obj, ctx) => renderDottedCircle(obj, ctx, "#cca861", "#937c4b"),
     cheese: (obj, ctx) => renderDottedCircle(obj, ctx, "#f4f3ac", "#c3c28b"),
@@ -43,10 +37,14 @@ export const itemRenderers: Record<string, (obj: GameObject | ListItem, ctx: Can
     "stone wall": (obj, ctx) => renderWall(obj, ctx, "#939393", "#bcbcbc", 6),
     "castle wall": (obj, ctx) => renderWall(obj, ctx, "#83898e", "#9da4aa", 8),
 
-    spikes: (obj, ctx, objId) => renderSpike(obj, ctx, "#a5974c", objId.includes("red-overlay") ? RED_OVERLAY_HEX : "#c9b758", "#939393", 5),
-    "greater spikes": (obj, ctx, objId) => renderSpike(obj, ctx, "#a5974c", objId.includes("red-overlay") ? RED_OVERLAY_HEX : "#c9b758", "#939393", 6),
-    "poison spikes": (obj, ctx, objId) => renderSpike(obj, ctx, "#a5974c", objId.includes("red-overlay") ? RED_OVERLAY_HEX : "#c9b758", "#7b935d", 6),
-    "spinning spikes": (obj, ctx, objId) => renderSpike(obj, ctx, "#a5974c", objId.includes("red-overlay") ? RED_OVERLAY_HEX : "#c9b758", "#939393", 6),
+    spikes: (obj, ctx, objId) =>
+        renderSpike(obj, ctx, "#a5974c", objId.includes("red-overlay") ? RED_OVERLAY_HEX : "#c9b758", "#939393", 5),
+    "greater spikes": (obj, ctx, objId) =>
+        renderSpike(obj, ctx, "#a5974c", objId.includes("red-overlay") ? RED_OVERLAY_HEX : "#c9b758", "#939393", 6),
+    "poison spikes": (obj, ctx, objId) =>
+        renderSpike(obj, ctx, "#a5974c", objId.includes("red-overlay") ? RED_OVERLAY_HEX : "#c9b758", "#7b935d", 6),
+    "spinning spikes": (obj, ctx, objId) =>
+        renderSpike(obj, ctx, "#a5974c", objId.includes("red-overlay") ? RED_OVERLAY_HEX : "#c9b758", "#939393", 6),
 
     windmill: (obj, ctx) => renderWindmill(obj, ctx),
     "faster windmill": (obj, ctx) => renderWindmill(obj, ctx),
@@ -57,14 +55,14 @@ export const itemRenderers: Record<string, (obj: GameObject | ListItem, ctx: Can
         RendererUtils.drawStar(ctx, 3, 0, 0, obj.scale, obj.scale);
 
         ctx.fillStyle = "#bcbcbc";
-        RendererUtils.drawStar(ctx, 3, 0, 0, obj.scale * .55, obj.scale * .65, false, true);
+        RendererUtils.drawStar(ctx, 3, 0, 0, obj.scale * 0.55, obj.scale * 0.65, false, true);
     },
     sapling: (obj, ctx) => {
         for (let i = 0; i < 2; i++) {
-            const tmpScale = obj.scale * (!i ? 1 : .5);
+            const tmpScale = obj.scale * (!i ? 1 : 0.5);
 
             ctx.fillStyle = !i ? "#9ebf57" : "#b4db62";
-            RendererUtils.drawStar(ctx, 7, 0, 0, tmpScale * .7, tmpScale, false, !!i);
+            RendererUtils.drawStar(ctx, 7, 0, 0, tmpScale * 0.7, tmpScale, false, !!i);
         }
     },
 
@@ -73,7 +71,7 @@ export const itemRenderers: Record<string, (obj: GameObject | ListItem, ctx: Can
         RendererUtils.drawPolygon(ctx, 6, 0, 0, obj.scale * 1.1);
 
         ctx.fillStyle = objId.includes("red-overlay") ? RED_OVERLAY_HEX : RendererUtils.outlineColor;
-        RendererUtils.drawPolygon(ctx, 6, 0, 0, obj.scale * .65, false, true);
+        RendererUtils.drawPolygon(ctx, 6, 0, 0, obj.scale * 0.65, false, true);
     },
     "boost pad": (obj, ctx) => {
         const rectSize = obj.scale * 2;
@@ -92,8 +90,8 @@ export const itemRenderers: Record<string, (obj: GameObject | ListItem, ctx: Can
         const tmpLen = 50;
 
         ctx.fillStyle = "#939393";
-        RendererUtils.drawRect(ctx, 0, -tmpLen / 2, obj.scale * .9, tmpLen);
-        RendererUtils.drawCircle(0, 0, ctx, obj.scale * .6);
+        RendererUtils.drawRect(ctx, 0, -tmpLen / 2, obj.scale * 0.9, tmpLen);
+        RendererUtils.drawCircle(0, 0, ctx, obj.scale * 0.6);
     },
 
     platform: (obj, ctx) => {
@@ -106,7 +104,7 @@ export const itemRenderers: Record<string, (obj: GameObject | ListItem, ctx: Can
         let tmpX = -(obj.scale / 2);
 
         for (let i = 0; i < tmpCount; ++i) {
-            RendererUtils.drawRect(ctx, tmpX - (tmpW / 2), 0, tmpW, obj.scale * 2);
+            RendererUtils.drawRect(ctx, tmpX - tmpW / 2, 0, tmpW, obj.scale * 2);
             tmpX += tmpS / tmpCount;
         }
     },
@@ -118,7 +116,7 @@ export const itemRenderers: Record<string, (obj: GameObject | ListItem, ctx: Can
         RendererUtils.drawRect(ctx, 0, 0, rectSize, rectSize);
 
         ctx.fillStyle = "#db6e6e";
-        RendererUtils.drawCircleRect(ctx, 0, 0, obj.scale * .65, 20, 4, true);
+        RendererUtils.drawCircleRect(ctx, 0, 0, obj.scale * 0.65, 20, 4, true);
     },
 
     "spawn pad": (obj, ctx) => {
@@ -128,7 +126,7 @@ export const itemRenderers: Record<string, (obj: GameObject | ListItem, ctx: Can
         RendererUtils.drawRect(ctx, 0, 0, rectSize, rectSize);
 
         ctx.fillStyle = "#71aad6";
-        RendererUtils.drawCircle(0, 0, ctx, obj.scale * .6);
+        RendererUtils.drawCircle(0, 0, ctx, obj.scale * 0.6);
     },
 
     blocker: (obj, ctx) => {
@@ -137,7 +135,7 @@ export const itemRenderers: Record<string, (obj: GameObject | ListItem, ctx: Can
 
         ctx.rotate(Math.PI / 4);
         ctx.fillStyle = "#db6e6e";
-        RendererUtils.drawCircleRect(ctx, 0, 0, obj.scale * .65, 20, 4, true);
+        RendererUtils.drawCircleRect(ctx, 0, 0, obj.scale * 0.65, 20, 4, true);
     },
 
     teleporter: (obj, ctx) => {
@@ -145,50 +143,45 @@ export const itemRenderers: Record<string, (obj: GameObject | ListItem, ctx: Can
         RendererUtils.drawCircle(0, 0, ctx, obj.scale);
 
         ctx.fillStyle = "#d76edb";
-        RendererUtils.drawCircle(0, 0, ctx, obj.scale * .5, true);
+        RendererUtils.drawCircle(0, 0, ctx, obj.scale * 0.5, true);
     }
 };
 
 export const resRenderers: Record<number, (obj: GameObject, ctx: CanvasRenderingContext2D, biomeID: number) => void> = {
     0: (obj, ctx, biomeID) => {
         for (let i = 0; i < 2; i++) {
-            const tmpScale = obj.scale * (!i ? 1 : .5);
+            const tmpScale = obj.scale * (!i ? 1 : 0.5);
 
-            ctx.fillStyle = !biomeID ? (!i ? "#9ebf57" : "#b4db62") : (!i ? "#e3f1f4" : "#fff");
-            RendererUtils.drawStar(ctx, 7, 0, 0, tmpScale * .7, tmpScale, false, !!i);
+            ctx.fillStyle = !biomeID ? (!i ? "#9ebf57" : "#b4db62") : !i ? "#e3f1f4" : "#fff";
+            RendererUtils.drawStar(ctx, 7, 0, 0, tmpScale * 0.7, tmpScale, false, !!i);
         }
     },
 
     1: (obj, ctx, biomeID) => {
         if (biomeID == 2) {
             ctx.fillStyle = "#606060";
-            RendererUtils.drawStar(ctx, 6, 0, 0, obj.scale * .3, obj.scale * .71);
+            RendererUtils.drawStar(ctx, 6, 0, 0, obj.scale * 0.3, obj.scale * 0.71);
 
             ctx.fillStyle = "#89a54c";
-            RendererUtils.drawCircle(0, 0, ctx, obj.scale * .55);
+            RendererUtils.drawCircle(0, 0, ctx, obj.scale * 0.55);
 
             ctx.fillStyle = "#a5c65b";
-            RendererUtils.drawCircle(0, 0, ctx, obj.scale * .3, true);
+            RendererUtils.drawCircle(0, 0, ctx, obj.scale * 0.3, true);
         } else {
             ctx.fillStyle = biomeID ? "#e3f1f4" : "#89a54c";
-            RendererUtils.drawBlob(ctx, 6, obj.scale, obj.scale * .7);
+            RendererUtils.drawBlob(ctx, 6, obj.scale, obj.scale * 0.7);
             ctx.fill();
             ctx.stroke();
 
             ctx.fillStyle = biomeID ? "#6a64af" : "#c15555";
 
             const berries = 4;
-            const rotVal = Math.PI * 2 / berries;
+            const rotVal = (Math.PI * 2) / berries;
 
             for (let i = 0; i < berries; ++i) {
                 const tmpRange = randInt(obj.scale / 3.5, obj.scale / 2.3);
 
-                RendererUtils.drawCircle(
-                    tmpRange * Math.cos(rotVal * i),
-                    tmpRange * Math.sin(rotVal * i),
-                    ctx,
-                    randInt(10, 12)
-                );
+                RendererUtils.drawCircle(tmpRange * Math.cos(rotVal * i), tmpRange * Math.sin(rotVal * i), ctx, randInt(10, 12));
             }
         }
     },
@@ -208,28 +201,60 @@ export default class RendererUtils {
     static healthBarWidth = 50;
     static healthBarPad = 4.5;
 
-
     static nameY = 34;
 
     static waterCurrent = 0.0011;
     static waveSpeed = 0.0001;
     static waveMax = 1.3;
 
-    static skinColors = [
-        "#bf8f54", "#cbb091", "#896c4b",
-        "#fadadc", "#ececec", "#c37373",
-        "#4c4c4c", "#ecaff7", "#738cc3",
-        "#8bc373"
-    ];
+    static skinColors = ["#bf8f54", "#cbb091", "#896c4b", "#fadadc", "#ececec", "#c37373", "#4c4c4c", "#ecaff7", "#738cc3", "#8bc373"];
 
     static cowNames = [
-        "Sid", "Steph", "Bmoe", "Romn", "Jononthecool", "Fiona",
-        "Vince", "Nathan", "Nick", "Flappy", "Ronald", "Otis",
-        "Pepe", "Mc Donald", "Theo", "Fabz", "Oliver", "Jeff",
-        "Jimmy", "Helena", "Reaper", "Ben", "Alan", "Naomi", "XYZ",
-        "Clever", "Jeremy", "Mike", "Destined", "Stallion", "Allison",
-        "Meaty", "Sophia", "Vaja", "Joey", "Pendy", "Murdoch", "Theo",
-        "Jared", "July", "Sonia", "Mel", "Dexter", "Quinn", "Milky"
+        "Sid",
+        "Steph",
+        "Bmoe",
+        "Romn",
+        "Jononthecool",
+        "Fiona",
+        "Vince",
+        "Nathan",
+        "Nick",
+        "Flappy",
+        "Ronald",
+        "Otis",
+        "Pepe",
+        "Mc Donald",
+        "Theo",
+        "Fabz",
+        "Oliver",
+        "Jeff",
+        "Jimmy",
+        "Helena",
+        "Reaper",
+        "Ben",
+        "Alan",
+        "Naomi",
+        "XYZ",
+        "Clever",
+        "Jeremy",
+        "Mike",
+        "Destined",
+        "Stallion",
+        "Allison",
+        "Meaty",
+        "Sophia",
+        "Vaja",
+        "Joey",
+        "Pendy",
+        "Murdoch",
+        "Theo",
+        "Jared",
+        "July",
+        "Sonia",
+        "Mel",
+        "Dexter",
+        "Quinn",
+        "Milky"
     ];
 
     static itemSprites = {};
@@ -242,7 +267,7 @@ export default class RendererUtils {
         ctx.moveTo(0, -innerRadius);
 
         for (let i = 0; i < spikeCount; i++) {
-            const randomOuter = randInt(outerRadius + .9, outerRadius * 1.2);
+            const randomOuter = randInt(outerRadius + 0.9, outerRadius * 1.2);
 
             const controlX = Math.cos(angle + angleStep) * randomOuter;
             const controlY = Math.sin(angle + angleStep) * randomOuter;
@@ -257,7 +282,14 @@ export default class RendererUtils {
         ctx.closePath();
     }
 
-    static drawCircle(x: number, y: number, mainContext: CanvasRenderingContext2D, radius: number, dontStroke?: boolean, dontFill?: boolean) {
+    static drawCircle(
+        x: number,
+        y: number,
+        mainContext: CanvasRenderingContext2D,
+        radius: number,
+        dontStroke?: boolean,
+        dontFill?: boolean
+    ) {
         return Shapes.drawCircle(x, y, mainContext, radius, dontStroke, dontFill);
     }
 
@@ -311,7 +343,7 @@ export default class RendererUtils {
         let tmpObj = this.accessPointers[id];
 
         if (!tmpObj) {
-            tmpObj = store.accessories.find(e => e.id == id)!;
+            tmpObj = store.accessories.find((e) => e.id == id)!;
             this.accessPointers[id] = tmpObj;
         }
 
@@ -383,11 +415,28 @@ export default class RendererUtils {
         ctx.stroke();
     }
 
-    static drawPolygon(ctx: CanvasRenderingContext2D, sides: number, centerX: number, centerY: number, radius: number, dontFill?: boolean, dontStroke?: boolean) {
+    static drawPolygon(
+        ctx: CanvasRenderingContext2D,
+        sides: number,
+        centerX: number,
+        centerY: number,
+        radius: number,
+        dontFill?: boolean,
+        dontStroke?: boolean
+    ) {
         return Shapes.drawPolygon(ctx, sides, centerX, centerY, radius, dontFill, dontStroke);
     }
 
-    static drawStar(mainContext: CanvasRenderingContext2D, points: number, centerX: number, centerY: number, innerRadius: number, outerRadius: number, dontFill?: boolean, dontStroke?: boolean) {
+    static drawStar(
+        mainContext: CanvasRenderingContext2D,
+        points: number,
+        centerX: number,
+        centerY: number,
+        innerRadius: number,
+        outerRadius: number,
+        dontFill?: boolean,
+        dontStroke?: boolean
+    ) {
         return Shapes.drawStar(mainContext, points, centerX, centerY, innerRadius, outerRadius, dontFill, dontStroke);
     }
 
@@ -406,7 +455,15 @@ export default class RendererUtils {
         return Shapes.drawRect(ctx, x, y, width, height, stroke);
     }
 
-    static drawCircleRect(ctx: CanvasRenderingContext2D, x: number, y: number, rectWidth: number, rectHeight: number, segments: number, stroke = true) {
+    static drawCircleRect(
+        ctx: CanvasRenderingContext2D,
+        x: number,
+        y: number,
+        rectWidth: number,
+        rectHeight: number,
+        segments: number,
+        stroke = true
+    ) {
         return Shapes.drawCircleRect(ctx, x, y, rectWidth, rectHeight, segments, stroke);
     }
 
@@ -427,13 +484,7 @@ export default class RendererUtils {
         }
 
         if (tmpSprite.isLoaded) {
-            ctx.drawImage(
-                tmpSprite,
-                x + obj.xOff - (obj.length / 2),
-                y + obj.yOff - (obj.width / 2),
-                obj.length,
-                obj.width
-            );
+            ctx.drawImage(tmpSprite, x + obj.xOff - obj.length / 2, y + obj.yOff - obj.width / 2, obj.length, obj.width);
         }
     }
 }
