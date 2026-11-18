@@ -10,7 +10,7 @@
         "typecheck": "tsc --noEmit -p . && tsc --noEmit -p tsconfig.test.json",
         "build": "tsc --noEmit -p . && node packaging/build.mjs",
         "build:dev": "tsc --noEmit -p . && node packaging/build.mjs --dev",
-        "build:inject": "node packaging/build-inject.mjs"
+        "build:inject": "node packaging/build-inject.mjs && node packaging/build-userscript.mjs"
     },
     "devDependencies": {
         "@types/cloudflare-turnstile": "^0.2.2",

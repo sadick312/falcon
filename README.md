@@ -94,6 +94,16 @@ Pasting the file a second time on the same page does nothing; reload the page to
 **Disconnected?** Click **Reconnect**. It connects to the same server again without reloading the page, so it
 also works after pasting into the console (a page reload would remove Falcon until you paste it again).
 
+## Tampermonkey userscript (not verified live)
+
+> **Not verified live.** Built and unit-tested, but not yet tried in Tampermonkey on the real site. If it fails,
+> use Quick Inject above or the extension.
+
+`npm run inject:build` also writes `mod-source\dist\falcon.user.js`. It is the Quick Inject file with a userscript
+header (`@match https://sandbox.moomodding.io/*`, `@run-at document-start`) and the extension's script remover in
+front, so the normal game never starts. In Tampermonkey: **Create a new script**, delete the template, paste the whole
+file, and save. Only sandbox.moomodding.io is matched: sandbox.moomoo.io needs the captcha step only the extension has.
+
 ## Uploading to MooModding Studio with `moo push` (not verified live)
 
 > **Not verified live.** This follows the MooModding CLI's own code (npm package `moomodding` 1.1.1) and has
