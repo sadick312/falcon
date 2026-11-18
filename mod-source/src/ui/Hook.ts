@@ -41,19 +41,19 @@ function getMoveDir(): number | null {
         if (Input.keys[keyNum]) {
             const buf = moveKeys[keyNum];
             if (!buf) continue;
-            const mx = buf[0], my = buf[1];
+            const mx = buf[0],
+                my = buf[1];
 
             dx += mx;
             dy += my;
         }
     }
 
-    return (dx === 0 && dy === 0) ? null : parseFloat(Math.atan2(dy, dx).toFixed(2));
+    return dx === 0 && dy === 0 ? null : parseFloat(Math.atan2(dy, dx).toFixed(2));
 }
 
 const gameCanvas = getElem<"canvas">("game-canvas");
 const chatInput = getElem<"input">("chat-input");
-
 
 function sendMoveDir() {
     const moveDir = getMoveDir();
@@ -147,10 +147,7 @@ function toggleChat() {
 
         rememberChat(msg);
         const isCommand = msg.startsWith("/") || msg.startsWith("\\") || msg.startsWith("!");
-        Client.socket.sendMsg(
-            PacketMap.CLIENT_TO_SERVER.SEND_CHAT,
-            msg.slice(0, isCommand ? MAX_COMMAND_LENGTH : MAX_CHAT_LENGTH)
-        );
+        Client.socket.sendMsg(PacketMap.CLIENT_TO_SERVER.SEND_CHAT, msg.slice(0, isCommand ? MAX_COMMAND_LENGTH : MAX_CHAT_LENGTH));
     } else {
         chatInput.style.display = "block";
         chatInput.focus();
@@ -197,7 +194,12 @@ export function resetScreenSize() {
 window.addEventListener("blur", resetMovementDir);
 
 function isKeyboardActive() {
-    return chatInput.style.display !== "block" && allianceHolder.style.display !== "flex" && document.activeElement?.tagName !== "INPUT" && !document.activeElement?.classList.contains("menuConfigUIInput");
+    return (
+        chatInput.style.display !== "block" &&
+        allianceHolder.style.display !== "flex" &&
+        document.activeElement?.tagName !== "INPUT" &&
+        !document.activeElement?.classList.contains("menuConfigUIInput")
+    );
 }
 
 const pauseIcon = getElem("paused-icon");
@@ -230,10 +232,7 @@ document.addEventListener("keydown", (event) => {
             } else if (pressed("resetZoom")) {
                 resetScreenSize();
             } else if (pressed("autoGather")) {
-                Client.socket.sendMsg(
-                    PacketMap.CLIENT_TO_SERVER.AUTO_GATHER,
-                    1
-                );
+                Client.socket.sendMsg(PacketMap.CLIENT_TO_SERVER.AUTO_GATHER, 1);
                 CombatController.manualGather = !CombatController.manualGather;
             } else if (event.shiftKey && event.code === "KeyZ") {
                 SpriteCache.reset();
@@ -268,29 +267,18 @@ document.addEventListener("keydown", (event) => {
                     Client.weaponIndex = AutoGrinder.weaponIndex = weapon;
                     // A hand pick pauses automatic weapon switching; in "When I re-enable" mode the primary key only
                     // ever resumes it.
-                    if (id === 0 && Menu.getValue("manualOverride:resume") === "reenable")
-                        CombatController.clearManualOverride();
-                    else
-                        CombatController.startManualOverride(weapon);
+                    if (id === 0 && Menu.getValue("manualOverride:resume") === "reenable") CombatController.clearManualOverride();
+                    else CombatController.startManualOverride(weapon);
                     CombatController.weaponBeforeShot = null; // a hand pick, even the same weapon, cancels the restore
-                    Client.socket.sendMsg(
-                        PacketMap.CLIENT_TO_SERVER.SELECT_TO_BUILD,
-                        weapon,
-                        true
-                    );
+                    Client.socket.sendMsg(PacketMap.CLIENT_TO_SERVER.SELECT_TO_BUILD, weapon, true);
                 } else if (typeof item === "number") {
-                    Client.socket.sendMsg(
-                        PacketMap.CLIENT_TO_SERVER.SELECT_TO_BUILD,
-                        item,
-                        false
-                    );
+                    Client.socket.sendMsg(PacketMap.CLIENT_TO_SERVER.SELECT_TO_BUILD, item, false);
                 }
             } else if (pressed("replayPause")) {
                 PacketReplayer.isPaused = !PacketReplayer.isPaused;
 
                 const pauseMaterialIcon = pauseIcon.querySelector(".material-symbols-outlined");
-                if (pauseMaterialIcon)
-                    pauseMaterialIcon.innerHTML = PacketReplayer.isPaused ? "play_arrow" : "pause";
+                if (pauseMaterialIcon) pauseMaterialIcon.innerHTML = PacketReplayer.isPaused ? "play_arrow" : "pause";
             }
         }
     }
@@ -315,21 +303,17 @@ export default function Hook() {
     enterGameBtn.onclick = () => {
         localStorage.setItem("moo_name", nameInput.value);
 
-        Client.socket.sendMsg(
-            PacketMap.CLIENT_TO_SERVER.JOIN_GAME,
-            {
-                name: nameInput.value || "unknown",
-                moofoll: "1",
-                skin: Loader.skinColor
-            }
-        );
+        Client.socket.sendMsg(PacketMap.CLIENT_TO_SERVER.JOIN_GAME, {
+            name: nameInput.value || "unknown",
+            moofoll: "1",
+            skin: Loader.skinColor
+        });
 
         loadingCirclePage.style.display = "flex";
     };
 
     allianceBtn.onclick = () => {
-        if (allianceHolder.style.display === "none")
-            allianceHolder.style.display = "flex";
+        if (allianceHolder.style.display === "none") allianceHolder.style.display = "flex";
         else allianceHolder.style.display = "none";
 
         resetMovementDir();

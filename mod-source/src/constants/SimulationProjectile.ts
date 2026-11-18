@@ -19,7 +19,8 @@ export default class SimulationProjectile implements Entity {
     constructor(
         public sid: number,
         public indx: number,
-        public x: number, public y: number,
+        public x: number,
+        public y: number,
         public dir: number,
         public speed: number,
         public range: number,
@@ -31,15 +32,7 @@ export default class SimulationProjectile implements Entity {
         this.scale = data.scale;
     }
 
-    init(
-        indx: number,
-        x: number, y: number,
-        dir: number,
-        speed: number,
-        range: number,
-        layer: number,
-        ownerSID: number
-    ) {
+    init(indx: number, x: number, y: number, dir: number, speed: number, range: number, layer: number, ownerSID: number) {
         this.indx = indx;
         this.x = x;
         this.y = y;
@@ -88,24 +81,35 @@ export default class SimulationProjectile implements Entity {
             const isEnemy = this.ownerSID === -1 ? Client.isFriendly(player.sid) : !Client.isTeam(player, this.ownerSID);
 
             if (isEnemy) {
-                if (player.sid === Client.mySID && lineInRect(
-                    playerNext.x - 35, playerNext.y - 35,
-                    playerNext.x + 35, playerNext.y + 35,
-                    this.x, this.y,
-                    this.x + tmpSpeed * Math.cos(this.dir),
-                    this.y + tmpSpeed * Math.sin(this.dir),
-                )) {
+                if (
+                    player.sid === Client.mySID &&
+                    lineInRect(
+                        playerNext.x - 35,
+                        playerNext.y - 35,
+                        playerNext.x + 35,
+                        playerNext.y + 35,
+                        this.x,
+                        this.y,
+                        this.x + tmpSpeed * Math.cos(this.dir),
+                        this.y + tmpSpeed * Math.sin(this.dir)
+                    )
+                ) {
                     hitList.push(player);
                     continue;
                 }
 
-                if (lineInRect(
-                    playerPos.x - 35, playerPos.y - 35,
-                    playerPos.x + 35, playerPos.y + 35,
-                    this.x, this.y,
-                    this.x + tmpSpeed * Math.cos(this.dir),
-                    this.y + tmpSpeed * Math.sin(this.dir),
-                )) {
+                if (
+                    lineInRect(
+                        playerPos.x - 35,
+                        playerPos.y - 35,
+                        playerPos.x + 35,
+                        playerPos.y + 35,
+                        this.x,
+                        this.y,
+                        this.x + tmpSpeed * Math.cos(this.dir),
+                        this.y + tmpSpeed * Math.sin(this.dir)
+                    )
+                ) {
                     hitList.push(player);
                 }
             }
@@ -117,13 +121,18 @@ export default class SimulationProjectile implements Entity {
             const tmpScale = gameObject.getScale();
 
             if (gameObject.active && this.layer <= gameObject.layer && !gameObject.ignoreCollision) {
-                if (lineInRect(
-                    gameObject.x - tmpScale, gameObject.y - tmpScale,
-                    gameObject.x + tmpScale, gameObject.y + tmpScale,
-                    this.x, this.y,
-                    this.x + tmpSpeed * Math.cos(this.dir),
-                    this.y + tmpSpeed * Math.sin(this.dir)
-                )) {
+                if (
+                    lineInRect(
+                        gameObject.x - tmpScale,
+                        gameObject.y - tmpScale,
+                        gameObject.x + tmpScale,
+                        gameObject.y + tmpScale,
+                        this.x,
+                        this.y,
+                        this.x + tmpSpeed * Math.cos(this.dir),
+                        this.y + tmpSpeed * Math.sin(this.dir)
+                    )
+                ) {
                     hitList.push(gameObject);
                 }
             }
@@ -138,10 +147,12 @@ export default class SimulationProjectile implements Entity {
         let shortDistSq = Infinity;
 
         for (const obj of hitList) {
-            const distSq = obj instanceof Player ?
-                obj.sid === Client.mySID ?
-                    Math.min(getDistSq(this, obj.next_position), getDistSq(this, obj.real_position)) :
-                    getDistSq(this, obj.real_position) : getDistSq(this, obj);
+            const distSq =
+                obj instanceof Player
+                    ? obj.sid === Client.mySID
+                        ? Math.min(getDistSq(this, obj.next_position), getDistSq(this, obj.real_position))
+                        : getDistSq(this, obj.real_position)
+                    : getDistSq(this, obj);
 
             if (distSq <= shortDistSq) {
                 shortDistSq = distSq;

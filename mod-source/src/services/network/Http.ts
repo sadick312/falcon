@@ -17,7 +17,7 @@ interface FetchJsonOptions {
     backoffMs?: number;
 }
 
-const sleep = (ms: number) => new Promise<void>(res => setTimeout(res, ms));
+const sleep = (ms: number) => new Promise<void>((res) => setTimeout(res, ms));
 
 async function attempt<T>(url: string, init: RequestInit, opts: FetchJsonOptions): Promise<T> {
     let res: Response;

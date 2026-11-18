@@ -11,8 +11,9 @@ const escapeRegExp = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
 // emojione skips text inside these tags; the alternation order matches its regShortNames.
 const pattern = new RegExp(
-    "<object[^>]*>.*?<\\/object>|<span[^>]*>.*?<\\/span>|<(?:object|embed|svg|img|div|span|p|a)[^>]*>|("
-    + Object.keys(table).map(escapeRegExp).join("|") + ")",
+    "<object[^>]*>.*?<\\/object>|<span[^>]*>.*?<\\/span>|<(?:object|embed|svg|img|div|span|p|a)[^>]*>|(" +
+        Object.keys(table).map(escapeRegExp).join("|") +
+        ")",
     "gi"
 );
 

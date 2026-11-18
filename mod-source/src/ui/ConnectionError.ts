@@ -1,11 +1,4 @@
-type ConnectionStep =
-    | "server-list"
-    | "protocol"
-    | "captcha"
-    | "join"
-    | "socket-open"
-    | "handshake"
-    | "closed";
+type ConnectionStep = "server-list" | "protocol" | "captcha" | "join" | "socket-open" | "handshake" | "closed";
 
 const STEP_LABELS: Record<ConnectionStep, string> = {
     "server-list": "Server list failed",
@@ -58,7 +51,8 @@ export function showServerRestarting(secondsLeft: number) {
     if (!banner) {
         banner = document.createElement("div");
         banner.id = "falcon-restart-notice";
-        banner.style.cssText = "position:fixed;left:50%;top:16px;transform:translateX(-50%);z-index:99999;pointer-events:none;" +
+        banner.style.cssText =
+            "position:fixed;left:50%;top:16px;transform:translateX(-50%);z-index:99999;pointer-events:none;" +
             "background:rgba(0,0,0,.6);color:#fff;padding:8px 14px;border-radius:8px;font:16px 'Hammersmith One',sans-serif;";
         document.body.appendChild(banner);
     }
@@ -79,7 +73,8 @@ export function showConnectionNotice(step: ConnectionStep, detail: string) {
     if (!banner) {
         banner = document.createElement("div");
         banner.id = "falcon-connection-notice";
-        banner.style.cssText = "position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:99999;" +
+        banner.style.cssText =
+            "position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:99999;" +
             "background:#b3261e;color:#fff;padding:10px 16px;border-radius:8px;font:14px sans-serif;max-width:80vw;";
         document.body.appendChild(banner);
     }
@@ -88,5 +83,7 @@ export function showConnectionNotice(step: ConnectionStep, detail: string) {
     banner.style.display = "block";
 
     clearTimeout(noticeTimer);
-    noticeTimer = window.setTimeout(() => { banner!.style.display = "none"; }, 6000);
+    noticeTimer = window.setTimeout(() => {
+        banner!.style.display = "none";
+    }, 6000);
 }

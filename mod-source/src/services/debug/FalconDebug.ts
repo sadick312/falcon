@@ -11,31 +11,57 @@ import { tickState } from "@core/TickState";
 export function installFalconDebug() {
     const api = {
         /** The weapon we last selected (Client.weaponIndex). */
-        get weapon() { return Client.weaponIndex; },
+        get weapon() {
+            return Client.weaponIndex;
+        },
         /** The weapon the server says we hold. */
-        get serverWeapon() { return Client.player?.weaponIndex ?? null; },
+        get serverWeapon() {
+            return Client.player?.weaponIndex ?? null;
+        },
         /** The weapon the current attack action wants, null without one. */
-        get actionWeapon() { return AttackManager.currentAttackAction?.wpnId ?? null; },
-        get lastSwitchReason() { return CombatController.switchStats.lastReason; },
-        get lastSwitchTick() { return CombatController.switchStats.lastTick; },
-        get manualOverride() { return { ...CombatController.manualOverride }; },
-        get loopSuppressed() { return CombatController.switchStats.loopSuppressed; },
+        get actionWeapon() {
+            return AttackManager.currentAttackAction?.wpnId ?? null;
+        },
+        get lastSwitchReason() {
+            return CombatController.switchStats.lastReason;
+        },
+        get lastSwitchTick() {
+            return CombatController.switchStats.lastTick;
+        },
+        get manualOverride() {
+            return { ...CombatController.manualOverride };
+        },
+        get loopSuppressed() {
+            return CombatController.switchStats.loopSuppressed;
+        },
         /** Attack actions stopped before they ran (manual override, hat switch not allowed, failed one tick). */
-        get droppedActions() { return CombatController.switchStats.droppedActions; },
+        get droppedActions() {
+            return CombatController.switchStats.droppedActions;
+        },
         /** Switches blocked because a higher-priority one already went out this tick. */
-        get blockedSwitches() { return CombatController.switchStats.blockedSwitches; },
-        get lastBlockedReason() { return CombatController.switchStats.lastBlockedReason; },
+        get blockedSwitches() {
+            return CombatController.switchStats.blockedSwitches;
+        },
+        get lastBlockedReason() {
+            return CombatController.switchStats.lastBlockedReason;
+        },
         /** Higher-priority switches sent after a lower one in the same tick. */
-        get priorityInversions() { return CombatController.switchStats.priorityInversions; },
+        get priorityInversions() {
+            return CombatController.switchStats.priorityInversions;
+        },
         /** The mod's last tick decision time in ms (ModManager), null before the first one. */
         get lastTickMs() {
             const ms = tickState.brainState.modBrainRuntime;
             return ms >= 0 ? ms : null;
         },
         /** Test only: draws our hat locally (nothing is sent; the next server update overwrites it). */
-        setSkin(id: number) { if (Client.player) Client.player.skinIndex = id; },
+        setSkin(id: number) {
+            if (Client.player) Client.player.skinIndex = id;
+        },
         /** Test only: draws our accessory locally (nothing is sent; the next server update overwrites it). */
-        setTail(id: number) { if (Client.player) Client.player.tailIndex = id; }
+        setTail(id: number) {
+            if (Client.player) Client.player.tailIndex = id;
+        }
     };
     Object.defineProperty(window, "__falconDebug", { value: Object.freeze(api), configurable: true });
 }

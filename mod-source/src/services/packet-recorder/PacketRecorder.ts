@@ -13,9 +13,7 @@ export default class PacketRecorder {
         PacketMap.SERVER_TO_CLIENT.SET_UP_GAME
     ]);
 
-    static readonly IGNORED_PACKETS = new Set<string>([
-        PacketMap.SERVER_TO_CLIENT.UPDATE_STORE_ITEMS
-    ]);
+    static readonly IGNORED_PACKETS = new Set<string>([PacketMap.SERVER_TO_CLIENT.UPDATE_STORE_ITEMS]);
 
     /**
      * Keyed by packet type, or by player id for ADD_PLAYER logs. Ids are ~20-character socket ids, so they
@@ -199,10 +197,7 @@ export default class PacketRecorder {
     static compileBinaryLog(): Uint8Array<ArrayBuffer> | null {
         this.advanceSlots(performance.now());
 
-        const historicalPackets = [
-            ...this.timeSlots.slice(this.slotIndex + 1),
-            ...this.timeSlots.slice(0, this.slotIndex + 1)
-        ].flat();
+        const historicalPackets = [...this.timeSlots.slice(this.slotIndex + 1), ...this.timeSlots.slice(0, this.slotIndex + 1)].flat();
 
         const first = historicalPackets[0];
         if (!first) return null;
@@ -220,7 +215,6 @@ export default class PacketRecorder {
         let totalLength = 0;
 
         for (const packet of allPackets) {
-
             const timestampBuf = new Uint8Array(8);
             new DataView(timestampBuf.buffer).setFloat64(0, packet.timestamp, true);
             chunks.push(timestampBuf);

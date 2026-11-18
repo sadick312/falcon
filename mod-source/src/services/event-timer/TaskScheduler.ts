@@ -34,8 +34,7 @@ export default class TaskScheduler {
             }
         }
 
-        if (!hasScheduled)
-            this.timers.push({ callback: cb, dt: speed, active: true });
+        if (!hasScheduled) this.timers.push({ callback: cb, dt: speed, active: true });
 
         if (!this.isRunning) {
             this.isRunning = true;

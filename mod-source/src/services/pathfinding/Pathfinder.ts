@@ -40,10 +40,14 @@ export default class Pathfinder {
         return this.GRID_BOUNDS_BUFFER;
     }
 
-    private static MAP_POINTS_BUFFER: [Point, Point] = [{ x: 0, y: 0 }, { x: 0, y: 0 }];
+    private static MAP_POINTS_BUFFER: [Point, Point] = [
+        { x: 0, y: 0 },
+        { x: 0, y: 0 }
+    ];
 
     private static mapPoints(start: Point, goal: Point, gridBounds: GridBounds) {
-        const minX = gridBounds[0], minY = gridBounds[1];
+        const minX = gridBounds[0],
+            minY = gridBounds[1];
         const doubleSize = this.CELL_SIZE * 2;
 
         const localStart = this.MAP_POINTS_BUFFER[0];
@@ -61,7 +65,10 @@ export default class Pathfinder {
 
     private static getObjectBounds(obj: GameObject | Player, gridBounds: GridBounds) {
         const doubleSize = this.DOUBLE_CELL_SIZE;
-        const minX = gridBounds[0], minY = gridBounds[1], xCells = gridBounds[2], yCells = gridBounds[3];
+        const minX = gridBounds[0],
+            minY = gridBounds[1],
+            xCells = gridBounds[2],
+            yCells = gridBounds[3];
         const isGameObject = obj instanceof GameObject;
 
         const objScale = isGameObject ? obj.getScale() : obj.scale;
@@ -94,12 +101,14 @@ export default class Pathfinder {
             const request = this.pending.shift();
             if (!request) return;
 
-            const pathData = ev.data as { path: Point[], grid: Uint8Array };
+            const pathData = ev.data as { path: Point[]; grid: Uint8Array };
             const doubleSize = this.DOUBLE_CELL_SIZE;
-            request.resolve(pathData.path.map(p => ({
-                x: request.minX + (p.x * doubleSize),
-                y: request.minY + (p.y * doubleSize)
-            })));
+            request.resolve(
+                pathData.path.map((p) => ({
+                    x: request.minX + p.x * doubleSize,
+                    y: request.minY + p.y * doubleSize
+                }))
+            );
         });
     }
 
@@ -121,11 +130,15 @@ export default class Pathfinder {
 
         const doubleSize = this.CELL_SIZE * 2;
         const gridBounds = this.calculateGridBounds(parsedStart, parsedEnd);
-        const minX = gridBounds[0], minY = gridBounds[1], xCells = gridBounds[2], yCells = gridBounds[3];
+        const minX = gridBounds[0],
+            minY = gridBounds[1],
+            xCells = gridBounds[2],
+            yCells = gridBounds[3];
         const grid = new Uint8Array(xCells * yCells);
 
-        const mapBuf = this.mapPoints(parsedStart, parsedEnd, gridBounds);;
-        const localStart = mapBuf[0], localGoal = mapBuf[1];
+        const mapBuf = this.mapPoints(parsedStart, parsedEnd, gridBounds);
+        const localStart = mapBuf[0],
+            localGoal = mapBuf[1];
         const closeObjects = ObjectManager.pool.closeObjects;
         const cellWorldPos = { x: 0, y: 0 };
 
@@ -135,7 +148,10 @@ export default class Pathfinder {
 
             const radius = obj.getScale() + this.CELL_SIZE;
             const buf = this.getObjectBounds(obj, gridBounds);
-            const startX = buf[0], startY = buf[1], endX = buf[2], endY = buf[3];
+            const startX = buf[0],
+                startY = buf[1],
+                endX = buf[2],
+                endY = buf[3];
 
             for (let y = startY; y <= endY; y++) {
                 const yOffset = y * xCells;
@@ -158,7 +174,10 @@ export default class Pathfinder {
 
             const radius = 35 + this.CELL_SIZE;
             const buf = this.getObjectBounds(player, gridBounds);
-            const startX = buf[0], startY = buf[1], endX = buf[2], endY = buf[3];
+            const startX = buf[0],
+                startY = buf[1],
+                endX = buf[2],
+                endY = buf[3];
 
             for (let y = startY; y <= endY; y++) {
                 const yOffset = y * xCells;
@@ -177,13 +196,16 @@ export default class Pathfinder {
         return new Promise((resolve) => {
             this.pending.push({ minX, minY, resolve });
 
-            this.worker.postMessage({
-                grid,
-                xCells,
-                yCells,
-                start: localStart,
-                goal: localGoal
-            }, [grid.buffer]);
+            this.worker.postMessage(
+                {
+                    grid,
+                    xCells,
+                    yCells,
+                    start: localStart,
+                    goal: localGoal
+                },
+                [grid.buffer]
+            );
         });
     }
 }

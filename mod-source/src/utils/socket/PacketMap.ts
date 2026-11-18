@@ -76,7 +76,7 @@ const PacketMap = {
         PING_MAP: "9",
         PING_RESPONSE: "0",
         BOSS_INFORMATION: "W",
-        UPDATE_PLAYER_STATS: "F",
+        UPDATE_PLAYER_STATS: "F"
     }
 } as const;
 
@@ -109,82 +109,77 @@ for (const key in PacketMap.SERVER_TO_CLIENT) {
 export type WireValue = any;
 
 export interface MOOMOO_CLIENT_TO_SERVER_MAP {
-    "z": [id: number, isWeapon: boolean];
-    "K": [id: 1];
-    "e": [];
+    z: [id: number, isWeapon: boolean];
+    K: [id: 1];
+    e: [];
     "6": [msg: string];
-    "M": [data: { name: string, moofoll: string, skin: number }];
+    M: [data: { name: string; moofoll: string; skin: number }];
     "9": [angle: number | null];
     "0": [];
-    "S": [];
-    "D": [angle: number];
-    "F": [autoGatherToggle: number, dir: number];
-    "H": [id: number];
-    "P": [sid: number, accepted: boolean];
-    "Q": [sid: number];
-    "b": [sid: string];
-    "N": [];
-    "L": [name: string];
-    "c": [buy: boolean, id: number, index: boolean];
+    S: [];
+    D: [angle: number];
+    F: [autoGatherToggle: number, dir: number];
+    H: [id: number];
+    P: [sid: number, accepted: boolean];
+    Q: [sid: number];
+    b: [sid: string];
+    N: [];
+    L: [name: string];
+    c: [buy: boolean, id: number, index: boolean];
 
-    "T": [flags: 0, untrustedEvents: 0];
-    "R": [sid: number];
-    "A": [];
-    "V": [];
-};
+    T: [flags: 0, untrustedEvents: 0];
+    R: [sid: number];
+    A: [];
+    V: [];
+}
 
 export interface MOOMOO_SERVER_TO_CLIENT_MAP {
     "io-init": [id: string, seed: number, salt: string, mode: number];
-    "A": [data: { teams: AllianceDataType[] }];
-    "C": [yourSID: number];
-    "D": [
-        /** provides data to initialize a player object */ data: PlayerInitType,
-        isYou: boolean
-    ];
-    "I": [data: number[], hidden: number[]];
-    "B": [reason: string];
-    "E": [id: string];
-    "Q": [sid: number];
-    "R": [ownerSID: number];
-    "a": [positions: number[], attributes: WireValue[], hidden: number[]];
-    "O": [sid: number, health: number];
+    A: [data: { teams: AllianceDataType[] }];
+    C: [yourSID: number];
+    D: [/** provides data to initialize a player object */ data: PlayerInitType, isYou: boolean];
+    I: [data: number[], hidden: number[]];
+    B: [reason: string];
+    E: [id: string];
+    Q: [sid: number];
+    R: [ownerSID: number];
+    a: [positions: number[], attributes: WireValue[], hidden: number[]];
+    O: [sid: number, health: number];
     "9": [x: number, y: number];
-    "g": [data: AllianceDataType];
-    "1": [
-        /** sid of the alliance that should be removed */ sid: string
-    ];
+    g: [data: AllianceDataType];
+    "1": [/** sid of the alliance that should be removed */ sid: string];
     "2": [sid: number, name: string];
     "3": [team: string, isOwner: boolean];
     "5": [type: boolean, id: number, index: number];
     "4": [data: (number | string)[]];
     "8": [x: number, y: number, value: number, type: number];
-    "S": [index: number, value: number];
-    "J": [sid: number];
-    "H": [data: number[]];
-    "G": [data: (number | string)[]];
-    "N": [index: "stone" | "wood" | "food" | "kills" | "points", value: number, updateView: boolean];
-    "T": [xp: number | undefined, mxp: number | undefined, age: number | undefined];
-    "V": [data: number[] | null, wpn: boolean];
+    S: [index: number, value: number];
+    J: [sid: number];
+    H: [data: number[]];
+    G: [data: (number | string)[]];
+    N: [index: "stone" | "wood" | "food" | "kills" | "points", value: number, updateView: boolean];
+    T: [xp: number | undefined, mxp: number | undefined, age: number | undefined];
+    V: [data: number[] | null, wpn: boolean];
     "0": [];
-    "P": [];
+    P: [];
     "6": [sid: number, message: string];
-    "K": [sid: number, didHit: boolean, index: number];
-    "L": [dir: number, sid: number];
-    "M": [sid: number, dir: number];
-    "U": [points: number, age: number];
-    "X": [x: number, y: number, dir: number, range: number, speed: number, indx: number, layer: number, sid: number];
-    "Y": [sid: number, range: number];
+    K: [sid: number, didHit: boolean, index: number];
+    L: [dir: number, sid: number];
+    M: [sid: number, dir: number];
+    U: [points: number, age: number];
+    X: [x: number, y: number, dir: number, range: number, speed: number, indx: number, layer: number, sid: number];
+    Y: [sid: number, range: number];
     "7": [data: number[]];
 
-    "Z": [secondsLeft: number];
+    Z: [secondsLeft: number];
 
     // CUSTOM PACKETS:
     "falcon:marker": [x: number, y: number, angle: number, id: number, placementType: PlacementType];
-    "p": [sid: number, health: number];
-    "t": [data: number[]];
+    p: [sid: number, health: number];
+    t: [data: number[]];
 
-    "W": [kind: number, x: number, y: number, radius: number, durationMs: number, x2?: number | undefined, y2?: number | undefined];
-    "F": [];
+    W: [kind: number, x: number, y: number, radius: number, durationMs: number, x2?: number | undefined, y2?: number | undefined];
+    F: [];
 }
 
 /**

@@ -50,10 +50,7 @@ export class ChatMessage {
 
     maxOff: number = 0;
 
-    constructor(
-        public msg: string
-    ) {
-    }
+    constructor(public msg: string) {}
 
     render(baseY: number, mainContext: CanvasRenderingContext2D) {
         mainContext.font = "28px Hammersmith One";
@@ -84,7 +81,7 @@ export class ChatMessage {
         const maxOff = Math.abs(this.maxOff);
         const yOff = Math.abs(this.yOff);
 
-        this.yOff -= .3 * delta;
+        this.yOff -= 0.3 * delta;
 
         if (yOff >= maxOff) {
             this.yOff = this.maxOff;
@@ -275,7 +272,7 @@ export default class Player implements Entity {
         lastTickSinceSecondaryReloaded: 0,
         lastSecondaryTickHit: 0,
         lastTurretTickHit: 0,
-        lastSecondaryReload: 1,
+        lastSecondaryReload: 1
     };
 
     setData(data: PlayerInitType) {
@@ -396,9 +393,9 @@ export default class Player implements Entity {
     render(mainContext: CanvasRenderingContext2D) {
         const weapon = getWeapon(this.weaponIndex);
 
-        const handAngle = Math.PI / 4 * (weapon.armS ?? 1);
-        const oHandAngle = (this.buildIndex === -1) ? (weapon.hndS ?? 1) : 1;
-        const oHandDist = (this.buildIndex === -1) ? (weapon.hndD ?? 1) : 1;
+        const handAngle = (Math.PI / 4) * (weapon.armS ?? 1);
+        const oHandAngle = this.buildIndex === -1 ? (weapon.hndS ?? 1) : 1;
+        const oHandDist = this.buildIndex === -1 ? (weapon.hndD ?? 1) : 1;
 
         if (this.tailIndex > 0) {
             RendererUtils.renderTail(this.tailIndex, mainContext, this);
@@ -411,16 +408,11 @@ export default class Player implements Entity {
 
         mainContext.fillStyle = RendererUtils.skinColors[this.skinColor] ?? "";
 
-        RendererUtils.drawCircle(
-            this.scale * Math.cos(handAngle),
-            this.scale * Math.sin(handAngle),
-            mainContext,
-            14
-        );
+        RendererUtils.drawCircle(this.scale * Math.cos(handAngle), this.scale * Math.sin(handAngle), mainContext, 14);
 
         RendererUtils.drawCircle(
-            (this.scale * oHandDist) * Math.cos(-handAngle * oHandAngle),
-            (this.scale * oHandDist) * Math.sin(-handAngle * oHandAngle),
+            this.scale * oHandDist * Math.cos(-handAngle * oHandAngle),
+            this.scale * oHandDist * Math.sin(-handAngle * oHandAngle),
             mainContext,
             14
         );
@@ -456,11 +448,9 @@ export default class Player implements Entity {
         // updateOwn() records the real variant once it's held, so keep what spawn() set.
         if (this.sid === Client.mySID) return;
 
-        if (WEAPON_VARIANT_MAP.DIAMOND > this.weaponData.primaryVariant)
-            this.weaponData.primaryVariant = WEAPON_VARIANT_MAP.DIAMOND;
+        if (WEAPON_VARIANT_MAP.DIAMOND > this.weaponData.primaryVariant) this.weaponData.primaryVariant = WEAPON_VARIANT_MAP.DIAMOND;
 
-        if (WEAPON_VARIANT_MAP.DIAMOND > this.weaponData.secondaryVariant)
-            this.weaponData.secondaryVariant = WEAPON_VARIANT_MAP.DIAMOND;
+        if (WEAPON_VARIANT_MAP.DIAMOND > this.weaponData.secondaryVariant) this.weaponData.secondaryVariant = WEAPON_VARIANT_MAP.DIAMOND;
     }
 
     // ok playerSim states should be short-lived/function scoped so yeah
@@ -469,7 +459,25 @@ export default class Player implements Entity {
     private static playerSimStateBuffer: PlayerSimulationState[] = Array.from({ length: 50 }, () => this.createSimState());
 
     private static createSimState(): PlayerSimulationState {
-        return { sid: -1, x: 0, y: 0, velX: 0, slowMult: 1, velY: 0, spikeDamages: 0, team: null, scale: 35, health: 100, skinIndex: 0, tailIndex: 0, maxHealth: 100, buildIndex: -1, weaponIndex: 0, lockMove: false, zIndex: 0 };
+        return {
+            sid: -1,
+            x: 0,
+            y: 0,
+            velX: 0,
+            slowMult: 1,
+            velY: 0,
+            spikeDamages: 0,
+            team: null,
+            scale: 35,
+            health: 100,
+            skinIndex: 0,
+            tailIndex: 0,
+            maxHealth: 100,
+            buildIndex: -1,
+            weaponIndex: 0,
+            lockMove: false,
+            zIndex: 0
+        };
     }
 
     static getEmptyState(): PlayerSimulationState {
@@ -547,7 +555,7 @@ export default class Player implements Entity {
         state.lockMove = !!this.trap;
         state.zIndex = this.zIndex;
         state.spikeDamages = 0;
-        state.slowMult = this.justAttacked ? 1 - (getWeapon(this.weaponIndex).hitSlow ?? .3) : 1;
+        state.slowMult = this.justAttacked ? 1 - (getWeapon(this.weaponIndex).hitSlow ?? 0.3) : 1;
 
         return state;
     }

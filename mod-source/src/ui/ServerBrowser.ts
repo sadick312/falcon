@@ -51,7 +51,12 @@ export interface GameServer {
 
 const regionDescriptions: Record<string, string[]> = {
     eu: ["frank", "skibidi", "most active server somehow"],
-    na: ["we eat shit", "miami tryhards", "wtf", "A server located in usa miami florida, home to the world's most zero-latency humans alive."],
+    na: [
+        "we eat shit",
+        "miami tryhards",
+        "wtf",
+        "A server located in usa miami florida, home to the world's most zero-latency humans alive."
+    ],
     sea: ["no one plays here"]
 };
 
@@ -70,12 +75,14 @@ export default class ServerBrowser {
 
     private static isServer(entry: unknown): entry is MooMooPublicServer | MooModdingServer {
         const e = entry as Record<string, unknown> | null | undefined;
-        return !!e
-            && typeof e.key === "string"
-            && typeof e.region === "string"
-            && typeof e.name === "string"
-            && typeof e.playerCount === "number"
-            && (Endpoints.serverListFormat !== "moomodding" || typeof e.ip === "string");
+        return (
+            !!e &&
+            typeof e.key === "string" &&
+            typeof e.region === "string" &&
+            typeof e.name === "string" &&
+            typeof e.playerCount === "number" &&
+            (Endpoints.serverListFormat !== "moomodding" || typeof e.ip === "string")
+        );
     }
 
     private static normalize(entry: MooMooPublicServer | MooModdingServer): GameServer {
@@ -107,11 +114,15 @@ export default class ServerBrowser {
     }
 
     private static async fetchList() {
-        const raw = await fetchJson<unknown>(Endpoints.serverListUrl(), {}, {
-            step: "server-list",
-            timeoutMs: REQUEST_TIMEOUT_MS,
-            retries: SERVER_LIST_RETRIES
-        });
+        const raw = await fetchJson<unknown>(
+            Endpoints.serverListUrl(),
+            {},
+            {
+                step: "server-list",
+                timeoutMs: REQUEST_TIMEOUT_MS,
+                retries: SERVER_LIST_RETRIES
+            }
+        );
 
         if (!Array.isArray(raw)) {
             throw new NetworkError("server-list", "Server list response is not an array. The API may have changed.");
@@ -135,7 +146,9 @@ export default class ServerBrowser {
                 this.cache = { at: Date.now(), data };
                 return data;
             })
-            .finally(() => { this.inflight = undefined; });
+            .finally(() => {
+                this.inflight = undefined;
+            });
 
         return this.inflight;
     }
@@ -230,7 +243,7 @@ export default class ServerBrowser {
         };
 
         // The first request also pays for DNS and TLS, so only the later ones count.
-        if (await once() === null) return null;
+        if ((await once()) === null) return null;
 
         const a = await once();
         const b = await once();
@@ -239,21 +252,23 @@ export default class ServerBrowser {
     }
 
     private static async showPings(data: GameServer[], renderId: number) {
-        await Promise.all(data.map(async (server, index) => {
-            const ping = await this.pingHost(server.host);
-            if (renderId !== this.renderId) return;
+        await Promise.all(
+            data.map(async (server, index) => {
+                const ping = await this.pingHost(server.host);
+                if (renderId !== this.renderId) return;
 
-            const label = document.getElementById(`server-ping-${index}`);
-            if (!label) return;
+                const label = document.getElementById(`server-ping-${index}`);
+                if (!label) return;
 
-            if (ping === null) {
-                label.innerText = "? ms";
-                return;
-            }
+                if (ping === null) {
+                    label.innerText = "? ms";
+                    return;
+                }
 
-            label.innerText = `${Math.round(ping)} ms`;
-            label.style.color = ping <= GOOD_PING_MS ? "#7bd88f" : ping <= OK_PING_MS ? "#e6c86e" : "#ff6b6b";
-        }));
+                label.innerText = `${Math.round(ping)} ms`;
+                label.style.color = ping <= GOOD_PING_MS ? "#7bd88f" : ping <= OK_PING_MS ? "#e6c86e" : "#ff6b6b";
+            })
+        );
     }
 
     private static async render(force = false) {
@@ -270,7 +285,7 @@ export default class ServerBrowser {
 
         let data: GameServer[];
         try {
-            data = [...await this.getData(force)];
+            data = [...(await this.getData(force))];
         } catch (err) {
             serverBrowserLoadingText.style.display = "none";
             refreshServersBtn.classList.remove("disabled");
@@ -286,7 +301,7 @@ export default class ServerBrowser {
 
         // Preselect the server the page was opened with (sandbox.moomodding.io/?server=1:1).
         const requested = Endpoints.requestedServerKey();
-        const requestedIndex = requested ? data.findIndex(e => e.key === requested) : -1;
+        const requestedIndex = requested ? data.findIndex((e) => e.key === requested) : -1;
         const requestedServer = data[requestedIndex];
         if (requestedIndex >= 0 && requestedServer) this.select(requestedIndex, requestedServer);
 
@@ -299,7 +314,7 @@ export default class ServerBrowser {
     static async getHighest(region: string): Promise<GameServer | null | undefined> {
         try {
             const data = await this.getData();
-            return data.filter(e => e.region === region).sort((a, b) => b.playerCount - a.playerCount)[0] ?? null;
+            return data.filter((e) => e.region === region).sort((a, b) => b.playerCount - a.playerCount)[0] ?? null;
         } catch (err) {
             showConnectionNotice("server-list", this.errorMessage(err));
             return undefined;
@@ -310,7 +325,7 @@ export default class ServerBrowser {
     static async find(key: string, region: string): Promise<GameServer | null | undefined> {
         try {
             const data = await this.getData();
-            return data.find(e => e.key === key && e.region === region) ?? null;
+            return data.find((e) => e.key === key && e.region === region) ?? null;
         } catch (err) {
             showConnectionNotice("server-list", this.errorMessage(err));
             return undefined;

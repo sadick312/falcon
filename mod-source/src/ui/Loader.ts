@@ -160,17 +160,21 @@ function hookMainMenuBtns() {
     // Both came from a desktop build of Falcon. A web page can't open a folder or delete downloaded files, and these
     // only showed a loading screen that never went away; they now say where the logs are and do what a page can.
     openLogsFolderBtn.onclick = () => {
-        alert("Falcon saves packet logs as .fpl files in your browser's Downloads folder.\n\n" +
-            "Press Ctrl+J to open Chrome's downloads list, then click \"Show in folder\" on a log.");
+        alert(
+            "Falcon saves packet logs as .fpl files in your browser's Downloads folder.\n\n" +
+                'Press Ctrl+J to open Chrome\'s downloads list, then click "Show in folder" on a log.'
+        );
     };
 
     clearAllLogsBtn.onclick = () => {
         PacketRecorder.clearSession();
-        alert("Cleared the packet log Falcon keeps in memory.\n\n" +
-            "Logs you already saved are .fpl files in your Downloads folder; delete them there.");
+        alert(
+            "Cleared the packet log Falcon keeps in memory.\n\n" +
+                "Logs you already saved are .fpl files in your Downloads folder; delete them there."
+        );
     };
 
-    quitClientBtn.onclick = () => { };
+    quitClientBtn.onclick = () => {};
 }
 
 function importTemporaryObjects() {
@@ -209,7 +213,7 @@ export default class Loader {
             tmpCanvas.width = tmpCanvas.height = 66;
 
             const tmpContext = tmpCanvas.getContext("2d")!;
-            tmpContext.translate((tmpCanvas.width / 2), (tmpCanvas.height / 2));
+            tmpContext.translate(tmpCanvas.width / 2, tmpCanvas.height / 2);
 
             tmpContext.imageSmoothingEnabled = false;
 
@@ -217,7 +221,7 @@ export default class Loader {
             actionElem.style.position = "relative";
 
             if (weapon) {
-                tmpContext.rotate((Math.PI / 4) + Math.PI);
+                tmpContext.rotate(Math.PI / 4 + Math.PI);
 
                 const tmpSprite = new Image();
                 tmpSprite.crossOrigin = "anonymous";
@@ -227,7 +231,7 @@ export default class Loader {
                     tmpSprite.isLoaded = true;
 
                     const tmpPad = 1 / (tmpSprite.height / tmpSprite.width);
-                    const tmpMlt = (weapon.iPad || 1);
+                    const tmpMlt = weapon.iPad || 1;
 
                     tmpContext.drawImage(
                         tmpSprite,

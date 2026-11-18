@@ -1,6 +1,5 @@
 import { Point } from "@mod-types/index";
 
-
 const dirComp: Point = { x: 0, y: 0 };
 export default function getDirComp(end: Point, start: Point): Readonly<Point> {
     const dx = end.x - start.x;

@@ -2,7 +2,7 @@ export default class Vec2 {
     constructor(
         public x: number,
         public y: number
-    ) { }
+    ) {}
 
     mag() {
         return Math.sqrt(this.x * this.x + this.y * this.y);
@@ -61,9 +61,6 @@ export default class Vec2 {
     }
 
     lerp(other: Vec2, t: number) {
-        return new Vec2(
-            this.x + (other.x - this.x) * t,
-            this.y + (other.y - this.y) * t
-        );
+        return new Vec2(this.x + (other.x - this.x) * t, this.y + (other.y - this.y) * t);
     }
 }

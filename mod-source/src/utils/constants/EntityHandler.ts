@@ -4,7 +4,7 @@ export default class EntityHandler<T extends Entity> {
     private entitiesMap: Map<number, T> = new Map();
     private entitiesList: T[] = [];
 
-    constructor(private type: 0 | 1 = 0) { }
+    constructor(private type: 0 | 1 = 0) {}
 
     add(entity: T) {
         if (this.entitiesMap.has(entity.sid)) return;
@@ -70,5 +70,7 @@ export default class EntityHandler<T extends Entity> {
         this.entitiesMap.clear();
     }
 
-    get all() { return this.entitiesList };
+    get all() {
+        return this.entitiesList;
+    }
 }

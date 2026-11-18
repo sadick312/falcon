@@ -9,7 +9,15 @@
  */
 
 /** count/total/worst cover the overlay's last second; the session fields cover everything since load or reset. */
-type Stat = { count: number; total: number; worst: number; sessionWorst: number; sessionCount: number; sessionTotal: number; samples?: number[] };
+type Stat = {
+    count: number;
+    total: number;
+    worst: number;
+    sessionWorst: number;
+    sessionCount: number;
+    sessionTotal: number;
+    samples?: number[];
+};
 
 export interface ProfileSummary {
     calls: number;
@@ -55,7 +63,7 @@ export function profileStart(): number {
 }
 
 function record(name: string, elapsed: number) {
-    const stat = stats[name] ??= { count: 0, total: 0, worst: 0, sessionWorst: 0, sessionCount: 0, sessionTotal: 0 };
+    const stat = (stats[name] ??= { count: 0, total: 0, worst: 0, sessionWorst: 0, sessionCount: 0, sessionTotal: 0 });
     stat.count++;
     stat.total += elapsed;
     stat.sessionCount++;
@@ -105,8 +113,9 @@ export function profileSummary(): Record<string, ProfileSummary> {
 /** Shows the last second's average and worst time per measurement, plus the worst since load. */
 function startOverlay() {
     const overlay = document.createElement("div");
-    overlay.style.cssText = "position:fixed;left:8px;bottom:8px;z-index:2147483647;pointer-events:none;"
-        + "background:rgba(0,0,0,.7);color:#fff;font:11px/1.4 monospace;padding:6px 8px;border-radius:4px;white-space:pre";
+    overlay.style.cssText =
+        "position:fixed;left:8px;bottom:8px;z-index:2147483647;pointer-events:none;" +
+        "background:rgba(0,0,0,.7);color:#fff;font:11px/1.4 monospace;padding:6px 8px;border-radius:4px;white-space:pre";
     overlay.textContent = "profiler: waiting for data";
     document.body.appendChild(overlay);
 
@@ -114,7 +123,7 @@ function startOverlay() {
 
     setInterval(() => {
         const names = Object.keys(stats).sort();
-        const width = Math.max(8, ...names.map(name => name.length));
+        const width = Math.max(8, ...names.map((name) => name.length));
         const lines = [`${"".padEnd(width)}  avg/1s  worst/1s  worst  calls/s`];
         for (const name of names) {
             const s = stats[name];

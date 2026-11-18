@@ -18,7 +18,7 @@ export class Input {
     }
 
     static getAttackDir() {
-        const mouseDir = Math.atan2(this.mouseY - (window.innerHeight / 2), this.mouseX - (window.innerWidth / 2));
+        const mouseDir = Math.atan2(this.mouseY - window.innerHeight / 2, this.mouseX - window.innerWidth / 2);
         return mouseDir;
     }
 }

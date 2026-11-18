@@ -11,6 +11,8 @@ export function pingDisplayText() {
     const current = Math.round(PingTracker.getCurrentPing());
     const line = `Ping: ${current} ms | FPS: ${frameStats.fps} | BWin: ${PacketBatcher.effectiveBatchWindow.toFixed(1)} ms`;
     if (Menu.getValue("pingDetails") !== true) return line;
-    return `${line} | Stable: ${Math.round(PingTracker.getStablePing())} ms | Jitter: ${Math.round(PingTracker.getJitter())} ms` +
-        ` | Tick jitter: ${Math.round(PacketBatcher.tickJitter)} ms`;
+    return (
+        `${line} | Stable: ${Math.round(PingTracker.getStablePing())} ms | Jitter: ${Math.round(PingTracker.getJitter())} ms` +
+        ` | Tick jitter: ${Math.round(PacketBatcher.tickJitter)} ms`
+    );
 }

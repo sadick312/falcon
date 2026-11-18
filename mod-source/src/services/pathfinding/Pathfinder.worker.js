@@ -1,5 +1,7 @@
 class MinHeap {
-    constructor() { this.heap = []; }
+    constructor() {
+        this.heap = [];
+    }
 
     push(node) {
         let i = this.heap.length - 1;
@@ -62,10 +64,14 @@ function getBuffers(requiredSize) {
 }
 
 const NEIGHBORS = [
-    { x: 0, y: -1, cost: 1 }, { x: 0, y: 1, cost: 1 },
-    { x: -1, y: 0, cost: 1 }, { x: 1, y: 0, cost: 1 },
-    { x: -1, y: -1, cost: 1.414 }, { x: 1, y: -1, cost: 1.414 },
-    { x: -1, y: 1, cost: 1.414 }, { x: 1, y: 1, cost: 1.414 }
+    { x: 0, y: -1, cost: 1 },
+    { x: 0, y: 1, cost: 1 },
+    { x: -1, y: 0, cost: 1 },
+    { x: 1, y: 0, cost: 1 },
+    { x: -1, y: -1, cost: 1.414 },
+    { x: 1, y: -1, cost: 1.414 },
+    { x: -1, y: 1, cost: 1.414 },
+    { x: 1, y: 1, cost: 1.414 }
 ];
 
 function findPath(grid, xCells, yCells, start, goal) {
@@ -73,8 +79,8 @@ function findPath(grid, xCells, yCells, start, goal) {
     const [gScore, parentIdx] = getBuffers(totalCells);
     const openSet = new MinHeap();
 
-    const startIdx = (start.y * xCells) + start.x;
-    const goalIdx = (goal.y * xCells) + goal.x;
+    const startIdx = start.y * xCells + start.x;
+    const goalIdx = goal.y * xCells + goal.x;
 
     if (startIdx < 0 || startIdx >= totalCells || goalIdx < 0 || goalIdx >= totalCells) return [];
 
@@ -95,7 +101,7 @@ function findPath(grid, xCells, yCells, start, goal) {
             const ny = curY + move.y;
 
             if (nx >= 0 && nx < xCells && ny >= 0 && ny < yCells) {
-                const nIdx = (ny * xCells) + nx;
+                const nIdx = ny * xCells + nx;
                 const costMlt = grid[nIdx] === 2 ? 4 : 1;
                 if (grid[nIdx] === 1) continue;
 
@@ -118,7 +124,7 @@ function findPath(grid, xCells, yCells, start, goal) {
 function heuristic(a, b) {
     const dx = Math.abs(a.x - b.x);
     const dy = Math.abs(a.y - b.y);
-    return (dx + dy) + (1.414 - 2) * Math.min(dx, dy);
+    return dx + dy + (1.414 - 2) * Math.min(dx, dy);
 }
 
 function reconstructPath(parentIdx, endIdx, xCells) {

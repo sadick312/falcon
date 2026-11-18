@@ -13,7 +13,10 @@ export default class IntervalHelper {
     private static readonly MAX_INTERVALS = 64;
     public static readonly intervalBuffer: Interval[] = Array.from({ length: IntervalHelper.MAX_INTERVALS }, () => [0, 0]);
 
-    public static readonly computeBuffer: [Interval, Interval] = [[0, 0], [0, 0]];
+    public static readonly computeBuffer: [Interval, Interval] = [
+        [0, 0],
+        [0, 0]
+    ];
     public static computeBufferLength = 0;
 
     static subtractInterval(
@@ -61,7 +64,7 @@ export default class IntervalHelper {
         const placementOffset = 35 + itemScale + (item.placeOffset ?? 0);
         const placeDistanceSq = placementOffset * placementOffset;
 
-        const objScale = obj.blocker ? obj.blocker : (obj.getScale(0.6, obj.isItem) - 0.05);
+        const objScale = obj.blocker ? obj.blocker : obj.getScale(0.6, obj.isItem) - 0.05;
 
         const totalRadius = itemScale + objScale;
         const maxReach = placementOffset + totalRadius;
@@ -80,7 +83,7 @@ export default class IntervalHelper {
         }
 
         const distance = Math.sqrt(distanceSq);
-        const num = placeDistanceSq + distanceSq - (totalRadius * totalRadius);
+        const num = placeDistanceSq + distanceSq - totalRadius * totalRadius;
         const den = 2 * distance * placementOffset;
 
         let cosVal = num / den;

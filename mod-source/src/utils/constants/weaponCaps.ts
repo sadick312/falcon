@@ -18,7 +18,7 @@ interface WeaponCaps {
     readonly reloadMs: number;
 }
 
-const CAPS: readonly WeaponCaps[] = items.weapons.map(weapon => {
+const CAPS: readonly WeaponCaps[] = items.weapons.map((weapon) => {
     const projectile = weapon.projectile === undefined ? undefined : items.projectiles[weapon.projectile];
     // The shield (range -1, no projectile) is neither melee nor ranged.
     const melee = projectile === undefined && weapon.range > 0;

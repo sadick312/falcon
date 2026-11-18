@@ -27,15 +27,7 @@ export default class Projectile implements Entity {
         this.dmg = data.dmg;
     }
 
-    init(
-        x: number,
-        y: number,
-        dir: number,
-        range: number,
-        speed: number,
-        layer: number,
-        indx: number
-    ) {
+    init(x: number, y: number, dir: number, range: number, speed: number, layer: number, indx: number) {
         this.x = x;
         this.y = y;
         this.dir = dir;

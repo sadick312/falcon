@@ -1,8 +1,12 @@
 export default function lineInRect(
-    recMinX: number, recMinY: number,
-    recMaxX: number, recMaxY: number,
-    x1: number, y1: number,
-    x2: number, y2: number
+    recMinX: number,
+    recMinY: number,
+    recMaxX: number,
+    recMaxY: number,
+    x1: number,
+    y1: number,
+    x2: number,
+    y2: number
 ) {
     const intersectMinX = Math.max(recMinX, Math.min(x1, x2));
     const intersectMaxX = Math.min(recMaxX, Math.max(x1, x2));
