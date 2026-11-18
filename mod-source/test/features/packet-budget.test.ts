@@ -92,6 +92,31 @@ describe("Packet budget", () => {
         expect(PacketTracker.getCurrent()).toBe(1);
     });
 
+    // The heal never asks the budget: its full-heal share is reserved every tick, and placements only get what's
+    // left. So whatever is already in the last second, Auto Place's grant plus a full heal plus one of every other
+    // per-tick action stays within the limit (110). Apples need 5 for 100 health, cookies 3.
+    for (const [food, name] of [
+        [0, "apples"],
+        [1, "cookies"]
+    ] as const) {
+        it(`placements leave room for a full heal with ${name} at every history level`, async () => {
+            vi.useFakeTimers({ toFake: ["performance"] });
+            for (let history = 0; history <= 110; history += 5) {
+                vi.resetModules();
+                const { default: PacketTracker } = await import("@core/utils/PacketTracker");
+                PacketTracker.init();
+                PacketTracker.adjustFoodAllocation(food);
+                PacketTracker.allocate();
+                for (let i = 0; i < history; i++) PacketTracker.add();
+
+                const placements = PacketTracker.request("PLACE", 99);
+                // This tick: the placements (3 packets each), a full heal (3 per food), attack, aim, hat, move, weapon.
+                const tick = placements * 3 + PacketTracker.TOTAL_FOOD * 3 + 5;
+                if (placements > 0) expect(history + tick, `history ${history}`).toBeLessThanOrEqual(110);
+            }
+        });
+    }
+
     it("forgets packets older than a second", async () => {
         vi.useFakeTimers({ toFake: ["performance"] });
         const PacketTracker = await tracker();

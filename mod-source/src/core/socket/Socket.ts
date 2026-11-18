@@ -318,16 +318,17 @@ export default class Socket extends NativeWebSocket {
         return len;
     }
 
-    private sendActualMsg(type: keyof MOOMOO_CLIENT_TO_SERVER_MAP) {
+    /** `counted`: the packet budget already counted it when it was queued (Artificial Ping). */
+    private sendActualMsg(type: keyof MOOMOO_CLIENT_TO_SERVER_MAP, counted = false) {
         if (this.disposed) return;
         if (this.plainPackets) {
             const binary = CustomEncoder.encode(type, type, this.DATA_BUFFER);
-            PacketTracker.add();
+            if (!counted) PacketTracker.add();
             this.send(binary);
             return;
         }
 
-        this.sendEncrypted(type, this.DATA_BUFFER);
+        this.sendEncrypted(type, this.DATA_BUFFER, counted);
     }
 
     sendMsg: SendMsgSignature = (type: keyof MOOMOO_CLIENT_TO_SERVER_MAP, arg1?: unknown, arg2?: unknown, arg3?: unknown) => {
@@ -347,15 +348,17 @@ export default class Socket extends NativeWebSocket {
         arg2 = this.DATA_BUFFER[1];
         arg3 = this.DATA_BUFFER[2];
 
+        // Count it now, not when the delay ends: modules that ask the budget in between (Auto Place) must see it.
+        PacketTracker.add();
         TaskScheduler.setTimeout(() => {
             this.populateBuffer(arg1, arg2, arg3);
-            this.sendActualMsg(type);
+            this.sendActualMsg(type, true);
         }, delay);
     };
 
     private binaryPacketBuffer = new Uint8Array(1024);
 
-    private sendEncrypted(type: keyof MOOMOO_CLIENT_TO_SERVER_MAP, data: unknown[]) {
+    private sendEncrypted(type: keyof MOOMOO_CLIENT_TO_SERVER_MAP, data: unknown[], counted = false) {
         const encryptPacketId = this.manager.tables?.c2s.encrypt[type];
         if (encryptPacketId === undefined) return;
 
@@ -374,6 +377,6 @@ export default class Socket extends NativeWebSocket {
         this.manager.maskOutcoming(bufferSlice, signatureUint);
 
         this.send(bufferSlice);
-        PacketTracker.add();
+        if (!counted) PacketTracker.add();
     }
 }

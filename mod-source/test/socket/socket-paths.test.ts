@@ -241,6 +241,22 @@ describe("the artificial ping setting", () => {
         ]);
     });
 
+    it("counts a delayed send in the packet budget when it is queued, and only once", async () => {
+        const { socket, receive, delayed } = await withPing("40");
+        receive(["io-init", ["id"]]);
+        const { default: PacketTracker } = await import("@core/utils/PacketTracker");
+        PacketTracker.init();
+        const before = PacketTracker.getCurrent();
+
+        socket.sendMsg("6", "first");
+        socket.sendMsg("z", 3, false);
+        // Still waiting for the artificial delay, but the budget already sees both (Auto Place asks before they go).
+        expect(PacketTracker.getCurrent() - before).toBe(2);
+
+        delayed.forEach((d) => d.cb());
+        expect(PacketTracker.getCurrent() - before).toBe(2);
+    });
+
     it("adds no delay at all when off, also after being on (nothing scheduled, sent and handled at once)", async () => {
         const ctx = await withPing("60");
         const { socket, native, receive, delayed, Menu } = ctx;
