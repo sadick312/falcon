@@ -58,31 +58,31 @@ Each one is a `ModModule` (`core/mod/utils/ModModule.ts`): `init` once, `update`
 act, and `reset` when you respawn. `AttackManager` runs them in list order and uses the best attack they
 offer.
 
-| Module | Settings | What it does |
-|---|---|---|
-| AntiBuller | `antiBull`, `forceAntiBull` | Counters bull-helmet spam with Spike Gear and Corrupt X Wings. |
-| AutoInstakiller | `attackFactoringKB:insta`, `…:allowInTrap` | Instakills when the knockback simulation says it lands. |
-| AutoAttacker | `attackFactoringKB:hits` | Normal hits that take knockback into account. |
-| ProjectileSyncer | `projectileSync` | Attacks the moment a one-tick with a projectile is possible. |
-| AutoPushStriker | `attackInPush` and its method settings | Attacks during an auto push once the enemy touches a spike (shame strike, predictive or bull spam, by weapon). |
-| TurretAPAssister | `turretBulletAssistOnAP` | Uses turret gear on a pit-spiked enemy when nothing else can attack. |
-| VelocityAttacker | `velocityHits` | Hits enemies who are about to run into spikes. |
-| DefensiveKnockbacker | `defensiveKB`, `defKBRequireTurret` | Knocks enemies away from you for defence. |
-| AutoMeleeSyncer | `meleeSync`, `meleeSyncTarget` | Attacks together with a Falcon ally on the same target. |
-| TurretGearKnockbacker | `turretGearKB` | Uses turret gear's knockback when it kills. |
-| BarbarianKnockbacker | `barbKnockback` | Uses barbarian armour when its knockback kills. |
-| AppleInstakiller | `appleInsta` and its options | Breaks the enemy's trap and one-shots them with a spike. |
-| SpikeTicker | `spikeTick` | Spike instakill when a trap breaks. |
-| OneTicker | `dynamicOneTick`, `oneTickIgnoreHats` | One-ticks whenever the numbers say it kills. `T` toggles tap mode. |
+| Module                | Settings                                   | What it does                                                                                                   |
+| --------------------- | ------------------------------------------ | -------------------------------------------------------------------------------------------------------------- |
+| AntiBuller            | `antiBull`, `forceAntiBull`                | Counters bull-helmet spam with Spike Gear and Corrupt X Wings.                                                 |
+| AutoInstakiller       | `attackFactoringKB:insta`, `…:allowInTrap` | Instakills when the knockback simulation says it lands.                                                        |
+| AutoAttacker          | `attackFactoringKB:hits`                   | Normal hits that take knockback into account.                                                                  |
+| ProjectileSyncer      | `projectileSync`                           | Attacks the moment a one-tick with a projectile is possible.                                                   |
+| AutoPushStriker       | `attackInPush` and its method settings     | Attacks during an auto push once the enemy touches a spike (shame strike, predictive or bull spam, by weapon). |
+| TurretAPAssister      | `turretBulletAssistOnAP`                   | Uses turret gear on a pit-spiked enemy when nothing else can attack.                                           |
+| VelocityAttacker      | `velocityHits`                             | Hits enemies who are about to run into spikes.                                                                 |
+| DefensiveKnockbacker  | `defensiveKB`, `defKBRequireTurret`        | Knocks enemies away from you for defence.                                                                      |
+| AutoMeleeSyncer       | `meleeSync`, `meleeSyncTarget`             | Attacks together with a Falcon ally on the same target.                                                        |
+| TurretGearKnockbacker | `turretGearKB`                             | Uses turret gear's knockback when it kills.                                                                    |
+| BarbarianKnockbacker  | `barbKnockback`                            | Uses barbarian armour when its knockback kills.                                                                |
+| AppleInstakiller      | `appleInsta` and its options               | Breaks the enemy's trap and one-shots them with a spike.                                                       |
+| SpikeTicker           | `spikeTick`                                | Spike instakill when a trap breaks.                                                                            |
+| OneTicker             | `dynamicOneTick`, `oneTickIgnoreHats`      | One-ticks whenever the numbers say it kills. `T` toggles tap mode.                                             |
 
 ## Combat core (`core/mod/combat/core`)
 
-| System | Settings | What it does |
-|---|---|---|
-| AttackManager | none | Runs the attack modules and keeps the chosen attack sequence. |
-| AutoPusher | `autoPush`, `autoPushRange` | Moves to push enemies into spikes, using the pathfinder. |
-| CombatController | `selectBestWeapon` | Chooses weapon, hat and accessory for the current attack mode. |
-| PlacementSystem | `autoPlacing`, `autoPlaceRange` | Sends placement packets for the best angles found. |
+| System           | Settings                        | What it does                                                   |
+| ---------------- | ------------------------------- | -------------------------------------------------------------- |
+| AttackManager    | none                            | Runs the attack modules and keeps the chosen attack sequence.  |
+| AutoPusher       | `autoPush`, `autoPushRange`     | Moves to push enemies into spikes, using the pathfinder.       |
+| CombatController | `selectBestWeapon`              | Chooses weapon, hat and accessory for the current attack mode. |
+| PlacementSystem  | `autoPlacing`, `autoPlaceRange` | Sends placement packets for the best angles found.             |
 
 ## Placing (`core/mod/combat/placing`)
 
@@ -96,15 +96,15 @@ offer.
 
 ## Defense (`core/mod/defense`)
 
-| System | Settings | What it does |
-|---|---|---|
-| DefenseSystem | `defensiveHatSwitching`, `usePatternRec` | Adds up incoming damage each tick and decides how to respond. Pattern recognition learns enemies' spike-tick habits. |
-| AutoHealer | `autoHeal` | Eats food when the predicted damage needs it. |
-| HatSystem | `antiBull` and others | Picks the hat and accessory for the tick (soldier, EMP, flipper in the river, winter cap in snow, booster when moving...). |
-| MovementManager | `safeWalk` and its options | Stops you walking into spikes and other dangerous buildings. |
-| AutoBreaker | `autoBreak` | Breaks out of traps, choosing the spike to break and when to use tank gear. |
-| ObjectBreaker | `walkBreaker`, `objectBreaker:pit_spike` | Breaks spikes, traps and teleporters near you. |
-| TurretManager | none | Tracks turret reloads for every player. |
+| System          | Settings                                 | What it does                                                                                                               |
+| --------------- | ---------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| DefenseSystem   | `defensiveHatSwitching`, `usePatternRec` | Adds up incoming damage each tick and decides how to respond. Pattern recognition learns enemies' spike-tick habits.       |
+| AutoHealer      | `autoHeal`                               | Eats food when the predicted damage needs it.                                                                              |
+| HatSystem       | `antiBull` and others                    | Picks the hat and accessory for the tick (soldier, EMP, flipper in the river, winter cap in snow, booster when moving...). |
+| MovementManager | `safeWalk` and its options               | Stops you walking into spikes and other dangerous buildings.                                                               |
+| AutoBreaker     | `autoBreak`                              | Breaks out of traps, choosing the spike to break and when to use tank gear.                                                |
+| ObjectBreaker   | `walkBreaker`, `objectBreaker:pit_spike` | Breaks spikes, traps and teleporters near you.                                                                             |
+| TurretManager   | none                                     | Tracks turret reloads for every player.                                                                                    |
 
 ## World tracking (`core/logic`)
 

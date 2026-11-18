@@ -31,7 +31,9 @@
     /* ================================ UTILS ================================= */
 
     const loggedOnce = new Set();
-    function log(...args) { console.log(MOD, ...args); }
+    function log(...args) {
+        console.log(MOD, ...args);
+    }
     function err(label, e) {
         // One log per label: a hook that fails every frame shouldn't flood the console.
         if (loggedOnce.has(label)) return;
@@ -50,7 +52,11 @@
         return cfg;
     }
     function saveConfig() {
-        try { localStorage.setItem(STORAGE_KEY, JSON.stringify(CONFIG)); } catch { /* private mode */ }
+        try {
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(CONFIG));
+        } catch {
+            /* private mode */
+        }
     }
 
     function isTyping(el) {
@@ -70,10 +76,29 @@
     function decode(u8) {
         const view = new DataView(u8.buffer, u8.byteOffset, u8.byteLength);
         let p = 0;
-        const str = (n) => { const s = utf8.decode(u8.subarray(p, p + n)); p += n; return s; };
-        const arr = (n) => { const a = new Array(n); for (let i = 0; i < n; i++) a[i] = read(); return a; };
-        const map = (n) => { const o = {}; for (let i = 0; i < n; i++) { const k = read(); o[k] = read(); } return o; };
-        const bin = (n) => { const b = u8.slice(p, p + n); p += n; return b; };
+        const str = (n) => {
+            const s = utf8.decode(u8.subarray(p, p + n));
+            p += n;
+            return s;
+        };
+        const arr = (n) => {
+            const a = new Array(n);
+            for (let i = 0; i < n; i++) a[i] = read();
+            return a;
+        };
+        const map = (n) => {
+            const o = {};
+            for (let i = 0; i < n; i++) {
+                const k = read();
+                o[k] = read();
+            }
+            return o;
+        };
+        const bin = (n) => {
+            const b = u8.slice(p, p + n);
+            p += n;
+            return b;
+        };
         function read() {
             const b = u8[p++];
             if (b < 0x80) return b;
@@ -83,30 +108,88 @@
             if (b >= 0xe0) return b - 0x100;
             let v;
             switch (b) {
-                case 0xc0: return null;
-                case 0xc2: return false;
-                case 0xc3: return true;
-                case 0xc4: return bin(u8[p++]);
-                case 0xc5: v = view.getUint16(p); p += 2; return bin(v);
-                case 0xc6: v = view.getUint32(p); p += 4; return bin(v);
-                case 0xca: v = view.getFloat32(p); p += 4; return v;
-                case 0xcb: v = view.getFloat64(p); p += 8; return v;
-                case 0xcc: return u8[p++];
-                case 0xcd: v = view.getUint16(p); p += 2; return v;
-                case 0xce: v = view.getUint32(p); p += 4; return v;
-                case 0xcf: v = Number(view.getBigUint64(p)); p += 8; return v;
-                case 0xd0: v = view.getInt8(p); p += 1; return v;
-                case 0xd1: v = view.getInt16(p); p += 2; return v;
-                case 0xd2: v = view.getInt32(p); p += 4; return v;
-                case 0xd3: v = Number(view.getBigInt64(p)); p += 8; return v;
-                case 0xd9: return str(u8[p++]);
-                case 0xda: v = view.getUint16(p); p += 2; return str(v);
-                case 0xdb: v = view.getUint32(p); p += 4; return str(v);
-                case 0xdc: v = view.getUint16(p); p += 2; return arr(v);
-                case 0xdd: v = view.getUint32(p); p += 4; return arr(v);
-                case 0xde: v = view.getUint16(p); p += 2; return map(v);
-                case 0xdf: v = view.getUint32(p); p += 4; return map(v);
-                default: throw new Error("Unsupported msgpack byte 0x" + b.toString(16));
+                case 0xc0:
+                    return null;
+                case 0xc2:
+                    return false;
+                case 0xc3:
+                    return true;
+                case 0xc4:
+                    return bin(u8[p++]);
+                case 0xc5:
+                    v = view.getUint16(p);
+                    p += 2;
+                    return bin(v);
+                case 0xc6:
+                    v = view.getUint32(p);
+                    p += 4;
+                    return bin(v);
+                case 0xca:
+                    v = view.getFloat32(p);
+                    p += 4;
+                    return v;
+                case 0xcb:
+                    v = view.getFloat64(p);
+                    p += 8;
+                    return v;
+                case 0xcc:
+                    return u8[p++];
+                case 0xcd:
+                    v = view.getUint16(p);
+                    p += 2;
+                    return v;
+                case 0xce:
+                    v = view.getUint32(p);
+                    p += 4;
+                    return v;
+                case 0xcf:
+                    v = Number(view.getBigUint64(p));
+                    p += 8;
+                    return v;
+                case 0xd0:
+                    v = view.getInt8(p);
+                    p += 1;
+                    return v;
+                case 0xd1:
+                    v = view.getInt16(p);
+                    p += 2;
+                    return v;
+                case 0xd2:
+                    v = view.getInt32(p);
+                    p += 4;
+                    return v;
+                case 0xd3:
+                    v = Number(view.getBigInt64(p));
+                    p += 8;
+                    return v;
+                case 0xd9:
+                    return str(u8[p++]);
+                case 0xda:
+                    v = view.getUint16(p);
+                    p += 2;
+                    return str(v);
+                case 0xdb:
+                    v = view.getUint32(p);
+                    p += 4;
+                    return str(v);
+                case 0xdc:
+                    v = view.getUint16(p);
+                    p += 2;
+                    return arr(v);
+                case 0xdd:
+                    v = view.getUint32(p);
+                    p += 4;
+                    return arr(v);
+                case 0xde:
+                    v = view.getUint16(p);
+                    p += 2;
+                    return map(v);
+                case 0xdf:
+                    v = view.getUint32(p);
+                    p += 4;
+                    return map(v);
+                default:
+                    throw new Error("Unsupported msgpack byte 0x" + b.toString(16));
             }
         }
         return read();
@@ -124,9 +207,9 @@
         return null;
     }
 
-    const T_PING = 0x30;    // "0"  client ping / server pong
-    const T_SETUP = 0x43;   // "C"  [mySid]
-    const T_HEALTH = 0x4f;  // "O"  [sid, health]
+    const T_PING = 0x30; // "0"  client ping / server pong
+    const T_SETUP = 0x43; // "C"  [mySid]
+    const T_HEALTH = 0x4f; // "O"  [sid, health]
     const T_PLAYERS = 0x61; // "a"  [[sid, x, y, dir, ...9 attributes] * n]  (v1.8.2 layout)
     const PLAYER_STRIDE = 13;
     const PING_PACKET = new Uint8Array([0x92, 0xa1, 0x30, 0x90]); // ["0", []]
@@ -135,15 +218,29 @@
 
     const state = {
         ws: null,
-        mySid: -1, x: 0, y: 0, hp: -1,
-        pingSentAt: 0, lastPingSent: 0, ping: -1,
-        inCount: 0, outCount: 0, ppsIn: 0, ppsOut: 0,
+        mySid: -1,
+        x: 0,
+        y: 0,
+        hp: -1,
+        pingSentAt: 0,
+        lastPingSent: 0,
+        ping: -1,
+        inCount: 0,
+        outCount: 0,
+        ppsIn: 0,
+        ppsOut: 0,
         lastPlayersDecode: 0,
         // frame stats
-        frameT: -1, frameCost: 0, frames: 0,
-        worstDelta: 0, worstCost: 0,
-        fps: 0, shownWorstDelta: 0, shownWorstCost: 0,
-        statsStart: 0, lastHud: 0
+        frameT: -1,
+        frameCost: 0,
+        frames: 0,
+        worstDelta: 0,
+        worstCost: 0,
+        fps: 0,
+        shownWorstDelta: 0,
+        shownWorstCost: 0,
+        statsStart: 0,
+        lastHud: 0
     };
 
     /* ================================ HOOKS ================================= */
@@ -159,7 +256,11 @@
         }
         origSend = proto.send;
         proto.send = function (...args) {
-            try { onSend(this, args[0]); } catch (e) { err("send hook failed", e); }
+            try {
+                onSend(this, args[0]);
+            } catch (e) {
+                err("send hook failed", e);
+            }
             return origSend.apply(this, args);
         };
     }
@@ -170,7 +271,10 @@
             trackedSockets.add(ws);
             state.ws = ws;
             ws.addEventListener("message", onMessage);
-            ws.addEventListener("close", () => { if (state.ws === ws) state.ws = null; state.mySid = -1; });
+            ws.addEventListener("close", () => {
+                if (state.ws === ws) state.ws = null;
+                state.mySid = -1;
+            });
         }
         state.outCount++;
         const u8 = toBytes(data);
@@ -209,7 +313,11 @@
                     state.lastPlayersDecode = now;
                     const flat = decode(u8)[1][0];
                     for (let i = 0; i + PLAYER_STRIDE <= flat.length; i += PLAYER_STRIDE) {
-                        if (flat[i] === state.mySid) { state.x = flat[i + 1]; state.y = flat[i + 2]; break; }
+                        if (flat[i] === state.mySid) {
+                            state.x = flat[i + 1];
+                            state.y = flat[i + 2];
+                            break;
+                        }
                     }
                     break;
                 }
@@ -233,7 +341,11 @@
             if (!wrapped) {
                 wrapped = function (t) {
                     const start = performance.now();
-                    try { return cb(t); } finally { afterCallback(t, performance.now() - start); }
+                    try {
+                        return cb(t);
+                    } finally {
+                        afterCallback(t, performance.now() - start);
+                    }
                 };
                 wrappers.set(cb, wrapped);
             }
@@ -244,7 +356,10 @@
     // Runs after every rAF callback. All callbacks in one frame share the same timestamp t.
     function afterCallback(t, cost) {
         try {
-            if (t === state.frameT) { state.frameCost += cost; return; }
+            if (t === state.frameT) {
+                state.frameCost += cost;
+                return;
+            }
 
             if (state.frameT >= 0) {
                 state.frames++;
@@ -306,7 +421,10 @@
             lines.push(`pos   ${Math.round(state.x)}, ${Math.round(state.y)}${state.hp >= 0 ? `  hp ${state.hp}` : ""}`);
         }
         const text = lines.join("\n");
-        if (text !== lastHudText) { hudEl.textContent = text; lastHudText = text; }
+        if (text !== lastHudText) {
+            hudEl.textContent = text;
+            lastHudText = text;
+        }
     }
 
     /* ================================== UI ================================== */
@@ -341,7 +459,13 @@
 
         menuEl = document.createElement("div");
         menuEl.id = "shud-menu";
-        const toggles = [["fps", "FPS"], ["frameTime", "Frame time"], ["ping", "Ping"], ["packets", "Packets/s"], ["position", "Position / HP"]];
+        const toggles = [
+            ["fps", "FPS"],
+            ["frameTime", "Frame time"],
+            ["ping", "Ping"],
+            ["packets", "Packets/s"],
+            ["position", "Position / HP"]
+        ];
         menuEl.innerHTML = `
             <h3>Sandbox HUD</h3>
             ${toggles.map(([k, label]) => `<label>${label}<input type="checkbox" data-show="${k}"></label>`).join("")}
@@ -386,17 +510,36 @@
         let handled = true;
         if (e.code === CONFIG.menuKey) setMenu(!menuOpen);
         else if (e.code === "Escape" && menuOpen) setMenu(false);
-        else if (e.code === CONFIG.hudKey) { CONFIG.hudVisible = !CONFIG.hudVisible; applyHudLayout(); saveConfig(); }
-        else handled = false;
-        if (handled) { e.preventDefault(); e.stopImmediatePropagation(); }
+        else if (e.code === CONFIG.hudKey) {
+            CONFIG.hudVisible = !CONFIG.hudVisible;
+            applyHudLayout();
+            saveConfig();
+        } else handled = false;
+        if (handled) {
+            e.preventDefault();
+            e.stopImmediatePropagation();
+        }
     }
 
     /* ================================= BOOT ================================= */
 
-    try { hookWebSocket(); } catch (e) { err("WebSocket hook install failed", e); }
-    try { hookAnimationFrame(); } catch (e) { err("rAF hook install failed", e); }
+    try {
+        hookWebSocket();
+    } catch (e) {
+        err("WebSocket hook install failed", e);
+    }
+    try {
+        hookAnimationFrame();
+    } catch (e) {
+        err("rAF hook install failed", e);
+    }
     window.addEventListener("keydown", onKeyDown, true);
     onReady(() => {
-        try { buildUi(); log("Loaded. Press ` for settings."); } catch (e) { err("UI build failed", e); }
+        try {
+            buildUi();
+            log("Loaded. Press ` for settings.");
+        } catch (e) {
+            err("UI build failed", e);
+        }
     });
 })();

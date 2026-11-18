@@ -12,155 +12,155 @@ The **Favorites** tab lists the settings you starred; **Credits** has no setting
 
 - **Combat Profile** (`combatProfile`, select, default: Classic) — Picking a profile sets a few combat settings at once. Classic: the shipped defaults. Balanced: Musket Insta's "Any Ranged Weapon" on, Always Pick Best Weapon switches back to the last weapon, EMP-Aware Instas on. Aggressive: Balanced plus Musket Insta's "Any other melee + musket", Insta Uses Enemy Health and Sync Hits Use Enemy Health. You can still change any of them afterwards; the dropdown keeps showing the profile picked last. Loading settings or a config never re-applies a profile. To re-apply one after manual edits, pick another profile and then back. Options: Classic / Balanced / Aggressive.
 - **Combat Modules** (group) — General purpose combat modules grouped up to clean up the menu interface.
-  - **Velocity Hits** (`velocityHits`, toggle, default: on) — Automatically strikes enemies if they will run into spikes.
-  - **Knockback Hits** (`attackFactoringKB:hits`, toggle, default: on) — Automatically strikes enemies factoring knocking potential.
-  - **Accurate Enemy Shame** (`accurateEnemyShame`, toggle, default: on) — Counts an enemy's heal toward their shame only when it looks like food (20+ health, or 16+ to full health). Off: every heal counts, including healing pads and regen hats/accessories, which push the count wrong. Shame Grinder, Shame Strike, One Tick and Apple Insta read this count.
-  - **Trust Seen Weapons** (`trustSeenWeapons`, toggle, default: off) — Keeps an enemy's hunting bow or crossbow (and its reload) once seen, instead of assuming a loaded musket whenever they hold their primary. Guesses a katana, not a polearm, for a short sword. Off: the old worst-case guesses.
-  - **Knockback Instakills** (`attackFactoringKB:insta`, toggle, default: on) — Automatically instakills enemies factoring knocking potential.
-    - **Allow While Trapped** (`attackFactoringKB:insta:allowInTrap`, toggle, default: off) — Lets these instakills run while you are trapped, as long as Auto Breaker has no spikes to break around you.
-  - **Musket Insta** (`musketInsta`, toggle, default: off) — With polearm + musket: bull helmet + polearm, then turret gear + musket, when the damage kills the nearest enemy at its current health (assuming soldier helmet for the second hit).
-    - **Katana + musket** (`musketInsta:katana`, toggle, default: on) — Also runs the combo with katana + musket, using the katana's damage (40) and shorter reach (118).
-    - **Any other melee + musket** (`musketInsta:anyMelee`, toggle, default: off) — Also runs it with any other primary but the tool hammer (great axe, short sword, ...), with that weapon's damage and reach; it only fires when that damage kills.
-    - **Any Ranged Weapon** (`musketInsta:anyRanged`, toggle, default: off) — Also runs it with a hunting bow, crossbow or repeater crossbow in place of the musket, with that weapon's shot damage; only when the enemy is close enough for the slower shot to land within one tick.
-  - **Auto Push Strikes** (`attackInPush`, toggle, default: on) — Automatically attacks enemies during auto pushing once collision is made with a spike.
-    - **Dagger Shame Strike Threshold** (`daggerShameStrikeThres`, slider 2–7, default: 4) — Shame Strike waits until the enemy's shame count reaches this number.
-    - **Dagger Attack Method** (`attackInPush:dagger_method`, select, default: Shame Strike) — Determines what method to use to attack enemies when our primary weapon is daggers. Shame Strike method makes the mod wait for enemies to gain a high shameCount before attacking with turret. Bullspam method makes the mod do constant brute force attacking. Disabled makes the mod do nothing. Options: Shame Strike / Bullspam / Disabled.
-    - **High Damage Attack Method** (`attackInPush:polearm_katana_method`, select, default: Predictive) — Determines what method to use to attack enemies when our primary weapon is either polearm or katana. Predictive method makes mod try to sync the attacks with enemies' tank gear equip. Bullspam method makes the mod do constant brute force bullspamming. Disabled makes the mod do nothing. Options: Predictive / Bullspam / Disabled.
-    - **Generic Attack Method** (`attackInPush:generic_method`, select, default: Bullspam) — Determines what method to use to attack enemies for any other primary weapon. Bullspam method makes the mod do constant brute force bullspamming. Disabled makes the mod do nothing. Options: Bullspam / Disabled.
-    - **Turret Bullet Assist** (`turretBulletAssistOnAP`, toggle, default: on) — Uses turret gear to attack pit-spiked enemies if other attack methods are unavailable.
-  - **Pit-Spike Breaker** (`objectBreaker:pit_spike`, toggle, default: off) — Automatically breaks objects near traps to accelerate pit-spiking. If you used Chicken V3, you'll have a more clear idea of what this does. Requires Object Breaker to be enabled for this to work.
-  - **Projectile Sync** (`projectileSync`, toggle, default: on) — Automatically attacks enemies the moment it can onetick with any projectile.
-  - **Turret Gear Knockback** (`turretGearKB`, toggle, default: on) — Automatically uses turret gear's knockback to kill enemies if possible.
-  - **Barbarian Knockback** (`barbKnockback`, toggle, default: on) — Automatically uses barbarian armor if the knockback kills the enemy.
+    - **Velocity Hits** (`velocityHits`, toggle, default: on) — Automatically strikes enemies if they will run into spikes.
+    - **Knockback Hits** (`attackFactoringKB:hits`, toggle, default: on) — Automatically strikes enemies factoring knocking potential.
+    - **Accurate Enemy Shame** (`accurateEnemyShame`, toggle, default: on) — Counts an enemy's heal toward their shame only when it looks like food (20+ health, or 16+ to full health). Off: every heal counts, including healing pads and regen hats/accessories, which push the count wrong. Shame Grinder, Shame Strike, One Tick and Apple Insta read this count.
+    - **Trust Seen Weapons** (`trustSeenWeapons`, toggle, default: off) — Keeps an enemy's hunting bow or crossbow (and its reload) once seen, instead of assuming a loaded musket whenever they hold their primary. Guesses a katana, not a polearm, for a short sword. Off: the old worst-case guesses.
+    - **Knockback Instakills** (`attackFactoringKB:insta`, toggle, default: on) — Automatically instakills enemies factoring knocking potential.
+        - **Allow While Trapped** (`attackFactoringKB:insta:allowInTrap`, toggle, default: off) — Lets these instakills run while you are trapped, as long as Auto Breaker has no spikes to break around you.
+    - **Musket Insta** (`musketInsta`, toggle, default: off) — With polearm + musket: bull helmet + polearm, then turret gear + musket, when the damage kills the nearest enemy at its current health (assuming soldier helmet for the second hit).
+        - **Katana + musket** (`musketInsta:katana`, toggle, default: on) — Also runs the combo with katana + musket, using the katana's damage (40) and shorter reach (118).
+        - **Any other melee + musket** (`musketInsta:anyMelee`, toggle, default: off) — Also runs it with any other primary but the tool hammer (great axe, short sword, ...), with that weapon's damage and reach; it only fires when that damage kills.
+        - **Any Ranged Weapon** (`musketInsta:anyRanged`, toggle, default: off) — Also runs it with a hunting bow, crossbow or repeater crossbow in place of the musket, with that weapon's shot damage; only when the enemy is close enough for the slower shot to land within one tick.
+    - **Auto Push Strikes** (`attackInPush`, toggle, default: on) — Automatically attacks enemies during auto pushing once collision is made with a spike.
+        - **Dagger Shame Strike Threshold** (`daggerShameStrikeThres`, slider 2–7, default: 4) — Shame Strike waits until the enemy's shame count reaches this number.
+        - **Dagger Attack Method** (`attackInPush:dagger_method`, select, default: Shame Strike) — Determines what method to use to attack enemies when our primary weapon is daggers. Shame Strike method makes the mod wait for enemies to gain a high shameCount before attacking with turret. Bullspam method makes the mod do constant brute force attacking. Disabled makes the mod do nothing. Options: Shame Strike / Bullspam / Disabled.
+        - **High Damage Attack Method** (`attackInPush:polearm_katana_method`, select, default: Predictive) — Determines what method to use to attack enemies when our primary weapon is either polearm or katana. Predictive method makes mod try to sync the attacks with enemies' tank gear equip. Bullspam method makes the mod do constant brute force bullspamming. Disabled makes the mod do nothing. Options: Predictive / Bullspam / Disabled.
+        - **Generic Attack Method** (`attackInPush:generic_method`, select, default: Bullspam) — Determines what method to use to attack enemies for any other primary weapon. Bullspam method makes the mod do constant brute force bullspamming. Disabled makes the mod do nothing. Options: Bullspam / Disabled.
+        - **Turret Bullet Assist** (`turretBulletAssistOnAP`, toggle, default: on) — Uses turret gear to attack pit-spiked enemies if other attack methods are unavailable.
+    - **Pit-Spike Breaker** (`objectBreaker:pit_spike`, toggle, default: off) — Automatically breaks objects near traps to accelerate pit-spiking. If you used Chicken V3, you'll have a more clear idea of what this does. Requires Object Breaker to be enabled for this to work.
+    - **Projectile Sync** (`projectileSync`, toggle, default: on) — Automatically attacks enemies the moment it can onetick with any projectile.
+    - **Turret Gear Knockback** (`turretGearKB`, toggle, default: on) — Automatically uses turret gear's knockback to kill enemies if possible.
+    - **Barbarian Knockback** (`barbKnockback`, toggle, default: on) — Automatically uses barbarian armor if the knockback kills the enemy.
 - **Spike Oneshots** (group) — Modules that customize oneshots using spikes
-  - **Shame Grind** (`shameGrind`, toggle, default: off) — While the enemy is trapped, fakes Apple Insta with bull hits so they eat too fast and gain shame. Lets Apple Insta finish once they're shamed (can't heal) or stop eating right after hits, or after 12 fakes. Needs a great hammer, Apple Insta, Auto Place and Preplacements.
-  - **Apple Insta** (`appleInsta`, toggle, default: on) — Automatically breaks enemy traps and spike one shots them. Requires preplacements module to be turned on.
-    - **Allow While Trapped** (`appleInstaWhileTrapped`, toggle, default: on) — Triggers even when trapped.
-    - **Allow Low Damage Primaries** (`appleAllowsLowDamagePri`, toggle, default: on) — Triggers even for daggers, bat, etc.
-  - **Spike Tick** (`spikeTick`, toggle, default: on) — Automatically spike instakills enemies when trap breaks.
+    - **Shame Grind** (`shameGrind`, toggle, default: off) — While the enemy is trapped, fakes Apple Insta with bull hits so they eat too fast and gain shame. Lets Apple Insta finish once they're shamed (can't heal) or stop eating right after hits, or after 12 fakes. Needs a great hammer, Apple Insta, Auto Place and Preplacements.
+    - **Apple Insta** (`appleInsta`, toggle, default: on) — Automatically breaks enemy traps and spike one shots them. Requires preplacements module to be turned on.
+        - **Allow While Trapped** (`appleInstaWhileTrapped`, toggle, default: on) — Triggers even when trapped.
+        - **Allow Low Damage Primaries** (`appleAllowsLowDamagePri`, toggle, default: on) — Triggers even for daggers, bat, etc.
+    - **Spike Tick** (`spikeTick`, toggle, default: on) — Automatically spike instakills enemies when trap breaks.
 - **Auto Place** (`autoPlacing`, toggle, default: off) — Automatically places buildings quickly and efficiently.
-  - **Range** (`autoPlaceRange`, slider 100–1200, default: 400) — How close the nearest enemy must be before Auto Place starts placing traps.
-  - **Angle Finder Level** (`angleFinderLevel`, slider 1–10, default: 7) — Determines the levels of budget the angle finder has. The higher it is, the more accurate angles become. This toggle also affects defensive modules.
-  - **Two Tick Placements** (`twoTickPlacements`, toggle, default: off) — Automatic placements occur every two game ticks instead of one. Reduces packet usage, makes placement less 'spammy', but reduces overall placement effectiveness.
-  - **Preplacements** (`preplacer`, toggle, default: on) — Preemptively places buildings in places where buildings are about to break.
-  - **Replacements** (`replacer`, toggle, default: on) — Places buildings once it receives a killObject packet from the game server.
+    - **Range** (`autoPlaceRange`, slider 100–1200, default: 400) — How close the nearest enemy must be before Auto Place starts placing traps.
+    - **Angle Finder Level** (`angleFinderLevel`, slider 1–10, default: 7) — Determines the levels of budget the angle finder has. The higher it is, the more accurate angles become. This toggle also affects defensive modules.
+    - **Two Tick Placements** (`twoTickPlacements`, toggle, default: off) — Automatic placements occur every two game ticks instead of one. Reduces packet usage, makes placement less 'spammy', but reduces overall placement effectiveness.
+    - **Preplacements** (`preplacer`, toggle, default: on) — Preemptively places buildings in places where buildings are about to break.
+    - **Replacements** (`replacer`, toggle, default: on) — Places buildings once it receives a killObject packet from the game server.
 - **Melee Sync** (`meleeSync`, toggle, default: off) — Automatically melee syncs with allies on targets with primary weapon. For this to work correctly, the person you want to sync with must choose to sync with you as well. Which means that this toggle will generally NOT work with non-falcon users.
-  - **Sync With** (`meleeSyncTarget`, number -1–50, default: -1, not saved) — Select ANY player to sync with via their in-game SID. To sync with no one, set the value to -1.
+    - **Sync With** (`meleeSyncTarget`, number -1–50, default: -1, not saved) — Select ANY player to sync with via their in-game SID. To sync with no one, set the value to -1.
 - **Aim Assist** (`aimAssist`, toggle, default: off) — When you hit by hand (mouse click tank spam, or E auto-gather with "Aim With Mouse While Gathering"), turns your swing to an enemy inside a cone around your mouse. Never outside the cone (at most 60° wide), never teammates or dead players. Melee aims at the enemy's centre; musket, crossbow and bow aim where the enemy will be when the shot arrives. L locks on to the current target (kept while it stays in the cone); J switches to the next enemy in the cone.
-  - **Cone Width (FOV)** (`aimAssist:fov`, slider 10–60, default: 40) — How wide the cone around your mouse is, in degrees (all of it, not each side). 60 at most.
-  - **Max Distance** (`aimAssist:maxDist`, slider 100–1400, default: 700) — Enemies farther away than this are never picked.
-  - **Pick** (`aimAssist:pick`, select, default: Nearest) — Which enemy in the cone to aim at. Options: Nearest / Lowest Health / Closest To Mouse.
-  - **Lead Falcon's Ranged Shots** (`aimAssist:leadOwnShots`, toggle, default: off) — Falcon's own attacks aimed at the nearest enemy (instas and the like) aim a musket, crossbow or bow shot where the enemy will be, not where it is. Off = aim straight at the enemy, as before.
-  - **Show Markers** (`aimAssist:markers`, toggle, default: on) — Draws a ring on the current target (yellow, red while locked) and a dot where a ranged shot is aimed.
+    - **Cone Width (FOV)** (`aimAssist:fov`, slider 10–60, default: 40) — How wide the cone around your mouse is, in degrees (all of it, not each side). 60 at most.
+    - **Max Distance** (`aimAssist:maxDist`, slider 100–1400, default: 700) — Enemies farther away than this are never picked.
+    - **Pick** (`aimAssist:pick`, select, default: Nearest) — Which enemy in the cone to aim at. Options: Nearest / Lowest Health / Closest To Mouse.
+    - **Lead Falcon's Ranged Shots** (`aimAssist:leadOwnShots`, toggle, default: off) — Falcon's own attacks aimed at the nearest enemy (instas and the like) aim a musket, crossbow or bow shot where the enemy will be, not where it is. Off = aim straight at the enemy, as before.
+    - **Show Markers** (`aimAssist:markers`, toggle, default: on) — Draws a ring on the current target (yellow, red while locked) and a dot where a ranged shot is aimed.
 - **Dynamic One Tick** (`dynamicOneTick`, toggle, default: on) — Automatically does one ticks whenever possible. This toggle must be turned on for 'Active' oneTick mode to work.
-  - **Ignore Hats** (`oneTickIgnoreHats`, toggle, default: off) — Leaves the enemy's Soldier, Tank and EMP Helmet damage reduction out when deciding if a one tick kills.
-  - **Any Melee Primary** (`dynamicOneTick:anyMelee`, toggle, default: off) — Also one ticks with any primary but the tool hammer, at any upgrade, not only a diamond polearm or ruby katana; with that weapon's damage, reach and knockback, only when the damage kills.
+    - **Ignore Hats** (`oneTickIgnoreHats`, toggle, default: off) — Leaves the enemy's Soldier, Tank and EMP Helmet damage reduction out when deciding if a one tick kills.
+    - **Any Melee Primary** (`dynamicOneTick:anyMelee`, toggle, default: off) — Also one ticks with any primary but the tool hammer, at any upgrade, not only a diamond polearm or ruby katana; with that weapon's damage, reach and knockback, only when the damage kills.
 - **Auto Push** (`autoPush`, toggle, default: on) — Automatically pushes enemies into spikes.
-  - **Range** (`autoPushRange`, slider 100–300, default: 250) — How close a trapped enemy must be before Auto Push starts pushing them.
-  - **Render Pathfinding Line** (`renderAutoPushingPathfindingLine`, toggle, default: on) — Draws the path Auto Push is following.
+    - **Range** (`autoPushRange`, slider 100–300, default: 250) — How close a trapped enemy must be before Auto Push starts pushing them.
+    - **Render Pathfinding Line** (`renderAutoPushingPathfindingLine`, toggle, default: on) — Draws the path Auto Push is following.
 - **Anti Bull** (`antiBull`, toggle, default: off) — Counters bullspamming by using Spike Gear and CX Wings. This toggle completely overrides Shadow Wings.
-  - **Force Spike Gear** (`forceAntiBull`, toggle, default: on) — Force equips Spike Gear in situations where enemies cannot do non-soldier vulnerable counter attacks (e.g. spikeTick).
-  - **Keep On at High Shame** (`antiBullHighShame`, toggle, default: on) — Keeps Anti Bull working when your shame is 4 or more, which is when bull spam hurts most. A due bull tick still comes first. Off: Anti Bull stands down from 4 shame, as before.
+    - **Force Spike Gear** (`forceAntiBull`, toggle, default: on) — Force equips Spike Gear in situations where enemies cannot do non-soldier vulnerable counter attacks (e.g. spikeTick).
+    - **Keep On at High Shame** (`antiBullHighShame`, toggle, default: on) — Keeps Anti Bull working when your shame is 4 or more, which is when bull spam hurts most. A due bull tick still comes first. Off: Anti Bull stands down from 4 shame, as before.
 
 ## Utility
 
 - **Farming / Store Utilities** (group) — Modules that help automate the annoying parts of the store and grinding.
-  - **Auto Grinding** (`autoGrind`, toggle, default: off, not saved) — Helps with leveling up weapons to higher variants.
-    - **Primary Limit** (`grindPrimaryLimit`, slider 0–3, default: 2) — Set the limit of primary grinding.
-    - **Secondary Limit** (`grindSecondaryLimit`, slider 0–3, default: 1) — Set the limit of secondary grinding.
-  - **Auto Buy** (`autoBuy`, toggle, default: on) — Automatically purchases hats and accessories.
-    - **Fight-First Order** (`autoBuy:fightFirst`, toggle, default: off) — Buys fight hats first (Monkey Tail, Soldier, Bull, Booster, EMP...) and picks up cheaper items while saving for an expensive one. Also buys Angel Wings and Blood Wings. Off: the original order, one item at a time.
-  - **Auto Upgrade** (`autoUpgrade`, toggle, default: on) — Automatically upgrades weapons and items.
-    - **7th Slot** (`7thSlot`, select, default: Teleport) — Set what the Auto Upgrader picks for the 7th slot. Options: Teleport / Turret / Healing Pad / Blocker / Platform.
-    - **Primary Weapon** (`buildPrimary`, select, default: Manual) — The primary you want to end with. Auto Upgrade plans the ages for it (katana: short sword at 2, katana at 8). Tool Hammer: never pick a primary. Manual: use the Age Picks. Options: Manual / Tool Hammer / Hand Axe / Great Axe / Short Sword / Katana / Polearm / Bat / Daggers / Stick.
-    - **Secondary Weapon** (`buildSecondary`, select, default: Manual) — The secondary you want to end with (musket: bow at 6, crossbow at 8, musket at 9). A pair that needs two weapons at one age (katana + musket) works only with Classic Upgrades on; one that never can (katana + crossbow) falls back to the Age Picks. Options: Manual / Hunting Bow / Great Hammer / Wooden Shield / Crossbow / Repeater Crossbow / Mc Grabby / Musket.
-    - **Age 2 Pick** (`upgradeAge2`, select, default: Manual) — What to take at age 2 when the weapon choice above doesn't decide it. Manual: you pick. Options: Manual / Hand Axe / Short Sword / Polearm / Bat / Daggers / Stick.
-    - **Age 6 Pick** (`upgradeAge6`, select, default: Manual) — What to take at age 6 when the weapon choice above doesn't decide it. Manual: you pick. Options: Manual / Hunting Bow / Great Hammer / Wooden Shield / Mc Grabby.
-    - **Age 8 Pick** (`upgradeAge8`, select, default: Manual) — What to take at age 8 when the weapon choice above doesn't decide it. Manual: you pick. Options: Manual / Great Axe / Katana / Crossbow / Power Mill.
-    - **Age 9 Pick** (`upgradeAge9`, select, default: Manual) — What to take at age 9 when the weapon choice above doesn't decide it. Manual: you pick. Options: Manual / Repeater Crossbow / Musket / Poison Spikes / Spinning Spikes / Spawn Pad.
-    - **Spend Every Point** (`upgradeSpendAll`, toggle, default: off) — Never leave an upgrade point unspent: when an age's pick isn't offered it takes the first offered upgrade (buildings before weapons); an age set to Manual is picked the same way when only buildings are offered, or after the wait below when weapons are and you haven't picked.
-  - **Classic Upgrades (1.6.9 style)** (`classicUpgrades`, toggle, default: off) — Ages 8 and 9 like old MooMoo: any age 8 weapon, then any age 9 weapon (e.g. Katana + Musket). The upgrade bar shows every weapon of the age, plus a button per combo. Auto Upgrade's Primary / Secondary Weapon use it for pairs that need it. Off: the normal 1.8.2 bar.
+    - **Auto Grinding** (`autoGrind`, toggle, default: off, not saved) — Helps with leveling up weapons to higher variants.
+        - **Primary Limit** (`grindPrimaryLimit`, slider 0–3, default: 2) — Set the limit of primary grinding.
+        - **Secondary Limit** (`grindSecondaryLimit`, slider 0–3, default: 1) — Set the limit of secondary grinding.
+    - **Auto Buy** (`autoBuy`, toggle, default: on) — Automatically purchases hats and accessories.
+        - **Fight-First Order** (`autoBuy:fightFirst`, toggle, default: off) — Buys fight hats first (Monkey Tail, Soldier, Bull, Booster, EMP...) and picks up cheaper items while saving for an expensive one. Also buys Angel Wings and Blood Wings. Off: the original order, one item at a time.
+    - **Auto Upgrade** (`autoUpgrade`, toggle, default: on) — Automatically upgrades weapons and items.
+        - **7th Slot** (`7thSlot`, select, default: Teleport) — Set what the Auto Upgrader picks for the 7th slot. Options: Teleport / Turret / Healing Pad / Blocker / Platform.
+        - **Primary Weapon** (`buildPrimary`, select, default: Manual) — The primary you want to end with. Auto Upgrade plans the ages for it (katana: short sword at 2, katana at 8). Tool Hammer: never pick a primary. Manual: use the Age Picks. Options: Manual / Tool Hammer / Hand Axe / Great Axe / Short Sword / Katana / Polearm / Bat / Daggers / Stick.
+        - **Secondary Weapon** (`buildSecondary`, select, default: Manual) — The secondary you want to end with (musket: bow at 6, crossbow at 8, musket at 9). A pair that needs two weapons at one age (katana + musket) works only with Classic Upgrades on; one that never can (katana + crossbow) falls back to the Age Picks. Options: Manual / Hunting Bow / Great Hammer / Wooden Shield / Crossbow / Repeater Crossbow / Mc Grabby / Musket.
+        - **Age 2 Pick** (`upgradeAge2`, select, default: Manual) — What to take at age 2 when the weapon choice above doesn't decide it. Manual: you pick. Options: Manual / Hand Axe / Short Sword / Polearm / Bat / Daggers / Stick.
+        - **Age 6 Pick** (`upgradeAge6`, select, default: Manual) — What to take at age 6 when the weapon choice above doesn't decide it. Manual: you pick. Options: Manual / Hunting Bow / Great Hammer / Wooden Shield / Mc Grabby.
+        - **Age 8 Pick** (`upgradeAge8`, select, default: Manual) — What to take at age 8 when the weapon choice above doesn't decide it. Manual: you pick. Options: Manual / Great Axe / Katana / Crossbow / Power Mill.
+        - **Age 9 Pick** (`upgradeAge9`, select, default: Manual) — What to take at age 9 when the weapon choice above doesn't decide it. Manual: you pick. Options: Manual / Repeater Crossbow / Musket / Poison Spikes / Spinning Spikes / Spawn Pad.
+        - **Spend Every Point** (`upgradeSpendAll`, toggle, default: off) — Never leave an upgrade point unspent: when an age's pick isn't offered it takes the first offered upgrade (buildings before weapons); an age set to Manual is picked the same way when only buildings are offered, or after the wait below when weapons are and you haven't picked.
+    - **Classic Upgrades (1.6.9 style)** (`classicUpgrades`, toggle, default: off) — Ages 8 and 9 like old MooMoo: any age 8 weapon, then any age 9 weapon (e.g. Katana + Musket). The upgrade bar shows every weapon of the age, plus a button per combo. Auto Upgrade's Primary / Secondary Weapon use it for pairs that need it. Off: the normal 1.8.2 bar.
 - **Packet Management** (group) — Customize modules to modify the client's method for managing packet usage.
-  - **Packet Budget Strictness** (`packetBudgetStrictness`, slider 2–4, default: 2) — Sets how many ticks ahead the budget tracker reserves packets.
-  - **Packet Budget Limit** (`packetBudgetLimit`, slider 100–110, default: 110) — Determines the maximum capacity for packet usage.
-  - **Jitter-Safe Timing** (`jitterSafeTiming`, toggle, default: off) — When your ping jumps around, leaves room for it in the three timings that use ping: preplacements are sent later by the jitter (late still places, early fails), the check that a heal of ours was food waits longer, and the packet budget counts older packets a little longer. No effect on a steady connection.
-  - **Smoothed Tick Clock** (`smoothedTickClock`, toggle, default: off) — Preplacements are timed to reach the server as its next tick starts. Off (classic): worked out from when the last tick arrived, so one late tick (Wi-Fi) makes the next preplacement late too. On: from a smoothed estimate over many ticks, which one late tick barely moves.
-  - **Artificial Ping** (`artificialPing`, toggle, default: off, not saved) — Artificially increases ping. This toggle does actually make your ping worse. Unlike with other toggles, this toggle will not be automatically saved.
-    - **Artificial Amount** (`artificialPingAmt`, slider 10–80, default: 35) — Extra delay added to your connection, in ms (half on sending, half on receiving).
+    - **Packet Budget Strictness** (`packetBudgetStrictness`, slider 2–4, default: 2) — Sets how many ticks ahead the budget tracker reserves packets.
+    - **Packet Budget Limit** (`packetBudgetLimit`, slider 100–110, default: 110) — Determines the maximum capacity for packet usage.
+    - **Jitter-Safe Timing** (`jitterSafeTiming`, toggle, default: off) — When your ping jumps around, leaves room for it in the three timings that use ping: preplacements are sent later by the jitter (late still places, early fails), the check that a heal of ours was food waits longer, and the packet budget counts older packets a little longer. No effect on a steady connection.
+    - **Smoothed Tick Clock** (`smoothedTickClock`, toggle, default: off) — Preplacements are timed to reach the server as its next tick starts. Off (classic): worked out from when the last tick arrived, so one late tick (Wi-Fi) makes the next preplacement late too. On: from a smoothed estimate over many ticks, which one late tick barely moves.
+    - **Artificial Ping** (`artificialPing`, toggle, default: off, not saved) — Artificially increases ping. This toggle does actually make your ping worse. Unlike with other toggles, this toggle will not be automatically saved.
+        - **Artificial Amount** (`artificialPingAmt`, slider 10–80, default: 35) — Extra delay added to your connection, in ms (half on sending, half on receiving).
 - **Auto Break** (`autoBreak`, toggle, default: on) — Automatically breaks buildings while trapped.
-  - **Mode** (`autoBreak:mode`, select, default: Auto) — Auto (classic): breaks whenever you're stuck in a trap. Manual: breaks only while you hold the Auto Break Manual key (G by default, Keybinds tab). Options: Auto / Manual (hold key, G by default).
-  - **Restore Weapon After Break** (`autoBreak:restoreWeapon`, toggle, default: off) — Once the trap is gone and your weapons are reloaded, switches back to the weapon you held before breaking. Off (classic): you keep holding the breaking weapon (usually the great hammer). Does nothing while "Always Pick Best Weapon" is on, which picks your weapon itself.
+    - **Mode** (`autoBreak:mode`, select, default: Auto) — Auto (classic): breaks whenever you're stuck in a trap. Manual: breaks only while you hold the Auto Break Manual key (G by default, Keybinds tab). Options: Auto / Manual (hold key, G by default).
+    - **Restore Weapon After Break** (`autoBreak:restoreWeapon`, toggle, default: off) — Once the trap is gone and your weapons are reloaded, switches back to the weapon you held before breaking. Off (classic): you keep holding the breaking weapon (usually the great hammer). Does nothing while "Always Pick Best Weapon" is on, which picks your weapon itself.
 - **Auto Respawn** (`autoRespawn`, toggle, default: off) — Automatically respawns when you die.
 - **Aim With Mouse While Gathering** (`mouseAimWhileGathering`, toggle, default: off) — With auto-gather on (E), swings toward your mouse. Off: Falcon doesn't send your mouse direction in normal play, so the swings go wherever it was last aiming.
 - **Kill Chat** (`killChat`, toggle, default: off) — Automatically chats something whenever your killCount increases.
 - **Auto Play** (`autoPlay`, toggle, default: off) — Auto play? Might as well, the whole client basically does everything for you. Now let's automate movement too! Requires you to enable all the other modules for this to be good.
-  - **Follow** (`followTo`, number -1–500, default: -1, not saved) — Follow ANY player with via their in-game SID. To follow with no one, set the value to -1.
+    - **Follow** (`followTo`, number -1–500, default: -1, not saved) — Follow ANY player with via their in-game SID. To follow with no one, set the value to -1.
 
 ## Defense
 
 - **Defense System** (group) — Manage the mod's main defensive system.
-  - **Pattern Recognition** (`usePatternRec`, toggle, default: on) — Adapts defensive calculations based on common enemy attack patterns.
-  - **Auto Healing** (`autoHeal`, toggle, default: on) — Responds to dangers by auto healing.
-    - **Shame-Safe Healing** (`shameSafeHealing`, toggle, default: off) — At 7 shame, doesn't eat within 120 ms of a hit: in 1.8.2 that food would reach 8 shame, lock eating for 30 s and not even heal. It waits for the next tick instead, when eating lowers shame.
-    - **Ping-Aware Defense** (`pingAwareDefense`, toggle, default: off) — With a round trip over one server tick (~111 ms), your hat or food reaches the server a tick late, so an enemy weapon that finishes reloading by then also counts as a threat. No effect at lower ping.
-    - **Don't Top Up Small Losses** (`noSmallTopUp`, toggle, default: off) — When nothing can hit you this tick, doesn't eat to get back less health than one food heals (e.g. 3 HP with a cookie). Danger healing is unchanged.
-  - **Hat Switching** (`defensiveHatSwitching`, toggle, default: on) — Allows the action of hat switching to mitigate potential damages.
-  - **Classic Hat Switching** (`classicHatSwitching`, toggle, default: off) — Everyday hats like a classic MooMoo hat changer: Soldier Helmet with an enemy within 300, else Flipper Hat in the river, Winter Cap in the snow, Booster Hat while moving, Soldier Helmet when still. Combos, defense, bull ticks, EMP and breaking hats work as before.
-  - **Blood Wings Optimizations** (`bloodWingsOptimizations`, toggle, default: off) — While hurt, wears Blood Wings for melee hits on enemies (heals 20% of the damage, without shame). At 4+ shame, Auto Heal lets such a hit heal instead of eating.
+    - **Pattern Recognition** (`usePatternRec`, toggle, default: on) — Adapts defensive calculations based on common enemy attack patterns.
+    - **Auto Healing** (`autoHeal`, toggle, default: on) — Responds to dangers by auto healing.
+        - **Shame-Safe Healing** (`shameSafeHealing`, toggle, default: off) — At 7 shame, doesn't eat within 120 ms of a hit: in 1.8.2 that food would reach 8 shame, lock eating for 30 s and not even heal. It waits for the next tick instead, when eating lowers shame.
+        - **Ping-Aware Defense** (`pingAwareDefense`, toggle, default: off) — With a round trip over one server tick (~111 ms), your hat or food reaches the server a tick late, so an enemy weapon that finishes reloading by then also counts as a threat. No effect at lower ping.
+        - **Don't Top Up Small Losses** (`noSmallTopUp`, toggle, default: off) — When nothing can hit you this tick, doesn't eat to get back less health than one food heals (e.g. 3 HP with a cookie). Danger healing is unchanged.
+    - **Hat Switching** (`defensiveHatSwitching`, toggle, default: on) — Allows the action of hat switching to mitigate potential damages.
+    - **Classic Hat Switching** (`classicHatSwitching`, toggle, default: off) — Everyday hats like a classic MooMoo hat changer: Soldier Helmet with an enemy within 300, else Flipper Hat in the river, Winter Cap in the snow, Booster Hat while moving, Soldier Helmet when still. Combos, defense, bull ticks, EMP and breaking hats work as before.
+    - **Blood Wings Optimizations** (`bloodWingsOptimizations`, toggle, default: off) — While hurt, wears Blood Wings for melee hits on enemies (heals 20% of the damage, without shame). At 4+ shame, Auto Heal lets such a hit heal instead of eating.
 - **Safe Walk** (`safeWalk`, toggle, default: on) — Prevents walking into dangerous or annoying buildings.
-  - **Ignore My Teleports** (`safeWalkIgnoreMyTps`, toggle, default: on) — Safe walk doesn't stop you from walking into your own teleports.
-  - **Ignore Allied Boost Pads** (`safeWalkIgnoreAllyBoostPads`, toggle, default: on) — Safe walk doesn't stop you from walking into boost pads placed by allies.
+    - **Ignore My Teleports** (`safeWalkIgnoreMyTps`, toggle, default: on) — Safe walk doesn't stop you from walking into your own teleports.
+    - **Ignore Allied Boost Pads** (`safeWalkIgnoreAllyBoostPads`, toggle, default: on) — Safe walk doesn't stop you from walking into boost pads placed by allies.
 - **Always Pick Best Weapon** (`selectBestWeapon`, toggle, default: on) — Automatically selects the best weapon for every scenario.
-  - **Switch Back To** (`selectBestWeapon:switchBack`, select, default: Classic) — The weapon held when nothing else needs one. Classic: Great Hammer with a Polearm or Katana, otherwise the primary. Options: Classic / Primary / Secondary / Last (the weapon before Falcon's last automatic switch).
-  - **Manual Weapon Override — Resume** (`manualOverride:resume`, select, default: When I re-enable (press primary weapon key or Resume key)) — Picking a weapon with a number key pauses automatic weapon switching; this sets when it resumes. Options: When I re-enable (press primary weapon key or Resume key) / On my next attack / After N seconds.
-  - **Manual Override Seconds** (`manualOverride:seconds`, slider 1–30, default: 3) — With "After N seconds", how long a manual weapon pick pauses automatic weapon switching.
+    - **Switch Back To** (`selectBestWeapon:switchBack`, select, default: Classic) — The weapon held when nothing else needs one. Classic: Great Hammer with a Polearm or Katana, otherwise the primary. Options: Classic / Primary / Secondary / Last (the weapon before Falcon's last automatic switch).
+    - **Manual Weapon Override — Resume** (`manualOverride:resume`, select, default: When I re-enable (press primary weapon key or Resume key)) — Picking a weapon with a number key pauses automatic weapon switching; this sets when it resumes. Options: When I re-enable (press primary weapon key or Resume key) / On my next attack / After N seconds.
+    - **Manual Override Seconds** (`manualOverride:seconds`, slider 1–30, default: 3) — With "After N seconds", how long a manual weapon pick pauses automatic weapon switching.
 - **Auto Object Breaker** (`walkBreaker`, toggle, default: on) — Automatically breaks spikes, traps, and teleports.
-  - **Closest First** (`walkBreaker:closestFirst`, toggle, default: off) — When several enemy buildings are in reach: spikes first, then the closest, then the one with the least health. Off = the classic order (spikes first, the rest as stored).
-  - **Detection Range** (`walkBreaker:detectRange`, slider 0–300, default: 0) — How much farther than your weapon's reach the breaker looks for enemy buildings. It still only swings at buildings in real reach. 0 = classic (only buildings in reach).
-  - **Walk To Targets** (`walkBreaker:walkToTarget`, toggle, default: off) — Walks towards an enemy building in Detection Range until it is in reach: spikes first, then the closest, then the one with the least health. Only while you aren't moving yourself, Shift isn't held and no enemy player is within 300. Needs Detection Range above 0.
-  - **Show Range** (`walkBreaker:showRange`, toggle, default: off) — Draws your break reach (white) and Detection Range (yellow) around you, and marks the building being hit (red) or walked to (yellow).
+    - **Closest First** (`walkBreaker:closestFirst`, toggle, default: off) — When several enemy buildings are in reach: spikes first, then the closest, then the one with the least health. Off = the classic order (spikes first, the rest as stored).
+    - **Detection Range** (`walkBreaker:detectRange`, slider 0–300, default: 0) — How much farther than your weapon's reach the breaker looks for enemy buildings. It still only swings at buildings in real reach. 0 = classic (only buildings in reach).
+    - **Walk To Targets** (`walkBreaker:walkToTarget`, toggle, default: off) — Walks towards an enemy building in Detection Range until it is in reach: spikes first, then the closest, then the one with the least health. Only while you aren't moving yourself, Shift isn't held and no enemy player is within 300. Needs Detection Range above 0.
+    - **Show Range** (`walkBreaker:showRange`, toggle, default: off) — Draws your break reach (white) and Detection Range (yellow) around you, and marks the building being hit (red) or walked to (yellow).
 - **Defensive Knockbacks** (`defensiveKB`, toggle, default: on) — Uses highly 'advanced' complex spatial trigonometry to determine perfect knockback vectors to knock enemies away for defensive purposes.
-  - **Require Turret Bullet** (`defKBRequireTurret`, toggle, default: on) — Only executes defensive knockbacks only when primary AND turret is fully reloaded.
+    - **Require Turret Bullet** (`defKBRequireTurret`, toggle, default: on) — Only executes defensive knockbacks only when primary AND turret is fully reloaded.
 - **Advanced Defence** (group) — Settings of the advanced defence system. Everything here is off until you turn it on, and is remembered after a reload.
-  - **Advanced Defence** (`defenceSystem`, toggle, default: off) — Turns the advanced defence system on. The options below only work while this is on.
-  - **Threat Detection** (`defenceThreatDetection`, toggle, default: off) — Watches enemies within Defence Range and rates how dangerous each one is.
-  - **Movement Prediction** (`defencePrediction`, toggle, default: off) — Predicts where enemies will be over the next ticks (see Prediction Horizon).
-  - **Attack Prediction** (`defenceAttackPrediction`, toggle, default: off) — Predicts when an enemy's weapon can hit you, from its reload and distance.
-  - **Defensive Placement** (`defencePlacement`, toggle, default: off) — Places buildings between you and a threat to block it.
-  - **Emergency Walls** (`defenceEmergencyWalls`, toggle, default: off) — Places walls around you when your health drops to the Health Threshold or below.
-  - **Emergency Spikes** (`defenceEmergencySpikes`, toggle, default: off) — Places spikes around you when your health drops to the Health Threshold or below.
-  - **Trap Escape** (`defenceTrapEscape`, toggle, default: off) — Tries to get you out of an enemy trap.
-  - **Defensive Movement** (`defenceMovement`, toggle, default: off) — Moves you away from threats.
-  - **Health Threshold** (`defenceHealthThreshold`, slider 10–100, default: 40) — Emergency actions start when your health is at or below this.
-  - **Defence Range** (`defenceRange`, slider 100–1000, default: 400) — How far away an enemy can be and still count as a threat.
-  - **Prediction Horizon** (`defenceHorizon`, slider 1–5, default: 2) — How many server ticks (about 111 ms each) ahead the predictions look.
-  - **Priority** (`defencePriority`, select, default: Balanced) — What the system does first when it can't do everything in one tick. Options: Balanced / Survival First (heal, walls) / Placement First (block, trap escape).
-  - **Defence Debug** (`defenceDebug`, toggle, default: off) — Logs and shows what the advanced defence system decides, for troubleshooting.
+    - **Advanced Defence** (`defenceSystem`, toggle, default: off) — Turns the advanced defence system on. The options below only work while this is on.
+    - **Threat Detection** (`defenceThreatDetection`, toggle, default: off) — Watches enemies within Defence Range and rates how dangerous each one is.
+    - **Movement Prediction** (`defencePrediction`, toggle, default: off) — Predicts where enemies will be over the next ticks (see Prediction Horizon).
+    - **Attack Prediction** (`defenceAttackPrediction`, toggle, default: off) — Predicts when an enemy's weapon can hit you, from its reload and distance.
+    - **Defensive Placement** (`defencePlacement`, toggle, default: off) — Places buildings between you and a threat to block it.
+    - **Emergency Walls** (`defenceEmergencyWalls`, toggle, default: off) — Places walls around you when your health drops to the Health Threshold or below.
+    - **Emergency Spikes** (`defenceEmergencySpikes`, toggle, default: off) — Places spikes around you when your health drops to the Health Threshold or below.
+    - **Trap Escape** (`defenceTrapEscape`, toggle, default: off) — Tries to get you out of an enemy trap.
+    - **Defensive Movement** (`defenceMovement`, toggle, default: off) — Moves you away from threats.
+    - **Health Threshold** (`defenceHealthThreshold`, slider 10–100, default: 40) — Emergency actions start when your health is at or below this.
+    - **Defence Range** (`defenceRange`, slider 100–1000, default: 400) — How far away an enemy can be and still count as a threat.
+    - **Prediction Horizon** (`defenceHorizon`, slider 1–5, default: 2) — How many server ticks (about 111 ms each) ahead the predictions look.
+    - **Priority** (`defencePriority`, select, default: Balanced) — What the system does first when it can't do everything in one tick. Options: Balanced / Survival First (heal, walls) / Placement First (block, trap escape).
+    - **Defence Debug** (`defenceDebug`, toggle, default: off) — Logs and shows what the advanced defence system decides, for troubleshooting.
 
 ## Visual
 
 - **Building Visuals** (group) — Modules that customizes visuals relating to buildings.
-  - **Building Health Bars** (`buildingHealthBar`, toggle, default: on) — Draws health bars on buildings.
-    - **Always Show** (`buildingHealthAlwaysShow`, toggle, default: off) — Render health bars regardless if the object has taken damage or not.
-  - **Draw Building Overlay** (`buildingOverlay`, toggle, default: on) — Draws indicators that tell if a building is friendly or not.
+    - **Building Health Bars** (`buildingHealthBar`, toggle, default: on) — Draws health bars on buildings.
+        - **Always Show** (`buildingHealthAlwaysShow`, toggle, default: off) — Render health bars regardless if the object has taken damage or not.
+    - **Draw Building Overlay** (`buildingOverlay`, toggle, default: on) — Draws indicators that tell if a building is friendly or not.
 - **Original MooMoo Artwork** (`originalArtwork`, toggle, default: on) — On sandbox.moomodding.io, draws hats, accessories, weapons and arrows with the official MooMoo.io pictures (the look of the original Falcon), not moomodding's redrawn ones. The hotbar keeps the site's pictures. Takes effect after a page reload.
 - **Debugging Visuals** (group) — Modules that help with debugging the mod's features.
-  - **Render Placement** (`renderPlacements`, toggle, default: on) — Draws ghost objects to where we'll place.
-  - **Render Packet Count** (`renderPacketCounter`, toggle, default: on) — Draws a packet counter on top of the player.
-  - **Show Activity** (`showActivity`, toggle, default: on) — Displays a live list of active modules and behaviors.
-  - **Render Ownership** (`renderOwnership`, toggle, default: on) — Draws the unqiue sid values on both players and game objects.
-  - **Render Placement Times** (`renderPlacementTime`, toggle, default: on) — Shows runtimes for the 6 most recent placements.
-  - **Render Real Direction** (`renderRealDir`, toggle, default: on) — Renders the real direction of our player.
-  - **Ping Details** (`pingDetails`, toggle, default: off) — Adds to the ping line: the stable ping (median of the last 5), how much the ping jumps (jitter), and how unevenly the server's ticks arrive (tick jitter). For testing at high or jumpy ping.
-  - **Manual Override Indicator** (`manualOverrideIndicator`, toggle, default: off) — Shows a small MANUAL label at the top of the screen while a hand-picked weapon pauses Falcon's automatic weapon switching.
+    - **Render Placement** (`renderPlacements`, toggle, default: on) — Draws ghost objects to where we'll place.
+    - **Render Packet Count** (`renderPacketCounter`, toggle, default: on) — Draws a packet counter on top of the player.
+    - **Show Activity** (`showActivity`, toggle, default: on) — Displays a live list of active modules and behaviors.
+    - **Render Ownership** (`renderOwnership`, toggle, default: on) — Draws the unqiue sid values on both players and game objects.
+    - **Render Placement Times** (`renderPlacementTime`, toggle, default: on) — Shows runtimes for the 6 most recent placements.
+    - **Render Real Direction** (`renderRealDir`, toggle, default: on) — Renders the real direction of our player.
+    - **Ping Details** (`pingDetails`, toggle, default: off) — Adds to the ping line: the stable ping (median of the last 5), how much the ping jumps (jitter), and how unevenly the server's ticks arrive (tick jitter). For testing at high or jumpy ping.
+    - **Manual Override Indicator** (`manualOverrideIndicator`, toggle, default: off) — Shows a small MANUAL label at the top of the screen while a hand-picked weapon pauses Falcon's automatic weapon switching.
 - **Render Grid** (`renderGrid`, toggle, default: on) — Draws the background grid.
-  - **Static Grid** (`staticGrid`, toggle, default: off) — Makes the grid not resize with zoom.
+    - **Static Grid** (`staticGrid`, toggle, default: off) — Makes the grid not resize with zoom.
 - **Camera** (group) — How much of the map you see.
-  - **View Distance** (`viewDistance`, slider 75–250, default: 100) — How much of the map you see, in % of the normal view. Used when you join a server and when you press = to reset the zoom. The mouse wheel still zooms from there. 100 = the classic view. Very far out, the edge of the view can be empty: the server only sends what is near you.
-  - **Limit Wheel Zoom** (`limitWheelZoom`, toggle, default: off) — Keeps mouse-wheel zoom between 75% and 250% of the normal view. Off: the wheel zooms without limit (classic), so you can zoom far in or out by accident.
+    - **View Distance** (`viewDistance`, slider 75–250, default: 100) — How much of the map you see, in % of the normal view. Used when you join a server and when you press = to reset the zoom. The mouse wheel still zooms from there. 100 = the classic view. Very far out, the edge of the view can be empty: the server only sends what is near you.
+    - **Limit Wheel Zoom** (`limitWheelZoom`, toggle, default: off) — Keeps mouse-wheel zoom between 75% and 250% of the normal view. Off: the wheel zooms without limit (classic), so you can zoom far in or out by accident.
 - **Night Mode** (`nightMode`, toggle, default: off) — Renders a darker tint on the screen.
 - **Reload Bars** (`reloadBars`, toggle, default: on) — Draws reload bars.
-  - **Render Turret Gear Reload** (`renderTurretReload`, toggle, default: off) — Shows a reload bar next to players while their Turret Gear is reloading.
+    - **Render Turret Gear Reload** (`renderTurretReload`, toggle, default: off) — Shows a reload bar next to players while their Turret Gear is reloading.
 - **Shame Counter** (`renderShameCounter`, toggle, default: on) — Draws a entities' shame count.
 - **Stacked Text** (`stackedText`, toggle, default: off) — Damage and healing text are merged.
 - **Render Names** (`renderNames`, toggle, default: on) — Draws player and ai names.
@@ -168,11 +168,10 @@ The **Favorites** tab lists the settings you starred; **Credits** has no setting
 
 ## Console
 
-
 ## Configs
 
 - **Development Analytics** (`improvementLogging`, toggle, default: on) — Nothing is sent anywhere. While this is on, a packet log (.fpl) is only saved when you die if Download Local Copy is on; while it is off, one is saved on every death.
-  - **Download Local Copy** (`improvementLoggingLCopy`, toggle, default: off) — Saves the last 15 seconds of packets as an .fpl file each time you die.
+    - **Download Local Copy** (`improvementLoggingLCopy`, toggle, default: off) — Saves the last 15 seconds of packets as an .fpl file each time you die.
 - **Auto Save Configs** (`autoSaveSettings`, toggle, default: off) — Automatically saves setting configurations to local storage.
 
 ## Keybinds

@@ -5,19 +5,19 @@ How Falcon works is in [UNDERSTANDING.md](UNDERSTANDING.md); the step-by-step lo
 
 ## 1. Before and after
 
-| Check | Start (Phase 2 baseline) | End (Phase 6) |
-|---|---|---|
-| `npm run typecheck` | pass | pass |
-| `npm run lint` | pass | pass |
-| `npm run inject:build` | pass, 698 KB | pass, 702 KB |
-| `npm run ext:build`, `npm run test:smoke` | pass | pass |
-| `npm run docs:settings` | pass | pass (new settings listed) |
-| `npm run check:dead` | **fail** (3 unused exports) | pass |
-| Tests (`npx vitest run` from the repo root) | 133 files, 1081 passed, 1 skipped | 142 files, 1121 passed, 1 skipped |
-| Coverage (branches / lines) | 77.3% / 86.5% | 77.3% / 86.9% |
-| Replay fingerprints: sent packets | `6aca8484…`, `c0427ed3…`, `f815fbed…` | **the same** |
-| Replay benchmark, time per tick | 1.1–1.2 ms (busy PC) | 0.24–0.40 ms (quieter PC); Phase 5 measured ~20% less on the busy and synthetic replays in alternating rounds |
-| Quick Inject file starts | not checked | checked offline by a new test (`quick-inject-boot.test.ts`) |
+| Check                                       | Start (Phase 2 baseline)              | End (Phase 6)                                                                                                 |
+| ------------------------------------------- | ------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
+| `npm run typecheck`                         | pass                                  | pass                                                                                                          |
+| `npm run lint`                              | pass                                  | pass                                                                                                          |
+| `npm run inject:build`                      | pass, 698 KB                          | pass, 702 KB                                                                                                  |
+| `npm run ext:build`, `npm run test:smoke`   | pass                                  | pass                                                                                                          |
+| `npm run docs:settings`                     | pass                                  | pass (new settings listed)                                                                                    |
+| `npm run check:dead`                        | **fail** (3 unused exports)           | pass                                                                                                          |
+| Tests (`npx vitest run` from the repo root) | 133 files, 1081 passed, 1 skipped     | 142 files, 1121 passed, 1 skipped                                                                             |
+| Coverage (branches / lines)                 | 77.3% / 86.5%                         | 77.3% / 86.9%                                                                                                 |
+| Replay fingerprints: sent packets           | `6aca8484…`, `c0427ed3…`, `f815fbed…` | **the same**                                                                                                  |
+| Replay benchmark, time per tick             | 1.1–1.2 ms (busy PC)                  | 0.24–0.40 ms (quieter PC); Phase 5 measured ~20% less on the busy and synthetic replays in alternating rounds |
+| Quick Inject file starts                    | not checked                           | checked offline by a new test (`quick-inject-boot.test.ts`)                                                   |
 
 With every new setting left at its default, Falcon sends exactly the same packets in the recorded fights as before.
 The one recorded-fight change is that Falcon calls its building-spot search less often (Phase 5).
@@ -30,6 +30,7 @@ test fails, re-run it on its own before worrying.
 ## 2. What changed (all on `full-review`)
 
 **Fixes (Phase 3)** — default play is unchanged except fix 1, which puts back how Auto Grind worked before 8 Nov:
+
 1. Auto Grind no longer crashes every tick before you have a secondary weapon.
 2. `check:dead` passes again (3 exports in `updateUpgrades.ts`).
 3. Aim Assist: J's new target now stays.
@@ -40,6 +41,7 @@ test fails, re-run it on its own before worrying.
 8. Reload HUD shows a weapon you aren't holding as paused (grey).
 
 **New settings (Phase 4)** — all off, or the classic value, by default:
+
 - Utility > Packet Management > **Tick-Based Shot Window**: bow-insta detection counts server ticks, not 444 ms.
 - Combat > Combat Modules > **Sync Hits Use Enemy Health**: Velocity Hits and Projectile Sync use the enemy's current
   health and Soldier Helmet instead of a fixed 100.
@@ -72,11 +74,13 @@ a test with each fix and each new setting, and the Quick Inject boot check.
 Load Falcon (section 5), join `sandbox.moomodding.io`, press **Esc** for the menu. Tick each line when it works.
 
 **Default play (nothing turned on)**
+
 - [ ] Falcon loads; the F12 console shows no red `[Falcon]` errors.
 - [ ] Healing, hats, Auto Break in a trap, and auto-upgrades behave as before.
 - [ ] The view is the normal size after joining; `=` resets the zoom as before; the wheel zooms as before.
 
 **Fixes**
+
 - [ ] 1. Before age 6, turn on Utility > Auto Grinding: it places and hits buildings, no red errors in F12.
 - [ ] 3. Aim Assist on, two enemies in the cone, tank spam, press **J**: the yellow ring moves and stays.
 - [ ] 4–5. Aim Assist + Lead Falcon's Ranged Shots + Musket Insta: the musket bullet meets a sideways-running enemy.
@@ -85,6 +89,7 @@ Load Falcon (section 5), join `sandbox.moomodding.io`, press **Esc** for the men
 - [ ] 8. Reload HUD on: hit with the primary, switch weapon: the primary's row turns grey and its number stops.
 
 **New settings**
+
 - [ ] View Distance 150, press `=`: you see 1.5× more. Limit Wheel Zoom on: the wheel stops at 75% and 250%.
 - [ ] Sync Hits Use Enemy Health on: Velocity Hits bull-hits a hurt enemy (~80 health) into your normal spike.
 - [ ] Tick-Based Shot Window on, Artificial Ping on: Falcon still reacts to an enemy's crossbow insta.
@@ -99,13 +104,13 @@ One-time setup is in [README.md](README.md) (install Node.js LTS, get the code, 
 Each time, in **Command Prompt** inside the project folder:
 
 1. Build the Quick Inject file:
-   ```bash
-   npm run inject:build
-   ```
+    ```bash
+    npm run inject:build
+    ```
 2. Optional check that everything still passes (takes a few minutes):
-   ```bash
-   npx vitest run
-   ```
+    ```bash
+    npx vitest run
+    ```
 3. Open `mod-source\dist\falcon-quick-inject.js` in Notepad, press Ctrl+A, then Ctrl+C.
 4. On moomodding.io open **Quick Inject**, choose **Bundle Replacement**, paste with Ctrl+V and start the game. Or, on
    an open `sandbox.moomodding.io` game page, press F12 > Console, paste and press Enter (type `allow pasting` first

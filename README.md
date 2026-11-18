@@ -3,19 +3,20 @@
 A custom client for MooMoo.io: automation (combat, defense, placing, healing) and quality-of-life features,
 with about 90 settings to fit every play style. It runs as a Chrome extension on sandbox.moomoo.io (v1.9.0) and on
 moomodding.io game pages (sandbox.moomodding.io, v1.8.2).
+
 > Client is unpatched for v1.9.0 but not optimized for v1.9.0 combat.
 
 ## What's in this repository
 
-| Folder | What it is |
-|---|---|
-| `mod-source/` | The mod itself (TypeScript). `npm run mod:build` bundles it into `mod-source/dist/bundle.js`. |
+| Folder             | What it is                                                                                                           |
+| ------------------ | -------------------------------------------------------------------------------------------------------------------- |
+| `mod-source/`      | The mod itself (TypeScript). `npm run mod:build` bundles it into `mod-source/dist/bundle.js`.                        |
 | `falcon-launcher/` | The Chrome extension. It puts the mod into game pages and has a small dashboard. Built into `falcon-launcher/dist/`. |
-| `public/` | The page and styles that replace the game page (`index.html`, `style.css`). |
-| `tools/lint/` | ESLint and Prettier, installed separately (they need TypeScript 6; the build uses 7). |
-| `scripts/` | Helper scripts: `npm run dev`, the smoke test, dev stats, the settings doc generator. |
-| `docs/` | [How each module works](docs/MODULES.md) and [every menu setting](docs/SETTINGS.md). |
-| `userscripts/` | An optional HUD userscript for sandbox.moomodding.io. |
+| `public/`          | The page and styles that replace the game page (`index.html`, `style.css`).                                          |
+| `tools/lint/`      | ESLint and Prettier, installed separately (they need TypeScript 6; the build uses 7).                                |
+| `scripts/`         | Helper scripts: `npm run dev`, the smoke test, dev stats, the settings doc generator.                                |
+| `docs/`            | [How each module works](docs/MODULES.md) and [every menu setting](docs/SETTINGS.md).                                 |
+| `userscripts/`     | An optional HUD userscript for sandbox.moomodding.io.                                                                |
 
 ## Setup on Windows (first time)
 
@@ -24,34 +25,34 @@ Enter).
 
 1. **Install Node.js.** Download the **LTS** version from [nodejs.org](https://nodejs.org) and run the
    installer with the default options. Then close and reopen Command Prompt and check it worked:
-   ```bash
-   node -v
-   ```
-   It should print a version like `v24.x.x`.
+    ```bash
+    node -v
+    ```
+    It should print a version like `v24.x.x`.
 2. **Get the code.** The newest work is on the branch **review/stability**, not the default one.
-   - **ZIP:** on the repository's GitHub page, click the branch button (it says `main`), pick
-     `review/stability`, then click **Code** > **Download ZIP**. Right-click the ZIP > **Extract All**.
-   - **Or with Git** (put your repository's address in place of `<repository URL>`):
-     ```bash
-     git clone -b review/stability <repository URL> falcon
-     ```
+    - **ZIP:** on the repository's GitHub page, click the branch button (it says `main`), pick
+      `review/stability`, then click **Code** > **Download ZIP**. Right-click the ZIP > **Extract All**.
+    - **Or with Git** (put your repository's address in place of `<repository URL>`):
+        ```bash
+        git clone -b review/stability <repository URL> falcon
+        ```
 3. **Go to the folder** (change the path to wherever you put it):
-   ```bash
-   cd C:\Users\YourName\falcon
-   ```
+    ```bash
+    cd C:\Users\YourName\falcon
+    ```
 4. **Install everything** (only needed once, and again after the dependencies change):
-   ```bash
-   npm run install:all
-   ```
+    ```bash
+    npm run install:all
+    ```
 5. **Build everything with one command** (the mod, the Quick Inject file and the extension):
-   ```bash
-   npm run build
-   ```
+    ```bash
+    npm run build
+    ```
 6. **Load the extension in Chrome.**
-   1. Open `chrome://extensions` in the address bar.
-   2. Turn on **Developer mode** (top right).
-   3. Click **Load unpacked** and choose the `falcon-launcher\dist` folder inside the project.
-   4. Falcon's dashboard opens. It should say **Ready**.
+    1. Open `chrome://extensions` in the address bar.
+    2. Turn on **Developer mode** (top right).
+    3. Click **Load unpacked** and choose the `falcon-launcher\dist` folder inside the project.
+    4. Falcon's dashboard opens. It should say **Ready**.
 7. **Play.** Open [sandbox.moomoo.io](https://sandbox.moomoo.io) or
    [sandbox.moomodding.io](https://sandbox.moomodding.io/?server=1:1). Falcon replaces the page
    automatically. Press **Esc** in game to open the menu.
@@ -69,10 +70,10 @@ Enter).
 Use this if you don't want to install the extension. It only works on moomodding.io.
 
 1. **Build the file** (after steps 1-4 of the setup above):
-   ```bash
-   npm run inject:build
-   ```
-   It writes `mod-source\dist\falcon-quick-inject.js` (about 670 KB).
+    ```bash
+    npm run inject:build
+    ```
+    It writes `mod-source\dist\falcon-quick-inject.js` (about 670 KB).
 2. **Copy all of it.** Open the file in Notepad (right-click > Open with > Notepad), press **Ctrl+A** to select
    everything, then **Ctrl+C** to copy it.
 3. **Paste it into Quick Inject.** On moomodding.io, open the **Quick Inject** box, choose
@@ -107,19 +108,19 @@ it in the repository folder (it would upload the source code and not the built f
 
 1. Install the CLI once (it is not part of this repository): `npm install -g moomodding`, then `moo login`.
 2. Build the upload folder:
-   ```bash
-   npm run moo:package
-   ```
-   It builds the Quick Inject file and makes `mod-source\dist\moo-package\` (ignored by git) with only `mod.json` and
-   `falcon-quick-inject.js` in it.
+    ```bash
+    npm run moo:package
+    ```
+    It builds the Quick Inject file and makes `mod-source\dist\moo-package\` (ignored by git) with only `mod.json` and
+    `falcon-quick-inject.js` in it.
 3. Upload it:
-   ```bash
-   cd mod-source\dist\moo-package
-   ```
-   ```bash
-   moo push
-   ```
-   On success the CLI prints a "Test in-game" link.
+    ```bash
+    cd mod-source\dist\moo-package
+    ```
+    ```bash
+    moo push
+    ```
+    On success the CLI prints a "Test in-game" link.
 4. In MooModding Studio, open the mod and click **Play in Sandbox**. Falcon should replace the game page as it
    does with Quick Inject.
 
@@ -134,29 +135,29 @@ Run `npm run moo:package` again after every code change, then `moo push` again.
 3. Move the `.fpl` files into `mod-source\bench\recordings\real\` (make the folder if it isn't there) and note in a
    word what happened in each.
 4. To see how Falcon's melee attacks would have landed in it:
-   ```bash
-   npx vitest run --config vitest.bench.config.mts mod-source/bench/aim-report.bench-run.ts
-   ```
-   with `AIM_RECORDINGS=mod-source\bench\recordings\real` set first (in Command Prompt:
-   `set AIM_RECORDINGS=mod-source\bench\recordings\real`).
+    ```bash
+    npx vitest run --config vitest.bench.config.mts mod-source/bench/aim-report.bench-run.ts
+    ```
+    with `AIM_RECORDINGS=mod-source\bench\recordings\real` set first (in Command Prompt:
+    `set AIM_RECORDINGS=mod-source\bench\recordings\real`).
 
 ## Commands
 
-| Command | What it does |
-|---|---|
-| `npm run install:all` | Installs everything, including the lint tools. |
-| `npm run build` | Builds the mod, the Quick Inject file and the extension. |
-| `npm run dev` | Watches and rebuilds the mod and the extension while you work. |
-| `npm test` (or `npx vitest run`) | Runs all the tests (Vitest). |
-| `npm run test:smoke` | Builds everything and checks that every output is in place. |
-| `npm run typecheck` | Checks the TypeScript types of the mod, its tests and the extension. |
-| `npm run lint` / `npm run lint:fix` | Finds (or fixes) common mistakes with ESLint. |
-| `npm run format` / `npm run format:check` | Formats the code (or checks it) with Prettier. |
-| `npm run docs:settings` | Regenerates [docs/SETTINGS.md](docs/SETTINGS.md) after you change a setting. |
-| `npm run bench` | Replays recorded fights and times each step of the mod's tick. |
-| `npm run stats` | Builds and writes a size and quality report to `stats/report.html`. |
-| `npm run mod:build`, `ext:build`, `inject:build` | Build one part only. |
-| `npm run moo:package` | Builds `mod-source\dist\moo-package\` for `moo push` (see above; not verified live). |
+| Command                                          | What it does                                                                         |
+| ------------------------------------------------ | ------------------------------------------------------------------------------------ |
+| `npm run install:all`                            | Installs everything, including the lint tools.                                       |
+| `npm run build`                                  | Builds the mod, the Quick Inject file and the extension.                             |
+| `npm run dev`                                    | Watches and rebuilds the mod and the extension while you work.                       |
+| `npm test` (or `npx vitest run`)                 | Runs all the tests (Vitest).                                                         |
+| `npm run test:smoke`                             | Builds everything and checks that every output is in place.                          |
+| `npm run typecheck`                              | Checks the TypeScript types of the mod, its tests and the extension.                 |
+| `npm run lint` / `npm run lint:fix`              | Finds (or fixes) common mistakes with ESLint.                                        |
+| `npm run format` / `npm run format:check`        | Formats the code (or checks it) with Prettier.                                       |
+| `npm run docs:settings`                          | Regenerates [docs/SETTINGS.md](docs/SETTINGS.md) after you change a setting.         |
+| `npm run bench`                                  | Replays recorded fights and times each step of the mod's tick.                       |
+| `npm run stats`                                  | Builds and writes a size and quality report to `stats/report.html`.                  |
+| `npm run mod:build`, `ext:build`, `inject:build` | Build one part only.                                                                 |
+| `npm run moo:package`                            | Builds `mod-source\dist\moo-package\` for `moo push` (see above; not verified live). |
 
 ## Troubleshooting
 
@@ -206,17 +207,17 @@ Most problems leave a message in Chrome's console, and it's the quickest way to 
 
 What the common messages mean:
 
-| Message | What it means | What to do |
-|---|---|---|
-| `[Falcon] Game version v1.8.2 (supported).` | All good: Falcon recognised the game. | Nothing. |
-| `[Falcon] This page runs MooMoo.io v..., but Falcon supports v...` | The site updated its game. | Falcon may misbehave; check for a newer Falcon. |
-| `[Falcon] Stopped the vanilla game underneath Falcon ...` | The normal game was running too; Falcon switched it off. | Nothing. |
-| `[Falcon] socket-open: ...` | The game server didn't answer. | Click Reconnect, or pick another server. |
-| `[Falcon] handshake: No init packet from the server within 10s.` | Connected, but the server never started the game. | Click Reconnect, or pick another server. |
-| `[Falcon] server-list: ...` | The server list couldn't be loaded. | Check your internet, then press Refresh in the server list. |
-| `[Falcon] Ignoring unknown packet '...'` | The server sent something Falcon doesn't use. | Harmless. |
-| `[Falcon] Handler for packet '...' failed.` | A bug in Falcon while reading a server message. | Copy the red text (right-click > Copy) and report it. |
-| `[Falcon] initFalconClient failed.` or a red "Falcon could not start" box | Falcon crashed while starting. | Run `npm run build`, reload, and report the red text if it stays. |
+| Message                                                                   | What it means                                            | What to do                                                        |
+| ------------------------------------------------------------------------- | -------------------------------------------------------- | ----------------------------------------------------------------- |
+| `[Falcon] Game version v1.8.2 (supported).`                               | All good: Falcon recognised the game.                    | Nothing.                                                          |
+| `[Falcon] This page runs MooMoo.io v..., but Falcon supports v...`        | The site updated its game.                               | Falcon may misbehave; check for a newer Falcon.                   |
+| `[Falcon] Stopped the vanilla game underneath Falcon ...`                 | The normal game was running too; Falcon switched it off. | Nothing.                                                          |
+| `[Falcon] socket-open: ...`                                               | The game server didn't answer.                           | Click Reconnect, or pick another server.                          |
+| `[Falcon] handshake: No init packet from the server within 10s.`          | Connected, but the server never started the game.        | Click Reconnect, or pick another server.                          |
+| `[Falcon] server-list: ...`                                               | The server list couldn't be loaded.                      | Check your internet, then press Refresh in the server list.       |
+| `[Falcon] Ignoring unknown packet '...'`                                  | The server sent something Falcon doesn't use.            | Harmless.                                                         |
+| `[Falcon] Handler for packet '...' failed.`                               | A bug in Falcon while reading a server message.          | Copy the red text (right-click > Copy) and report it.             |
+| `[Falcon] initFalconClient failed.` or a red "Falcon could not start" box | Falcon crashed while starting.                           | Run `npm run build`, reload, and report the red text if it stays. |
 
 To share an error: right-click the red line > **Copy**, or right-click in the console > **Save as...** to save
 the whole log to a file.
@@ -229,8 +230,11 @@ the whole log to a file.
 - [CHANGELOG.md](CHANGELOG.md): what changed.
 
 ## Contribution / Code Modification
+
 This specific project is **NOT** opened to community contributions.
 
 ## License
+
 This project is licensed under GNU GPLv3.
+
 > For more information about **GNU GPLv3**, click [here](https://choosealicense.com/licenses/gpl-3.0/).

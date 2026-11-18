@@ -28,15 +28,15 @@ The Chrome extension (`falcon-launcher`, built with `npm run ext:build`) is the 
 
 ## 2. The branches (where the work is)
 
-| Branch | What is on it | State |
-|---|---|---|
-| `review/stability` | Your main branch. All the work this review is about. | Up to date on `fork`. |
-| `full-review` | This review. Starts equal to `review/stability`. | New. |
-| `test-fix-optimize` | `review/stability` + 1 commit (`7326a21`, stops exporting three names in `updateUpgrades.ts`). | Not merged. Tiny. |
-| `fork/auto-improve` | A **separate line of work** (115 commits, 10–12 Nov) that started from the original upstream code, not from `review/stability`. It has its own `PROGRESS.md`. | Not merged. See section 5. |
-| `feat/robotics-v2` | The "Robotics" userscript (v2.1.1), 21 commits, Oct 2026. | Separate project, old. |
-| `claude/falcon-dual-version-support-21cc32` | v1.6.9 + v1.8.2 side by side, Test Mode, 15 commits, Oct 2026. | Old, not merged. |
-| `origin/main` / `fork/main` | The original upstream Falcon. | Never open PRs to `origin`. |
+| Branch                                      | What is on it                                                                                                                                                 | State                       |
+| ------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------- |
+| `review/stability`                          | Your main branch. All the work this review is about.                                                                                                          | Up to date on `fork`.       |
+| `full-review`                               | This review. Starts equal to `review/stability`.                                                                                                              | New.                        |
+| `test-fix-optimize`                         | `review/stability` + 1 commit (`7326a21`, stops exporting three names in `updateUpgrades.ts`).                                                                | Not merged. Tiny.           |
+| `fork/auto-improve`                         | A **separate line of work** (115 commits, 10–12 Nov) that started from the original upstream code, not from `review/stability`. It has its own `PROGRESS.md`. | Not merged. See section 5.  |
+| `feat/robotics-v2`                          | The "Robotics" userscript (v2.1.1), 21 commits, Oct 2026.                                                                                                     | Separate project, old.      |
+| `claude/falcon-dual-version-support-21cc32` | v1.6.9 + v1.8.2 side by side, Test Mode, 15 commits, Oct 2026.                                                                                                | Old, not merged.            |
+| `origin/main` / `fork/main`                 | The original upstream Falcon.                                                                                                                                 | Never open PRs to `origin`. |
 
 `review/stability` has 368 commits that `main` does not have.
 
@@ -136,7 +136,7 @@ Each line: what changed → why → status. Commit ids are in brackets so you ca
 - Aim Assist markers, breaker Show Range → **tested, not live**.
 - Marker/text caps (`cbead59`), contrast-theme switches visible (`9473852`) → **works**.
 - **Wide view / View Distance: not on this branch.** It exists only on `auto-improve` (`3e3f2ca`).
-- "Classic hats" as a *look*: on this branch that is Original MooMoo Artwork. On `auto-improve` there is a separate
+- "Classic hats" as a _look_: on this branch that is Original MooMoo Artwork. On `auto-improve` there is a separate
   "Classic Hats" visual toggle (`6d1b8f3`) that is not here.
 
 ### 3.10 Menu and settings
@@ -225,8 +225,8 @@ rendering (separate, every frame)   rendering/RendererSystem.ts draws what the s
 10. `PacketTracker.allocate` (budget for next tick), `GameEventTracker.clean`.
 
 **Gold tech** (GOLD_TECH.md): the server updates players in gold order (richest first). The player update packet
-is already in that order, so Falcon remembers each player's position in it. If an enemy updates *before* us, its
-knockback lands on us this tick; if *after*, next tick. Damage and knockback predictions depend on this, which is
+is already in that order, so Falcon remembers each player's position in it. If an enemy updates _before_ us, its
+knockback lands on us this tick; if _after_, next tick. Damage and knockback predictions depend on this, which is
 why the order above must stay.
 
 ### 5.3 Who decides what each tick (priority)
@@ -238,19 +238,20 @@ that can act queues an attack with a **grade**; the highest grade wins, list ord
 not interrupted.
 
 **Weapon** (`CombatController.main`), first match wins:
+
 1. a chosen attack's own weapon → 2. Auto Break while trapped → 3. tank spam (mouse) → 4. Auto Grind →
-5. Space = bull spam → 6. Object Breaker → 7. reload the secondary, then the primary →
-8. **Always Pick Best Weapon**: great hammer if you have polearm/katana + hammer, else the primary.
+2. Space = bull spam → 6. Object Breaker → 7. reload the secondary, then the primary →
+3. **Always Pick Best Weapon**: great hammer if you have polearm/katana + hammer, else the primary.
 
 **Hat** (`HatSystem`, the classic table; first match wins; never changed without your OK):
-1. defense forces a hat → 2. attack combo hat → 3. One Tick tap mode → 4. breaking (soldier, EMP, bull tick,
-anti-bull, or what the breaker asks) → 5. EMP vs ranged insta → 6. bull tick → 7. EMP vs turret →
-8. anti-bull Spike Gear → *(Classic Hat Switching on: rules 9–13 replaced by a simple hat changer)* →
-9. river: Flipper → 10. enemy close: Soldier (or EMP) → 11. snow: Winter Cap → 12. moving: Booster →
-13. stopped: keep for 1 tick, then Soldier.
 
-**Accessory**: 1. attack combo → 2. One Tick move → 3. push strike → 4. Blood Wings heal → 5. enemy close →
-6. Angel Wings regen → 7. default.
+1. defense forces a hat → 2. attack combo hat → 3. One Tick tap mode → 4. breaking (soldier, EMP, bull tick,
+   anti-bull, or what the breaker asks) → 5. EMP vs ranged insta → 6. bull tick → 7. EMP vs turret →
+2. anti-bull Spike Gear → _(Classic Hat Switching on: rules 9–13 replaced by a simple hat changer)_ →
+3. river: Flipper → 10. enemy close: Soldier (or EMP) → 11. snow: Winter Cap → 12. moving: Booster →
+4. stopped: keep for 1 tick, then Soldier.
+
+**Accessory**: 1. attack combo → 2. One Tick move → 3. push strike → 4. Blood Wings heal → 5. enemy close → 6. Angel Wings regen → 7. default.
 
 **Aim**: Falcon's own attacks aim at their target. Your manual swings use the mouse; Aim Assist (if on) may turn
 them to an enemy inside the cone. The only 360° turning is breaking the trap you are stuck in.
@@ -260,12 +261,12 @@ them to an enemy inside the cone. The only 360° turning is breaking the trap yo
 - Every setting is plain data in `core/menu/content/*.ts` (one file per tab). `Menu.getValue("id")` reads it, and
   every module reads its setting every tick, so a switch takes effect on the next tick.
 - Saved in the browser's `localStorage`:
-  - `falcon-settings`: your current settings. **Only kept while "Auto Save Configs" is on (default off).** While
-    it is off, every change deletes this entry, so after a reload you get the defaults again (the original Falcon
-    did the same).
-  - `falcon-configs`: your named configs (Configs tab). Loading one applies it and redraws the menu.
-  - `falcon-favorites`: starred settings.
-  - Export/Import uses a `falcon-settings.json` file.
+    - `falcon-settings`: your current settings. **Only kept while "Auto Save Configs" is on (default off).** While
+      it is off, every change deletes this entry, so after a reload you get the defaults again (the original Falcon
+      did the same).
+    - `falcon-configs`: your named configs (Configs tab). Loading one applies it and redraws the menu.
+    - `falcon-favorites`: starred settings.
+    - Export/Import uses a `falcon-settings.json` file.
 - Each save has `__version` (now 1). `settingsVersion.ts` upgrades old saves; unknown ids and values that no longer
   fit (for example a toggle that became a slider) are skipped, so **old configs still load**.
 - Settings marked "not saved" (for example Auto Grinding, Artificial Ping, Melee Sync target) always start at
@@ -277,51 +278,51 @@ Short version. All of these have unit tests unless marked (AUDIT.md: 79 features
 tested" or "checked"). "Works" here means it is on by default, tested, and nothing in the notes says it fails in
 game; no feature has a written live-test record on this branch, so Phase 2/6 should confirm.
 
-| Area | Feature (setting) | Default | Status |
-|---|---|---|---|
-| Combat | Velocity Hits, Knockback Hits, Knockback Instakills | on | works |
-| Combat | Allow While Trapped, Insta Uses Enemy Health, EMP-Aware Instas | off | tested, not live |
-| Combat | Accurate Enemy Shame | on | tested |
-| Combat | Trust Seen Weapons | off | tested, not live |
-| Combat | Musket Insta (+ Katana + musket) | off (+on) | tested, not live |
-| Combat | Auto Push Strikes (+ methods), Turret Bullet Assist | on | tested; not seen live |
-| Combat | Pit-Spike Breaker | off | tested |
-| Combat | Projectile Sync, Melee Sync | on / off | tested; need a teammate, not seen live |
-| Combat | Turret Gear Knockback, Barbarian Knockback | on | tested |
-| Combat | Shame Grind | off | tested, not live |
-| Combat | Apple Insta (+ options), Spike Tick | on | tested; Spike Tick not seen live |
-| Combat | Auto Place (+ Preplacements, Replacements, Two Tick) | off | tested; Replacer never verified live |
-| Combat | **Aim Assist** (+ Lead Falcon's Ranged Shots, Markers) | off | **partly works** (bugs below) |
-| Combat | Dynamic One Tick, Ignore Hats | on / off | tested; not seen live |
-| Combat | Auto Push (+ path line) | on | tested; not seen live |
-| Combat | Anti Bull (+ Force Spike Gear, Keep On at High Shame) | off (+on) | tested |
-| Utility | Auto Grinding | off | tested |
-| Utility | Auto Buy (+ Fight-First Order) | on (+off) | works / tested |
-| Utility | Auto Upgrade (+ 7th Slot, Age picks, Spend Every Point) | on (+Manual/off) | works / tested |
-| Utility | Packet budget, Send Movement Instantly, Jitter-Safe Timing, Artificial Ping | — / off | tested |
-| Utility | Auto Break (+ Break Traps From Any Angle) | on (+off) | works / tested |
-| Utility | Auto Respawn, Kill Chat, Auto Play (+ Follow) | off | unknown live |
-| Utility | Aim With Mouse While Gathering | off | tested, not live |
-| Defense | Pattern Recognition, Auto Healing | on | works |
-| Defense | Shame-Safe Healing, Exact Threat Reload, Exact Break Hit Count | off | tested, not live |
-| Defense | **Resync Predicted Speed** | off | tested on replays, not live |
-| Defense | Hat Switching (classic table) | on | works |
-| Defense | Classic Hat Switching, Remember Sent Equips | off | tested, not live |
-| Defense | Blood Wings Optimizations, Angel Wings Regen | off | tested, not live |
-| Defense | Safe Walk (+ teleports, boost pads) | on | works |
-| Defense | Always Pick Best Weapon | on | works |
-| Defense | Auto Object Breaker | on | works |
-| Defense | **Closest First, Detection Range, Walk To Targets, Show Range** | off/0 | **partly works** (Walk To Targets bug) |
-| Defense | Defensive Knockbacks (+ Require Turret) | on | tested |
-| Visual | Building health bars, overlay, grid, night mode, names, shame counter, stacked text | mixed | works |
-| Visual | Original MooMoo Artwork | on | works |
-| Visual | Debug visuals (placements, packet count, activity, ownership, times, real direction) | on | works |
-| Visual | Hat Debug | off | tested |
-| Visual | Reload Bars (+ Turret Reload) | on (+off) | works |
-| Visual | **Reload HUD** | off | **partly works** (countdown bug below) |
-| Visual | Wide view / View Distance | — | **not on this branch** |
-| Configs | Development Analytics, Download Local Copy, Combat Debug Log, Auto Save Configs | on/off | works / tested |
-| Other | Reconnect, server browser, `!` chat commands, `!plog`, packet replayer | — | works |
+| Area    | Feature (setting)                                                                    | Default          | Status                                 |
+| ------- | ------------------------------------------------------------------------------------ | ---------------- | -------------------------------------- |
+| Combat  | Velocity Hits, Knockback Hits, Knockback Instakills                                  | on               | works                                  |
+| Combat  | Allow While Trapped, Insta Uses Enemy Health, EMP-Aware Instas                       | off              | tested, not live                       |
+| Combat  | Accurate Enemy Shame                                                                 | on               | tested                                 |
+| Combat  | Trust Seen Weapons                                                                   | off              | tested, not live                       |
+| Combat  | Musket Insta (+ Katana + musket)                                                     | off (+on)        | tested, not live                       |
+| Combat  | Auto Push Strikes (+ methods), Turret Bullet Assist                                  | on               | tested; not seen live                  |
+| Combat  | Pit-Spike Breaker                                                                    | off              | tested                                 |
+| Combat  | Projectile Sync, Melee Sync                                                          | on / off         | tested; need a teammate, not seen live |
+| Combat  | Turret Gear Knockback, Barbarian Knockback                                           | on               | tested                                 |
+| Combat  | Shame Grind                                                                          | off              | tested, not live                       |
+| Combat  | Apple Insta (+ options), Spike Tick                                                  | on               | tested; Spike Tick not seen live       |
+| Combat  | Auto Place (+ Preplacements, Replacements, Two Tick)                                 | off              | tested; Replacer never verified live   |
+| Combat  | **Aim Assist** (+ Lead Falcon's Ranged Shots, Markers)                               | off              | **partly works** (bugs below)          |
+| Combat  | Dynamic One Tick, Ignore Hats                                                        | on / off         | tested; not seen live                  |
+| Combat  | Auto Push (+ path line)                                                              | on               | tested; not seen live                  |
+| Combat  | Anti Bull (+ Force Spike Gear, Keep On at High Shame)                                | off (+on)        | tested                                 |
+| Utility | Auto Grinding                                                                        | off              | tested                                 |
+| Utility | Auto Buy (+ Fight-First Order)                                                       | on (+off)        | works / tested                         |
+| Utility | Auto Upgrade (+ 7th Slot, Age picks, Spend Every Point)                              | on (+Manual/off) | works / tested                         |
+| Utility | Packet budget, Send Movement Instantly, Jitter-Safe Timing, Artificial Ping          | — / off          | tested                                 |
+| Utility | Auto Break (+ Break Traps From Any Angle)                                            | on (+off)        | works / tested                         |
+| Utility | Auto Respawn, Kill Chat, Auto Play (+ Follow)                                        | off              | unknown live                           |
+| Utility | Aim With Mouse While Gathering                                                       | off              | tested, not live                       |
+| Defense | Pattern Recognition, Auto Healing                                                    | on               | works                                  |
+| Defense | Shame-Safe Healing, Exact Threat Reload, Exact Break Hit Count                       | off              | tested, not live                       |
+| Defense | **Resync Predicted Speed**                                                           | off              | tested on replays, not live            |
+| Defense | Hat Switching (classic table)                                                        | on               | works                                  |
+| Defense | Classic Hat Switching, Remember Sent Equips                                          | off              | tested, not live                       |
+| Defense | Blood Wings Optimizations, Angel Wings Regen                                         | off              | tested, not live                       |
+| Defense | Safe Walk (+ teleports, boost pads)                                                  | on               | works                                  |
+| Defense | Always Pick Best Weapon                                                              | on               | works                                  |
+| Defense | Auto Object Breaker                                                                  | on               | works                                  |
+| Defense | **Closest First, Detection Range, Walk To Targets, Show Range**                      | off/0            | **partly works** (Walk To Targets bug) |
+| Defense | Defensive Knockbacks (+ Require Turret)                                              | on               | tested                                 |
+| Visual  | Building health bars, overlay, grid, night mode, names, shame counter, stacked text  | mixed            | works                                  |
+| Visual  | Original MooMoo Artwork                                                              | on               | works                                  |
+| Visual  | Debug visuals (placements, packet count, activity, ownership, times, real direction) | on               | works                                  |
+| Visual  | Hat Debug                                                                            | off              | tested                                 |
+| Visual  | Reload Bars (+ Turret Reload)                                                        | on (+off)        | works                                  |
+| Visual  | **Reload HUD**                                                                       | off              | **partly works** (countdown bug below) |
+| Visual  | Wide view / View Distance                                                            | —                | **not on this branch**                 |
+| Configs | Development Analytics, Download Local Copy, Combat Debug Log, Auto Save Configs      | on/off           | works / tested                         |
+| Other   | Reconnect, server browser, `!` chat commands, `!plog`, packet replayer               | —                | works                                  |
 
 ### Known open bugs (from the last code review; checked in the code where noted)
 

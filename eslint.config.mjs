@@ -29,7 +29,10 @@ export default defineConfig(
     {
         rules: {
             // Same convention as tsc's noUnusedParameters: a leading _ marks a parameter or variable as unused on purpose.
-            "@typescript-eslint/no-unused-vars": ["error", { argsIgnorePattern: "^_", varsIgnorePattern: "^_", caughtErrorsIgnorePattern: "^_" }],
+            "@typescript-eslint/no-unused-vars": [
+                "error",
+                { argsIgnorePattern: "^_", varsIgnorePattern: "^_", caughtErrorsIgnorePattern: "^_" }
+            ],
             // 32 uses in packet code at the start; shown as warnings so they can be typed one at a time.
             "@typescript-eslint/no-explicit-any": "warn"
         }

@@ -48,6 +48,7 @@ bad speed; (2) `263cee9` is missing and untested next to the Phase 5 `AutoPlacer
 ### Task 1: Merge review/stability and resolve the predictHit conflict
 
 **Files:**
+
 - Modify (merge): `mod-source/src/core/mod/combat/modules/AimAssist.ts` (`predictHit`, ~lines 75–102),
   `mod-source/src/core/mod/combat/placing/modules/AutoPlacer.ts`, `mod-source/src/core/socket/events/core/PlayerUpdateEvent.ts`,
   `mod-source/src/utils/constants/world.ts` (from `184fd56`/`263cee9`, taken as they are)
@@ -55,6 +56,7 @@ bad speed; (2) `263cee9` is missing and untested next to the Phase 5 `AutoPlacer
 - Modify: `PROGRESS.md` (Phase 3 fix 5 note + "Merged review/stability" line)
 
 **Interfaces:**
+
 - Consumes: `MAX_WALK_PER_TICK` exported from `@constants/world` (value 100, added by `184fd56`).
 - Produces: `predictHit(from, target, speed, out = {x:0,y:0}, delayMs = 0): Point` — same signature as on `full-review`.
 
@@ -103,12 +105,14 @@ view) gives no lead, delay or not."; under Done add "Merged review/stability (`1
 ### Task 2: Clear Walk To Targets' give-up list on a new session
 
 **Files:**
+
 - Modify: `mod-source/src/core/mod/defense/modules/ObjectBreaker.ts` (next to `walkGivenUp`, ~line 123)
 - Modify: `mod-source/src/core/ModManager.ts` (`resetSession`, ~line 67)
 - Test: `mod-source/test/features/object-breaker.test.ts` (Walk To Targets describe)
 - Modify: `PROGRESS.md` (Phase 3 fix 7 note)
 
 **Interfaces:**
+
 - Consumes: Task 1 done (merged tree).
 - Produces: `ObjectBreaker.resetSession(): void` — clears `walkGivenUp` and sets `walkProgress.sid = -1`.
 
@@ -132,7 +136,7 @@ Run: `npx vitest run mod-source/test/features/object-breaker.test.ts -t "forgets
 Expected: FAIL — `farTarget` is still `null` after `resetSession()`.
 
 - [ ] **Step 3: Implement `static resetSession(): void` in `ObjectBreaker.ts`** and call `ObjectBreaker.resetSession()`
-at the end of `ModManager.resetSession()` (ModManager already imports ObjectBreaker). No change to the per-tick path.
+      at the end of `ModManager.resetSession()` (ModManager already imports ObjectBreaker). No change to the per-tick path.
 
 - [ ] **Step 4: Run the Object Breaker tests**
 
