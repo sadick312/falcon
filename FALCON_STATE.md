@@ -1,6 +1,20 @@
-# Falcon state (branch claude/v4)
+# Falcon state (falcon-v2, tag v5-p1)
 
-Worktree `C:\Users\sarip\falcon-new\falcon-v4`, branch `claude/v4`, based on falcon-v2 @066f169 (tag v3-rc4).
+## Rebuild plan progress (19 Nov 2026)
+
+Plan: `Downloads\opmod\FALCON_REBUILD_AUDIT.md` (approach A, evolve falcon-v2). Package 1 done:
+
+- `core/actions/Actions.ts`: every gameplay packet (weapon, item, hit, gather, aim, move, hat, accessory) goes through
+  `Actions.send(owner, priority, reason, ...)`. Exclusive kinds keep one value per tick by priority; nothing is
+  reordered or delayed. `test/actions` fails if any other file calls `sendMsg` for a gameplay packet.
+- `__falconDebug` adds `actions`, `recentActions`, `duplicatesSuppressed`.
+- `dist/falcon.user.js` Tampermonkey build (sandbox.moomodding.io only), **not verified live**.
+- Verified: typecheck, lint, format, check:dead, build, smoke, 194 files 1623 passed 1 skipped, six fingerprints identical.
+
+Next: Package 2 (weapon registry v2 + Combo Engine), Package 3 (defence/placement priorities), Package 4 (combo menu,
+settings v4, live checklist).
+
+Earlier history: branch `claude/v4` based on falcon-v2 @066f169 (tag v3-rc4).
 
 ## Architecture
 
