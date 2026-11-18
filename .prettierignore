@@ -3,6 +3,8 @@
 coverage/
 stats/
 node_modules/
+# Written by scripts/gen-settings-doc.mjs; CI checks it matches the generator (npm run docs:settings -- --check).
+docs/SETTINGS.md
 # Other sessions' git worktrees
 .claude/
 mod-source/bench/recordings/
