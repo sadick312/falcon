@@ -77,7 +77,9 @@
     width: 225px;
     height: 100%;
     background-color: var(--bg-secondary);
-    overflow: hidden;
+    /* Scrolls on a very short window (10 tabs need 380px); the scrollbar itself is hidden like the menu's others. */
+    overflow-x: hidden;
+    overflow-y: auto;
 }
 
 #contentElement {
@@ -138,10 +140,12 @@
     cursor: pointer;
 }
 
-/* Outline instead of scaling: a scaled card stuck out past its neighbours and looked misaligned. */
+/* Outline instead of scaling: a scaled card stuck out past its neighbours and looked misaligned. An outline (not a
+   box-shadow) also shows in Windows high-contrast mode. */
 .menuItem.menuToggle:hover,
 .menuItem.menuGroup:hover {
-    box-shadow: inset 0 0 0 1px var(--border-color);
+    outline: 1px solid var(--border-color);
+    outline-offset: -1px;
 }
 
 .menuItemIconHolder {
@@ -258,6 +262,7 @@
 
 .menuItemSettings:hover {
     background-color: var(--bg-white-2);
+    outline: 1px solid var(--border-color);
 }
 
 .menuItemToggleHolder {
@@ -417,6 +422,8 @@ select {
     box-sizing: border-box;
     padding: 6px;
     width: 100%;
+    /* Lets the name box shrink so the three buttons stay inside a narrow menu. */
+    min-width: 0;
     /* Dark like the menu's other controls (it was the browser's white box). */
     background-color: var(--bg-primary);
     color: var(--generic-white);

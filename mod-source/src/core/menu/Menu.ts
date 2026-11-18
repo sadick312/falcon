@@ -507,15 +507,23 @@ export default class Menu {
             document.body.style.userSelect = "none";
         });
 
+        // Keep the header (the drag handle) on screen, so the menu can't be dragged out of reach.
+        const place = (left: number, top: number) => {
+            const maxLeft = Math.max(0, window.innerWidth - menu.offsetWidth);
+            const maxTop = Math.max(0, window.innerHeight - handle.offsetHeight);
+            menu.style.left = `${Math.min(Math.max(left, 0), maxLeft)}px`;
+            menu.style.top = `${Math.min(Math.max(top, 0), maxTop)}px`;
+        };
+
         document.addEventListener("mousemove", (e) => {
             if (!isDragging) return;
             e.preventDefault();
+            place(e.clientX - offsetX, e.clientY - offsetY);
+        });
 
-            // Keep the header (the drag handle) on screen, so the menu can't be dragged out of reach.
-            const maxLeft = Math.max(0, window.innerWidth - menu.offsetWidth);
-            const maxTop = Math.max(0, window.innerHeight - handle.offsetHeight);
-            menu.style.left = `${Math.min(Math.max(e.clientX - offsetX, 0), maxLeft)}px`;
-            menu.style.top = `${Math.min(Math.max(e.clientY - offsetY, 0), maxTop)}px`;
+        // A dragged menu keeps its pixel position; after the window shrinks, pull it back on screen.
+        window.addEventListener("resize", () => {
+            if (menu.style.left) place(menu.offsetLeft, menu.offsetTop);
         });
 
         document.addEventListener("mouseup", () => {
