@@ -57,6 +57,23 @@ describe("checkGameVersion", () => {
         expect(warn).toHaveBeenCalledWith(expect.stringContaining("Could not read the game version"));
     });
 
+    it("finds the version in the scripts the extension or userscript removed before saving the page", () => {
+        // remove.js strips the game's scripts at document-start, so the saved page has no <script src>; it keeps
+        // their src attributes instead.
+        const info = vi.spyOn(console, "info").mockImplementation(() => {});
+        const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+        const stripped = `<head><base href="/"></head><body><div id="gameUI"></div></body>`;
+        expect(checkGameVersion(stripped, "moomodding", ["/assets/bundle.js?v=1794217302"])).toBe("1.8.2");
+        expect(info).toHaveBeenCalledWith(expect.stringContaining("v1.8.2 (supported)"));
+        expect(warn).not.toHaveBeenCalled();
+    });
+
+    it("still warns when neither the page nor the removed scripts show a version", () => {
+        const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+        expect(checkGameVersion("<body></body>", "moomodding", ["https://cdn.example/other.js"])).toBeNull();
+        expect(warn).toHaveBeenCalledWith(expect.stringContaining("Could not read the game version"));
+    });
+
     it("stays quiet on the official sandbox, which always runs its current version", () => {
         const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
         const info = vi.spyOn(console, "info").mockImplementation(() => {});

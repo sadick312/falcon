@@ -8,6 +8,8 @@ declare global {
         initFalconClient?: () => void;
         /** The official page's HTML, saved by the loader before it replaces the document. */
         oldHTML?: string;
+        /** The src attributes of the game scripts remove.js took out (extension and userscript), for the version check. */
+        falconRemovedScripts?: string[];
     }
 }
 

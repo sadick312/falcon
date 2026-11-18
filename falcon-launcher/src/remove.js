@@ -17,6 +17,9 @@ const observer = new MutationObserver((mutations) => {
         mutation.addedNodes.forEach((node) => {
             if (node.nodeName === "SCRIPT" && !isKeptScript(node) && (node.src || node.textContent.toLowerCase().includes("frvr"))) {
                 window.loadedScript = true;
+                // Falcon reads the game version from these (GameVersionCheck), since the saved page no longer has them.
+                const src = node.getAttribute("src");
+                if (src) (window.falconRemovedScripts ||= []).push(src);
                 // Already detached (an inline script that ran and removed itself): nothing to remove; don't throw.
                 node.remove();
             }

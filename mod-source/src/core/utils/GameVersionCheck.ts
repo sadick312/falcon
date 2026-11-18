@@ -23,13 +23,19 @@ export function readGameVersion(pageHtml: string): string | null {
 
 /**
  * Logs whether the game page Falcon replaced runs the version it supports. Only on sandbox.moomodding.io, the site
- * that serves a specific old version; the loaders save the page in window.oldHTML before replacing it.
+ * that serves a specific old version; the loaders save the page in window.oldHTML before replacing it. The extension
+ * and the userscript remove the game's scripts first (remove.js), so the src of each removed script is checked too.
  * Returns the version found, or null.
  */
-export function checkGameVersion(pageHtml: string | undefined = window.oldHTML, mode: HostMode = Endpoints.mode): string | null {
+export function checkGameVersion(
+    pageHtml: string | undefined = window.oldHTML,
+    mode: HostMode = Endpoints.mode,
+    removedScripts: readonly string[] = window.falconRemovedScripts ?? []
+): string | null {
     if (mode !== "moomodding") return null;
 
-    const version = typeof pageHtml === "string" ? readGameVersion(pageHtml) : null;
+    const removed = removedScripts.map((src) => `<script src="${src.replace(/"/g, "")}"></script>`).join("");
+    const version = typeof pageHtml === "string" || removed ? readGameVersion((pageHtml ?? "") + removed) : null;
 
     if (version === null) {
         console.warn(
