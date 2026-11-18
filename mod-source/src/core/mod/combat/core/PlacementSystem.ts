@@ -2,6 +2,7 @@ import { at } from "@utils/array/at";
 import GameObject from "@constants/GameObject";
 import { logPacket } from "@core/socket/packetLog";
 import { FOOD_GROUP_ID, getItem, LIST_ID_MAP } from "@constants/items";
+import Actions, { ActionPriority } from "@core/actions/Actions";
 import Client, { Marker } from "@core/Client";
 import ObjectManager from "@core/logic/ObjectManager";
 import CombatController from "@core/mod/combat/core/CombatController";
@@ -158,9 +159,9 @@ export default class PlacementSystem {
         const limit = this.getPlaceLimit(id);
         if (limit !== undefined && (itemCount ?? player.itemCounts[item.group.id] ?? 0) + 1 > limit) return "full";
 
-        Client.socket.sendMsg(PacketMap.CLIENT_TO_SERVER.SELECT_TO_BUILD, id, false);
+        Actions.send("placement", ActionPriority.placement, "place", PacketMap.CLIENT_TO_SERVER.SELECT_TO_BUILD, id, false);
         CombatController.onItemSelected();
-        Client.socket.sendMsg(PacketMap.CLIENT_TO_SERVER.SEND_HIT, 1, angle);
+        Actions.send("placement", ActionPriority.placement, "place", PacketMap.CLIENT_TO_SERVER.SEND_HIT, 1, angle);
         if (item.group.id === FOOD_GROUP_ID) Client.lastAteTick = tickState.tick;
         // Keep this after every placement, also when placing several in a row (Auto Mill, Auto Heal). After a successful
         // placement 1.8.2 puts the building away itself, but a refused one (blocked spot) leaves it selected, and the

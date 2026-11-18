@@ -1,6 +1,7 @@
 import { getWeapon, WEAPON_ID_MAP } from "@constants/items";
 import { slot } from "@constants/weaponCaps";
 import { STORE_ACCESSORY_ID, STORE_ACCESSORY_MAP, STORE_HAT_ID, STORE_HAT_MAP } from "@constants/store";
+import Actions, { ActionPriority } from "@core/actions/Actions";
 import Client from "@core/Client";
 import AttackManager from "@core/mod/combat/core/AttackManager";
 import AttackQueuePool, { AttackAction } from "@core/mod/combat/core/AttackQueuePool";
@@ -257,7 +258,8 @@ export default class CombatController {
             }
         }
         const previousReason = this.switchStats.lastReason;
-        Client.socket.sendMsg(PacketMap.CLIENT_TO_SERVER.SELECT_TO_BUILD, id, true);
+        const priority = reason === "manual" ? ActionPriority.manual : reason === "placement" ? ActionPriority.placement : ActionPriority.combat;
+        Actions.send("weapon", priority, reason, PacketMap.CLIENT_TO_SERVER.SELECT_TO_BUILD, id, true);
         Client.weaponIndex = id;
         this.weaponSentTick = tick;
         this.weaponSentId = id;
@@ -322,7 +324,7 @@ export default class CombatController {
     }
 
     static sendAutoGather() {
-        Client.socket.sendMsg(PacketMap.CLIENT_TO_SERVER.AUTO_GATHER, 1);
+        Actions.send("gather", ActionPriority.combat, "auto gather", PacketMap.CLIENT_TO_SERVER.AUTO_GATHER, 1);
     }
 
     static hitOnce() {

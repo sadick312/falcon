@@ -1,3 +1,4 @@
+import Actions from "@core/actions/Actions";
 import Client from "@core/Client";
 import AttackManager from "@core/mod/combat/core/AttackManager";
 import CombatController from "@core/mod/combat/core/CombatController";
@@ -48,6 +49,18 @@ export function installFalconDebug() {
         /** Higher-priority switches sent after a lower one in the same tick. */
         get priorityInversions() {
             return CombatController.switchStats.priorityInversions;
+        },
+        /** Weapon packets not sent: the same weapon already went out this tick with no item select since. */
+        get duplicatesSuppressed() {
+            return CombatController.switchStats.duplicatesSuppressed;
+        },
+        /** The Actions gateway counters (sent, blocked, deduplicated, inversions, lastBlocked). */
+        get actions() {
+            return { ...Actions.stats };
+        },
+        /** The last gameplay packets with owner, priority and reason, newest first. */
+        get recentActions() {
+            return Actions.recent();
         },
         /** The mod's last tick decision time in ms (ModManager), null before the first one. */
         get lastTickMs() {

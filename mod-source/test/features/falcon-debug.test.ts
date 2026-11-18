@@ -33,6 +33,10 @@ describe("window.__falconDebug", () => {
         expect(debug.manualOverride).toMatchObject({ active: false });
         expect(debug.loopSuppressed).toBe(0);
         expect(debug.droppedActions).toBe(0);
+        expect(debug.duplicatesSuppressed).toEqual(expect.any(Number));
+        // The switch above went through the Actions gateway with its owner and reason.
+        expect(debug.recentActions).toEqual(expect.arrayContaining([expect.objectContaining({ owner: "weapon", reason: "reload" })]));
+        expect(debug.actions).toMatchObject({ sent: expect.any(Number), blocked: 0 });
         expect(() => {
             debug.weapon = 1;
         }).toThrow();

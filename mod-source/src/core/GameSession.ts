@@ -1,5 +1,6 @@
 import { ais } from "@entities/Ai";
 import Player from "@entities/Player";
+import Actions from "@core/actions/Actions";
 import Client from "@core/Client";
 import { resetUpgradeBar } from "@core/events/updateUpgrades";
 import ObjectManager from "@core/logic/ObjectManager";
@@ -48,6 +49,7 @@ function resetGameState() {
     CombatController.manualGather = false;
     CombatController.clearManualOverride();
     CombatController.resetSwitchGuard();
+    Actions.reset();
 
     Client.player = undefined as unknown as Player;
     Client.mySID = -1;

@@ -1,6 +1,7 @@
 import items from "@constants/items";
 import Player from "@entities/Player";
 import { accessoryMap, hatMap, STORE_HAT_MAP } from "@constants/store";
+import Actions, { ActionPriority } from "@core/actions/Actions";
 import Client from "@core/Client";
 import ObjectManager from "@core/logic/ObjectManager";
 import AttackManager from "@core/mod/combat/core/AttackManager";
@@ -30,9 +31,9 @@ export default class MovementManager {
 
     private static move(moveDir: number | null) {
         if (moveDir === this.lastMoveDir) return;
+        if (!Actions.send("movement", ActionPriority.escape, "move", PacketMap.CLIENT_TO_SERVER.MOVE, moveDir)) return;
         this.lastMoveDir = moveDir;
         this.sentMovePacket = true;
-        Client.socket.sendMsg(PacketMap.CLIENT_TO_SERVER.MOVE, moveDir);
     }
 
     /** 1.8.2's ground multiplier for a hat where the player stands: snow (unless cold-immune) and water (unless water-immune). */

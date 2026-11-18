@@ -1,3 +1,4 @@
+import Actions, { ActionPriority } from "@core/actions/Actions";
 import Client from "@core/Client";
 import updateClanMenu, { allianceHolder } from "@core/events/updateClanMenu";
 import TextManager from "@core/logic/TextManager";
@@ -232,7 +233,7 @@ document.addEventListener("keydown", (event) => {
             } else if (pressed("resetZoom")) {
                 resetScreenSize();
             } else if (pressed("autoGather")) {
-                Client.socket.sendMsg(PacketMap.CLIENT_TO_SERVER.AUTO_GATHER, 1);
+                Actions.send("manual", ActionPriority.manual, "gather key", PacketMap.CLIENT_TO_SERVER.AUTO_GATHER, 1);
                 CombatController.manualGather = !CombatController.manualGather;
             } else if (event.shiftKey && event.code === "KeyZ") {
                 SpriteCache.reset();
@@ -270,9 +271,9 @@ document.addEventListener("keydown", (event) => {
                     if (id === 0 && Menu.getValue("manualOverride:resume") === "reenable") CombatController.clearManualOverride();
                     else CombatController.startManualOverride(weapon);
                     CombatController.weaponBeforeShot = null; // a hand pick, even the same weapon, cancels the restore
-                    Client.socket.sendMsg(PacketMap.CLIENT_TO_SERVER.SELECT_TO_BUILD, weapon, true);
+                    Actions.send("manual", ActionPriority.manual, "digit key", PacketMap.CLIENT_TO_SERVER.SELECT_TO_BUILD, weapon, true);
                 } else if (typeof item === "number") {
-                    Client.socket.sendMsg(PacketMap.CLIENT_TO_SERVER.SELECT_TO_BUILD, item, false);
+                    Actions.send("manual", ActionPriority.manual, "digit key", PacketMap.CLIENT_TO_SERVER.SELECT_TO_BUILD, item, false);
                 }
             } else if (pressed("replayPause")) {
                 PacketReplayer.isPaused = !PacketReplayer.isPaused;

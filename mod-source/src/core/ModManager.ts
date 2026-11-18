@@ -2,6 +2,7 @@ import CombatUtils from "@combat-utils/CombatUtils";
 import GameObject from "@constants/GameObject";
 import { getWeapon, WEAPON_ID_MAP } from "@constants/items";
 import Player from "@entities/Player";
+import Actions, { ActionPriority } from "@core/actions/Actions";
 import Client from "@core/Client";
 import ObjectManager from "@core/logic/ObjectManager";
 import PlayerCombatManager from "@core/logic/players/core/PlayerCombatManager";
@@ -144,7 +145,7 @@ export default class ModManager {
         const aimAngle = this.sentAimDir();
 
         if (typeof aimAngle === "number") {
-            Client.socket.sendMsg(PacketMap.CLIENT_TO_SERVER.SEND_AIM, aimAngle);
+            Actions.send("aim", ActionPriority.combat, "aim", PacketMap.CLIENT_TO_SERVER.SEND_AIM, aimAngle);
         }
     }
 

@@ -2,6 +2,7 @@ import { at } from "@utils/array/at";
 import { getWeapon, WEAPON_ID_MAP, WEAPON_VARIANT_MAP } from "@constants/items";
 import Player from "@entities/Player";
 import { STORE_ACCESSORY_ID, STORE_ACCESSORY_MAP, STORE_HAT_ID, STORE_HAT_MAP } from "@constants/store";
+import Actions, { ActionPriority } from "@core/actions/Actions";
 import Client from "@core/Client";
 import AttackManager from "@core/mod/combat/core/AttackManager";
 import AutoPusher from "@core/mod/combat/core/AutoPusher";
@@ -387,10 +388,10 @@ export default class HatSystem {
 
         if ((id === 0 || pool[id]) && curr !== id) {
             if (this.onItsWay(pending, id)) return;
+            if (!Actions.send("hat", ActionPriority.defence, isAccessory ? "accessory" : "hat", PacketMap.CLIENT_TO_SERVER.STORE, false, id, isAccessory)) return;
             pending.id = id;
             pending.tick = tickState.tick;
             this.sentHatPacket = true;
-            Client.socket.sendMsg(PacketMap.CLIENT_TO_SERVER.STORE, false, id, isAccessory);
             if (isAccessory) tickState.brainState.accUsed = id;
             else tickState.brainState.hatUsed = id;
             return;
@@ -403,18 +404,18 @@ export default class HatSystem {
         // downside worth dropping: bull helmet drains health, tank gear and turret gear slow us.
         if (!isAccessory && !this.HATS_TO_DROP.has(curr)) return;
         if (this.onItsWay(pending, 0)) return;
+        if (!Actions.send("hat", ActionPriority.defence, "drop unowned", PacketMap.CLIENT_TO_SERVER.STORE, false, 0, isAccessory)) return;
 
         pending.id = 0;
         pending.tick = tickState.tick;
         this.sentHatPacket = true;
-        Client.socket.sendMsg(PacketMap.CLIENT_TO_SERVER.STORE, false, 0, isAccessory);
 
         if (isAccessory) tickState.brainState.accUsed = 0;
         else tickState.brainState.hatUsed = 0;
     }
 
     static storeBuy(id: number, isAccessory: boolean) {
-        Client.socket.sendMsg(PacketMap.CLIENT_TO_SERVER.STORE, true, id, isAccessory);
+        Actions.send("hat", ActionPriority.background, "buy", PacketMap.CLIENT_TO_SERVER.STORE, true, id, isAccessory);
     }
 
     static main() {
