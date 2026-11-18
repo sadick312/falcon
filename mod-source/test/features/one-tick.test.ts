@@ -26,13 +26,16 @@ async function play(s: Scenario = {}) {
     for (let i = 1; i <= 6; i++) game.update([{ sid: ME, x: startX + 20 * i }]);
 
     return game.sent
-        .filter(p => p.type === "c" && (p.args[1] === TURRET_GEAR || p.args[1] === BULL_HELMET))
-        .map(p => [p.tick, p.args[1]]);
+        .filter((p) => p.type === "c" && (p.args[1] === TURRET_GEAR || p.args[1] === BULL_HELMET))
+        .map((p) => [p.tick, p.args[1]]);
 }
 
 describe("Dynamic One Tick", () => {
     it("puts on turret gear, then hits with the bull helmet on the next tick", async () => {
-        expect(await play()).toEqual([[5, TURRET_GEAR], [6, BULL_HELMET]]);
+        expect(await play()).toEqual([
+            [5, TURRET_GEAR],
+            [6, BULL_HELMET]
+        ]);
     });
 
     it("needs at least a diamond polearm (a stone one is too weak)", async () => {
@@ -46,8 +49,10 @@ describe("Dynamic One Tick", () => {
     it("holds back against a Soldier Helmet (x0.75), unless 'Ignore Hats' is on", async () => {
         const { STORE_HAT_MAP } = await import("@constants/store");
         expect(await play({ enemyHat: STORE_HAT_MAP.SOLDIER_HELMET })).toEqual([]);
-        expect(await play({ enemyHat: STORE_HAT_MAP.SOLDIER_HELMET, enable: ["dynamicOneTick", "oneTickIgnoreHats"] }))
-            .toEqual([[5, TURRET_GEAR], [6, BULL_HELMET]]);
+        expect(await play({ enemyHat: STORE_HAT_MAP.SOLDIER_HELMET, enable: ["dynamicOneTick", "oneTickIgnoreHats"] })).toEqual([
+            [5, TURRET_GEAR],
+            [6, BULL_HELMET]
+        ]);
     });
 
     it("holds back against an EMP Helmet, which stops the turret bullet", async () => {

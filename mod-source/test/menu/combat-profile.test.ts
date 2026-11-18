@@ -36,12 +36,20 @@ describe("combat profile", () => {
     it("sets exactly the table for balanced and aggressive, and touches nothing else", () => {
         const before = others();
         expect(COMBAT_PROFILES.balanced).toEqual({
-            "musketInsta:anyRanged": true, "musketInsta:anyMelee": false, "selectBestWeapon:switchBack": "last",
-            "empAwareInstas": true, "instaUsesEnemyHealth": false, "syncHitsUseHealth": false
+            "musketInsta:anyRanged": true,
+            "musketInsta:anyMelee": false,
+            "selectBestWeapon:switchBack": "last",
+            empAwareInstas: true,
+            instaUsesEnemyHealth: false,
+            syncHitsUseHealth: false
         });
         expect(COMBAT_PROFILES.aggressive).toEqual({
-            "musketInsta:anyRanged": true, "musketInsta:anyMelee": true, "selectBestWeapon:switchBack": "last",
-            "empAwareInstas": true, "instaUsesEnemyHealth": true, "syncHitsUseHealth": true
+            "musketInsta:anyRanged": true,
+            "musketInsta:anyMelee": true,
+            "selectBestWeapon:switchBack": "last",
+            empAwareInstas: true,
+            instaUsesEnemyHealth: true,
+            syncHitsUseHealth: true
         });
         for (const profile of ["balanced", "aggressive"] as const) {
             pick(profile);

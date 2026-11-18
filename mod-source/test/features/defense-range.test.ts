@@ -36,16 +36,21 @@ async function primaryInRange(dist: number, weapon: number) {
     const { default: PlayerCombatManager } = await import("@core/logic/players/core/PlayerCombatManager");
     const { default: PlayerManager } = await import("@core/logic/players/PlayerManager");
     const enemy = PlayerManager.get(ENEMY)!;
-    const isInRange = (DefenseSystem as unknown as {
-        isInRange: (p: unknown, e: unknown, w: unknown) => boolean;
-    }).isInRange.bind(DefenseSystem);
+    const isInRange = (
+        DefenseSystem as unknown as {
+            isInRange: (p: unknown, e: unknown, w: unknown) => boolean;
+        }
+    ).isInRange.bind(DefenseSystem);
     const result = isInRange(game!.Client.player, enemy, PlayerCombatManager.fetch(enemy, 0));
     game!.done();
     return result;
 }
 
 describe("enemy melee reach", () => {
-    for (const [weapon, name] of [[POLEARM, "polearm"], [KATANA, "katana"]] as const) {
+    for (const [weapon, name] of [
+        [POLEARM, "polearm"],
+        [KATANA, "katana"]
+    ] as const) {
         it(`${name}: in reach just inside range + 63, not just outside`, async () => {
             const r = await reach(weapon);
             expect(await primaryInRange(r - 1, weapon)).toBe(true);

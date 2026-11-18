@@ -9,8 +9,15 @@ let game: Game | undefined;
 afterEach(() => game?.done());
 
 const IGNORE = -1;
-const SOLDIER = 6, BULL = 7, BOOSTER = 12, WINTER_CAP = 15, EMP = 22, FLIPPER = 31, TURRET = 53;
-const SWORD = 3, POLEARM = 5;
+const SOLDIER = 6,
+    BULL = 7,
+    BOOSTER = 12,
+    WINTER_CAP = 15,
+    EMP = 22,
+    FLIPPER = 31,
+    TURRET = 53;
+const SWORD = 3,
+    POLEARM = 5;
 const ENEMY = 2;
 
 async function setup(classic: boolean) {
@@ -50,9 +57,17 @@ async function setup(classic: boolean) {
     Client.lastMoveDir = 0;
 
     return {
-        hs, DefenseSystem, AttackManager, Client, player, tickState,
+        hs,
+        DefenseSystem,
+        AttackManager,
+        Client,
+        player,
+        tickState,
         hat: () => hs.fetchBestHat(),
-        at(y: number) { player.real_position.x = 3000; player.real_position.y = y; },
+        at(y: number) {
+            player.real_position.x = 3000;
+            player.real_position.y = y;
+        },
         enemyAt(dist: number) {
             enemy.real_position.x = player.real_position.x + dist;
             enemy.real_position.y = player.real_position.y;

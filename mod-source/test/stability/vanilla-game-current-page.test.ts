@@ -17,7 +17,12 @@ afterAll(() => {
 });
 
 function fakeSocket(readyState = 1) {
-    return { readyState, close: vi.fn(function (this: { readyState: number }) { this.readyState = 2; }) };
+    return {
+        readyState,
+        close: vi.fn(function (this: { readyState: number }) {
+            this.readyState = 2;
+        })
+    };
 }
 
 /** What the vanilla client sends: msgpack-lite `[type, data]` (`io.send("ping")` → ["0", []]). */
@@ -25,7 +30,7 @@ const packet = (type: string, ...data: unknown[]) => encode([type, data]);
 
 async function guarded(isOwnSocket?: (socket: unknown) => boolean) {
     vi.resetModules();
-    vi.spyOn(console, "info").mockImplementation(() => { });
+    vi.spyOn(console, "info").mockImplementation(() => {});
     const guard = await import("@core/utils/VanillaGameGuard");
     const result = guard.stopVanillaGame({ isOwnSocket });
     const send = (socket: object, data: unknown) => WebSocket.prototype.send.call(socket as WebSocket, data as ArrayBuffer);
@@ -52,7 +57,7 @@ describe("the vanilla socket on the current page", () => {
 
     it("lets Falcon's own socket send game packets", async () => {
         const own = fakeSocket();
-        const { send } = await guarded(socket => socket === own);
+        const { send } = await guarded((socket) => socket === own);
         nativeSend.mockClear();
 
         send(own, packet("F", 1, 0.5));
@@ -78,9 +83,9 @@ describe("the vanilla socket on the current page", () => {
     it("wraps send only once, and uses the newest guard's idea of Falcon's socket", async () => {
         const first = fakeSocket();
         const second = fakeSocket();
-        await guarded(socket => socket === first);
+        await guarded((socket) => socket === first);
         const wrapped = WebSocket.prototype.send;
-        const { send } = await guarded(socket => socket === second);
+        const { send } = await guarded((socket) => socket === second);
         nativeSend.mockClear();
 
         expect(WebSocket.prototype.send).toBe(wrapped);

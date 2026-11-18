@@ -30,8 +30,8 @@ async function start(settings: Record<string, unknown>, enable: string[] = []) {
 }
 
 /** Building placements sent (SELECT_TO_BUILD with a building, not a weapon). */
-const placements = (g: Game) => g.sent.filter(p => p.type === "z" && p.args[1] === false);
-const moves = (g: Game) => g.sent.filter(p => p.type === "9").map(p => p.args[0]);
+const placements = (g: Game) => g.sent.filter((p) => p.type === "z" && p.args[1] === false);
+const moves = (g: Game) => g.sent.filter((p) => p.type === "9").map((p) => p.args[0]);
 /** cos of the angle between two directions: 1 same way, -1 opposite. */
 const along = (a: number, b: number) => Math.cos(a - b);
 
@@ -51,7 +51,7 @@ describe("High ping (RTT >= 2 ticks)", () => {
         game.spawn({ sid: 2, x: 1260, y: 1000, weaponIndex: 5 });
         game.spawn({ sid: 3, x: 1000, y: 1390, weaponIndex: 5 });
         for (let t = 1; t <= 4; t++) game.update([{ sid: 3, y: 1390 - t * 25 }]);
-        expect(DefenceController.getRankedThreats().map(e => e.sid)).toEqual([3, 2]);
+        expect(DefenceController.getRankedThreats().map((e) => e.sid)).toEqual([3, 2]);
     });
 
     it("still drops an enemy missing for 3 ticks, and a full emergency tick doesn't throw", async () => {
@@ -90,7 +90,7 @@ describe("Defence never sends packets itself", () => {
         DefenceController.update();
         expect(DefenceController.getState()).toBe(ESCAPING);
         expect(DefenceController.escapeDir).not.toBeNull();
-        expect(request.mock.results.some(r => r.value === true)).toBe(true); // queued in EmergencyPlacer
+        expect(request.mock.results.some((r) => r.value === true)).toBe(true); // queued in EmergencyPlacer
         expect(send).not.toHaveBeenCalled();
         expect(game.sent).toHaveLength(0);
 
@@ -134,7 +134,7 @@ describe("Emergency placement caps", () => {
         flood(PlacementSystem);
         const tracker = vi.spyOn(PacketTracker, "request");
         PlacementSystem.main();
-        const allowed = tracker.mock.calls.findIndex(c => c[0] === "PLACE");
+        const allowed = tracker.mock.calls.findIndex((c) => c[0] === "PLACE");
         expect(allowed).toBeGreaterThanOrEqual(0);
         const firstAllowance = tracker.mock.results[allowed]!.value as number; // EmergencyPlacer.execute asks first
         const sent = placements(game).length;
@@ -262,7 +262,12 @@ describe("Defence movement vs keys and Safe Walk", () => {
         const before = game.sent.length;
         game.update();
         expect(DefenceController.escapeDir).toBeNull();
-        expect(game.sent.slice(before).filter(p => p.type === "9").map(p => p.args[0])).toEqual([null]);
+        expect(
+            game.sent
+                .slice(before)
+                .filter((p) => p.type === "9")
+                .map((p) => p.args[0])
+        ).toEqual([null]);
     });
 
     it("the escape direction itself avoids a direction Safe Walk blocks", async () => {

@@ -51,16 +51,21 @@ async function play(s: Scenario) {
     for (let i = 1; i <= 6 + (s.extraTicks ?? 1); i++) {
         s.beforeTick?.(g);
         if (i <= 6) x += 20;
-        g.update([me(x), ...(i > 6 ? s.extra?.(i) ?? [] : [])]);
+        g.update([me(x), ...(i > 6 ? (s.extra?.(i) ?? []) : [])]);
     }
     return {
-        hats: g.sent.filter(p => p.type === "c" && (p.args[1] === TURRET_GEAR || p.args[1] === BULL_HELMET)).map(p => [p.tick, p.args[1]]),
-        weapons: g.sent.filter(p => p.type === "z" && p.args[1] === true).map(p => [p.tick, p.args[0]]),
-        hits: g.sent.filter(p => p.type === "K" && p.args[0] === 1).map(p => p.tick)
+        hats: g.sent
+            .filter((p) => p.type === "c" && (p.args[1] === TURRET_GEAR || p.args[1] === BULL_HELMET))
+            .map((p) => [p.tick, p.args[1]]),
+        weapons: g.sent.filter((p) => p.type === "z" && p.args[1] === true).map((p) => [p.tick, p.args[0]]),
+        hits: g.sent.filter((p) => p.type === "K" && p.args[0] === 1).map((p) => p.tick)
     };
 }
 
-const ONE_TICK = [[6, TURRET_GEAR], [7, BULL_HELMET]];
+const ONE_TICK = [
+    [6, TURRET_GEAR],
+    [7, BULL_HELMET]
+];
 
 /** The one tick's damage from the data alone: bull hit with the variant, the turret bullet, a spike. */
 async function kills(weapon: number, variant: number, spike: boolean) {
@@ -81,14 +86,16 @@ describe("Dynamic One Tick: Any Melee Primary", () => {
             if (w.type !== 0) continue;
             for (let variant = 0; variant < 4; variant++) {
                 for (const spike of [false, true]) {
-                    const expected = !isToolHammer(w.id) && await kills(w.id, variant, spike);
+                    const expected = !isToolHammer(w.id) && (await kills(w.id, variant, spike));
                     const r = await play({ weapon: w.id, variant, anyMelee: true, spike });
                     game!.done();
                     game = undefined;
                     const fired = JSON.stringify(r.hats) === JSON.stringify(ONE_TICK);
-                    if (fired !== expected || (r.hats.length && !fired)) mismatches.push(`${w.name} v${variant} spike=${spike}: ${JSON.stringify(r.hats)}`);
+                    if (fired !== expected || (r.hats.length && !fired))
+                        mismatches.push(`${w.name} v${variant} spike=${spike}: ${JSON.stringify(r.hats)}`);
                     // The bull hit goes out with that primary.
-                    if (fired && !r.weapons.some(([t, id]) => t === 7 && id === w.id) && !r.hits.includes(7)) mismatches.push(`${w.name}: no hit`);
+                    if (fired && !r.weapons.some(([t, id]) => t === 7 && id === w.id) && !r.hits.includes(7))
+                        mismatches.push(`${w.name}: no hit`);
                 }
             }
         }
@@ -122,8 +129,13 @@ describe("Dynamic One Tick: Any Melee Primary", () => {
         for (const weapon of [HAND_AXE, POLEARM]) {
             // Swung 2 ticks before the one tick: not reloaded yet for either weapon.
             const notReady = await play({
-                weapon, variant: 3, anyMelee: true, spike: true,
-                beforeTick: g => { if (g.tick === 4) g.Client.player.reloads[weapon] = 0; }
+                weapon,
+                variant: 3,
+                anyMelee: true,
+                spike: true,
+                beforeTick: (g) => {
+                    if (g.tick === 4) g.Client.player.reloads[weapon] = 0;
+                }
             });
             game!.done();
             expect(222 / items.weapons[weapon]!.speed).toBeLessThan(1);
@@ -133,8 +145,13 @@ describe("Dynamic One Tick: Any Melee Primary", () => {
 
     it("waits for the turret gear reload", async () => {
         const r = await play({
-            weapon: HAND_AXE, variant: 0, anyMelee: true, spike: true,
-            beforeTick: g => { g.Client.player.reloads[TURRET_GEAR] = 0; }
+            weapon: HAND_AXE,
+            variant: 0,
+            anyMelee: true,
+            spike: true,
+            beforeTick: (g) => {
+                g.Client.player.reloads[TURRET_GEAR] = 0;
+            }
         });
         expect(r.hats).toEqual([]);
     });
@@ -146,7 +163,11 @@ describe("Dynamic One Tick: Any Melee Primary", () => {
 
     it("target change mid-combo: the enemy leaves after the turret tick, nothing crashes and the combo ends", async () => {
         const r = await play({
-            weapon: HAND_AXE, variant: 0, anyMelee: true, spike: true, extraTicks: 4,
+            weapon: HAND_AXE,
+            variant: 0,
+            anyMelee: true,
+            spike: true,
+            extraTicks: 4,
             extra: () => [{ sid: 2, x: 1800, y: 1000 }]
         });
         expect(r.hats[0]).toEqual([6, TURRET_GEAR]);
@@ -156,9 +177,15 @@ describe("Dynamic One Tick: Any Melee Primary", () => {
 
     it("switch-back: with Always Pick Best Weapon (switch back to secondary) the musket comes back after the combo", async () => {
         const r = await play({
-            weapon: HAND_AXE, variant: 0, anyMelee: true, spike: true, secondary: MUSKET, extraTicks: 3,
-            enable: ["dynamicOneTick", "selectBestWeapon"], settings: { "selectBestWeapon:switchBack": "secondary" },
-            extra: tick => tick > 7 ? [{ sid: 2, x: 1800, y: 1000 }] : []
+            weapon: HAND_AXE,
+            variant: 0,
+            anyMelee: true,
+            spike: true,
+            secondary: MUSKET,
+            extraTicks: 3,
+            enable: ["dynamicOneTick", "selectBestWeapon"],
+            settings: { "selectBestWeapon:switchBack": "secondary" },
+            extra: (tick) => (tick > 7 ? [{ sid: 2, x: 1800, y: 1000 }] : [])
         });
         expect(r.hats).toEqual(ONE_TICK);
         const after = r.weapons.filter(([t]) => (t as number) > 7).map(([, id]) => id);

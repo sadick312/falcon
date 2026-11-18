@@ -9,11 +9,14 @@ afterEach(() => {
     game?.done();
 });
 
-const KATANA = 4, MUSKET = 15, POLEARM = 5, GREAT_HAMMER = 10;
+const KATANA = 4,
+    MUSKET = 15,
+    POLEARM = 5,
+    GREAT_HAMMER = 10;
 const ITEMS = [0, 3, 6, 10];
 const holder = () => document.getElementById("upgrade-holder")!;
 const counter = () => document.getElementById("upgrade-counter")!;
-const upgradesSent = () => game!.sent.filter(s => s.type === "H").map(s => s.args[0]);
+const upgradesSent = () => game!.sent.filter((s) => s.type === "H").map((s) => s.args[0]);
 
 async function spawned(options: Parameters<typeof startGame>[0], weapons: number[]) {
     game = await startGame(options);
@@ -27,8 +30,9 @@ async function spawned(options: Parameters<typeof startGame>[0], weapons: number
 const SPEND_ALL = { enable: ["autoUpgrade", "upgradeSpendAll"], settings: { upgradeAge6: -1, upgradeManualWait: 10 } };
 
 function clickCombo(...names: string[]) {
-    const button = [...document.querySelectorAll<HTMLElement>("#upgrade-holder .classic-combo")]
-        .find(b => names.every(n => b.textContent!.includes(n)))!;
+    const button = [...document.querySelectorAll<HTMLElement>("#upgrade-holder .classic-combo")].find((b) =>
+        names.every((n) => b.textContent!.includes(n))
+    )!;
     button.click();
 }
 

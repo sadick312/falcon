@@ -8,8 +8,11 @@ import { type Game, ME, startGame } from "../helpers/game";
 let game: Game | undefined;
 afterEach(() => game?.done());
 
-const SOLDIER = 6, BULL = 7, TURRET = 53;
-const POLEARM = 5, DAGGERS = 7;
+const SOLDIER = 6,
+    BULL = 7,
+    TURRET = 53;
+const POLEARM = 5,
+    DAGGERS = 7;
 const ENEMY = 2;
 
 describe("Spike Tick: every reason not to hit", () => {
@@ -25,8 +28,12 @@ describe("Spike Tick: every reason not to hit", () => {
         const { default: HatSystem } = await import("@core/mod/defense/defense-modules/HatSystem");
         const { default: DefenseSystem } = await import("@core/mod/defense/DefenseSystem");
         const { tickState } = await import("@core/TickState");
-        const queued = vi.spyOn(AttackManager, "addAttackQueue").mockImplementation(() => { });
-        const hit = () => { AttackManager.spikeTicker.consider = true; AttackManager.spikeTicker.run(); return queued.mock.calls.length; };
+        const queued = vi.spyOn(AttackManager, "addAttackQueue").mockImplementation(() => {});
+        const hit = () => {
+            AttackManager.spikeTicker.consider = true;
+            AttackManager.spikeTicker.run();
+            return queued.mock.calls.length;
+        };
         return { AttackManager, HatSystem, DefenseSystem, tickState, queued, hit, LIST_ID_MAP };
     }
 
@@ -86,11 +93,15 @@ describe("Turret Bullet Assist: every reason not to put turret gear on", () => {
         const { default: AutoPusher } = await import("@core/mod/combat/core/AutoPusher");
         const { default: ObjectManager } = await import("@core/logic/ObjectManager");
         const { tickState } = await import("@core/TickState");
-        const module = AttackManager.modules.find(m => m.constructor.name === "TurretAPAssister")!;
+        const module = AttackManager.modules.find((m) => m.constructor.name === "TurretAPAssister")!;
         const enemy = tickState.enemyData.nearest!;
         enemy.damages.push(20); // taking damage
-        const queued = vi.spyOn(AttackManager, "addAttackQueue").mockImplementation(() => { });
-        const assists = () => { queued.mockClear(); module.run(); return queued.mock.calls.length; };
+        const queued = vi.spyOn(AttackManager, "addAttackQueue").mockImplementation(() => {});
+        const assists = () => {
+            queued.mockClear();
+            module.run();
+            return queued.mock.calls.length;
+        };
         return { AttackManager, AutoPusher, ObjectManager, enemy, player: game.Client.player, assists };
     }
 
@@ -157,8 +168,15 @@ describe("Push strikes: hats and every reason to wait", () => {
         const spike = ObjectManager.getObject(700)!;
         const player = game.Client.player;
         const enemy = ModManager.enemyData.nearest!;
-        const queued = vi.spyOn(AttackManager, "addAttackQueue").mockImplementation(() => { });
-        const ctx = () => ({ nearestEnemy: enemy, primary: PlayerCombatManager.fetch(player, 0), spike, scale: spike.scale + 35.8, player, tick: ModManager.tick });
+        const queued = vi.spyOn(AttackManager, "addAttackQueue").mockImplementation(() => {});
+        const ctx = () => ({
+            nearestEnemy: enemy,
+            primary: PlayerCombatManager.fetch(player, 0),
+            spike,
+            scale: spike.scale + 35.8,
+            player,
+            tick: ModManager.tick
+        });
         const bullspam = new BullspamMethod();
         bullspam.initialize();
         const shame = new ShameStrikeMethod();
@@ -229,15 +247,18 @@ describe("Hat System over whole ticks", () => {
         game.spawn({ sid: ENEMY, x: 12000, y: 12000 });
         game.setLoadout([POLEARM], [0, 3, 6, 10, 15]);
         const player = game.Client.player;
-        let hat = 0, acc = 0;
+        let hat = 0,
+            acc = 0;
         const equips: [number, boolean][] = [];
         const tick = () => {
             game!.update([{ sid: ME, skinIndex: hat, tailIndex: acc }]);
             for (const p of game!.sentInLast(1)) {
                 if (p.type !== "c" || p.args[0] !== false) continue;
-                const id = p.args[1] as number, isAcc = p.args[2] as boolean;
+                const id = p.args[1] as number,
+                    isAcc = p.args[2] as boolean;
                 equips.push([id, isAcc]);
-                if (isAcc) acc = id; else hat = id;
+                if (isAcc) acc = id;
+                else hat = id;
             }
         };
         return { player, equips, tick, Client: game.Client };
@@ -248,7 +269,10 @@ describe("Hat System over whole ticks", () => {
         for (const id of [6, 7, 12, 40, 53]) g.player.skins[id] = true;
         g.Client.lastMoveDir = 0; // moving: booster hat and monkey tail
         for (let i = 0; i < 8; i++) g.tick();
-        expect(g.equips).toEqual([[12, false], [11, true]]);
+        expect(g.equips).toEqual([
+            [12, false],
+            [11, true]
+        ]);
     });
 
     it("danger + an attack + healing in one tick: the forced soldier helmet wins and the heal still happens", async () => {
@@ -260,10 +284,16 @@ describe("Hat System over whole ticks", () => {
         const { default: AutoHealer } = await import("@core/mod/defense/defense-modules/AutoHealer");
         const { default: AttackManager } = await import("@core/mod/combat/core/AttackManager");
         const { tickState } = await import("@core/TickState");
-        const place = vi.spyOn((await import("@core/mod/combat/core/PlacementSystem")).default, "place").mockImplementation(() => true as never);
+        const place = vi
+            .spyOn((await import("@core/mod/combat/core/PlacementSystem")).default, "place")
+            .mockImplementation(() => true as never);
 
         // An attack wants the bull helmet this tick, a hit could kill us, and the defense forces soldier.
-        (AttackManager as unknown as { _currentAttackAction: unknown })._currentAttackAction = { skinData: [BULL, false], noAttack: true, wpnId: POLEARM };
+        (AttackManager as unknown as { _currentAttackAction: unknown })._currentAttackAction = {
+            skinData: [BULL, false],
+            noAttack: true,
+            wpnId: POLEARM
+        };
         DefenseSystem.alreadyHealed = false;
         DefenseSystem.skinIndex = SOLDIER;
         g.player.health = 40;

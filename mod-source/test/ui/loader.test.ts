@@ -12,9 +12,11 @@ const byId = <T extends HTMLElement = HTMLElement>(id: string) => document.getEl
 const SERVER = { key: "2:1", region: "2", name: "1", label: "Miami 1", playerCount: 4, capacity: 30, host: "s2.moomodding.io" };
 
 beforeEach(() => {
-    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "setInterval", "clearInterval", "requestAnimationFrame", "cancelAnimationFrame"] });
-    vi.spyOn(console, "info").mockImplementation(() => { });
-    vi.spyOn(console, "warn").mockImplementation(() => { });
+    vi.useFakeTimers({
+        toFake: ["setTimeout", "clearTimeout", "setInterval", "clearInterval", "requestAnimationFrame", "cancelAnimationFrame"]
+    });
+    vi.spyOn(console, "info").mockImplementation(() => {});
+    vi.spyOn(console, "warn").mockImplementation(() => {});
 });
 
 afterEach(() => {
@@ -61,13 +63,13 @@ describe("Loader.main", () => {
 
         const swatches = () => [...byId("skin-selector").querySelectorAll<HTMLElement>(".skin-item")];
         expect(swatches()).toHaveLength(RenderingConfig.skinColors.length);
-        expect(swatches().findIndex(s => s.classList.contains("active"))).toBe(3);
+        expect(swatches().findIndex((s) => s.classList.contains("active"))).toBe(3);
 
         swatches()[1].click();
 
         expect(Loader.skinColor).toBe(1);
         expect(localStorage.getItem("moo_skin")).toBe("1");
-        expect(swatches().findIndex(s => s.classList.contains("active"))).toBe(1);
+        expect(swatches().findIndex((s) => s.classList.contains("active"))).toBe(1);
     });
 
     it("ignores a saved skin that isn't a number", async () => {
@@ -204,7 +206,7 @@ describe("main menu buttons", () => {
 
     it("the replay file button opens the file picker", async () => {
         await startLoader();
-        const pick = vi.spyOn(byId<HTMLInputElement>("packet-replayer-file-input"), "click").mockImplementation(() => { });
+        const pick = vi.spyOn(byId<HTMLInputElement>("packet-replayer-file-input"), "click").mockImplementation(() => {});
         byId("packet-replayer-file-btn").click();
         expect(pick).toHaveBeenCalledTimes(1);
     });
@@ -220,7 +222,7 @@ describe("main menu buttons", () => {
 
     it("says so when the chosen file isn't a packet log", async () => {
         await startLoader();
-        const alert = vi.spyOn(window, "alert").mockImplementation(() => { });
+        const alert = vi.spyOn(window, "alert").mockImplementation(() => {});
         const input = byId<HTMLInputElement>("packet-replayer-file-input");
         Object.defineProperty(input, "files", { configurable: true, value: [new File([new Uint8Array([1, 2, 3])], "x.fpl")] });
 
@@ -233,7 +235,7 @@ describe("main menu buttons", () => {
 
     it("Open Logs Folder says where the logs are instead of a loading screen that never ends", async () => {
         await startLoader();
-        const alert = vi.spyOn(window, "alert").mockImplementation(() => { });
+        const alert = vi.spyOn(window, "alert").mockImplementation(() => {});
         byId("open-logs-folder-btn").click();
 
         expect(byId("loading-page").style.display).not.toBe("flex");
@@ -245,7 +247,7 @@ describe("main menu buttons", () => {
         await startLoader();
         const { default: PacketRecorder } = await import("@services/packet-recorder/PacketRecorder");
         const clear = vi.spyOn(PacketRecorder, "clearSession");
-        const alert = vi.spyOn(window, "alert").mockImplementation(() => { });
+        const alert = vi.spyOn(window, "alert").mockImplementation(() => {});
         byId("clear-all-logs-btn").click();
 
         expect(byId("loading-page").style.display).not.toBe("flex");
@@ -265,7 +267,9 @@ describe("hotbar icons", () => {
     it("draws a weapon's icon into its slot once the weapon image has loaded", async () => {
         const { Loader, items } = await startLoader();
         const weapon = items.weapons[0]!;
-        const sprite = (Loader as unknown as { toolSprites: Record<string, HTMLImageElement & { isLoaded?: boolean }> }).toolSprites[weapon.src]!;
+        const sprite = (Loader as unknown as { toolSprites: Record<string, HTMLImageElement & { isLoaded?: boolean }> }).toolSprites[
+            weapon.src
+        ]!;
         const slot = byId(`action-bar-item-0`);
 
         expect(sprite.src).toContain(`/img/weapons/${weapon.src}.png`);

@@ -11,9 +11,13 @@ class FakeNativeWebSocket {
     static readonly OPEN = 1;
     readyState = 1;
     binaryType = "blob";
-    constructor(public url: string) { }
-    send(data: Uint8Array) { sent.push(data.slice()); }
-    close() { closed++; }
+    constructor(public url: string) {}
+    send(data: Uint8Array) {
+        sent.push(data.slice());
+    }
+    close() {
+        closed++;
+    }
 }
 
 beforeEach(() => {
@@ -37,7 +41,9 @@ async function connect() {
     const { default: Socket } = await import("@core/socket/Socket");
     const { default: PacketBatcher } = await import("@core/utils/PacketBatcher");
     const batched: [string, unknown][] = [];
-    vi.spyOn(PacketBatcher, "add").mockImplementation((type, data) => { batched.push([type, data]); });
+    vi.spyOn(PacketBatcher, "add").mockImplementation((type, data) => {
+        batched.push([type, data]);
+    });
 
     const socket = new Socket("wss://s1.moomodding.io/?token=x", null);
     // slice(): encode() returns a view into a larger pooled buffer, and a server message is exactly its own bytes.
@@ -50,7 +56,7 @@ const reasonText = () => document.getElementById("disconnected-reason")!.innerTe
 
 describe("Socket messages (moomodding.io v1.8.2)", () => {
     it("drops data that isn't msgpack or isn't a [type, data] array, without throwing", async () => {
-        const warn = vi.spyOn(console, "warn").mockImplementation(() => { });
+        const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
         const { batched, receive, receiveRaw } = await connect();
 
         receiveRaw(new Uint8Array([0xc1])); // never valid in msgpack
@@ -72,7 +78,7 @@ describe("Socket messages (moomodding.io v1.8.2)", () => {
     });
 
     it("logs an unknown packet the first time and doesn't batch it", async () => {
-        const info = vi.spyOn(console, "info").mockImplementation(() => { });
+        const info = vi.spyOn(console, "info").mockImplementation(() => {});
         const { batched, receive } = await connect();
         receive(["auth_ok", [1]]);
         receive(["auth_ok", [2]]);
@@ -112,7 +118,7 @@ describe("Socket messages (moomodding.io v1.8.2)", () => {
     it("offers a Reconnect button on the disconnected screen", async () => {
         const { socket, receive } = await connect();
         const { reconnect } = await import("@ui/ConnectionError");
-        const run = vi.spyOn(reconnect, "run").mockImplementation(() => { });
+        const run = vi.spyOn(reconnect, "run").mockImplementation(() => {});
         socket.onopen!(new Event("open"));
         receive(["io-init", ["id"]]);
         socket.onclose!({ code: 1006, reason: "" } as CloseEvent);
@@ -126,7 +132,7 @@ describe("Socket messages (moomodding.io v1.8.2)", () => {
     });
 
     it("explains a connection that never opened", async () => {
-        vi.spyOn(console, "error").mockImplementation(() => { });
+        vi.spyOn(console, "error").mockImplementation(() => {});
         const { socket } = await connect();
         socket.onclose!({ code: 1006, reason: "" } as CloseEvent);
         expect(reasonText()).toContain("code 1006");
@@ -135,8 +141,8 @@ describe("Socket messages (moomodding.io v1.8.2)", () => {
 
     it("gives up when the server sends no init packet within 10 s", async () => {
         vi.useFakeTimers();
-        vi.spyOn(console, "error").mockImplementation(() => { });
-        vi.spyOn(console, "log").mockImplementation(() => { });
+        vi.spyOn(console, "error").mockImplementation(() => {});
+        vi.spyOn(console, "log").mockImplementation(() => {});
         const { socket } = await connect();
         socket.onopen!(new Event("open"));
 

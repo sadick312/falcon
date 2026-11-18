@@ -83,9 +83,8 @@ describe("PacketRecorder -> PacketReplayer", () => {
 
     // [id, sid, name, x, y, dir, health, maxHealth, scale, skinColor]
     const addPlayer = (id: string, sid: number) => log(S2C.ADD_PLAYER, [[id, sid, "p", 100, 100, 0, 100, 100, 35, 0], false]);
-    const savedSpawns = (packets: PacketLog[]) => packets
-        .filter((p) => p.packetData.type === S2C.ADD_PLAYER)
-        .map((p) => (p.packetData.data as [unknown[]])[0]);
+    const savedSpawns = (packets: PacketLog[]) =>
+        packets.filter((p) => p.packetData.type === S2C.ADD_PLAYER).map((p) => (p.packetData.data as [unknown[]])[0]);
 
     it("moves a player's saved spawn to where they were last seen once older packets age out", () => {
         addPlayer("enemy", 7);
@@ -110,7 +109,7 @@ describe("PacketRecorder -> PacketReplayer", () => {
         now += 20_000;
         log(S2C.UPDATE_HEALTH, [7, 90]);
 
-        expect(savedSpawns(readLog(PacketRecorder.compileBinaryLog()!)).map(s => s[0])).toEqual(["enemy"]);
+        expect(savedSpawns(readLog(PacketRecorder.compileBinaryLog()!)).map((s) => s[0])).toEqual(["enemy"]);
     });
 
     it("forgets a respawned player who then left", () => {
@@ -151,13 +150,13 @@ describe("PacketRecorder -> PacketReplayer", () => {
 });
 
 describe("PacketReplayer log parser", () => {
-    it("reads old recordings' 5-value \"Z\" as a placement marker and keeps the game's 1-value \"Z\"", () => {
+    it('reads old recordings\' 5-value "Z" as a placement marker and keeps the game\'s 1-value "Z"', () => {
         // Before the rename, PlacementSystem logged its markers as "Z" with x, y, angle, item, placement type.
         log("Z", [100, 200, 1.5, 6, 0]);
         now += 100;
         log(S2C.SERVER_RESTARTING, [65]);
 
-        const packets = readLog(PacketRecorder.compileBinaryLog()!).map(entry => entry.packetData);
+        const packets = readLog(PacketRecorder.compileBinaryLog()!).map((entry) => entry.packetData);
         expect(packets[0]).toEqual({ type: PacketMap.CUSTOM_PACKETS.SERVER_TO_CLIENT.ADD_PLACEMENT_MARKER, data: [100, 200, 1.5, 6, 0] });
         expect(packets[1]).toEqual({ type: S2C.SERVER_RESTARTING, data: [65] });
     });

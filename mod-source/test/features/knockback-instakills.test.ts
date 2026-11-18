@@ -28,8 +28,8 @@ async function play(s: Scenario = {}) {
     for (let i = 0; i < 4; i++) game.update();
 
     const steps: [tick: number, weapon: unknown, hat: unknown][] = [];
-    for (const hat of game.sent.filter(p => p.type === "c" && (p.args[1] === BULL_HELMET || p.args[1] === TURRET_GEAR))) {
-        const weapon = game.sent.find(p => p.type === "z" && p.tick === hat.tick);
+    for (const hat of game.sent.filter((p) => p.type === "c" && (p.args[1] === BULL_HELMET || p.args[1] === TURRET_GEAR))) {
+        const weapon = game.sent.find((p) => p.type === "z" && p.tick === hat.tick);
         steps.push([hat.tick, weapon?.args[0], hat.args[1]]);
     }
     return steps;
@@ -37,7 +37,10 @@ async function play(s: Scenario = {}) {
 
 describe("Knockback Instakills", () => {
     it("runs bull + polearm, then turret gear + musket, when the knockback lands the enemy on a spike", async () => {
-        expect(await play()).toEqual([[1, 5, BULL_HELMET], [2, 15, TURRET_GEAR]]);
+        expect(await play()).toEqual([
+            [1, 5, BULL_HELMET],
+            [2, 15, TURRET_GEAR]
+        ]);
     });
 
     it("doesn't repeat the combo while the musket is still reloading", async () => {
@@ -48,16 +51,25 @@ describe("Knockback Instakills", () => {
 
     it("reverses the combo with the great hammer we actually own", async () => {
         // Our weapons come from UPDATE_ITEMS; the old code guessed a musket for us too and switched to item 15.
-        expect((await play({ weapons: [5, 10] })).slice(0, 2)).toEqual([[1, 10, TURRET_GEAR], [2, 5, BULL_HELMET]]);
+        expect((await play({ weapons: [5, 10] })).slice(0, 2)).toEqual([
+            [1, 10, TURRET_GEAR],
+            [2, 5, BULL_HELMET]
+        ]);
     });
 
     it("reverses the combo against a Spike Gear target", async () => {
         const { STORE_HAT_MAP } = await import("@constants/store");
-        expect((await play({ enemyHat: STORE_HAT_MAP.SPIKE_GEAR })).slice(0, 2)).toEqual([[1, 15, TURRET_GEAR], [2, 5, BULL_HELMET]]);
+        expect((await play({ enemyHat: STORE_HAT_MAP.SPIKE_GEAR })).slice(0, 2)).toEqual([
+            [1, 15, TURRET_GEAR],
+            [2, 5, BULL_HELMET]
+        ]);
     });
 
     it("runs with a hunting bow too (its arrow is projectile 0, which used to read as 'no projectile')", async () => {
-        expect((await play({ weapons: [5, 9] })).slice(0, 2)).toEqual([[1, 5, BULL_HELMET], [2, 9, TURRET_GEAR]]);
+        expect((await play({ weapons: [5, 9] })).slice(0, 2)).toEqual([
+            [1, 5, BULL_HELMET],
+            [2, 9, TURRET_GEAR]
+        ]);
     });
 
     it("does nothing without a spike to push into", async () => {
@@ -99,13 +111,23 @@ describe("Knockback Instakills: push into our trap (great hammer)", () => {
         const { default: MovementPhysicsSimulator } = await import("@core/mod/simulation/MovementPhysicsSimulator");
         const { default: AttackManager } = await import("@core/mod/combat/core/AttackManager");
         const trap = { sid: 600, x: 1300, y: 1000, ownerSID: ME, health: 500, scale: 50, ...c.trap };
-        vi.spyOn(MovementPhysicsSimulator, "simulate").mockImplementation(() => ({
-            spikesHit: 0, gameObjectsHit: new Set<number>(), oneTicked: false, pos: { x: 0, y: 0 }, trapped: true,
-            trap, pitTrapped: false, teleported: false, totalDamage: 0
-        }) as unknown as ReturnType<typeof MovementPhysicsSimulator.simulate>);
+        vi.spyOn(MovementPhysicsSimulator, "simulate").mockImplementation(
+            () =>
+                ({
+                    spikesHit: 0,
+                    gameObjectsHit: new Set<number>(),
+                    oneTicked: false,
+                    pos: { x: 0, y: 0 },
+                    trapped: true,
+                    trap,
+                    pitTrapped: false,
+                    teleported: false,
+                    totalDamage: 0
+                }) as unknown as ReturnType<typeof MovementPhysicsSimulator.simulate>
+        );
 
         let reason: string | null = null;
-        vi.spyOn(AttackManager, "addAttackQueue").mockImplementation(action => {
+        vi.spyOn(AttackManager, "addAttackQueue").mockImplementation((action) => {
             const r = action.sequence[0].reason;
             if (r === "pushInstaKill" || r === "autoInstaKill") reason ??= r;
         });
@@ -227,24 +249,30 @@ describe("Knockback Instakills: when it holds back, and Auto Insta (ATOS)", () =
     });
 
     it("Auto Insta (ATOS) runs even with the toggle off", async () => {
-        expect(await reason({
-            enable: [],
-            before: async () => {
-                const { default: AttackManager } = await import("@core/mod/combat/core/AttackManager");
-                AttackManager.autoInstaToggle = true;
-            }
-        })).toBe("ATOS");
+        expect(
+            await reason({
+                enable: [],
+                before: async () => {
+                    const { default: AttackManager } = await import("@core/mod/combat/core/AttackManager");
+                    AttackManager.autoInstaToggle = true;
+                }
+            })
+        ).toBe("ATOS");
     });
 
     it("stands down while Auto Place is about to re-trap the enemy", async () => {
-        expect(await reason({
-            before: async () => {
-                const { default: AttackManager } = await import("@core/mod/combat/core/AttackManager");
-                // probePlacements sets this each tick; keep it set for the checked tick.
-                const probe = vi.spyOn(AttackManager as unknown as { probePlacements(): void }, "probePlacements");
-                probe.mockImplementation(() => { AttackManager.placeIntent.retrap = true; });
-            }
-        })).toBeUndefined();
+        expect(
+            await reason({
+                before: async () => {
+                    const { default: AttackManager } = await import("@core/mod/combat/core/AttackManager");
+                    // probePlacements sets this each tick; keep it set for the checked tick.
+                    const probe = vi.spyOn(AttackManager as unknown as { probePlacements(): void }, "probePlacements");
+                    probe.mockImplementation(() => {
+                        AttackManager.placeIntent.retrap = true;
+                    });
+                }
+            })
+        ).toBeUndefined();
     });
 
     it("waits while we're trapped, unless 'Allow In Trap' is on", async () => {
@@ -253,7 +281,9 @@ describe("Knockback Instakills: when it holds back, and Auto Insta (ATOS)", () =
             game.addObjects([{ sid: 601, x: 1000, y: 1000, itemId: LIST_ID_MAP.PIT_TRAP, owner: 2 }]);
         };
         expect(await reason({ before: trapUs })).toBeUndefined();
-        expect(await reason({ enable: ["attackFactoringKB:insta", "attackFactoringKB:insta:allowInTrap"], before: trapUs })).toBe("autoInstaKill");
+        expect(await reason({ enable: ["attackFactoringKB:insta", "attackFactoringKB:insta:allowInTrap"], before: trapUs })).toBe(
+            "autoInstaKill"
+        );
     });
 
     it("waits on a fake tick, when the update order is unknown", async () => {

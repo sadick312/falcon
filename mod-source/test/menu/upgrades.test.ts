@@ -7,7 +7,7 @@ let Client: typeof import("@core/Client").default;
 let updateUpgrades: typeof import("@core/events/updateUpgrades").default;
 
 beforeAll(async () => {
-    vi.spyOn(console, "log").mockImplementation(() => { });
+    vi.spyOn(console, "log").mockImplementation(() => {});
     await import("@core/socket/SocketListener");
     ({ default: items, LIST_ID_MAP } = await import("@constants/items"));
     const { default: Menu } = await import("@menu/Menu");
@@ -34,18 +34,18 @@ function offered(age: number, ownedItems: number[], privateServer = false) {
     Client.player = player as never;
     Client.socket.isPrivateServer = privateServer;
     updateUpgrades(1, age);
-    return [...document.querySelectorAll("#upgrade-holder > [id^='upgrade-item-']")].map(e => Number(e.id.replace("upgrade-item-", "")));
+    return [...document.querySelectorAll("#upgrade-holder > [id^='upgrade-item-']")].map((e) => Number(e.id.replace("upgrade-item-", "")));
 }
 
 const building = (id: number) => items.weapons.length + id;
 
 beforeEach(() => {
-    vi.spyOn(Client.socket, "sendMsg").mockImplementation(() => { });
+    vi.spyOn(Client.socket, "sendMsg").mockImplementation(() => {});
 });
 
 describe("building prerequisites", () => {
     it("are the same item ids as in the v1.8.2 client", () => {
-        const pre = Object.fromEntries(items.list.filter(item => item.pre !== undefined).map(item => [item.name, item.pre]));
+        const pre = Object.fromEntries(items.list.filter((item) => item.pre !== undefined).map((item) => [item.name, item.pre]));
         expect(pre).toEqual({
             "castle wall": LIST_ID_MAP.STONE_WALL,
             "poison spikes": LIST_ID_MAP.GREATER_SPIKES,

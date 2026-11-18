@@ -8,9 +8,17 @@ let game: Game | undefined;
 afterEach(() => game?.done());
 
 const IGNORE = -1;
-const SOLDIER = 6, BULL = 7, BOOSTER = 12, TANK = 40, TURRET = 53;
+const SOLDIER = 6,
+    BULL = 7,
+    BOOSTER = 12,
+    TANK = 40,
+    TURRET = 53;
 const MONKEY_TAIL = 11;
-const KATANA = 4, POLEARM = 5, SWORD = 3, GREAT_HAMMER = 10, MUSKET = 15;
+const KATANA = 4,
+    POLEARM = 5,
+    SWORD = 3,
+    GREAT_HAMMER = 10,
+    MUSKET = 15;
 const ENEMY = 2;
 
 async function setup(weapons = [POLEARM], options: { enable?: string[] } = {}) {
@@ -30,12 +38,18 @@ async function setup(weapons = [POLEARM], options: { enable?: string[] } = {}) {
     const player = game.Client.player;
     const enemy = PlayerManager.get(ENEMY)!;
     const oneTicker = AttackManager.oneTicker as unknown as {
-        getMoveHat(): number; getMoveDir(peek?: boolean): number | null; canExecute(): boolean; tapMode: boolean;
-        willStayInSoldier(enemy: unknown): boolean; getTickMode(i: number): string; minDist: number;
+        getMoveHat(): number;
+        getMoveDir(peek?: boolean): number | null;
+        canExecute(): boolean;
+        tapMode: boolean;
+        willStayInSoldier(enemy: unknown): boolean;
+        getTickMode(i: number): string;
+        minDist: number;
     };
     // manageHitAction is private; reached through a cast (intersecting it with the class type would give never).
     const cc = CombatController;
-    const manageHitAction = (action: unknown) => (CombatController as unknown as { manageHitAction(a: unknown): boolean }).manageHitAction(action);
+    const manageHitAction = (action: unknown) =>
+        (CombatController as unknown as { manageHitAction(a: unknown): boolean }).manageHitAction(action);
     const am = AttackManager as unknown as { _currentAttackAction: unknown; currentAttackActionHead: number };
 
     /** Puts the enemy `dist` to our right, as the nearest enemy. */
@@ -45,7 +59,20 @@ async function setup(weapons = [POLEARM], options: { enable?: string[] } = {}) {
         tickState.enemyData.nearest = enemy;
     }
 
-    return { CombatController: cc, manageHitAction, AttackManager, am, DefenseSystem, AutoBreaker, Input, tickState, player, enemy, oneTicker, enemyAt };
+    return {
+        CombatController: cc,
+        manageHitAction,
+        AttackManager,
+        am,
+        DefenseSystem,
+        AutoBreaker,
+        Input,
+        tickState,
+        player,
+        enemy,
+        oneTicker,
+        enemyAt
+    };
 }
 
 describe("Combat Controller and hats", () => {
@@ -136,7 +163,11 @@ describe("Combat Controller and hats", () => {
     });
 
     it("with Select Best Weapon, holds the great hammer next to a polearm or katana, else the primary", async () => {
-        for (const [weapons, held] of [[[POLEARM, GREAT_HAMMER], GREAT_HAMMER], [[KATANA, GREAT_HAMMER], GREAT_HAMMER], [[SWORD, GREAT_HAMMER], SWORD]] as const) {
+        for (const [weapons, held] of [
+            [[POLEARM, GREAT_HAMMER], GREAT_HAMMER],
+            [[KATANA, GREAT_HAMMER], GREAT_HAMMER],
+            [[SWORD, GREAT_HAMMER], SWORD]
+        ] as const) {
             game = await startGame({ enable: ["selectBestWeapon"] });
             game.spawn({ sid: ME, x: 3000, y: 3000, weaponIndex: weapons[0] });
             game.setLoadout([...weapons], [0, 3, 6, 10, 15]);
@@ -208,7 +239,7 @@ describe("One Tick and hats", () => {
 
     it("names its moves: 0 = toward, 1 = stop, 2 = away", async () => {
         const g = await setup();
-        expect([0, 1, 2].map(i => g.oneTicker.getTickMode(i))).toEqual(["to", "stop", "away"]);
+        expect([0, 1, 2].map((i) => g.oneTicker.getTickMode(i))).toEqual(["to", "stop", "away"]);
     });
 
     it("won't start without an enemy, while a hat is forced, while breaking spikes, or with Monkey Tail on", async () => {
@@ -244,7 +275,14 @@ describe("One Tick and hats", () => {
 
     it("judges whether the enemy stays in its soldier helmet through the combo", async () => {
         const g = await setup();
-        const e = g.enemy as unknown as { shameCount: number; bullTick: number; clowned: boolean; appendHat(id: number): void; weaponIndex: number; reloads: number[] };
+        const e = g.enemy as unknown as {
+            shameCount: number;
+            bullTick: number;
+            clowned: boolean;
+            appendHat(id: number): void;
+            weaponIndex: number;
+            reloads: number[];
+        };
         // Never seen in tank gear: stays in soldier.
         e.shameCount = 0;
         e.clowned = false;

@@ -25,16 +25,16 @@ async function play(s: Scenario = {}) {
     if (s.spikeX !== null) game.addObjects([{ sid: 500, x: s.spikeX ?? 1180, y: 1000, itemId: LIST_ID_MAP.GREATER_SPIKES, owner: ME }]);
     for (let i = 0; i < 4; i++) game.update();
 
-    const bull = game.sent.filter(p => p.type === "c" && p.args[0] === false && p.args[1] === BULL_HELMET);
-    const aims = game.sent.filter(p => p.type === "D" && bull.some(b => b.tick === p.tick));
-    const hits = game.sent.filter(p => p.type === "K" && bull.some(b => b.tick === p.tick));
+    const bull = game.sent.filter((p) => p.type === "c" && p.args[0] === false && p.args[1] === BULL_HELMET);
+    const aims = game.sent.filter((p) => p.type === "D" && bull.some((b) => b.tick === p.tick));
+    const hits = game.sent.filter((p) => p.type === "K" && bull.some((b) => b.tick === p.tick));
     return { bull, aims, hits };
 }
 
 describe("Knockback Hits", () => {
     it("bull-hits an enemy whose knockback would push them into a greater spike for a kill", async () => {
         const { bull, aims, hits } = await play();
-        expect(bull.map(b => b.tick)).toEqual([1, 3]); // again once the polearm has reloaded
+        expect(bull.map((b) => b.tick)).toEqual([1, 3]); // again once the polearm has reloaded
         expect(hits.length).toBe(2);
         for (const aim of aims) expect(aim.args[0]).toBeCloseTo(0, 5); // straight at the enemy (+x)
     });

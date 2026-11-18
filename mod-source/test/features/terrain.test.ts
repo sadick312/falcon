@@ -83,7 +83,7 @@ describe("flipper hat", () => {
         game!.Client.lastMoveDir = 0;
         const before = game!.sent.length;
         game!.update([{ sid: ME, zIndex }]);
-        const change = game!.sent.slice(before).find(p => p.type === "c" && p.args[0] === false && p.args[2] === false);
+        const change = game!.sent.slice(before).find((p) => p.type === "c" && p.args[0] === false && p.args[2] === false);
         return change?.args[1] as number | undefined;
     }
 
@@ -114,7 +114,10 @@ describe("Safe Walk on snow and water", () => {
         game!.Client.lastMoveDir = 0;
         const before = game!.sent.length;
         game!.update([{ sid: ME, zIndex }]);
-        return game!.sent.slice(before).filter(p => p.type === "9").map(p => p.args[0]);
+        return game!.sent
+            .slice(before)
+            .filter((p) => p.type === "9")
+            .map((p) => p.args[0]);
     }
 
     it("still stops on plain ground when booster speed would reach the spike", async () => {

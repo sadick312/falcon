@@ -33,10 +33,12 @@ async function considerTicks(enable: string[], shame: number, staleConsider = fa
 }
 
 function findSetting(node: unknown, id: string): { status?: unknown } | undefined {
-    if (Array.isArray(node)) return node.map(n => findSetting(n, id)).find(Boolean);
+    if (Array.isArray(node)) return node.map((n) => findSetting(n, id)).find(Boolean);
     if (node && typeof node === "object") {
         if ((node as { id?: string }).id === id) return node as { status?: unknown };
-        return Object.values(node).map(n => findSetting(n, id)).find(Boolean);
+        return Object.values(node)
+            .map((n) => findSetting(n, id))
+            .find(Boolean);
     }
     return undefined;
 }

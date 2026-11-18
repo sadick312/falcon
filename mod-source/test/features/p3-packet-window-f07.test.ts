@@ -75,11 +75,17 @@ async function trackerCount(ping: number, ticks: number, jitter = 0, jitterSafe 
 }
 
 /** The server model above: old packets in the 1 s window when tick `i`'s packet arrives, delays varying by `jitter`. */
-const serverCount = (sent: number[], now: number, i: number, jitter = 0) =>
-    sent.filter(s => now + TICK * i - s <= 1000 + jitter).length;
+const serverCount = (sent: number[], now: number, i: number, jitter = 0) => sent.filter((s) => now + TICK * i - s <= 1000 + jitter).length;
 
 describe("F-07: packet budget window matches the server's 1 s window", () => {
-    const cases: [number, number][] = [[50, 1], [50, 2], [150, 1], [150, 2], [300, 1], [300, 2]];
+    const cases: [number, number][] = [
+        [50, 1],
+        [50, 2],
+        [150, 1],
+        [150, 2],
+        [300, 1],
+        [300, 2]
+    ];
 
     for (const [ping, i] of cases) {
         it(`at ${ping} ms ping, tick ${i}: counts exactly the packets the server still holds`, async () => {

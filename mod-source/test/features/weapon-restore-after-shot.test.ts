@@ -45,7 +45,16 @@ async function shoot(s: Scenario = {}) {
     queue.sequence[0].dontUse = false;
     queue.sequence[1].dontUse = true;
     let fire = false;
-    AttackManager.modules = [{ init() { }, update() { }, run() { if (fire) AttackManager.addAttackQueue(queue); fire = false; } }] as unknown as typeof AttackManager.modules;
+    AttackManager.modules = [
+        {
+            init() {},
+            update() {},
+            run() {
+                if (fire) AttackManager.addAttackQueue(queue);
+                fire = false;
+            }
+        }
+    ] as unknown as typeof AttackManager.modules;
 
     // The server echoes the weapon we picked.
     const tick = () => g.update([{ sid: ME, weaponIndex: g.Client.weaponIndex }]);
@@ -68,7 +77,7 @@ describe("Restore weapon after Falcon's musket shot", () => {
     it("off: goes back to the katana after the reload, exactly once", async () => {
         const { switches, held } = await shoot();
         expect(switches[0]).toBe(MUSKET);
-        expect(switches.filter(id => id === KATANA)).toEqual([KATANA]);
+        expect(switches.filter((id) => id === KATANA)).toEqual([KATANA]);
         expect(switches.at(-1)).toBe(KATANA);
         expect(held).toBe(KATANA);
     });
@@ -83,7 +92,7 @@ describe("Restore weapon after Falcon's musket shot", () => {
         // Digit1 picks the katana (that packet is the only katana one). Reloading pulls the musket back out; after that
         // nothing switches to the katana, the hand pick ended the restore.
         const { switches, held } = await shoot({ afterShot: () => key("Digit1", 49) });
-        expect(switches.filter(id => id === KATANA)).toEqual([KATANA]);
+        expect(switches.filter((id) => id === KATANA)).toEqual([KATANA]);
         expect(held).toBe(MUSKET);
     });
 
@@ -96,7 +105,7 @@ describe("Restore weapon after Falcon's musket shot", () => {
     it("dying (KILL_PLAYER) clears both pending restores", async () => {
         let after: (number | null)[] = [];
         await shoot({
-            afterShot: async g => {
+            afterShot: async (g) => {
                 const CombatController = await controller();
                 CombatController.weaponBeforeBreak = MUSKET;
                 expect(CombatController.weaponBeforeShot).toBe(KATANA);
@@ -110,7 +119,9 @@ describe("Restore weapon after Falcon's musket shot", () => {
     it("Restore Weapon After Break firing drops the shot restore (no second switch the next tick)", async () => {
         const { switches, held } = await shoot({
             enable: ["autoBreak:restoreWeapon"],
-            afterShot: async () => { (await controller()).weaponBeforeBreak = MUSKET; }
+            afterShot: async () => {
+                (await controller()).weaponBeforeBreak = MUSKET;
+            }
         });
         expect(switches).not.toContain(KATANA);
         expect(held).toBe(MUSKET);
@@ -118,7 +129,7 @@ describe("Restore weapon after Falcon's musket shot", () => {
     });
 
     it("off: no restore to a weapon we no longer own", async () => {
-        const { switches } = await shoot({ afterShot: g => g.setLoadout([5, MUSKET], [0, 3, 6, 15]) });
+        const { switches } = await shoot({ afterShot: (g) => g.setLoadout([5, MUSKET], [0, 3, 6, 15]) });
         expect(switches).not.toContain(KATANA);
     });
 
@@ -133,7 +144,7 @@ describe("Restore weapon after Falcon's musket shot", () => {
         for (const s of [{}, { bestWeapon: true }, { holding: MUSKET }] as Scenario[]) {
             const { perTick } = await shoot(s);
             game?.done();
-            expect([...perTick.values()].filter(ids => ids.length > 1)).toEqual([]);
+            expect([...perTick.values()].filter((ids) => ids.length > 1)).toEqual([]);
         }
     });
 });

@@ -6,19 +6,29 @@ import lineInRect from "@utils/geometry/lineInRect";
 
 /** 1.8.2's lineInRect (game.js `Jo`), as written there. */
 function gameLineInRect(e: number, t: number, i: number, s: number, n: number, a: number, o: number, d: number) {
-    let l = n, c = o;
-    if (n > o) { l = o; c = n; }
+    let l = n,
+        c = o;
+    if (n > o) {
+        l = o;
+        c = n;
+    }
     if (c > i) c = i;
     if (l < e) l = e;
     if (l > c) return false;
-    let m = a, g = d;
+    let m = a,
+        g = d;
     const h = o - n;
     if (Math.abs(h) > 1e-7) {
-        const u = (d - a) / h, p = a - u * n;
+        const u = (d - a) / h,
+            p = a - u * n;
         m = u * l + p;
         g = u * c + p;
     }
-    if (m > g) { const u = g; g = m; m = u; }
+    if (m > g) {
+        const u = g;
+        g = m;
+        m = u;
+    }
     if (g > s) g = s;
     if (m < t) m = t;
     return !(m > g);
@@ -27,9 +37,12 @@ function gameLineInRect(e: number, t: number, i: number, s: number, n: number, a
 describe("Shared helpers", () => {
     it("lineInRect agrees with 1.8.2 on 2000 random segments", () => {
         let seed = 7;
-        const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647 * 400 - 200;
+        const rand = () => ((seed = (seed * 16807) % 2147483647) / 2147483647) * 400 - 200;
         for (let k = 0; k < 2000; k++) {
-            const x = rand(), y = rand(), w = Math.abs(rand()) / 2, h = Math.abs(rand()) / 2;
+            const x = rand(),
+                y = rand(),
+                w = Math.abs(rand()) / 2,
+                h = Math.abs(rand()) / 2;
             const args = [x, y, x + w, y + h, rand(), rand(), rand(), rand()] as const;
             expect(lineInRect(...args), JSON.stringify(args)).toBe(gameLineInRect(...args));
         }

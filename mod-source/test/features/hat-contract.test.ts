@@ -10,11 +10,28 @@ afterEach(() => game?.done());
 
 const IGNORE = -1;
 // Hats
-const SOLDIER = 6, BULL = 7, BOOSTER = 12, SPIKE_GEAR = 11, WINTER_CAP = 15, EMP = 22, BARBARIAN = 26, FLIPPER = 31, TANK = 40, TURRET = 53;
+const SOLDIER = 6,
+    BULL = 7,
+    BOOSTER = 12,
+    SPIKE_GEAR = 11,
+    WINTER_CAP = 15,
+    EMP = 22,
+    BARBARIAN = 26,
+    FLIPPER = 31,
+    TANK = 40,
+    TURRET = 53;
 // Accessories
-const MONKEY_TAIL = 11, ANGEL_WINGS = 13, BLOOD_WINGS = 18, SHADOW_WINGS = 19, CX_WINGS = 21;
+const MONKEY_TAIL = 11,
+    ANGEL_WINGS = 13,
+    BLOOD_WINGS = 18,
+    SHADOW_WINGS = 19,
+    CX_WINGS = 21;
 // Weapons
-const SWORD = 3, KATANA = 4, POLEARM = 5, DAGGERS = 7, STICK = 8;
+const SWORD = 3,
+    KATANA = 4,
+    POLEARM = 5,
+    DAGGERS = 7,
+    STICK = 8;
 
 const ENEMY = 2;
 
@@ -39,8 +56,12 @@ async function setup(options: { enable?: string[]; settings?: Record<string, unk
     const enemy = (await import("@core/logic/players/PlayerManager")).default.get(ENEMY)!;
 
     const hs = HatSystem as unknown as {
-        fetchBestHat(): number; fetchBestAccessory(): number; main(): void;
-        needTick: number; sentHatPacket: boolean; stopMoveDuration: number;
+        fetchBestHat(): number;
+        fetchBestAccessory(): number;
+        main(): void;
+        needTick: number;
+        sentHatPacket: boolean;
+        stopMoveDuration: number;
     };
     const am = AttackManager as unknown as { _currentAttackAction: unknown };
 
@@ -107,8 +128,21 @@ async function setup(options: { enable?: string[]; settings?: Record<string, unk
 
     neutral();
     return {
-        HatSystem: hs, DefenseSystem, CombatController, AttackManager, AutoBreaker, AutoPusher, WingsUtils, tickState, Client, player, enemy,
-        neutral, enemyAt, attack, bullTickDue,
+        HatSystem: hs,
+        DefenseSystem,
+        CombatController,
+        AttackManager,
+        AutoBreaker,
+        AutoPusher,
+        WingsUtils,
+        tickState,
+        Client,
+        player,
+        enemy,
+        neutral,
+        enemyAt,
+        attack,
+        bullTickDue,
         hat: () => hs.fetchBestHat(),
         acc: () => hs.fetchBestAccessory()
     };
@@ -259,7 +293,17 @@ describe("Hat System classic contract: hat", () => {
         g.player.tailIndex = CX_WINGS;
         expect(g.hat()).toBe(SPIKE_GEAR);
 
-        for (const block of [() => { g.DefenseSystem.canPlaceOnMe = true; }, () => { g.DefenseSystem.state.spikeThreats = 1; }, () => { g.player.tailIndex = SHADOW_WINGS; }]) {
+        for (const block of [
+            () => {
+                g.DefenseSystem.canPlaceOnMe = true;
+            },
+            () => {
+                g.DefenseSystem.state.spikeThreats = 1;
+            },
+            () => {
+                g.player.tailIndex = SHADOW_WINGS;
+            }
+        ]) {
             g.neutral();
             g.AttackManager.antiBuller.consider = true;
             g.player.tailIndex = CX_WINGS;
@@ -468,7 +512,10 @@ describe("Hat System classic contract: accessory", () => {
     });
 
     it("3. with daggers only when the push dagger method is bull spam (1)", async () => {
-        for (const [method, expected] of [["0", false], ["1", true]] as const) {
+        for (const [method, expected] of [
+            ["0", false],
+            ["1", true]
+        ] as const) {
             const g = await setup({ weapon: DAGGERS, settings: { "attackInPush:dagger_method": method } });
             g.AutoPusher.theSpike = { x: 0, y: 0, scale: 50 } as never;
             g.enemyAt(120);
@@ -571,8 +618,12 @@ describe("WingsUtils.willHitPlayer (when Blood Wings would heal)", () => {
         const g = await setup();
         g.enemyAt(enemyDist, SWORD);
         g.tickState.enemyData.angle = 0;
-        (g.AttackManager as unknown as { _currentAttackAction: unknown })._currentAttackAction =
-            { skinData: [0, false], noAttack: false, wpnId: weapon, aimType: "nearest" };
+        (g.AttackManager as unknown as { _currentAttackAction: unknown })._currentAttackAction = {
+            skinData: [0, false],
+            noAttack: false,
+            wpnId: weapon,
+            aimType: "nearest"
+        };
         g.player.reloads[weapon] = reload;
         return g.WingsUtils.willHitPlayer();
     }

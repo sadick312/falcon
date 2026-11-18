@@ -28,7 +28,10 @@ async function play(s: Scenario = {}) {
     await s.before?.(game);
     const start = game.sent.length;
     for (let i = 0; i < 3; i++) game.update();
-    return game.sent.slice(start).filter(p => p.type === "z").map(p => p.args[0]);
+    return game.sent
+        .slice(start)
+        .filter((p) => p.type === "z")
+        .map((p) => p.args[0]);
 }
 
 describe("Combat Controller: weapon choice", () => {
@@ -73,8 +76,8 @@ describe("Combat Controller: Space (manual bull hits)", () => {
         }
 
         const tick = game.tick;
-        const sent = game.sent.filter(p => p.tick === tick);
-        expect(sent.find(p => p.type === "z")?.args[0]).toBe(POLEARM);
-        expect(sent.some(p => p.type === "c" && p.args[1] === BULL_HELMET)).toBe(true);
+        const sent = game.sent.filter((p) => p.tick === tick);
+        expect(sent.find((p) => p.type === "z")?.args[0]).toBe(POLEARM);
+        expect(sent.some((p) => p.type === "c" && p.args[1] === BULL_HELMET)).toBe(true);
     });
 });

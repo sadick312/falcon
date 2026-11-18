@@ -27,14 +27,14 @@ describe("the cone", () => {
     it("keeps only living enemies inside the cone and within the max distance", () => {
         const me = { x: 0, y: 0 };
         const list = [
-            enemy(1, 300, 0),               // straight ahead: in
-            enemy(2, 300, 300),             // 45° off: out of a 40° cone
-            enemy(3, -300, 0),              // behind: out
-            enemy(4, 900, 0),               // too far
-            enemy(5, 200, 30, 0),           // dead
-            enemy(6, 250, 60)               // about 13.5° off: in
+            enemy(1, 300, 0), // straight ahead: in
+            enemy(2, 300, 300), // 45° off: out of a 40° cone
+            enemy(3, -300, 0), // behind: out
+            enemy(4, 900, 0), // too far
+            enemy(5, 200, 30, 0), // dead
+            enemy(6, 250, 60) // about 13.5° off: in
         ];
-        expect(inCone(me, 0, halfCone(40), 700, list).map(p => p.sid)).toEqual([1, 6]);
+        expect(inCone(me, 0, halfCone(40), 700, list).map((p) => p.sid)).toEqual([1, 6]);
     });
 
     it("never picks an enemy behind us, even when it is the only one", () => {
@@ -76,7 +76,10 @@ describe("ranged prediction", () => {
         expect(predictHit({ x: 0, y: 0 }, enemy(1, 500, 0, 100, { x: 500, y: -40 }, true), 3.6)).toEqual({ x: 500, y: 0 });
     });
 
-    for (const [name, speed] of [["musket", 3.6], ["crossbow", 2.5]] as const) {
+    for (const [name, speed] of [
+        ["musket", 3.6],
+        ["crossbow", 2.5]
+    ] as const) {
         it(`${name}: a shot along the aim meets an enemy running sideways (within 5 px)`, () => {
             const from = { x: 0, y: 0 };
             // Moved 40 px down last tick: 0.36 px per ms.
@@ -166,7 +169,10 @@ describe("in the game", () => {
     });
 
     it("lock-on ends when the locked enemy leaves the cone (it doesn't jump to another one still showing 'locked')", async () => {
-        const { ModManager, CombatController, AimAssist } = await setup(["aimAssist"], 0, [[2, 1300, 1000], [3, 1400, 1050]]);
+        const { ModManager, CombatController, AimAssist } = await setup(["aimAssist"], 0, [
+            [2, 1300, 1000],
+            [3, 1400, 1050]
+        ]);
         try {
             ModManager.getAttackDir(true);
             expect(AimAssist.target?.sid).toBe(2);
@@ -221,7 +227,10 @@ describe("in the game", () => {
     });
 
     it("J's pick stays on the next ticks without L (it went straight back to the nearest)", async () => {
-        const { ModManager, CombatController, AimAssist } = await setup(["aimAssist"], 0, [[2, 1400, 1000], [3, 1300, 1030]]);
+        const { ModManager, CombatController, AimAssist } = await setup(["aimAssist"], 0, [
+            [2, 1400, 1000],
+            [3, 1300, 1030]
+        ]);
         try {
             ModManager.getAttackDir(true);
             expect(AimAssist.target?.sid).toBe(3);
@@ -246,7 +255,10 @@ describe("in the game", () => {
     });
 
     it("on: lock-on keeps the target over a nearer one; J switches", async () => {
-        const { ModManager, CombatController, AimAssist } = await setup(["aimAssist"], 0, [[2, 1400, 1000], [3, 1300, 1030]]);
+        const { ModManager, CombatController, AimAssist } = await setup(["aimAssist"], 0, [
+            [2, 1400, 1000],
+            [3, 1300, 1030]
+        ]);
         try {
             // "Nearest" picks sid 3; J switches to sid 2 (farther); L locks it, so it stays though 3 is nearer.
             ModManager.getAttackDir(true);
@@ -299,7 +311,8 @@ describe("Lead Falcon's Ranged Shots: the send delay follows the ping", () => {
     });
 
     it("with a 250 ms ping the shot is led further than with no ping", async () => {
-        const POLEARM = 5, MUSKET = 15;
+        const POLEARM = 5,
+            MUSKET = 15;
         const lead = async (pings: number[]) => {
             game?.done();
             game = await startGame({ enable: ["aimAssist", "aimAssist:leadOwnShots"] });

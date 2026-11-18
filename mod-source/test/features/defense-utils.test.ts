@@ -11,7 +11,10 @@ afterEach(() => game?.done());
 const HUNTING_BOW = 9;
 const TURRET_GEAR = 53;
 
-async function setUp(objects: { itemId: "WOOD_WALL" | "WINDMILL"; x: number; y: number }[] = [], others: { sid: number; x: number }[] = []) {
+async function setUp(
+    objects: { itemId: "WOOD_WALL" | "WINDMILL"; x: number; y: number }[] = [],
+    others: { sid: number; x: number }[] = []
+) {
     const { LIST_ID_MAP } = await import("@constants/items");
     game = await startGame();
     game.spawn({ sid: ME, x: 1000, y: 1000, weaponIndex: 5 });

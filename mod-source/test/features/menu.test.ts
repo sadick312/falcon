@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import Menu, { menuContent, type IMenuItem } from "@menu/Menu";
 
 function allItems(items: IMenuItem[] = Object.values(menuContent).flat() as IMenuItem[]): IMenuItem[] {
-    return items.flatMap(item => [item, ...allItems(item.settings ?? [])]);
+    return items.flatMap((item) => [item, ...allItems(item.settings ?? [])]);
 }
 
 describe("Menu", () => {
@@ -23,7 +23,10 @@ describe("Menu", () => {
     it("starts every select on one of its options", () => {
         for (const item of allItems()) {
             if (item.type !== "select" || item.status === undefined) continue;
-            expect(item.options?.some(o => String(o.value) === String(item.status)), item.id).toBe(true);
+            expect(
+                item.options?.some((o) => String(o.value) === String(item.status)),
+                item.id
+            ).toBe(true);
         }
     });
 

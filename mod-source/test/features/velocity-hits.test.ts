@@ -24,7 +24,9 @@ async function velocityHit(s: Scenario = {}) {
     game.spawn({ sid: 2, x: s.enemyX ?? 1110, y: 1000 });
     game.spawn({ sid: 3, x: 3000, y: 3000 });
     game.setLoadout([5], [0, 3, 6, 10]);
-    game.addObjects([{ sid: 500, x: (s.enemyX ?? 1110) + 70, y: 1000, itemId: LIST_ID_MAP[s.spike ?? "GREATER_SPIKES"], owner: s.spikeOwner ?? ME }]);
+    game.addObjects([
+        { sid: 500, x: (s.enemyX ?? 1110) + 70, y: 1000, itemId: LIST_ID_MAP[s.spike ?? "GREATER_SPIKES"], owner: s.spikeOwner ?? ME }
+    ]);
     for (let i = 0; i < 3; i++) game.update([], s.order);
 
     const { default: DefenseSystem } = await import("@core/mod/defense/DefenseSystem");

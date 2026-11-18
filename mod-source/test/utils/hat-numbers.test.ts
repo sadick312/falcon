@@ -2,7 +2,12 @@
 // combat and defense files; if the store data changes, this test shows which numbers moved.
 import { describe, expect, it } from "vitest";
 import {
-    ANGEL_WINGS_REGEN, BULL_DAMAGE_MULT, BULL_HEALTH_DRAIN, MONKEY_TAIL_DAMAGE_MULT, SOLDIER_DAMAGE_TAKEN, TURRET_BULLET_DAMAGE
+    ANGEL_WINGS_REGEN,
+    BULL_DAMAGE_MULT,
+    BULL_HEALTH_DRAIN,
+    MONKEY_TAIL_DAMAGE_MULT,
+    SOLDIER_DAMAGE_TAKEN,
+    TURRET_BULLET_DAMAGE
 } from "@constants/hatNumbers";
 import { BULL_DAMAGE_MULT as WORLD_BULL_DAMAGE_MULT } from "@constants/world";
 import { STORE_HAT_MAP, hatMap } from "@constants/store";

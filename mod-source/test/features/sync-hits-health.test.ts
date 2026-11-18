@@ -52,7 +52,7 @@ async function projectileSync(s: Scenario) {
     const arrow = items.projectiles[0]!;
     game.handlers.X(1500, 1000, Math.PI, arrow.range, arrow.speed, 0, 0, 900);
     for (let i = 0; i < 3; i++) game.update();
-    return game.sent.filter(p => p.type === "c" && p.args[1] === BULL_HELMET).map(p => p.tick);
+    return game.sent.filter((p) => p.type === "c" && p.args[1] === BULL_HELMET).map((p) => p.tick);
 }
 
 describe("Sync Hits Use Enemy Health: Velocity Hits", () => {
@@ -88,7 +88,7 @@ describe("Sync Hits Use Enemy Health: Projectile Sync", () => {
         const { combatSettings } = await import("@menu/content/combat");
         type Item = { id: string; status?: unknown; settings?: Item[] };
         const find = (items: Item[], id: string): Item | undefined =>
-            items.map(i => i.id === id ? i : find(i.settings ?? [], id)).find(Boolean);
+            items.map((i) => (i.id === id ? i : find(i.settings ?? [], id))).find(Boolean);
         expect(find(combatSettings as Item[], "syncHitsUseHealth")?.status).toBe(false);
     });
 });

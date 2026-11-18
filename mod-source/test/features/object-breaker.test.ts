@@ -44,8 +44,8 @@ async function play(s: Scenario = {}) {
     game.update();
     const sent = game.sent.slice(before);
     return {
-        held: sent.filter(p => p.type === "z" && p.args[1] === true).map(p => p.args[0]),
-        tank: sent.some(p => p.type === "c" && p.args[1] === TANK_GEAR),
+        held: sent.filter((p) => p.type === "z" && p.args[1] === true).map((p) => p.args[0]),
+        tank: sent.some((p) => p.type === "c" && p.args[1] === TANK_GEAR),
         aim: ObjectBreaker.aimAngle
     };
 }
@@ -101,7 +101,7 @@ describe("Pit-Spike Breaker", () => {
         const before = game.sent.length;
         game.update();
         const sent = game.sent.slice(before);
-        return { aim: ObjectBreaker.aimAngle, hit: sent.some(p => p.type === "F" && p.args[0] === 1) };
+        return { aim: ObjectBreaker.aimAngle, hit: sent.some((p) => p.type === "F" && p.args[0] === 1) };
     }
 
     it("breaks our own building next to a trapped enemy's trap, to make room for a spike", async () => {
@@ -146,7 +146,7 @@ describe("Object Breaker: Closest First, Detection Range, Walk To Targets", () =
         game.spawn({ sid: ME, x: 1000, y: 1000, weaponIndex: POLEARM });
         game.spawn({ sid: 2, x: s.enemyAt?.x ?? 4000, y: s.enemyAt?.y ?? 4000 });
         game.setLoadout([POLEARM, GREAT_HAMMER], [0, 3, 6, 10, 15]);
-        game.addObjects(s.objects.map(o => ({ sid: o.sid, x: o.x, y: o.y, itemId: LIST_ID_MAP[o.item], owner: 2 })));
+        game.addObjects(s.objects.map((o) => ({ sid: o.sid, x: o.x, y: o.y, itemId: LIST_ID_MAP[o.item], owner: 2 })));
         game.update();
         if (s.movingByHand) game.Client.lastMoveDir = 0;
 
@@ -157,9 +157,9 @@ describe("Object Breaker: Closest First, Detection Range, Walk To Targets", () =
         return {
             ObjectBreaker,
             aim: ObjectBreaker.aimAngle,
-            moves: sent.filter(p => p.type === "9").map(p => p.args[0]),
+            moves: sent.filter((p) => p.type === "9").map((p) => p.args[0]),
             // A direction is sent once, when it changes; the first tick may already have sent it.
-            allMoves: game.sent.filter(p => p.type === "9" && typeof p.args[0] === "number").map(p => p.args[0])
+            allMoves: game.sent.filter((p) => p.type === "9" && typeof p.args[0] === "number").map((p) => p.args[0])
         };
     }
 
@@ -182,7 +182,10 @@ describe("Object Breaker: Closest First, Detection Range, Walk To Targets", () =
     it("Closest First keeps spikes before closer non-spikes", async () => {
         const { aim } = await run({
             enable: ["walkBreaker:closestFirst"],
-            objects: [{ sid: 701, x: 1000, y: 1100, item: "SPIKES" }, { sid: 702, x: 1000, y: 920, item: "BOOST_PAD" }]
+            objects: [
+                { sid: 701, x: 1000, y: 1100, item: "SPIKES" },
+                { sid: 702, x: 1000, y: 920, item: "BOOST_PAD" }
+            ]
         });
         expect(Math.sin(aim)).toBeGreaterThan(0.99); // the spike below
     });
@@ -217,7 +220,10 @@ describe("Object Breaker: Closest First, Detection Range, Walk To Targets", () =
         // Pad 200 to the left, spike 250 to the right: both out of reach, both seen with +200.
         const { ObjectBreaker } = await run({
             detectRange: 200,
-            objects: [{ sid: 701, x: 1250, y: 1000, item: "SPIKES" }, { sid: 702, x: 800, y: 1000, item: "BOOST_PAD" }]
+            objects: [
+                { sid: 701, x: 1250, y: 1000, item: "SPIKES" },
+                { sid: 702, x: 800, y: 1000, item: "BOOST_PAD" }
+            ]
         });
         expect(ObjectBreaker.farTarget?.sid).toBe(701);
     });
@@ -233,7 +239,10 @@ describe("Object Breaker: Closest First, Detection Range, Walk To Targets", () =
         const byHand = await run({ enable: ["walkBreaker:walkToTarget"], detectRange: 200, objects: farSpike, movingByHand: true });
         expect(byHand.ObjectBreaker.walkDir).toBeNull();
         const enemyNear = await run({
-            enable: ["walkBreaker:walkToTarget"], detectRange: 200, objects: farSpike, enemyAt: { x: 1000, y: 1200 }
+            enable: ["walkBreaker:walkToTarget"],
+            detectRange: 200,
+            objects: farSpike,
+            enemyAt: { x: 1000, y: 1200 }
         });
         expect(enemyNear.ObjectBreaker.walkDir).toBeNull();
     });
@@ -241,8 +250,12 @@ describe("Object Breaker: Closest First, Detection Range, Walk To Targets", () =
     it("Walk To Targets gives up on a building it can't get closer to, and walks to the next one", async () => {
         // A spike to the right and a pad to the left, both out of reach; we never move (as if a wall were in the way).
         const { ObjectBreaker } = await run({
-            enable: ["walkBreaker:walkToTarget"], detectRange: 200,
-            objects: [{ sid: 701, x: 1250, y: 1000, item: "SPIKES" }, { sid: 702, x: 800, y: 1000, item: "BOOST_PAD" }]
+            enable: ["walkBreaker:walkToTarget"],
+            detectRange: 200,
+            objects: [
+                { sid: 701, x: 1250, y: 1000, item: "SPIKES" },
+                { sid: 702, x: 800, y: 1000, item: "BOOST_PAD" }
+            ]
         });
         expect(ObjectBreaker.farTarget?.sid).toBe(701);
         const targets: (number | undefined)[] = [];
@@ -251,7 +264,7 @@ describe("Object Breaker: Closest First, Detection Range, Walk To Targets", () =
             targets.push(ObjectBreaker.farTarget?.sid);
         }
         // About a second (9 ticks) without getting closer: the spike is skipped and the pad is next.
-        expect(targets.slice(0, 7).every(sid => sid === 701)).toBe(true);
+        expect(targets.slice(0, 7).every((sid) => sid === 701)).toBe(true);
         expect(targets.at(-1)).toBe(702);
         expect(Math.cos(ObjectBreaker.walkDir!)).toBeLessThan(-0.99);
     });
@@ -281,7 +294,7 @@ describe("Object Breaker: Closest First, Detection Range, Walk To Targets", () =
         const { defenseSettings } = await import("@menu/content/defense");
         type Item = { id: string; status?: unknown; settings?: Item[] };
         const find = (items: Item[], id: string): Item | undefined =>
-            items.map(i => i.id === id ? i : find(i.settings ?? [], id)).find(Boolean);
+            items.map((i) => (i.id === id ? i : find(i.settings ?? [], id))).find(Boolean);
         for (const id of ["walkBreaker:closestFirst", "walkBreaker:walkToTarget", "walkBreaker:showRange"]) {
             expect(find(defenseSettings as Item[], id)?.status).toBe(false);
         }

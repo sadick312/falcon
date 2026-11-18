@@ -12,8 +12,9 @@ const sortNew = (list: Obj[]) => pool.sortBySid(list as unknown as GameObject[])
 const sortOld = (list: Obj[]) => list.sort((a, b) => a.sid - b.sid);
 
 /** `chunks` lists, each sorted by sid, one after another: what ObjectManager.getObjects returns in practice. */
-const chunkedArb = fc.array(fc.array(fc.integer({ min: 0, max: 400 }), { maxLength: 60 }), { maxLength: 12 })
-    .map(chunks => chunks.flatMap(c => [...c].sort((a, b) => a - b)));
+const chunkedArb = fc
+    .array(fc.array(fc.integer({ min: 0, max: 400 }), { maxLength: 60 }), { maxLength: 12 })
+    .map((chunks) => chunks.flatMap((c) => [...c].sort((a, b) => a - b)));
 const sidArb = fc.oneof(
     { weight: 8, arbitrary: fc.integer({ min: -50, max: 50 }) },
     { weight: 1, arbitrary: fc.double({ noNaN: false }) },
@@ -26,7 +27,7 @@ function check(sids: number[]) {
     const b = objects.slice();
     sortOld(a);
     sortNew(b);
-    expect(b.map(o => o.tag)).toEqual(a.map(o => o.tag));
+    expect(b.map((o) => o.tag)).toEqual(a.map((o) => o.tag));
 }
 
 describe("ObjectPool.sortBySid gives exactly the old sort's order", () => {

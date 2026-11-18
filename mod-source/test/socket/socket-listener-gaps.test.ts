@@ -25,12 +25,14 @@ describe("the ping loop on a live socket", () => {
     async function liveSocket() {
         const { default: Socket } = await import("@core/socket/Socket");
         const socket = Object.create(Socket.prototype) as { on: () => void; sendMsg: ReturnType<typeof vi.fn> };
-        socket.on = () => { };
+        socket.on = () => {};
         socket.sendMsg = vi.fn();
         return socket;
     }
 
-    const replied = (listener: object) => { (listener as { awaitingPong: boolean }).awaitingPong = false; };
+    const replied = (listener: object) => {
+        (listener as { awaitingPong: boolean }).awaitingPong = false;
+    };
 
     it("pings at once, then every second once the reply came, and stops when the socket closes", async () => {
         const { SocketListener } = await spawned();
@@ -186,7 +188,7 @@ describe("store, upgrades, text, clans and animals", () => {
         const { h, Client } = await spawned();
         byId("alliance-holder").style.display = "flex";
         h.A({ teams: [{ sid: "red", owner: 7 }] });
-        expect(Client.alliances.map(a => a.sid)).toEqual(["red"]);
+        expect(Client.alliances.map((a) => a.sid)).toEqual(["red"]);
         expect(byId("alliance-menu").querySelectorAll(".join-alliance-btn")).toHaveLength(1);
     });
 

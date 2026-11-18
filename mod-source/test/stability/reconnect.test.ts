@@ -14,7 +14,10 @@ async function playedGame() {
     game.spawn({ sid: ME, x: 1000, y: 1000, weaponIndex: 5 });
     game.setLoadout([5], [0, 3, 6, 10, 15]);
     game.spawn({ sid: ENEMY, x: 1200, y: 1000, weaponIndex: 5 });
-    game.addObjects([{ sid: 500, x: 1100, y: 1100, itemId: 6, owner: ENEMY }, { sid: 501, x: 900, y: 900 }]);
+    game.addObjects([
+        { sid: 500, x: 1100, y: 1100, itemId: 6, owner: ENEMY },
+        { sid: 501, x: 900, y: 900 }
+    ]);
     game.update();
     game.handlers.X(1100, 1000, 0, 500, 1.6, 0, 1, 77);
     game.handlers.I([7, 0, 1300, 1300, 0, 500, 0, 0], []);
@@ -105,9 +108,14 @@ describe("the replaced socket (Socket.dispose)", () => {
         binaryType = "blob";
         sent: unknown[] = [];
         closeCalls = 0;
-        constructor(public url: string) { }
-        send(data: unknown) { this.sent.push(data); }
-        close() { this.closeCalls++; this.readyState = 3; }
+        constructor(public url: string) {}
+        send(data: unknown) {
+            this.sent.push(data);
+        }
+        close() {
+            this.closeCalls++;
+            this.readyState = 3;
+        }
     }
 
     async function openSocket() {
@@ -118,7 +126,9 @@ describe("the replaced socket (Socket.dispose)", () => {
         const { default: Socket } = await import("@core/socket/Socket");
         const { default: PacketBatcher } = await import("@core/utils/PacketBatcher");
         const batched: string[] = [];
-        vi.spyOn(PacketBatcher, "add").mockImplementation((type) => { batched.push(type); });
+        vi.spyOn(PacketBatcher, "add").mockImplementation((type) => {
+            batched.push(type);
+        });
         const socket = new Socket("wss://s1.moomodding.io/?token=x", null);
         const { encode } = await import("@msgpack/msgpack");
         const receive = (message: unknown) => socket.onmessage!({ data: encode(message).slice().buffer } as MessageEvent);
@@ -146,7 +156,9 @@ describe("the replaced socket (Socket.dispose)", () => {
     it("shows no disconnect screen when its close event arrives", async () => {
         const { socket } = await openSocket();
         socket.onopen!(new Event("open"));
-        socket.onmessage!({ data: new Uint8Array([0x92, 0xa7, ...new TextEncoder().encode("io-init"), 0x91, 0xa2, 0x69, 0x64]).buffer } as MessageEvent);
+        socket.onmessage!({
+            data: new Uint8Array([0x92, 0xa7, ...new TextEncoder().encode("io-init"), 0x91, 0xa2, 0x69, 0x64]).buffer
+        } as MessageEvent);
         const page = document.getElementById("disconnected-page")!;
         page.style.display = "none";
 
@@ -182,9 +194,13 @@ describe("the Reconnect button", () => {
         readyState = 1;
         binaryType = "blob";
         closeCalls = 0;
-        constructor(public url: string) { created.push(this); }
-        send() { }
-        close() { this.closeCalls++; }
+        constructor(public url: string) {
+            created.push(this);
+        }
+        send() {}
+        close() {
+            this.closeCalls++;
+        }
     }
 
     afterEach(() => {
@@ -198,7 +214,7 @@ describe("the Reconnect button", () => {
         created.length = 0;
         vi.resetModules();
         vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "setInterval", "clearInterval"] });
-        vi.spyOn(console, "log").mockImplementation(() => { });
+        vi.spyOn(console, "log").mockImplementation(() => {});
         globalThis.WebSocket = FakeNativeWebSocket as unknown as typeof WebSocket;
         localStorage.setItem("falcon-host-mode", "moomodding");
 
@@ -256,7 +272,7 @@ describe("the Reconnect button", () => {
         created.length = 0;
         vi.resetModules();
         vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "setInterval", "clearInterval"] });
-        vi.spyOn(console, "log").mockImplementation(() => { });
+        vi.spyOn(console, "log").mockImplementation(() => {});
         globalThis.WebSocket = FakeNativeWebSocket as unknown as typeof WebSocket;
         localStorage.setItem("falcon-host-mode", "moomodding");
         await import("@core/socket/SocketListener");
@@ -280,7 +296,7 @@ describe("the Reconnect button", () => {
         Client.mode = "replay";
         const connect = vi.spyOn(Client, "connect");
         // jsdom can't reload; it reports "not implemented" on the console instead of navigating.
-        vi.spyOn(console, "error").mockImplementation(() => { });
+        vi.spyOn(console, "error").mockImplementation(() => {});
 
         Client.reconnect();
 

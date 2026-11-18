@@ -47,7 +47,9 @@ describe("import and export", () => {
         URL.revokeObjectURL = vi.fn();
         const click = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => undefined);
 
-        const exportButton = [...Menu.contentElement.querySelectorAll<HTMLElement>(".menuConfigUIButton")].find((b) => b.textContent === "Export")!;
+        const exportButton = [...Menu.contentElement.querySelectorAll<HTMLElement>(".menuConfigUIButton")].find(
+            (b) => b.textContent === "Export"
+        )!;
         exportButton.click();
 
         expect(click).toHaveBeenCalledOnce();

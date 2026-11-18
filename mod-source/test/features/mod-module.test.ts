@@ -16,10 +16,16 @@ describe("Module base class", () => {
         let allowed = false;
 
         class Probe extends ModModule {
-            protected initialize() { calls.push("init"); }
-            protected canExecute() { return allowed; }
-            protected execute() { calls.push("exec"); }
-            override update() { }
+            protected initialize() {
+                calls.push("init");
+            }
+            protected canExecute() {
+                return allowed;
+            }
+            protected execute() {
+                calls.push("exec");
+            }
+            override update() {}
         }
 
         const probe = new Probe();
@@ -36,7 +42,7 @@ describe("Module base class", () => {
         const { default: AttackManager } = await import("@core/mod/combat/core/AttackManager");
         const { default: ModModule } = await import("@core/mod/utils/ModModule");
         expect(AttackManager.modules.length).toBe(16);
-        expect(AttackManager.modules.every(m => m instanceof ModModule)).toBe(true);
-        expect(new Set(AttackManager.modules.map(m => m.constructor.name)).size).toBe(16);
+        expect(AttackManager.modules.every((m) => m instanceof ModModule)).toBe(true);
+        expect(new Set(AttackManager.modules.map((m) => m.constructor.name)).size).toBe(16);
     });
 });

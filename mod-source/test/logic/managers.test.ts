@@ -23,7 +23,7 @@ describe("ObjectManager", () => {
         ObjectManager.add(9001, 5000, 5000, 0, 50, 0, 6, true);
         ObjectManager.add(9001, 5000, 5000, 0, 50, 0, 6, true);
 
-        const nearby = ObjectManager.getObjects(5000, 5000).filter(obj => obj.sid === 9001);
+        const nearby = ObjectManager.getObjects(5000, 5000).filter((obj) => obj.sid === 9001);
         expect(nearby).toHaveLength(1);
     });
 

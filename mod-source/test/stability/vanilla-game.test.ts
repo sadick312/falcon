@@ -3,7 +3,12 @@
 // window.ws and document.ws, and the game's loop calls the global requestAnimFrame on every frame.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-const slots: [object, string][] = [[window, "activeMooSocket"], [window, "ws"], [document, "ws"], [window, "requestAnimFrame"]];
+const slots: [object, string][] = [
+    [window, "activeMooSocket"],
+    [window, "ws"],
+    [document, "ws"],
+    [window, "requestAnimFrame"]
+];
 
 function fakeSocket(readyState = 1) {
     return { readyState, close: vi.fn() };
@@ -24,8 +29,13 @@ function startVanillaLoop() {
         (window as unknown as { requestAnimFrame: (cb: () => void) => void }).requestAnimFrame(loop);
     };
     loop();
-    const runFrame = () => scheduled.splice(0).forEach(cb => cb());
-    return { runFrame, get frames() { return frames; } };
+    const runFrame = () => scheduled.splice(0).forEach((cb) => cb());
+    return {
+        runFrame,
+        get frames() {
+            return frames;
+        }
+    };
 }
 
 afterEach(() => {
@@ -81,7 +91,7 @@ describe("stopVanillaGame", () => {
         win.ws = closedOne;
 
         const { stopVanillaGame } = await loadGuard();
-        const result = stopVanillaGame({ isOwnSocket: socket => socket === own });
+        const result = stopVanillaGame({ isOwnSocket: (socket) => socket === own });
 
         expect(own.close).not.toHaveBeenCalled();
         expect(closedOne.close).not.toHaveBeenCalled();
@@ -169,9 +179,11 @@ describe("stopVanillaGame", () => {
 
 describe("Loader.main", () => {
     beforeEach(() => {
-        vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "setInterval", "clearInterval", "requestAnimationFrame", "cancelAnimationFrame"] });
-        vi.spyOn(console, "info").mockImplementation(() => { });
-        vi.spyOn(console, "warn").mockImplementation(() => { });
+        vi.useFakeTimers({
+            toFake: ["setTimeout", "clearTimeout", "setInterval", "clearInterval", "requestAnimationFrame", "cancelAnimationFrame"]
+        });
+        vi.spyOn(console, "info").mockImplementation(() => {});
+        vi.spyOn(console, "warn").mockImplementation(() => {});
     });
 
     afterEach(() => {

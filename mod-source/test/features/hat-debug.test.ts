@@ -6,7 +6,7 @@ import { type Game, ME, startGame } from "../helpers/game";
 let game: Game | undefined;
 afterEach(() => game?.done());
 
-async function tick(enable: string[], change: (g: Game) => void = () => { }) {
+async function tick(enable: string[], change: (g: Game) => void = () => {}) {
     game = await startGame({ enable });
     game.spawn({ sid: ME, x: 3000, y: 3000, weaponIndex: 5 });
     game.spawn({ sid: 2, x: 12000, y: 12000 });
@@ -26,14 +26,14 @@ describe("Hat Debug", () => {
     });
 
     it("names the rule for other situations too (the river)", async () => {
-        const text = await tick(["showHatDecision"], g => {
+        const text = await tick(["showHatDecision"], (g) => {
             g.update([{ sid: ME, y: 7200 }]);
         });
         expect(text).toContain("hat: Flipper Hat (9 in the river)");
     });
 
     it("says 'keep current' on the first tick after stopping", async () => {
-        const text = await tick(["showHatDecision"], g => {
+        const text = await tick(["showHatDecision"], (g) => {
             g.update(); // moving: the standing-still count starts again
             g.Client.lastMoveDir = null;
         });

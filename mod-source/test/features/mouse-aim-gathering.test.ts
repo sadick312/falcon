@@ -8,8 +8,8 @@ let game: Game | undefined;
 afterEach(() => game?.done());
 
 const pressE = () => document.dispatchEvent(new KeyboardEvent("keydown", { code: "KeyE", keyCode: 69, bubbles: true }));
-const mouseAt = (x: number, y: number) => document.getElementById("game-canvas")!
-    .dispatchEvent(new MouseEvent("mousemove", { clientX: x, clientY: y, bubbles: true }));
+const mouseAt = (x: number, y: number) =>
+    document.getElementById("game-canvas")!.dispatchEvent(new MouseEvent("mousemove", { clientX: x, clientY: y, bubbles: true }));
 
 async function play(enable: string[]) {
     game = await startGame({ enable });
@@ -22,7 +22,7 @@ async function play(enable: string[]) {
     return game;
 }
 
-const aims = () => game!.sent.filter(p => p.type === "D").map(p => p.args[0] as number);
+const aims = () => game!.sent.filter((p) => p.type === "D").map((p) => p.args[0] as number);
 
 describe("Aim With Mouse While Gathering", () => {
     it("off (default): E-gathering sends no aim", async () => {

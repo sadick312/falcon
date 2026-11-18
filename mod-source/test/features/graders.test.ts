@@ -88,7 +88,9 @@ describe("Graders", () => {
             if (damage?.type === "damage") damageSkipped.push(!!damage.dontUse);
             return simulate(state, actions, ...rest);
         });
-        grade(LIST_ID_MAP.SPIKES, 0, spot => { spot.spikeTick = true; });
+        grade(LIST_ID_MAP.SPIKES, 0, (spot) => {
+            spot.spikeTick = true;
+        });
         expect(damageSkipped.length).toBeGreaterThan(0);
         // The hit's damage step used to stay switched off.
         expect(damageSkipped.some(Boolean)).toBe(false);
@@ -97,21 +99,25 @@ describe("Graders", () => {
 
 describe("Spike Grader: more cases (B6)", () => {
     /** A spike spot straight at the enemy (100 to our right, inside the spike's hit range), with optional extras. */
-    async function spike(opts: {
-        objects?: { sid: number; x: number; y: number; itemId: keyof typeof import("@constants/items").LIST_ID_MAP; owner?: number }[];
-        moveDir?: number | null;
-        order?: number[];
-        fakeTick?: boolean;
-        spikeTick?: boolean;
-        clowned?: boolean;
-        weapons?: number[];
-    } = {}) {
+    async function spike(
+        opts: {
+            objects?: { sid: number; x: number; y: number; itemId: keyof typeof import("@constants/items").LIST_ID_MAP; owner?: number }[];
+            moveDir?: number | null;
+            order?: number[];
+            fakeTick?: boolean;
+            spikeTick?: boolean;
+            clowned?: boolean;
+            weapons?: number[];
+        } = {}
+    ) {
         const { LIST_ID_MAP, default: items } = await import("@constants/items");
         game = await startGame();
         game.spawn({ sid: ME, x: 1000, y: 1000, weaponIndex: (opts.weapons ?? [5, 10])[0] });
         game.spawn({ sid: 2, x: 1100, y: 1000 });
         game.setLoadout(opts.weapons ?? [5, 10], [0, 3, 6, 10, 15]);
-        game.addObjects((opts.objects ?? []).map(o => ({ sid: o.sid, x: o.x, y: o.y, itemId: LIST_ID_MAP[o.itemId], owner: o.owner ?? ME })));
+        game.addObjects(
+            (opts.objects ?? []).map((o) => ({ sid: o.sid, x: o.x, y: o.y, itemId: LIST_ID_MAP[o.itemId], owner: o.owner ?? ME }))
+        );
         game.update([], opts.order);
         game.update(opts.clowned ? [{ sid: 2, skinIndex: 45 }] : [], opts.order);
 
@@ -130,7 +136,8 @@ describe("Spike Grader: more cases (B6)", () => {
         vi.spyOn(MovementPhysicsSimulator, "simulate").mockImplementation((state, actions, ...rest) => {
             const first = actions[0] as { dontUse?: boolean }[];
             const second = actions[1] as { dontUse?: boolean }[] | undefined;
-            if (first?.[1] && first[2]) kb.push({ damage: !first[1].dontUse, same: !first[2].dontUse, next: !!second && !second[0].dontUse });
+            if (first?.[1] && first[2])
+                kb.push({ damage: !first[1].dontUse, same: !first[2].dontUse, next: !!second && !second[0].dontUse });
             return simulate(state, actions, ...rest);
         });
 
@@ -200,17 +207,26 @@ describe("Spike Grader: how each simulated outcome changes the grade", () => {
     // The physics step is replaced by a fixed outcome, so each rule is checked on its own: the grade with the outcome
     // minus the grade with nothing happening. Us at (1000, 1000) with polearm (an attack primary), enemy 100 right.
     interface Outcome {
-        teleported?: boolean; pitTrapped?: boolean; oneTicked?: boolean; totalDamage?: number; spikesHit?: number;
-        trapped?: boolean; trap?: { sid: number; x: number; y: number };
+        teleported?: boolean;
+        pitTrapped?: boolean;
+        oneTicked?: boolean;
+        totalDamage?: number;
+        spikesHit?: number;
+        trapped?: boolean;
+        trap?: { sid: number; x: number; y: number };
     }
 
-    async function gradeWith(outcome: Outcome, opts: { spikeTick?: boolean; ourSpikeAt?: { x: number; y: number }; weTrapped?: boolean } = {}) {
+    async function gradeWith(
+        outcome: Outcome,
+        opts: { spikeTick?: boolean; ourSpikeAt?: { x: number; y: number }; weTrapped?: boolean } = {}
+    ) {
         const { LIST_ID_MAP, default: items } = await import("@constants/items");
         game = await startGame();
         game.spawn({ sid: ME, x: 1000, y: 1000, weaponIndex: 5 });
         game.spawn({ sid: 2, x: 1100, y: 1000 });
         game.setLoadout([5, 10], [0, 3, 6, 10, 15]);
-        if (opts.ourSpikeAt) game.addObjects([{ sid: 901, x: opts.ourSpikeAt.x, y: opts.ourSpikeAt.y, itemId: LIST_ID_MAP.SPIKES, owner: ME }]);
+        if (opts.ourSpikeAt)
+            game.addObjects([{ sid: 901, x: opts.ourSpikeAt.x, y: opts.ourSpikeAt.y, itemId: LIST_ID_MAP.SPIKES, owner: ME }]);
         game.update();
         game.update();
 
@@ -222,10 +238,21 @@ describe("Spike Grader: how each simulated outcome changes the grade", () => {
         const enemy = ModManager.enemyData.nearest!;
         if (opts.weTrapped) (game.Client.player as unknown as { trap: unknown }).trap = { active: true, willBreak: false };
 
-        vi.spyOn(MovementPhysicsSimulator, "simulate").mockImplementation(() => ({
-            spikesHit: 0, gameObjectsHit: new Set<number>(), oneTicked: false, pos: { x: 0, y: 0 }, trapped: false,
-            trap: undefined, pitTrapped: false, teleported: false, totalDamage: 0, ...outcome
-        }) as ReturnType<typeof MovementPhysicsSimulator.simulate>);
+        vi.spyOn(MovementPhysicsSimulator, "simulate").mockImplementation(
+            () =>
+                ({
+                    spikesHit: 0,
+                    gameObjectsHit: new Set<number>(),
+                    oneTicked: false,
+                    pos: { x: 0, y: 0 },
+                    trapped: false,
+                    trap: undefined,
+                    pitTrapped: false,
+                    teleported: false,
+                    totalDamage: 0,
+                    ...outcome
+                }) as ReturnType<typeof MovementPhysicsSimulator.simulate>
+        );
 
         const scale = items.list[LIST_ID_MAP.SPIKES].scale;
         const spot = new Angle(1000 + 35 + scale, 1000, scale, 0, LIST_ID_MAP.SPIKES);

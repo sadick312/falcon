@@ -36,18 +36,27 @@ describe.skipIf(!built)("Quick Inject boot timing (built file)", () => {
     const onError = (event: ErrorEvent) => pageErrors.push(event.error ?? event.message);
 
     const run = () => (page.eval as (src: string) => void)(code);
-    const settle = () => new Promise(r => setTimeout(r, 50));
-    const falconErrors = () => errors.mock.calls.filter(c => String(c[0]).includes("[Falcon]"));
+    const settle = () => new Promise((r) => setTimeout(r, 50));
+    const falconErrors = () => errors.mock.calls.filter((c) => String(c[0]).includes("[Falcon]"));
 
     beforeEach(() => {
         // Same stubs as quick-inject-boot.test.ts: nothing leaves the test.
-        saved = { fetch: page.fetch, WebSocket: page.WebSocket, MessageChannel: page.MessageChannel, CanvasRenderingContext2D: page.CanvasRenderingContext2D };
+        saved = {
+            fetch: page.fetch,
+            WebSocket: page.WebSocket,
+            MessageChannel: page.MessageChannel,
+            CanvasRenderingContext2D: page.CanvasRenderingContext2D
+        };
         page.MessageChannel = MessageChannel;
         page.CanvasRenderingContext2D = (globalThis as Record<string, unknown>).CanvasRenderingContext2D;
-        page.fetch = () => new Promise(() => { });
-        page.WebSocket = class { close() { } send() { } addEventListener() { } };
-        errors = vi.spyOn(page.console as Console, "error").mockImplementation(() => { });
-        infos = vi.spyOn(page.console as Console, "info").mockImplementation(() => { });
+        page.fetch = () => new Promise(() => {});
+        page.WebSocket = class {
+            close() {}
+            send() {}
+            addEventListener() {}
+        };
+        errors = vi.spyOn(page.console as Console, "error").mockImplementation(() => {});
+        infos = vi.spyOn(page.console as Console, "info").mockImplementation(() => {});
         pageErrors = [];
         window.addEventListener("error", onError);
 
@@ -131,7 +140,7 @@ describe.skipIf(!built)("Quick Inject boot timing (built file)", () => {
 
         expect(falconCount()).toBe(1);
         expect(add).not.toHaveBeenCalled();
-        expect(infos.mock.calls.filter(c => String(c[0]).includes("already running"))).toHaveLength(1);
+        expect(infos.mock.calls.filter((c) => String(c[0]).includes("already running"))).toHaveLength(1);
     });
 
     it("run twice: exactly one Falcon and no listeners added by the second run", async () => {
@@ -169,8 +178,15 @@ describe.skipIf(!built)("Quick Inject boot timing (built file)", () => {
 
 describe("planBoot", () => {
     const base: FalconEnvironment = {
-        onMooModding: true, domReady: true, vanillaDrawLoop: false, vanillaSocket: false, falconPage: false,
-        falconRunning: false, alreadyLoaded: false, bundleLoaded: false, missing: []
+        onMooModding: true,
+        domReady: true,
+        vanillaDrawLoop: false,
+        vanillaSocket: false,
+        falconPage: false,
+        falconRunning: false,
+        alreadyLoaded: false,
+        bundleLoaded: false,
+        missing: []
     };
 
     it.each<[Partial<FalconEnvironment>, string]>([
@@ -207,13 +223,18 @@ describe("detectEnvironment", () => {
         win.requestAnimFrame = () => 0;
         win.activeMooSocket = { readyState: 1 };
         win.__falconLoaded = true;
-        win.initFalconClient = () => { };
+        win.initFalconClient = () => {};
         document.body.innerHTML = `<button id="singleplayer-btn"></button><button id="packet-replayer-btn"></button><div id="scriptMenu"></div>`;
 
         const env = detectEnvironment();
         expect(env).toMatchObject({
-            domReady: false, vanillaDrawLoop: true, vanillaSocket: true, falconPage: true,
-            falconRunning: true, alreadyLoaded: true, bundleLoaded: true
+            domReady: false,
+            vanillaDrawLoop: true,
+            vanillaSocket: true,
+            falconPage: true,
+            falconRunning: true,
+            alreadyLoaded: true,
+            bundleLoaded: true
         });
         // jsdom runs on localhost.
         expect(env.onMooModding).toBe(false);
@@ -222,8 +243,13 @@ describe("detectEnvironment", () => {
     it("a plain vanilla page: none of Falcon's markers", () => {
         document.body.innerHTML = VANILLA_PAGE;
         expect(detectEnvironment()).toMatchObject({
-            domReady: true, vanillaDrawLoop: false, vanillaSocket: false, falconPage: false,
-            falconRunning: false, alreadyLoaded: false, bundleLoaded: false
+            domReady: true,
+            vanillaDrawLoop: false,
+            vanillaSocket: false,
+            falconPage: false,
+            falconRunning: false,
+            alreadyLoaded: false,
+            bundleLoaded: false
         });
     });
 });

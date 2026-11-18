@@ -32,8 +32,8 @@ async function play(s: Scenario = {}) {
     if (s.hurt !== false) game.setHealth(2, 80);
     game.update();
 
-    const turret = game.sent.filter(p => p.type === "c" && p.args[1] === TURRET_GEAR).map(p => p.tick);
-    const hitsOnTurretTicks = game.sent.filter(p => p.type === "K" && turret.includes(p.tick));
+    const turret = game.sent.filter((p) => p.type === "c" && p.args[1] === TURRET_GEAR).map((p) => p.tick);
+    const hitsOnTurretTicks = game.sent.filter((p) => p.type === "K" && turret.includes(p.tick));
     return { turret, hitsOnTurretTicks };
 }
 

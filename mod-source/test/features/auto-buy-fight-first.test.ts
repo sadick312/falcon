@@ -7,8 +7,16 @@ import { type Game, ME, startGame } from "../helpers/game";
 let game: Game | undefined;
 afterEach(() => game?.done());
 
-const MONKEY_TAIL = 11, ANGEL_WINGS = 13, BLOOD_WINGS = 18;
-const SOLDIER = 6, BULL = 7, BOOSTER = 12, WINTER_CAP = 15, EMP = 22, TANK = 40, TURRET = 53;
+const MONKEY_TAIL = 11,
+    ANGEL_WINGS = 13,
+    BLOOD_WINGS = 18;
+const SOLDIER = 6,
+    BULL = 7,
+    BOOSTER = 12,
+    WINTER_CAP = 15,
+    EMP = 22,
+    TANK = 40,
+    TURRET = 53;
 
 /**
  * Store purchases sent when our points become `points`. We own everything except `missing` ([id, isAccessory]).
@@ -22,18 +30,30 @@ async function buys(points: number, missing: [number, boolean][], fightFirst = t
 
     const before = game.sent.length;
     game.handlers.N("points", points);
-    return game.sent.slice(before).filter(p => p.type === "c" && p.args[0] === true).map(p => [p.args[1], p.args[2]]);
+    return game.sent
+        .slice(before)
+        .filter((p) => p.type === "c" && p.args[0] === true)
+        .map((p) => [p.args[1], p.args[2]]);
 }
 
 describe("Auto Buy: Fight-First Order", () => {
     it("buys EMP before tank gear (the original order waits for tank gear first)", async () => {
-        const missing: [number, boolean][] = [[TANK, false], [EMP, false]];
+        const missing: [number, boolean][] = [
+            [TANK, false],
+            [EMP, false]
+        ];
         expect(await buys(10000, missing, false)).toEqual([]);
         expect(await buys(10000, missing)).toEqual([[EMP, false]]);
     });
 
     it("follows the fight-first order: monkey tail, soldier, bull, booster, EMP", async () => {
-        const all: [number, boolean][] = [[MONKEY_TAIL, true], [SOLDIER, false], [BULL, false], [BOOSTER, false], [EMP, false]];
+        const all: [number, boolean][] = [
+            [MONKEY_TAIL, true],
+            [SOLDIER, false],
+            [BULL, false],
+            [BOOSTER, false],
+            [EMP, false]
+        ];
         expect(await buys(6000, all)).toEqual([[MONKEY_TAIL, true]]);
         expect(await buys(6000, all.slice(1))).toEqual([[SOLDIER, false]]);
         expect(await buys(6000, all.slice(2))).toEqual([[BULL, false]]);
@@ -43,7 +63,12 @@ describe("Auto Buy: Fight-First Order", () => {
 
     it("picks up a cheaper item while saving for an expensive one", async () => {
         // Soldier (4000) isn't affordable at 1000; winter cap (600) further down is.
-        expect(await buys(1000, [[SOLDIER, false], [WINTER_CAP, false]])).toEqual([[WINTER_CAP, false]]);
+        expect(
+            await buys(1000, [
+                [SOLDIER, false],
+                [WINTER_CAP, false]
+            ])
+        ).toEqual([[WINTER_CAP, false]]);
     });
 
     it("skips what we own and buys nothing when nothing missing is affordable", async () => {
@@ -52,12 +77,22 @@ describe("Auto Buy: Fight-First Order", () => {
     });
 
     it("also buys Angel Wings and Blood Wings, last", async () => {
-        expect(await buys(15000, [[ANGEL_WINGS, true], [BLOOD_WINGS, true]])).toEqual([[ANGEL_WINGS, true]]);
+        expect(
+            await buys(15000, [
+                [ANGEL_WINGS, true],
+                [BLOOD_WINGS, true]
+            ])
+        ).toEqual([[ANGEL_WINGS, true]]);
         expect(await buys(20000, [[BLOOD_WINGS, true]])).toEqual([[BLOOD_WINGS, true]]);
     });
 
     it("buys one item per points update", async () => {
-        expect(await buys(100000, [[SOLDIER, false], [BULL, false]])).toEqual([[SOLDIER, false]]);
+        expect(
+            await buys(100000, [
+                [SOLDIER, false],
+                [BULL, false]
+            ])
+        ).toEqual([[SOLDIER, false]]);
     });
 
     it("is off by default", async () => {

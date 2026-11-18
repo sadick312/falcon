@@ -37,33 +37,36 @@ async function find(buildings: Building[] = [], y = 3000) {
     const count = AngleFinder.compute(game.Client.player, { grade: false });
     const spots = AngleFinder.angleBuffer.slice(0, count);
     const buildingScale = items.list[LIST_ID_MAP.SPIKES].scale;
-    const overlapping = spots.filter(s => objects.some(o => Math.hypot(s.x - o.x, s.y - o.y) < s.scale + buildingScale - 0.1));
+    const overlapping = spots.filter((s) => objects.some((o) => Math.hypot(s.x - o.x, s.y - o.y) < s.scale + buildingScale - 0.1));
     return { spots, overlapping };
 }
 
 describe("Angle Finder", () => {
     it("offers spikes and traps all around us in the open", async () => {
         const { spots } = await find();
-        expect(spots.some(s => s.isTrap)).toBe(true);
-        expect(spots.some(s => s.isSpike)).toBe(true);
+        expect(spots.some((s) => s.isTrap)).toBe(true);
+        expect(spots.some((s) => s.isSpike)).toBe(true);
         // Spread over the whole circle: some in every quarter.
         for (let q = 0; q < 4; q++) {
-            expect(spots.some(s => s.angle >= q * Math.PI / 2 && s.angle < (q + 1) * Math.PI / 2)).toBe(true);
+            expect(spots.some((s) => s.angle >= (q * Math.PI) / 2 && s.angle < ((q + 1) * Math.PI) / 2)).toBe(true);
         }
     });
 
     it("never offers a spot that overlaps a building", async () => {
-        const { spots, overlapping } = await find([{ angle: 0, distance: 150 }, { angle: 2, distance: 140 }]);
+        const { spots, overlapping } = await find([
+            { angle: 0, distance: 150 },
+            { angle: 2, distance: 140 }
+        ]);
         expect(spots.length).toBeGreaterThan(0);
         expect(overlapping).toEqual([]);
         // The building straddling angle 0 blocks both sides of it.
-        expect(spots.some(s => Math.cos(s.angle) > 0.99)).toBe(false);
+        expect(spots.some((s) => Math.cos(s.angle) > 0.99)).toBe(false);
     });
 
     it("still avoids every building in a crowded base", async () => {
         // 40 buildings all around us: the old buffer filled up after about 30 arcs, ignored the rest, and offered
         // spots on top of them.
-        const crowded = Array.from({ length: 40 }, (_, i) => ({ angle: i * 2 * Math.PI / 40, distance: i % 2 ? 170 : 150 }));
+        const crowded = Array.from({ length: 40 }, (_, i) => ({ angle: (i * 2 * Math.PI) / 40, distance: i % 2 ? 170 : 150 }));
         const { overlapping } = await find(crowded);
         expect(overlapping).toEqual([]);
     });
@@ -75,26 +78,26 @@ describe("Angle Finder", () => {
         // We stand 100 north of the river band. A spot straight down lands about 15 short of the band. Falcon used to
         // model the river as a circle of 362 + the building's size, and refused it.
         const { spots } = await find([], MAP_CENTER - RIVER_HALF_WIDTH - 100);
-        expect(spots.some(s => Math.sin(s.angle) > 0.99)).toBe(true);
-        expect(spots.some(s => Math.sin(s.angle) < -0.99)).toBe(true);
-        expect(spots.filter(s => inRiver(s.y))).toEqual([]);
+        expect(spots.some((s) => Math.sin(s.angle) > 0.99)).toBe(true);
+        expect(spots.some((s) => Math.sin(s.angle) < -0.99)).toBe(true);
+        expect(spots.filter((s) => inRiver(s.y))).toEqual([]);
     });
 
     it("near the river, offers only spots outside the band", async () => {
         // 40 north of the band: straight down lands in the river, sideways and up don't.
         const { spots } = await find([], MAP_CENTER - RIVER_HALF_WIDTH - 40);
         expect(spots.length).toBeGreaterThan(0);
-        expect(spots.filter(s => inRiver(s.y))).toEqual([]);
-        expect(spots.some(s => Math.sin(s.angle) > 0.99)).toBe(false);
-        expect(spots.some(s => Math.abs(Math.cos(s.angle)) > 0.99)).toBe(true);
+        expect(spots.filter((s) => inRiver(s.y))).toEqual([]);
+        expect(spots.some((s) => Math.sin(s.angle) > 0.99)).toBe(false);
+        expect(spots.some((s) => Math.abs(Math.cos(s.angle)) > 0.99)).toBe(true);
     });
 
     it("standing in the river near its edge, offers spots that land outside it", async () => {
         // 20 inside the band: Falcon used to refuse every direction here.
         const { spots } = await find([], MAP_CENTER - RIVER_HALF_WIDTH + 20);
         expect(spots.length).toBeGreaterThan(0);
-        expect(spots.filter(s => inRiver(s.y))).toEqual([]);
-        expect(spots.every(s => Math.sin(s.angle) < 0)).toBe(true);
+        expect(spots.filter((s) => inRiver(s.y))).toEqual([]);
+        expect(spots.every((s) => Math.sin(s.angle) < 0)).toBe(true);
     });
 
     it("offers nothing in the middle of the river", async () => {
@@ -105,7 +108,7 @@ describe("Angle Finder", () => {
     async function spotsOf(options: object) {
         const { default: AngleFinder } = await import("@placing/AngleFinder");
         const count = AngleFinder.compute(game!.Client.player, options);
-        return AngleFinder.angleBuffer.slice(0, count).map(s => [s.x, s.y, s.angle, s.id, s.preplace]);
+        return AngleFinder.angleBuffer.slice(0, count).map((s) => [s.x, s.y, s.angle, s.id, s.preplace]);
     }
 
     /** Builds the scene, marks every third building as about to break, and returns the full pass's spots. */
@@ -118,7 +121,7 @@ describe("Angle Finder", () => {
 
     it("reusing the preplace call's object pass gives exactly the spots of a full pass", async () => {
         // PlayerPlacementManager calls with preplace, then without; the second call reuses the first one's pass.
-        const ring = Array.from({ length: 6 }, (_, i) => ({ angle: i * 2 * Math.PI / 6 + 0.1, distance: 160 + (i % 3) * 30 }));
+        const ring = Array.from({ length: 6 }, (_, i) => ({ angle: (i * 2 * Math.PI) / 6 + 0.1, distance: 160 + (i % 3) * 30 }));
         const full = await sceneWithBreakingBuildings(ring);
         expect(full.length).toBeGreaterThan(0);
 
@@ -127,7 +130,7 @@ describe("Angle Finder", () => {
     });
 
     it("does the full pass when another call came in between, or the options differ", async () => {
-        const ring = Array.from({ length: 5 }, (_, i) => ({ angle: i * 2 * Math.PI / 5, distance: 170 }));
+        const ring = Array.from({ length: 5 }, (_, i) => ({ angle: (i * 2 * Math.PI) / 5, distance: 170 }));
         const full = await sceneWithBreakingBuildings(ring);
         expect(full.length).toBeGreaterThan(0);
 
@@ -141,7 +144,7 @@ describe("Angle Finder", () => {
 
     it("gives the full pass's spots in a base crowded enough to hit the interval limit", async () => {
         // The full pass stops at the limit, and where it stops depends on the order; the reuse must not differ.
-        const crowded = Array.from({ length: 70 }, (_, i) => ({ angle: i * 2 * Math.PI / 70, distance: 130 + (i % 4) * 30 }));
+        const crowded = Array.from({ length: 70 }, (_, i) => ({ angle: (i * 2 * Math.PI) / 70, distance: 130 + (i % 4) * 30 }));
         const full = await sceneWithBreakingBuildings(crowded);
 
         await spotsOf({ spike: true, preplace: true });
@@ -170,11 +173,10 @@ describe("Angle Finder", () => {
         const spots = AngleFinder.angleBuffer.slice(0, count);
 
         expect(spots.length).toBeGreaterThan(0);
-        expect(spots.every(s => Number.isFinite(s.x) && Number.isFinite(s.y))).toBe(true);
-        expect(spots.filter(s => !ObjectManager.checkItem(s.x, s.y, items.list[s.id]!.scale, s.id))).toEqual([]);
+        expect(spots.every((s) => Number.isFinite(s.x) && Number.isFinite(s.y))).toBe(true);
+        expect(spots.filter((s) => !ObjectManager.checkItem(s.x, s.y, items.list[s.id]!.scale, s.id))).toEqual([]);
         // Both buildings block their side: nothing straight right along the top edge or straight down the left one.
-        expect(spots.some(s => Math.abs(s.angle) < 0.2 || Math.abs(s.angle - Math.PI * 2) < 0.2)).toBe(false);
-        expect(spots.some(s => Math.abs(s.angle - Math.PI / 2) < 0.2)).toBe(false);
+        expect(spots.some((s) => Math.abs(s.angle) < 0.2 || Math.abs(s.angle - Math.PI * 2) < 0.2)).toBe(false);
+        expect(spots.some((s) => Math.abs(s.angle - Math.PI / 2) < 0.2)).toBe(false);
     });
 });
-

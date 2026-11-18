@@ -31,7 +31,9 @@ async function setPing(stable: number, jitter: number) {
 
 describe("preplacement timing", () => {
     type PlacerInternals = {
-        cachedBestAngles: { redefine(x: number, y: number, scale: number, angle: number, id: number, pre?: boolean, predict?: boolean): void }[];
+        cachedBestAngles: {
+            redefine(x: number, y: number, scale: number, angle: number, id: number, pre?: boolean, predict?: boolean): void;
+        }[];
         cachedBestAnglesCount: number;
         execute(player: unknown): void;
     };
@@ -55,10 +57,13 @@ describe("preplacement timing", () => {
         game.Client.markers.length = 0;
 
         const before = game.sent.length;
-        const placed = () => game!.sent.slice(before).some(p => p.type === "z" && p.args[0] === PIT_TRAP && p.args[1] === false);
+        const placed = () => game!.sent.slice(before).some((p) => p.type === "z" && p.args[0] === PIT_TRAP && p.args[1] === false);
         placer.execute(game.Client.player);
         let waited = 0;
-        while (!placed() && waited < 400) { vi.advanceTimersByTime(1); waited++; }
+        while (!placed() && waited < 400) {
+            vi.advanceTimersByTime(1);
+            waited++;
+        }
         return { waited, stable: PingTracker.getStablePing(), jitter: PingTracker.getJitter() };
     }
 
@@ -86,7 +91,7 @@ describe("preplacement timing", () => {
     });
 });
 
-describe("the \"did we just eat\" window for our shame count", () => {
+describe('the "did we just eat" window for our shame count', () => {
     /** We take a hit, eat, and the heal shows up `ticksLater` ticks after eating. Returns whether it counted as food. */
     async function healCounts(ping: number, jitter: number, ticksLater: number, enable: string[]) {
         game = await startGame({ enable });
@@ -102,7 +107,11 @@ describe("the \"did we just eat\" window for our shame count", () => {
     }
 
     // [ping, last tick after eating that a heal still counts with the setting off]; jitter 60 adds at least a tick when on
-    const CASES: [number, number][] = [[50, 3], [150, 4], [300, 5]];
+    const CASES: [number, number][] = [
+        [50, 3],
+        [150, 4],
+        [300, 5]
+    ];
 
     for (const [ping, lastOff] of CASES) {
         it(`at ${ping} ms ping: counts a heal up to ${lastOff} ticks after eating; with high jitter and the setting, longer`, async () => {

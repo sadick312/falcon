@@ -15,7 +15,7 @@ describe("lists the renderer cleans up", () => {
 
         expect(TextManager.texts.size).toBeLessThanOrEqual(TextManager.MAX_TEXTS);
         // Random ids can collide, which replaces a text instead of adding one, so only check the newest survived.
-        expect([...TextManager.texts.values()].some(text => text.text === TextManager.MAX_TEXTS + 49)).toBe(true);
+        expect([...TextManager.texts.values()].some((text) => text.text === TextManager.MAX_TEXTS + 49)).toBe(true);
     });
 
     it("reuses the oldest placement marker once 256 are active", async () => {
@@ -27,7 +27,7 @@ describe("lists the renderer cleans up", () => {
         for (let i = 0; i < 1000; i++) PlacementSystem.addMarkerRaw(i, i, 0, 15, NORMAL);
 
         expect(Client.markers).toHaveLength(256);
-        expect(Client.markers.some(marker => marker.x === 999)).toBe(true);
+        expect(Client.markers.some((marker) => marker.x === 999)).toBe(true);
     });
 
     it("still reuses an inactive marker before anything else", async () => {
@@ -40,7 +40,7 @@ describe("lists the renderer cleans up", () => {
         Client.markers[0].active = false;
         PlacementSystem.addMarkerRaw(3, 3, 0, 15, NORMAL);
 
-        expect(Client.markers.map(marker => marker.x)).toEqual([3, 2]);
+        expect(Client.markers.map((marker) => marker.x)).toEqual([3, 2]);
     });
 });
 
@@ -62,7 +62,7 @@ describe("ProjectileManager", () => {
 describe("Menu.setValue", () => {
     it("warns instead of throwing for a setting that doesn't exist", async () => {
         const { default: Menu } = await import("@menu/Menu");
-        const warn = vi.spyOn(console, "warn").mockImplementation(() => { });
+        const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
 
         expect(() => Menu.setValue("noSuchSetting", true)).not.toThrow();
         expect(warn).toHaveBeenCalledOnce();
@@ -81,7 +81,7 @@ describe("while we're dead", () => {
         const Client = await spawnedPlayer();
         const { default: ModManager } = await import("@core/ModManager");
         const { default: ObjectManager } = await import("@core/logic/ObjectManager");
-        const populate = vi.spyOn(ObjectManager.pool, "populate").mockImplementation(() => { });
+        const populate = vi.spyOn(ObjectManager.pool, "populate").mockImplementation(() => {});
 
         Client.isAlive = false;
         ModManager.main();
@@ -119,8 +119,11 @@ describe("attack modules", () => {
 
         AttackManager.resetModules();
 
-        expect([AttackManager.oneTicker.tapMode, AttackManager.antiBuller.consider, AttackManager.spikeTicker.consider])
-            .toEqual([false, false, false]);
+        expect([AttackManager.oneTicker.tapMode, AttackManager.antiBuller.consider, AttackManager.spikeTicker.consider]).toEqual([
+            false,
+            false,
+            false
+        ]);
     });
 });
 
@@ -136,8 +139,10 @@ describe("a module that throws during the mod tick", () => {
         Client.player = new Player("me", 1);
         Client.isAlive = true;
 
-        const error = vi.spyOn(console, "error").mockImplementation(() => { });
-        const boom = vi.spyOn(AttackManager, "main").mockImplementation(() => { throw new Error("boom"); });
+        const error = vi.spyOn(console, "error").mockImplementation(() => {});
+        const boom = vi.spyOn(AttackManager, "main").mockImplementation(() => {
+            throw new Error("boom");
+        });
         const combat = vi.spyOn(CombatController, "main");
         const postTick = vi.spyOn(ModManager as unknown as { postTick(): void }, "postTick");
         const allocate = vi.spyOn(PacketTracker, "allocate");
@@ -151,7 +156,7 @@ describe("a module that throws during the mod tick", () => {
             expect(postTick).toHaveBeenCalledTimes(2);
             expect(allocate).toHaveBeenCalledTimes(2);
             expect(clean).toHaveBeenCalledTimes(2);
-            const attackErrors = error.mock.calls.filter(call => String(call[0]).includes("'AttackManager'"));
+            const attackErrors = error.mock.calls.filter((call) => String(call[0]).includes("'AttackManager'"));
             expect(attackErrors).toHaveLength(1);
             expect(String(attackErrors[0][0])).toContain("[Falcon]");
         } finally {
@@ -174,8 +179,10 @@ describe("a failed prepare step or queued action", () => {
         Client.player = new Player("me", 1);
         Client.isAlive = true;
 
-        vi.spyOn(console, "error").mockImplementation(() => { });
-        vi.spyOn(ModManager as unknown as { updateStates(): void }, "updateStates").mockImplementation(() => { throw new Error("boom"); });
+        vi.spyOn(console, "error").mockImplementation(() => {});
+        vi.spyOn(ModManager as unknown as { updateStates(): void }, "updateStates").mockImplementation(() => {
+            throw new Error("boom");
+        });
         const attack = vi.spyOn(AttackManager, "main");
         const respond = vi.spyOn(DefenseSystem, "respond");
         const placement = vi.spyOn(PlacementSystem, "main");
@@ -202,9 +209,11 @@ describe("a failed prepare step or queued action", () => {
         Client.player = new Player("me", 1);
         Client.isAlive = true;
 
-        vi.spyOn(console, "error").mockImplementation(() => { });
+        vi.spyOn(console, "error").mockImplementation(() => {});
         const ran = vi.fn();
-        const throws = vi.fn(() => { throw new Error("boom"); });
+        const throws = vi.fn(() => {
+            throw new Error("boom");
+        });
         try {
             ModManager.nextTick(ran);
             ModManager.nextTick(throws);

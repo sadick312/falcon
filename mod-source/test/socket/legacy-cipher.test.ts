@@ -12,15 +12,52 @@ const SEED = 3141592653;
 
 // ---- The 1.8.2 client's code ----
 const gameC2S = ["M", "D", "9", "e", "F", "z", "H", "K", "L", "N", "b", "P", "Q", "c", "6", "S", "0"];
-const gameS2C = ["A", "B", "C", "D", "E", "a", "G", "H", "I", "J", "K", "L", "M", "N", "O", "P", "Q", "R", "S", "T", "U", "V", "X", "Y", "Z", "g", "1", "2", "3", "4", "5", "6", "7", "8", "9", "0"];
+const gameS2C = [
+    "A",
+    "B",
+    "C",
+    "D",
+    "E",
+    "a",
+    "G",
+    "H",
+    "I",
+    "J",
+    "K",
+    "L",
+    "M",
+    "N",
+    "O",
+    "P",
+    "Q",
+    "R",
+    "S",
+    "T",
+    "U",
+    "V",
+    "X",
+    "Y",
+    "Z",
+    "g",
+    "1",
+    "2",
+    "3",
+    "4",
+    "5",
+    "6",
+    "7",
+    "8",
+    "9",
+    "0"
+];
 
 // Copied as-is from the game's minified code.
 /* eslint-disable @typescript-eslint/no-unused-expressions */
 function gameRandom(e: number) {
     return function () {
-        e |= 0, e = e + 1831565813 | 0;
-        let t = Math.imul(e ^ e >>> 15, 1 | e);
-        return t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t, ((t ^ t >>> 14) >>> 0) / 4294967296;
+        ((e |= 0), (e = (e + 1831565813) | 0));
+        let t = Math.imul(e ^ (e >>> 15), 1 | e);
+        return ((t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t), ((t ^ (t >>> 14)) >>> 0) / 4294967296);
     };
 }
 
@@ -33,7 +70,10 @@ function gameShuffle(names: string[], seed: number) {
     }
     const enc: Record<string, number> = {};
     const dec: Record<number, string> = {};
-    names.forEach((name, i) => { enc[name] = order[i]; dec[order[i]] = name; });
+    names.forEach((name, i) => {
+        enc[name] = order[i];
+        dec[order[i]] = name;
+    });
     return { enc, dec };
 }
 
@@ -43,7 +83,9 @@ function gameTables(seed: number) {
 }
 
 /** Eo: the first 6 bytes of HMAC-SHA256(salt bytes, packet). Node's crypto stands in for the game's own SHA-256. */
-const gameSignature = (salt: string, body: Uint8Array) => [...createHmac("sha256", Buffer.from(salt, "hex")).update(body).digest().subarray(0, 6)];
+const gameSignature = (salt: string, body: Uint8Array) => [
+    ...createHmac("sha256", Buffer.from(salt, "hex")).update(body).digest().subarray(0, 6)
+];
 // ---- end of game code ----
 
 function legacyManager() {

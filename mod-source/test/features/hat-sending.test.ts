@@ -8,8 +8,14 @@ import { type Game, ME, startGame } from "../helpers/game";
 let game: Game | undefined;
 afterEach(() => game?.done());
 
-const SOLDIER = 6, BULL = 7, BOOSTER = 12, BARBARIAN = 26, TANK = 40, TURRET = 53;
-const MONKEY_TAIL = 11, SHADOW_WINGS = 19;
+const SOLDIER = 6,
+    BULL = 7,
+    BOOSTER = 12,
+    BARBARIAN = 26,
+    TANK = 40,
+    TURRET = 53;
+const MONKEY_TAIL = 11,
+    SHADOW_WINGS = 19;
 const POLEARM = 5;
 const ENEMY = 2;
 
@@ -23,16 +29,24 @@ async function setup() {
     const { default: HatSystem } = await import("@core/mod/defense/defense-modules/HatSystem");
     const { tickState } = await import("@core/TickState");
     const hs = HatSystem as unknown as {
-        main(): void; storeEquip(id: number, isAccessory: boolean): void; canTick(execute?: boolean): boolean;
-        fetchBestHat(): number; fetchBestAccessory(): number;
-        needTick: number; sentHatPacket: boolean; stopMoveDuration: number;
+        main(): void;
+        storeEquip(id: number, isAccessory: boolean): void;
+        canTick(execute?: boolean): boolean;
+        fetchBestHat(): number;
+        fetchBestAccessory(): number;
+        needTick: number;
+        sentHatPacket: boolean;
+        stopMoveDuration: number;
     };
     return { HatSystem: hs, tickState, Client: game.Client, player: game.Client.player };
 }
 
 /** The store packets (equip only, not buys) sent in the last tick, as [id, isAccessory]. */
 function equipsLastTick() {
-    return game!.sentInLast(1).filter(p => p.type === "c" && p.args[0] === false).map(p => [p.args[1], p.args[2]]);
+    return game!
+        .sentInLast(1)
+        .filter((p) => p.type === "c" && p.args[0] === false)
+        .map((p) => [p.args[1], p.args[2]]);
 }
 
 describe("Hat System sending rules", () => {
@@ -43,15 +57,20 @@ describe("Hat System sending rules", () => {
         g.player.tailIndex = 0;
         g.HatSystem.storeEquip(BOOSTER, false);
         g.HatSystem.storeEquip(MONKEY_TAIL, true);
-        const sent = game!.sent.filter(p => p.type === "c").slice(-1);
-        expect(sent.map(p => p.args)).toEqual([[false, BOOSTER, false]]);
+        const sent = game!.sent.filter((p) => p.type === "c").slice(-1);
+        expect(sent.map((p) => p.args)).toEqual([[false, BOOSTER, false]]);
 
         // Next tick, with the hat on: now the accessory goes.
         g.HatSystem.sentHatPacket = false;
         g.player.skinIndex = BOOSTER;
         g.HatSystem.storeEquip(BOOSTER, false);
         g.HatSystem.storeEquip(MONKEY_TAIL, true);
-        expect(game!.sent.filter(p => p.type === "c").slice(-1).map(p => p.args)).toEqual([[false, MONKEY_TAIL, true]]);
+        expect(
+            game!.sent
+                .filter((p) => p.type === "c")
+                .slice(-1)
+                .map((p) => p.args)
+        ).toEqual([[false, MONKEY_TAIL, true]]);
     });
 
     it("in a real tick: puts on booster hat, and monkey tail the tick after", async () => {
@@ -240,14 +259,38 @@ describe("Hat System: every insta and combo keeps its hat sequence", () => {
     // [hat, isAccessory, step skipped, tick mode, step only moves/equips (no swing)], per step. Read from the current code
     // (Phase 0); a change here changes a combo and needs the user's OK.
     const CLASSIC: Record<string, [number, boolean, boolean, string | null, boolean][]> = {
-        "AutoInstakiller.normalAttackAction": [[BULL, false, false, null, false], [TURRET, false, false, null, false]],
-        "AutoInstakiller.reverseAttackAction": [[TURRET, false, false, null, false], [BULL, false, false, null, false]],
-        "MusketInstakiller.attackAction": [[BULL, false, false, null, false], [TURRET, false, false, null, false]],
-        "AppleInstakiller.attackAction": [[TANK, false, false, null, false], [BULL, false, false, null, false]],
-        "OneTicker.attackAction": [[TURRET, false, false, null, true], [BULL, false, false, null, false]],
-        "TurretAPAssister.attackAction": [[TURRET, false, false, null, true], [-1, false, true, null, false]],
-        "TurretGearKnockbacker.attackAction": [[TURRET, false, false, null, true], [-1, false, true, null, false]],
-        "BarbarianKnockbacker.attackAction": [[BARBARIAN, false, false, null, true], [-1, false, true, null, false]]
+        "AutoInstakiller.normalAttackAction": [
+            [BULL, false, false, null, false],
+            [TURRET, false, false, null, false]
+        ],
+        "AutoInstakiller.reverseAttackAction": [
+            [TURRET, false, false, null, false],
+            [BULL, false, false, null, false]
+        ],
+        "MusketInstakiller.attackAction": [
+            [BULL, false, false, null, false],
+            [TURRET, false, false, null, false]
+        ],
+        "AppleInstakiller.attackAction": [
+            [TANK, false, false, null, false],
+            [BULL, false, false, null, false]
+        ],
+        "OneTicker.attackAction": [
+            [TURRET, false, false, null, true],
+            [BULL, false, false, null, false]
+        ],
+        "TurretAPAssister.attackAction": [
+            [TURRET, false, false, null, true],
+            [-1, false, true, null, false]
+        ],
+        "TurretGearKnockbacker.attackAction": [
+            [TURRET, false, false, null, true],
+            [-1, false, true, null, false]
+        ],
+        "BarbarianKnockbacker.attackAction": [
+            [BARBARIAN, false, false, null, true],
+            [-1, false, true, null, false]
+        ]
     };
 
     it("matches the classic sequences", async () => {
@@ -262,10 +305,12 @@ describe("Hat System: every insta and combo keeps its hat sequence", () => {
         const found: Record<string, unknown> = {};
         for (const m of getAttackModules().modules) {
             for (const [key, value] of Object.entries(m as object)) {
-                const seq = (value as { sequence?: { skinData: [number, boolean]; dontUse: boolean; tickMode?: string; noAttack?: boolean }[] })?.sequence;
+                const seq = (
+                    value as { sequence?: { skinData: [number, boolean]; dontUse: boolean; tickMode?: string; noAttack?: boolean }[] }
+                )?.sequence;
                 const name = `${m.constructor.name}.${key}`;
                 if (!Array.isArray(seq) || !(name in CLASSIC)) continue;
-                found[name] = seq.map(s => [s.skinData[0], s.skinData[1], s.dontUse, s.tickMode ?? null, !!s.noAttack]);
+                found[name] = seq.map((s) => [s.skinData[0], s.skinData[1], s.dontUse, s.tickMode ?? null, !!s.noAttack]);
             }
         }
         expect(found).toEqual(CLASSIC);
@@ -310,20 +355,32 @@ describe("Hat System timing: a combo's hat is sent in the same tick as its swing
 
         let queued = false;
         const original = AttackManager.modules;
-        AttackManager.modules = [{ init() { }, update() { }, run() { if (!queued) { queued = true; AttackManager.addAttackQueue(queue); } }, reset() { } }] as never;
+        AttackManager.modules = [
+            {
+                init() {},
+                update() {},
+                run() {
+                    if (!queued) {
+                        queued = true;
+                        AttackManager.addAttackQueue(queue);
+                    }
+                },
+                reset() {}
+            }
+        ] as never;
         try {
             game.update([{ sid: ME, skinIndex: 0 }]);
             const first = game.sentInLast(1);
             game.update([{ sid: ME, skinIndex: TURRET }]);
             const second = game.sentInLast(1);
 
-            expect(first.filter(p => p.type === "c").map(p => p.args)).toEqual([[false, TURRET, false]]);
-            expect(second.filter(p => p.type === "c").map(p => p.args)).toEqual([[false, BULL, false]]);
+            expect(first.filter((p) => p.type === "c").map((p) => p.args)).toEqual([[false, TURRET, false]]);
+            expect(second.filter((p) => p.type === "c").map((p) => p.args)).toEqual([[false, BULL, false]]);
             // The first step only equips (no swing); the swing (auto gather on) goes out in the same tick as the bull
             // helmet, after it, so the server has the helmet on when it processes the swing.
-            const swing = (t: typeof first) => t.findIndex(p => p.type === "K" && p.args[0] === 1);
+            const swing = (t: typeof first) => t.findIndex((p) => p.type === "K" && p.args[0] === 1);
             expect(swing(first)).toBe(-1);
-            expect(swing(second)).toBeGreaterThan(second.findIndex(p => p.type === "c"));
+            expect(swing(second)).toBeGreaterThan(second.findIndex((p) => p.type === "c"));
         } finally {
             AttackManager.modules = original;
         }

@@ -13,9 +13,13 @@ const worker = vi.hoisted(() => {
             for (const listener of [...listeners]) listener({ data: { path, grid: request.grid } });
         },
         FakeWorker: class {
-            postMessage(message: unknown) { queue.push(message); }
-            addEventListener(_type: string, listener: (ev: { data: unknown }) => void) { listeners.push(listener); }
-            terminate() { }
+            postMessage(message: unknown) {
+                queue.push(message);
+            }
+            addEventListener(_type: string, listener: (ev: { data: unknown }) => void) {
+                listeners.push(listener);
+            }
+            terminate() {}
         }
     };
 });

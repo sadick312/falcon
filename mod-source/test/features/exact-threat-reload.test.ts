@@ -42,7 +42,10 @@ describe("predicted damage after an enemy polearm swing", () => {
         // The total is cleared at the end of each tick (conclude), so read it in the middle, when respond() runs.
         let seen = 0;
         const respond = DefenseSystem.respond.bind(DefenseSystem);
-        DefenseSystem.respond = () => { seen = DefenseSystem.state.totalDamage; respond(); };
+        DefenseSystem.respond = () => {
+            seen = DefenseSystem.state.totalDamage;
+            respond();
+        };
 
         game.handlers.K(ENEMY, false, POLEARM); // the swing
         game.update();
@@ -59,7 +62,7 @@ describe("predicted damage after an enemy polearm swing", () => {
         game!.done();
         const on = (await damagePerTick(["exactThreatReload"])).damage;
 
-        const differs = off.map((d, i) => d !== on[i] ? i + 1 : 0).filter(Boolean);
+        const differs = off.map((d, i) => (d !== on[i] ? i + 1 : 0)).filter(Boolean);
         expect(differs, `off ${JSON.stringify(off)} on ${JSON.stringify(on)}`).toEqual([6]);
         // The difference is the polearm's bull-helmet hit (45 x 1.5), at least.
         expect((off[5] ?? 0) - (on[5] ?? 0)).toBeGreaterThanOrEqual(67);

@@ -24,8 +24,8 @@ type Manager = Awaited<ReturnType<typeof setUp>>;
 function stubModule(queue: unknown, when: number[]) {
     let calls = 0;
     return {
-        init() { },
-        update() { },
+        init() {},
+        update() {},
         run() {
             calls++;
             if (when.includes(calls)) (stubModule.manager!.AttackManager.addAttackQueue as (q: unknown) => void)(queue);
@@ -114,8 +114,12 @@ describe("Attack Manager", () => {
         let m = await setUp([WEAPON_ID_MAP.POLEARM]);
         let queue = m.AttackQueuePool.createAttackQueue();
         m.AttackManager.prepareBullHitSequence(queue.sequence, "test");
-        expect([queue.sequence[0].wpnId, queue.sequence[0].skinData[0], queue.sequence[0].aimType, queue.sequence[1].dontUse])
-            .toEqual([WEAPON_ID_MAP.POLEARM, STORE_HAT_MAP.BULL_HELMET, "nearest", true]);
+        expect([queue.sequence[0].wpnId, queue.sequence[0].skinData[0], queue.sequence[0].aimType, queue.sequence[1].dontUse]).toEqual([
+            WEAPON_ID_MAP.POLEARM,
+            STORE_HAT_MAP.BULL_HELMET,
+            "nearest",
+            true
+        ]);
         game!.done();
 
         m = await setUp([WEAPON_ID_MAP.DAGGERS]);
@@ -133,7 +137,7 @@ describe("Attack Manager: is the pushed enemy on the spike?", () => {
         const { default: ObjectManager } = await import("@core/logic/ObjectManager");
         if (spikeX !== null) game!.addObjects([{ sid: 700, x: spikeX, y: 1000, itemId: LIST_ID_MAP.SPIKES, owner: ME }]);
         AutoPusher.autoPushing = autoPushing;
-        AutoPusher.theSpike = spikeX === null ? undefined as never : ObjectManager.getObject(700)!;
+        AutoPusher.theSpike = spikeX === null ? (undefined as never) : ObjectManager.getObject(700)!;
         try {
             return m.AttackManager.checkForAutoPushingStatus();
         } finally {
@@ -154,7 +158,11 @@ describe("Attack Manager: is the pushed enemy on the spike?", () => {
 
 describe("Attack Manager: what Auto Place is about to do to a trapped enemy", () => {
     /** The enemy (sid 2, at 1100) is trapped; returns the intents after one AttackManager tick with no modules. */
-    async function intents(opts: { trapped?: boolean; preplace?: { id: number; x: number; appleInsta?: boolean }; replace?: { id: number; x: number; appleInsta?: boolean } | "none" }) {
+    async function intents(opts: {
+        trapped?: boolean;
+        preplace?: { id: number; x: number; appleInsta?: boolean };
+        replace?: { id: number; x: number; appleInsta?: boolean } | "none";
+    }) {
         const m = await setUp();
         const { LIST_ID_MAP } = await import("@constants/items");
         const { default: ModManager } = await import("@core/ModManager");
@@ -174,7 +182,10 @@ describe("Attack Manager: what Auto Place is about to do to a trapped enemy", ()
             item.y = 1000;
             item.appleInsta = !!opts.preplace.appleInsta;
         }
-        const replacements = opts.replace === undefined || opts.replace === "none" ? undefined : [Object.assign(new Angle(opts.replace.x, 1000, 50, 0, opts.replace.id), { appleInsta: !!opts.replace.appleInsta })];
+        const replacements =
+            opts.replace === undefined || opts.replace === "none"
+                ? undefined
+                : [Object.assign(new Angle(opts.replace.x, 1000, 50, 0, opts.replace.id), { appleInsta: !!opts.replace.appleInsta })];
         vi.spyOn(PlacementSystem.AutoReplacer, "execute").mockReturnValue(replacements);
 
         runTicks(m, [], 1);
@@ -195,7 +206,10 @@ describe("Attack Manager: what Auto Place is about to do to a trapped enemy", ()
     });
 
     it("ignores placements that don't reach the enemy", async () => {
-        expect(await intents({ preplace: { id: 15, x: 1300 }, replace: { id: 15, x: 1300 } })).toEqual({ retrap: false, appleInstaIntent: false });
+        expect(await intents({ preplace: { id: 15, x: 1300 }, replace: { id: 15, x: 1300 } })).toEqual({
+            retrap: false,
+            appleInstaIntent: false
+        });
     });
 
     it("also looks at replacements: a trap re-traps, a marked spike is an Apple Insta", async () => {

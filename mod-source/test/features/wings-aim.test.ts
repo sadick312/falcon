@@ -45,7 +45,7 @@ describe("WingsUtils.willHitPlayer: the real swing direction", () => {
 
     it("Aim Assist on: the swing turns to the far enemy, so it won't hit (and won't heal)", async () => {
         const { hits, sent } = await tankSpamSwing(["aimAssist"]);
-        expect(sent).toBeCloseTo(-15 * Math.PI / 180);
+        expect(sent).toBeCloseTo((-15 * Math.PI) / 180);
         expect(hits).toBe(false);
     });
 });

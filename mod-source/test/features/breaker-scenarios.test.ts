@@ -33,7 +33,7 @@ async function setup(s: Setup) {
     return { AutoBreaker, CombatController, g: game };
 }
 
-const hitsSince = (g: Game, from: number) => g.sent.slice(from).filter(p => p.type === HIT).length;
+const hitsSince = (g: Game, from: number) => g.sent.slice(from).filter((p) => p.type === HIT).length;
 
 describe("stuck or not", () => {
     it("standing on an enemy trap: breaks it", async () => {

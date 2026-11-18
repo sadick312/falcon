@@ -3,12 +3,31 @@
 import { describe, expect, it } from "vitest";
 import ThreatTracker, { MAX_TRACKED, STALE_TICKS } from "@core/mod/defense/threat/ThreatTracker";
 import {
-    attackLabel, classifyEnemy, EnemyThreatInput, isAttackPredicted, RankedThreat, sortThreats, survivalLevel,
-    THREAT_CRITICAL, THREAT_HIGH, THREAT_LOW, THREAT_MODERATE, THREAT_NONE, timeToReach
+    attackLabel,
+    classifyEnemy,
+    EnemyThreatInput,
+    isAttackPredicted,
+    RankedThreat,
+    sortThreats,
+    survivalLevel,
+    THREAT_CRITICAL,
+    THREAT_HIGH,
+    THREAT_LOW,
+    THREAT_MODERATE,
+    THREAT_NONE,
+    timeToReach
 } from "@core/mod/defense/threat/ThreatClassifier";
 import DefenceStateMachine, {
-    DEFENCE_DEFENDING, DEFENCE_EMERGENCY, DEFENCE_ESCAPING, DEFENCE_IDLE, DEFENCE_MONITORING, DEFENCE_RECOVERING,
-    DEFENCE_THREAT_DETECTED, DefenceInputs, LEAVE_TICKS, RECOVER_TICKS
+    DEFENCE_DEFENDING,
+    DEFENCE_EMERGENCY,
+    DEFENCE_ESCAPING,
+    DEFENCE_IDLE,
+    DEFENCE_MONITORING,
+    DEFENCE_RECOVERING,
+    DEFENCE_THREAT_DETECTED,
+    DefenceInputs,
+    LEAVE_TICKS,
+    RECOVER_TICKS
 } from "@core/mod/defense/threat/DefenceStateMachine";
 import { chooseEscapeDir } from "@core/mod/defense/threat/EscapePlanner";
 
@@ -80,7 +99,18 @@ describe("ThreatTracker", () => {
 });
 
 function input(over: Partial<EnemyThreatInput> = {}): EnemyThreatInput {
-    return { distance: 300, closingSpeed: 0, closingTicks: 0, reach: 200, inWeaponRange: false, detectionRange: 400, horizon: 2, trapped: false, spikeThreats: 0, ...over };
+    return {
+        distance: 300,
+        closingSpeed: 0,
+        closingTicks: 0,
+        reach: 200,
+        inWeaponRange: false,
+        detectionRange: 400,
+        horizon: 2,
+        trapped: false,
+        spikeThreats: 0,
+        ...over
+    };
 }
 
 describe("threat rules", () => {
@@ -116,7 +146,12 @@ describe("threat rules", () => {
     });
 
     it("ranks by level, then time to reach, then damage: a farther fast-closing enemy outranks a nearer idle one", () => {
-        const near: RankedThreat = { sid: 2, level: classifyEnemy(input({ distance: 220 })), timeToReach: timeToReach(input({ distance: 220 })), expectedDamage: 45 };
+        const near: RankedThreat = {
+            sid: 2,
+            level: classifyEnemy(input({ distance: 220 })),
+            timeToReach: timeToReach(input({ distance: 220 })),
+            expectedDamage: 45
+        };
         const farFast: RankedThreat = {
             sid: 3,
             level: classifyEnemy(input({ distance: 380, closingSpeed: 25, closingTicks: 3 })),
@@ -132,7 +167,7 @@ describe("threat rules", () => {
         const c: RankedThreat = { sid: 6, level: THREAT_MODERATE, timeToReach: 2, expectedDamage: 1 };
         const l2 = [a, b, c];
         sortThreats(l2, 3);
-        expect(l2.map(x => x.sid)).toEqual([6, 4, 5]);
+        expect(l2.map((x) => x.sid)).toEqual([6, 4, 5]);
     });
 
     it("labels an attack predicted only in range + reloaded + facing within 30°, actual only when damage arrived", () => {
@@ -239,6 +274,6 @@ describe("escape direction", () => {
         const blockedEast = (d: number) => Math.cos(d) > 0.5; // straight away and ±45° blocked
         const dir = chooseEscapeDir(1000, 1000, 900, 1000, blockedEast)!;
         expect(Math.cos(dir)).toBeCloseTo(0);
-        expect(chooseEscapeDir(1000, 1000, 900, 1000, d => Math.cos(d) > -0.5)).toBeNull();
+        expect(chooseEscapeDir(1000, 1000, 900, 1000, (d) => Math.cos(d) > -0.5)).toBeNull();
     });
 });

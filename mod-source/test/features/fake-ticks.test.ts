@@ -59,7 +59,7 @@ describe("attacks on a fake tick", () => {
         // The first tick after spawning is a fake one: no bull hit. The next real tick hits.
         fakeTick(game);
         const BULL_HELMET = 7;
-        const bull = () => game!.sent.filter(p => p.type === "c" && p.args[1] === BULL_HELMET).length;
+        const bull = () => game!.sent.filter((p) => p.type === "c" && p.args[1] === BULL_HELMET).length;
         expect(bull()).toBe(0);
         game.update();
         expect(bull()).toBe(1);

@@ -33,8 +33,8 @@ async function trapped(s: Scenario = {}) {
     const { default: CombatController } = await import("@core/mod/combat/core/CombatController");
     const { default: AutoBreaker } = await import("@core/mod/defense/modules/AutoBreaker");
     return {
-        held: sent.filter(p => p.type === "z" && p.args[1] === true).map(p => p.args[0]),
-        tank: sent.some(p => p.type === "c" && p.args[1] === TANK_GEAR),
+        held: sent.filter((p) => p.type === "z" && p.args[1] === true).map((p) => p.args[0]),
+        tank: sent.some((p) => p.type === "c" && p.args[1] === TANK_GEAR),
         mode: CombatController.currentMode,
         aim: AutoBreaker.aimAngle
     };
@@ -95,8 +95,8 @@ describe("Auto Break", () => {
         ]);
         game.update();
         const { default: ObjectManager } = await import("@core/logic/ObjectManager");
-        const trap = ObjectManager.allObjects.find(o => o.sid === 600)!;
-        const spike = ObjectManager.allObjects.find(o => o.sid === 700)!;
+        const trap = ObjectManager.allObjects.find((o) => o.sid === 600)!;
+        const spike = ObjectManager.allObjects.find((o) => o.sid === 700)!;
         trap.health = 100;
         spike.playerDamageDealt = 150;
         game.update();
@@ -113,7 +113,13 @@ describe("Auto Break", () => {
     });
 
     // Breaker brief B1: "Mode: Manual" breaks only while G is held; "Auto" (default) always.
-    async function trappedHolding(enable: string[], mode: number, holdG: boolean, heldKey = "KeyG", settings: Record<string, unknown> = {}) {
+    async function trappedHolding(
+        enable: string[],
+        mode: number,
+        holdG: boolean,
+        heldKey = "KeyG",
+        settings: Record<string, unknown> = {}
+    ) {
         const { LIST_ID_MAP } = await import("@constants/items");
         game = await startGame({ enable: ["autoBreak", ...enable], settings: { "autoBreak:mode": mode, ...settings } });
         game.spawn({ sid: ME, x: 1000, y: 1000, weaponIndex: 5 });
@@ -176,24 +182,24 @@ describe("Auto Break", () => {
         expect(tank).toBe(false);
     });
 
-describe("Auto Break claims the tick", () => {
-    // AutoBreaker.main() only returns false before it picks a weapon, so after a switch it always returns true;
-    // CombatController then skips every later module, and a lower-priority switch in the same tick is blocked.
-    it("returns true after switching, and blocks a later lower-priority switch in that tick", async () => {
-        await trapped();
-        const { default: CombatController } = await import("@core/mod/combat/core/CombatController");
-        const { default: AutoBreaker } = await import("@core/mod/defense/modules/AutoBreaker");
-        const { tickState } = await import("@core/TickState");
-        const c = CombatController as unknown as { moduleReason: string };
-        game!.Client.weaponIndex = 5;
-        tickState.tick += 100;
-        c.moduleReason = "autoBreak";
-        const blocked = CombatController.switchStats.blockedSwitches;
-        expect(AutoBreaker.main()).toBe(true);
-        expect(game!.Client.weaponIndex).toBe(GREAT_HAMMER);
-        CombatController.selectWeapon(5, false, "best");
-        expect(game!.Client.weaponIndex).toBe(GREAT_HAMMER);
-        expect(CombatController.switchStats.blockedSwitches - blocked).toBe(1);
+    describe("Auto Break claims the tick", () => {
+        // AutoBreaker.main() only returns false before it picks a weapon, so after a switch it always returns true;
+        // CombatController then skips every later module, and a lower-priority switch in the same tick is blocked.
+        it("returns true after switching, and blocks a later lower-priority switch in that tick", async () => {
+            await trapped();
+            const { default: CombatController } = await import("@core/mod/combat/core/CombatController");
+            const { default: AutoBreaker } = await import("@core/mod/defense/modules/AutoBreaker");
+            const { tickState } = await import("@core/TickState");
+            const c = CombatController as unknown as { moduleReason: string };
+            game!.Client.weaponIndex = 5;
+            tickState.tick += 100;
+            c.moduleReason = "autoBreak";
+            const blocked = CombatController.switchStats.blockedSwitches;
+            expect(AutoBreaker.main()).toBe(true);
+            expect(game!.Client.weaponIndex).toBe(GREAT_HAMMER);
+            CombatController.selectWeapon(5, false, "best");
+            expect(game!.Client.weaponIndex).toBe(GREAT_HAMMER);
+            expect(CombatController.switchStats.blockedSwitches - blocked).toBe(1);
+        });
     });
-});
 });

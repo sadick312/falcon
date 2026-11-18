@@ -20,7 +20,12 @@ describe("Script config", () => {
         expect(ScriptConfig.SHIELD_ANGLE).toBeCloseTo(Math.PI / 3);
         expect(ScriptConfig.GATHER_WIGGLE).toBe(10);
         expect(ScriptConfig.TURRET_GEAR_RELOAD).toBe(2500);
-        expect(ScriptConfig.WEAPON_VARIANTS.map(v => [v.xp, v.val])).toEqual([[0, 1], [3000, 1.1], [7000, 1.18], [12000, 1.18]]);
+        expect(ScriptConfig.WEAPON_VARIANTS.map((v) => [v.xp, v.val])).toEqual([
+            [0, 1],
+            [3000, 1.1],
+            [7000, 1.18],
+            [12000, 1.18]
+        ]);
     });
 });
 
@@ -28,10 +33,12 @@ describe("Sub-millisecond timers", () => {
     it("keeps running other tasks after one throws", async () => {
         // A throwing task used to stop the scheduler for good.
         const { default: TaskScheduler } = await import("@services/event-timer/TaskScheduler");
-        vi.spyOn(console, "error").mockImplementation(() => { });
+        vi.spyOn(console, "error").mockImplementation(() => {});
         TaskScheduler.init();
         const ran: string[] = [];
-        TaskScheduler.setTimeout(() => { throw new Error("boom"); }, 5);
+        TaskScheduler.setTimeout(() => {
+            throw new Error("boom");
+        }, 5);
         TaskScheduler.setTimeout(() => ran.push("same batch"), 5);
         await vi.waitFor(() => expect(ran).toEqual(["same batch"]));
         TaskScheduler.setTimeout(() => ran.push("later"), 5);
@@ -44,8 +51,9 @@ describe("Network requests", () => {
         const { fetchJson } = await import("@services/network/Http");
         const fetch = vi.fn(async () => new Response("down", { status: 503, statusText: "Unavailable" }));
         vi.stubGlobal("fetch", fetch);
-        await expect(fetchJson("https://example.test/servers", {}, { step: "server-list", timeoutMs: 1000, retries: 2, backoffMs: 1 }))
-            .rejects.toThrow("HTTP 503 Unavailable: down");
+        await expect(
+            fetchJson("https://example.test/servers", {}, { step: "server-list", timeoutMs: 1000, retries: 2, backoffMs: 1 })
+        ).rejects.toThrow("HTTP 503 Unavailable: down");
         expect(fetch).toHaveBeenCalledTimes(3);
     });
 
@@ -53,7 +61,9 @@ describe("Network requests", () => {
         const { fetchJson } = await import("@services/network/Http");
         const fetch = vi.fn(async () => new Response("", { status: 404 }));
         vi.stubGlobal("fetch", fetch);
-        await expect(fetchJson("https://example.test/x", {}, { step: "join", timeoutMs: 1000, retries: 2, backoffMs: 1 })).rejects.toThrow("HTTP 404");
+        await expect(fetchJson("https://example.test/x", {}, { step: "join", timeoutMs: 1000, retries: 2, backoffMs: 1 })).rejects.toThrow(
+            "HTTP 404"
+        );
         expect(fetch).toHaveBeenCalledTimes(1);
     });
 });

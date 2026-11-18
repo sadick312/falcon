@@ -12,9 +12,9 @@ class FakeNativeWebSocket {
     readyState = 0;
     binaryType = "blob";
     onmessage: ((ev: { data: ArrayBuffer }) => void) | null = null;
-    constructor(public url: string) { }
-    send() { }
-    close() { }
+    constructor(public url: string) {}
+    send() {}
+    close() {}
 }
 
 afterEach(() => {

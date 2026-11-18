@@ -45,7 +45,7 @@ describe("setting ids", () => {
         expect(missing).toEqual([]);
     });
 
-    it("every lookup outside the menu code uses a plain \"id\", so the check above can read it", () => {
+    it('every lookup outside the menu code uses a plain "id", so the check above can read it', () => {
         // Menu.getValue('id'), a `template`, a variable or itemMap["id"] would slip past the check above, so a typo in
         // one of them could switch a feature off unnoticed. The menu's own files work on ids generically and are skipped.
         const unchecked: string[] = [];

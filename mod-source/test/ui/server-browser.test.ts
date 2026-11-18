@@ -4,9 +4,39 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 /** As served by sandbox.moomodding.io/servers (copied from the live page's MOOMODDING_SERVERS, 7 Nov 2026). */
 const MOOMODDING_LIST = [
-    { id: "1:1", region: "1", name: "1", key: "1:1", display_name: "Frankfurt 1", ip: "s1.moomodding.io", port: 443, playerCount: 3, playerCapacity: 30 },
-    { id: "2:1", region: "2", name: "1", key: "2:1", display_name: "Miami 1", ip: "s2.moomodding.io", port: 443, playerCount: 9, playerCapacity: 30 },
-    { id: "3:1", region: "3", name: "1", key: "3:1", display_name: "Singapore 1", ip: "singaporemoomoddingserver.onrender.com", port: 8443, playerCount: 0, playerCapacity: 30 }
+    {
+        id: "1:1",
+        region: "1",
+        name: "1",
+        key: "1:1",
+        display_name: "Frankfurt 1",
+        ip: "s1.moomodding.io",
+        port: 443,
+        playerCount: 3,
+        playerCapacity: 30
+    },
+    {
+        id: "2:1",
+        region: "2",
+        name: "1",
+        key: "2:1",
+        display_name: "Miami 1",
+        ip: "s2.moomodding.io",
+        port: 443,
+        playerCount: 9,
+        playerCapacity: 30
+    },
+    {
+        id: "3:1",
+        region: "3",
+        name: "1",
+        key: "3:1",
+        display_name: "Singapore 1",
+        ip: "singaporemoomoddingserver.onrender.com",
+        port: 8443,
+        playerCount: 0,
+        playerCapacity: 30
+    }
 ];
 
 const MOOMOO_LIST = [
@@ -33,7 +63,7 @@ function stubFetch(setup: FetchSetup) {
         return new Response(JSON.stringify(setup.list), { status: setup.status ?? 200 });
     });
     vi.stubGlobal("fetch", fetchMock);
-    return { calls, fetchMock, listCalls: () => calls.filter(url => !url.endsWith("/ping")).length };
+    return { calls, fetchMock, listCalls: () => calls.filter((url) => !url.endsWith("/ping")).length };
 }
 
 async function load(mode: "moomodding" | "moomoo-sandbox", search = "") {
@@ -44,7 +74,7 @@ async function load(mode: "moomodding" | "moomoo-sandbox", search = "") {
     const { default: ServerBrowser } = await import("@ui/ServerBrowser");
     const { default: Client } = await import("@core/Client");
     const connect = vi.spyOn(Client, "connect").mockResolvedValue(undefined);
-    vi.spyOn(console, "warn").mockImplementation(() => { });
+    vi.spyOn(console, "warn").mockImplementation(() => {});
     return { ServerBrowser, Client, connect };
 }
 
@@ -64,7 +94,7 @@ describe("reading the server list", () => {
         const data = await ServerBrowser.getData();
 
         expect(calls[0]).toBe("https://sandbox.moomodding.io/servers");
-        expect(data.map(s => [s.key, s.label, s.host, s.capacity])).toEqual([
+        expect(data.map((s) => [s.key, s.label, s.host, s.capacity])).toEqual([
             ["1:1", "Frankfurt 1", "s1.moomodding.io", 30],
             ["2:1", "Miami 1", "s2.moomodding.io", 30],
             // A port other than 443 is kept.
@@ -88,7 +118,7 @@ describe("reading the server list", () => {
         const data = await ServerBrowser.getData();
 
         expect(calls[0]).toBe("https://api-sandbox2.moomoo.io/servers?v=1.28");
-        expect(data.map(s => [s.label, s.host, s.capacity])).toEqual([
+        expect(data.map((s) => [s.label, s.host, s.capacity])).toEqual([
             ["Frankfurt 0", "abc.eu.moomoo.io", 40],
             ["Miami 1", "def.na.moomoo.io", 40]
         ]);
@@ -99,7 +129,7 @@ describe("reading the server list", () => {
         const { ServerBrowser } = await load("moomodding");
 
         const data = await ServerBrowser.getData();
-        expect(data.map(s => s.key)).toEqual(["1:1"]);
+        expect(data.map((s) => s.key)).toEqual(["1:1"]);
     });
 
     it("reports a list that isn't an array, or has no usable entry, as an API change", async () => {
@@ -164,7 +194,11 @@ describe("the list on screen", () => {
         expect(byId("server-browser-page").style.display).toBe("flex");
         expect(byId("main-menu").style.display).toBe("none");
         // jsdom keeps innerText as a plain property, so read it back the way it was written.
-        expect(options().map(o => o.querySelector<HTMLElement>(".server-browser-option-label-holder div")!.innerText)).toEqual(["Miami 1", "Frankfurt 1", "Singapore 1"]);
+        expect(options().map((o) => o.querySelector<HTMLElement>(".server-browser-option-label-holder div")!.innerText)).toEqual([
+            "Miami 1",
+            "Frankfurt 1",
+            "Singapore 1"
+        ]);
         const count = options()[0].querySelector(".server-browser-option-player-count")!;
         expect(count.querySelector("span")!.innerText).toBe("9");
         expect(count.textContent).toContain("/30");
@@ -269,7 +303,7 @@ describe("the list on screen", () => {
         byId("refresh-server-browser-btn").click();
         await vi.waitFor(() => expect(byId("server-ping-0").innerText).toBe("? ms"));
         // Pings go to the game host's /ping, never a game connection.
-        expect(pings.calls.filter(url => url.endsWith("/ping")).every(url => url.startsWith("https://"))).toBe(true);
+        expect(pings.calls.filter((url) => url.endsWith("/ping")).every((url) => url.startsWith("https://"))).toBe(true);
     });
 });
 
@@ -298,7 +332,15 @@ describe("quick-connect lookups", () => {
         const { ServerBrowser } = await load("moomodding");
         expect(ServerBrowser.getRecent()).toBeNull();
 
-        ServerBrowser.saveRecent({ key: "2:1", region: "2", name: "1", label: "Miami 1", playerCount: 0, capacity: 30, host: "s2.moomodding.io" });
+        ServerBrowser.saveRecent({
+            key: "2:1",
+            region: "2",
+            name: "1",
+            label: "Miami 1",
+            playerCount: 0,
+            capacity: 30,
+            host: "s2.moomodding.io"
+        });
         expect(ServerBrowser.getRecent()).toEqual({ key: "2:1", region: "2" });
 
         const other = await load("moomoo-sandbox");
@@ -313,22 +355,29 @@ describe("pings in detail", () => {
     /** /ping answers after `delayFor(host, callNumber)` ms, or fails when that is null. */
     function stubPings(delayFor: (host: string, call: number) => number | null) {
         const perHost = new Map<string, number>();
-        vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => {
-            const url = String(input);
-            if (!url.endsWith("/ping")) return new Response(JSON.stringify(MOOMODDING_LIST), { status: 200 });
-            const host = new URL(url).hostname;
-            const call = (perHost.get(host) ?? 0) + 1;
-            perHost.set(host, call);
-            const delay = delayFor(host, call);
-            if (delay === null) throw new TypeError("Failed to fetch");
-            await new Promise(resolve => setTimeout(resolve, delay));
-            return new Response("", { status: 200 });
-        }));
+        vi.stubGlobal(
+            "fetch",
+            vi.fn(async (input: RequestInfo | URL) => {
+                const url = String(input);
+                if (!url.endsWith("/ping")) return new Response(JSON.stringify(MOOMODDING_LIST), { status: 200 });
+                const host = new URL(url).hostname;
+                const call = (perHost.get(host) ?? 0) + 1;
+                perHost.set(host, call);
+                const delay = delayFor(host, call);
+                if (delay === null) throw new TypeError("Failed to fetch");
+                await new Promise((resolve) => setTimeout(resolve, delay));
+                return new Response("", { status: 200 });
+            })
+        );
     }
 
     it("colours a ping green up to 80 ms, yellow up to 150 ms and red above", async () => {
-        const delays: Record<string, number> = { "s1.moomodding.io": 5, "s2.moomodding.io": 110, "singaporemoomoddingserver.onrender.com": 220 };
-        stubPings(host => delays[host] ?? 0);
+        const delays: Record<string, number> = {
+            "s1.moomodding.io": 5,
+            "s2.moomodding.io": 110,
+            "singaporemoomoddingserver.onrender.com": 220
+        };
+        stubPings((host) => delays[host] ?? 0);
         const { ServerBrowser } = await load("moomodding");
         ServerBrowser.start();
         // Busiest first: Miami (s2), Frankfurt (s1), Singapore.
@@ -341,7 +390,7 @@ describe("pings in detail", () => {
 
     it("ignores the first request (DNS/TLS) and uses the faster of the next two, or the one that answered", async () => {
         // First request slow, then one of the two later ones fails: the other one is the ping.
-        stubPings((_host, call) => call === 1 ? 300 : call === 2 ? null : 5);
+        stubPings((_host, call) => (call === 1 ? 300 : call === 2 ? null : 5));
         const { ServerBrowser } = await load("moomodding");
         ServerBrowser.start();
         await vi.waitFor(() => expect(byId("server-ping-0").innerText).toMatch(/^\d+ ms$/), { timeout: 3_000 });
@@ -353,11 +402,17 @@ describe("pings in detail", () => {
         // Fire the 3 s ping timeout at once instead of waiting for it.
         vi.spyOn(globalThis, "setTimeout").mockImplementation(((cb: () => void, ms?: number) =>
             realSetTimeout(cb, ms === 3_000 ? 0 : ms)) as typeof setTimeout);
-        vi.stubGlobal("fetch", vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
-            if (!String(input).endsWith("/ping")) return Promise.resolve(new Response(JSON.stringify(MOOMODDING_LIST), { status: 200 }));
-            // A host that never answers: only the abort ends the request.
-            return new Promise((_resolve, reject) => init?.signal?.addEventListener("abort", () => reject(new DOMException("aborted", "AbortError"))));
-        }));
+        vi.stubGlobal(
+            "fetch",
+            vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+                if (!String(input).endsWith("/ping"))
+                    return Promise.resolve(new Response(JSON.stringify(MOOMODDING_LIST), { status: 200 }));
+                // A host that never answers: only the abort ends the request.
+                return new Promise((_resolve, reject) =>
+                    init?.signal?.addEventListener("abort", () => reject(new DOMException("aborted", "AbortError")))
+                );
+            })
+        );
         const { ServerBrowser } = await load("moomodding");
         ServerBrowser.start();
         await vi.waitFor(() => expect(byId("server-ping-0").innerText).toBe("? ms"));
@@ -365,12 +420,17 @@ describe("pings in detail", () => {
 
     it("doesn't let pings from a list that was refreshed away overwrite the new list's", async () => {
         let release!: () => void;
-        const gate = new Promise<void>(resolve => { release = resolve; });
-        vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => {
-            if (!String(input).endsWith("/ping")) return new Response(JSON.stringify(MOOMODDING_LIST), { status: 200 });
-            await gate;
-            return new Response("", { status: 200 });
-        }));
+        const gate = new Promise<void>((resolve) => {
+            release = resolve;
+        });
+        vi.stubGlobal(
+            "fetch",
+            vi.fn(async (input: RequestInfo | URL) => {
+                if (!String(input).endsWith("/ping")) return new Response(JSON.stringify(MOOMODDING_LIST), { status: 200 });
+                await gate;
+                return new Response("", { status: 200 });
+            })
+        );
         const { ServerBrowser } = await load("moomodding");
         ServerBrowser.start();
         await vi.waitFor(() => expect(options()).toHaveLength(3));
@@ -380,7 +440,7 @@ describe("pings in detail", () => {
         await vi.waitFor(() => expect(byId("server-ping-0").innerText).toBe("? ms"));
 
         release(); // the old list's pings answer now
-        await new Promise(resolve => setTimeout(resolve, 20));
+        await new Promise((resolve) => setTimeout(resolve, 20));
         expect(byId("server-ping-0").innerText).toBe("? ms");
     });
 });

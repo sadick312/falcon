@@ -52,7 +52,11 @@ describe("Combat helpers", () => {
         const open = await setUp();
         expect(open.CombatUtils.canTurretHit(open.enemy)).toBe(true);
 
-        for (const [itemId, blocks] of [["WOOD_WALL", false], ["SPIKES", false], ["WINDMILL", true]] as const) {
+        for (const [itemId, blocks] of [
+            ["WOOD_WALL", false],
+            ["SPIKES", false],
+            ["WINDMILL", true]
+        ] as const) {
             const s = await setUp();
             game!.addObjects([{ sid: 800, x: 1150, y: 1000, itemId: s.LIST_ID_MAP[itemId], owner: 2 }]);
             game!.update();

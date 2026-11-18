@@ -28,33 +28,33 @@ describe("Timing: the old formulas, in one place", () => {
             expect(Math.max(1, Timing.roundTripTicks())).toBe(Math.max(1, Math.ceil(stable / TICK)));
             expect(Timing.roundTripTicks(2 * 7)).toBe(Math.ceil((stable + 14) / TICK));
             // AutoPlacer: (tick - stable + padding + jitter) - (now - lastTick), jitter 0 with the setting off.
-            const old = (TICK - stable + .5 + 0) - (1030 - 1000);
-            expect(Timing.waitForNextTick(1030, 1000, .5)).toBe(old);
+            const old = TICK - stable + 0.5 + 0 - (1030 - 1000);
+            expect(Timing.waitForNextTick(1030, 1000, 0.5)).toBe(old);
         });
     }
 
     it("200 ms+ round trip: the preplacement is already late, so it is sent at once (wait <= 0)", async () => {
         const { Timing } = await setup([], [250, 250, 250]);
-        expect(Timing.waitForNextTick(1000, 1000, .5)).toBeLessThanOrEqual(0);
+        expect(Timing.waitForNextTick(1000, 1000, 0.5)).toBeLessThanOrEqual(0);
         expect(Timing.roundTripTicks()).toBe(3);
     });
 
     it("one ping spike doesn't move any timing (the stable ping is a median)", async () => {
         const { PingTracker, Timing } = await setup([], [50, 50, 50, 50, 50]);
-        const before = Timing.waitForNextTick(1030, 1000, .5);
+        const before = Timing.waitForNextTick(1030, 1000, 0.5);
         PingTracker.update(900);
-        expect(Timing.waitForNextTick(1030, 1000, .5)).toBe(before);
+        expect(Timing.waitForNextTick(1030, 1000, 0.5)).toBe(before);
         expect(Timing.roundTripTicks()).toBe(1);
     });
 
     it("Jitter-Safe Timing adds the jitter to the preplacement wait; off adds nothing", async () => {
         const off = await setup([], [50, 70, 50, 70]);
-        const plain = off.Timing.waitForNextTick(1030, 1000, .5);
+        const plain = off.Timing.waitForNextTick(1030, 1000, 0.5);
         expect(off.Timing.jitterMargin()).toBe(0);
         game?.done();
         const on = await setup(["jitterSafeTiming"], [50, 70, 50, 70]);
         expect(on.Timing.jitterMargin()).toBeGreaterThan(0);
-        expect(on.Timing.waitForNextTick(1030, 1000, .5)).toBeCloseTo(plain + on.Timing.jitterMargin(), 10);
+        expect(on.Timing.waitForNextTick(1030, 1000, 0.5)).toBeCloseTo(plain + on.Timing.jitterMargin(), 10);
     });
 });
 
@@ -109,18 +109,18 @@ describe("Smoothed Tick Clock", () => {
         const off = await setup([], [50, 50, 50]);
         feed(off.Timing, [...steady(20), 1000 + 20 * TICK + 40]);
         const lastArrival = 1000 + 20 * TICK + 40;
-        expect(off.Timing.waitForNextTick(lastArrival + 10, lastArrival, .5)).toBe(TICK - 50 + .5 - 10);
+        expect(off.Timing.waitForNextTick(lastArrival + 10, lastArrival, 0.5)).toBe(TICK - 50 + 0.5 - 10);
         game?.done();
 
         const on = await setup(["smoothedTickClock"], [50, 50, 50]);
         feed(on.Timing, [...steady(20), lastArrival]);
         // The smoothed tick is 35 ms earlier than the late arrival, so the wait is 35 ms shorter.
-        expect(on.Timing.waitForNextTick(lastArrival + 10, lastArrival, .5)).toBeCloseTo(TICK - 50 + .5 - 10 - 35, 6);
+        expect(on.Timing.waitForNextTick(lastArrival + 10, lastArrival, 0.5)).toBeCloseTo(TICK - 50 + 0.5 - 10 - 35, 6);
     });
 
     it("on, before the first tick: falls back to the last arrival", async () => {
         const { Timing } = await setup(["smoothedTickClock"], [50, 50, 50]);
-        expect(Timing.waitForNextTick(1010, 1000, .5)).toBe(TICK - 50 + .5 - 10);
+        expect(Timing.waitForNextTick(1010, 1000, 0.5)).toBe(TICK - 50 + 0.5 - 10);
     });
 });
 
@@ -141,7 +141,7 @@ describe("Ping Details (default off)", () => {
         const { visualSettings } = await import("@menu/content/visual");
         type Item = { id: string; status?: unknown; settings?: Item[] };
         const find = (items: Item[], id: string): Item | undefined =>
-            items.map(i => i.id === id ? i : find(i.settings ?? [], id)).find(Boolean);
+            items.map((i) => (i.id === id ? i : find(i.settings ?? [], id))).find(Boolean);
         expect(find(utilitySettings as Item[], "smoothedTickClock")?.status).toBe(false);
         expect(find(visualSettings as Item[], "pingDetails")?.status).toBe(false);
     });

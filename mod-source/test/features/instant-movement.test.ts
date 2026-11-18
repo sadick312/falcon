@@ -25,7 +25,7 @@ async function playing(enable: string[] = []) {
 
 const press = (keyCode: number) => document.dispatchEvent(new KeyboardEvent("keydown", { keyCode, bubbles: true }));
 const release = (keyCode: number) => document.dispatchEvent(new KeyboardEvent("keyup", { keyCode, bubbles: true }));
-const moves = () => game!.sent.filter(p => p.type === "9");
+const moves = () => game!.sent.filter((p) => p.type === "9");
 
 describe("Send Movement Instantly", () => {
     it("off (default): a key press is only sent with the next tick", async () => {
@@ -34,13 +34,13 @@ describe("Send Movement Instantly", () => {
         expect(moves()).toHaveLength(0);
 
         game!.update();
-        expect(moves().map(m => m.args[0])).toEqual([0]);
+        expect(moves().map((m) => m.args[0])).toEqual([0]);
     });
 
     it("on: sends the new direction at the key press, and the next tick doesn't send it again", async () => {
         await playing([TOGGLE]);
         press(D);
-        expect(moves().map(m => m.args[0])).toEqual([0]);
+        expect(moves().map((m) => m.args[0])).toEqual([0]);
         const sentAt = moves()[0]!.tick;
 
         game!.update();
@@ -53,12 +53,12 @@ describe("Send Movement Instantly", () => {
         await playing([TOGGLE]);
         press(D);
         press(W);
-        expect(moves().map(m => m.args[0])).toEqual([0, -0.79]);
+        expect(moves().map((m) => m.args[0])).toEqual([0, -0.79]);
 
         release(D);
         release(W);
         // Releasing D first leaves W (straight up), then nothing held: stop.
-        expect(moves().map(m => m.args[0])).toEqual([0, -0.79, -1.57, null]);
+        expect(moves().map((m) => m.args[0])).toEqual([0, -0.79, -1.57, null]);
     });
 
     it("on: holding a key sends it once, not on every key repeat", async () => {
@@ -87,25 +87,30 @@ describe("Send Movement Instantly", () => {
 
         request.mockRestore();
         game!.update();
-        expect(moves().map(m => m.args[0])).toEqual([0]);
+        expect(moves().map((m) => m.args[0])).toEqual([0]);
     });
 
-    for (const safeWalk of [true, false]) it(`on: ${safeWalk ? "Safe Walk still stops us instead of walking into a spike" : "without Safe Walk the same press walks straight in"}`, async () => {
-        game = await startGame({ enable: safeWalk ? [TOGGLE, "safeWalk"] : [TOGGLE] });
-        game.spawn({ sid: ME, x: 1000, y: 1000, weaponIndex: 5 });
-        game.setLoadout([5], [0, 3, 6, 10]);
-        game.spawn({ sid: 2, x: 1600, y: 1000 });
-        const { LIST_ID_MAP } = await import("@constants/items");
-        game.addObjects([{ sid: 500, x: 1075, y: 1000, itemId: LIST_ID_MAP.SPIKES, owner: 2 }]);
-        game.update();
-        game.update();
-        game.Client.mode = "normal";
-        game.sent.length = 0;
+    for (const safeWalk of [true, false])
+        it(`on: ${safeWalk ? "Safe Walk still stops us instead of walking into a spike" : "without Safe Walk the same press walks straight in"}`, async () => {
+            game = await startGame({ enable: safeWalk ? [TOGGLE, "safeWalk"] : [TOGGLE] });
+            game.spawn({ sid: ME, x: 1000, y: 1000, weaponIndex: 5 });
+            game.setLoadout([5], [0, 3, 6, 10]);
+            game.spawn({ sid: 2, x: 1600, y: 1000 });
+            const { LIST_ID_MAP } = await import("@constants/items");
+            game.addObjects([{ sid: 500, x: 1075, y: 1000, itemId: LIST_ID_MAP.SPIKES, owner: 2 }]);
+            game.update();
+            game.update();
+            game.Client.mode = "normal";
+            game.sent.length = 0;
 
-        press(D); // straight into the enemy's spike
-        // Safe Walk turns the step into a stop (null); without it, the step goes out as pressed.
-        expect(moves().map(m => m.args[0]).filter(dir => dir !== null)).toEqual(safeWalk ? [] : [0]);
-    });
+            press(D); // straight into the enemy's spike
+            // Safe Walk turns the step into a stop (null); without it, the step goes out as pressed.
+            expect(
+                moves()
+                    .map((m) => m.args[0])
+                    .filter((dir) => dir !== null)
+            ).toEqual(safeWalk ? [] : [0]);
+        });
 
     it("on: sends nothing while dead or watching a replay", async () => {
         await playing([TOGGLE]);

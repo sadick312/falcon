@@ -152,4 +152,3 @@ describe("Movement / knockback simulation", () => {
         expect(res.pos.x).toBe(s.scale);
     });
 });
-

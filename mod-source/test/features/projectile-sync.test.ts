@@ -33,7 +33,7 @@ async function play(s: Scenario = {}) {
         game.handlers.X(enemyX + 400, 1000, Math.PI, p.range, p.speed, s.projectile ?? MUSKET_BULLET, 0, 900);
     }
     for (let i = 0; i < 3; i++) game.update();
-    return game.sent.filter(p => p.type === "c" && p.args[1] === BULL_HELMET).map(p => p.tick);
+    return game.sent.filter((p) => p.type === "c" && p.args[1] === BULL_HELMET).map((p) => p.tick);
 }
 
 describe("Projectile Sync", () => {

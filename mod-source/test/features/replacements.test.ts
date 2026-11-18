@@ -26,7 +26,10 @@ async function play(s: Scenario = {}) {
 
     const before = game.sent.length;
     game.handlers.Q(950); // KILL_OBJECT
-    return game.sent.slice(before).filter(p => p.type === "z" && p.args[1] === false).map(p => p.args[0]);
+    return game.sent
+        .slice(before)
+        .filter((p) => p.type === "z" && p.args[1] === false)
+        .map((p) => p.args[0]);
 }
 
 describe("Replacements", () => {

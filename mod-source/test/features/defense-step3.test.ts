@@ -41,7 +41,10 @@ async function damagePerTick(enable: string[], ping: number) {
 
     let seen = 0;
     const respond = DefenseSystem.respond.bind(DefenseSystem);
-    DefenseSystem.respond = () => { seen = DefenseSystem.state.totalDamage; respond(); };
+    DefenseSystem.respond = () => {
+        seen = DefenseSystem.state.totalDamage;
+        respond();
+    };
 
     game.handlers.K(ENEMY, false, POLEARM);
     game.update();
@@ -60,11 +63,13 @@ describe("Ping-Aware Defense", () => {
         const on = await damagePerTick(["pingAwareDefense"], 200);
         // A constant base (other threats) is there every tick; the polearm shows as the jump above it.
         const base = Math.min(...off);
-        const firstOff = off.findIndex(d => d > base);
-        const firstOn = on.findIndex(d => d > base);
+        const firstOff = off.findIndex((d) => d > base);
+        const firstOn = on.findIndex((d) => d > base);
         expect(firstOff).toBeGreaterThan(0);
         expect(firstOn).toBe(firstOff - 1);
-        on.forEach((d, i) => { if (i !== firstOn) expect(d).toBe(off[i]); });
+        on.forEach((d, i) => {
+            if (i !== firstOn) expect(d).toBe(off[i]);
+        });
     });
 
     it("at 50 ms (round trip under a tick) nothing changes", async () => {
@@ -84,7 +89,7 @@ describe("Don't Top Up Small Losses", () => {
         const before = game.sent.length;
         game.update();
         game.update();
-        return game.sent.slice(before).filter(p => p.type === "z" && p.args[0] === 0 && p.args[1] === false).length;
+        return game.sent.slice(before).filter((p) => p.type === "z" && p.args[0] === 0 && p.args[1] === false).length;
     }
 
     it("off: eats at 95 HP (5 missing); on: doesn't", async () => {
@@ -102,7 +107,7 @@ describe("Don't Top Up Small Losses", () => {
         const { defenseSettings } = await import("@menu/content/defense");
         type Item = { id: string; status?: unknown; settings?: Item[] };
         const find = (items: Item[], id: string): Item | undefined =>
-            items.map(i => i.id === id ? i : find(i.settings ?? [], id)).find(Boolean);
+            items.map((i) => (i.id === id ? i : find(i.settings ?? [], id))).find(Boolean);
         expect(find(defenseSettings as Item[], "pingAwareDefense")?.status).toBe(false);
         expect(find(defenseSettings as Item[], "noSmallTopUp")?.status).toBe(false);
     });

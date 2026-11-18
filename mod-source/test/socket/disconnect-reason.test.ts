@@ -10,9 +10,11 @@ class FakeNativeWebSocket {
     readyState = 1;
     binaryType = "blob";
     closed = false;
-    constructor(public url: string) { }
-    send() { }
-    close() { this.closed = true; }
+    constructor(public url: string) {}
+    send() {}
+    close() {
+        this.closed = true;
+    }
 }
 
 type TestSocket = InstanceType<typeof import("@core/socket/Socket").default> & {
@@ -30,8 +32,8 @@ const reasonText = () => document.getElementById("disconnected-reason")!.innerTe
 beforeEach(async () => {
     globalThis.WebSocket = FakeNativeWebSocket as unknown as typeof WebSocket;
     vi.resetModules();
-    vi.spyOn(console, "log").mockImplementation(() => { });
-    vi.spyOn(console, "error").mockImplementation(() => { });
+    vi.spyOn(console, "log").mockImplementation(() => {});
+    vi.spyOn(console, "error").mockImplementation(() => {});
 
     await import("@core/socket/SocketListener");
     const { default: Socket } = await import("@core/socket/Socket");

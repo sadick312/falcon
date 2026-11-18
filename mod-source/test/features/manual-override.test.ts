@@ -84,7 +84,15 @@ describe("Manual weapon override", () => {
         queue.sequence[0].reason = "test combo";
         queue.sequence[0].dontUse = false;
         queue.sequence[1].dontUse = true;
-        AttackManager.modules = [{ init() { }, update() { }, run() { AttackManager.addAttackQueue(queue); } }] as unknown as typeof AttackManager.modules;
+        AttackManager.modules = [
+            {
+                init() {},
+                update() {},
+                run() {
+                    AttackManager.addAttackQueue(queue);
+                }
+            }
+        ] as unknown as typeof AttackManager.modules;
 
         key("Digit2", 50);
         const start = g.sent.length;
@@ -92,7 +100,7 @@ describe("Manual weapon override", () => {
         const perTick = weaponPackets(g, start);
         expectOnePerTick(perTick);
         expect([...perTick.values()].flat()).toEqual([]);
-        expect(g.sent.slice(start).some(p => p.type === "K")).toBe(false); // no hit either
+        expect(g.sent.slice(start).some((p) => p.type === "K")).toBe(false); // no hit either
     });
 
     it("Auto Break while trapped still switches, then goes back to the hand pick when the trap is gone", async () => {
@@ -125,12 +133,18 @@ describe("Manual weapon override", () => {
         const { default: AttackQueuePool } = await import("@core/mod/combat/core/AttackQueuePool");
         const queue = AttackQueuePool.createAttackQueue();
         let fire = false;
-        AttackManager.modules = [{ init() { }, update() { }, run() {
-            if (!fire) return;
-            AttackManager.prepareBullHitSequence(queue.sequence, "defKB");
-            AttackManager.addAttackQueue(queue);
-            fire = false;
-        } }] as unknown as typeof AttackManager.modules;
+        AttackManager.modules = [
+            {
+                init() {},
+                update() {},
+                run() {
+                    if (!fire) return;
+                    AttackManager.prepareBullHitSequence(queue.sequence, "defKB");
+                    AttackManager.addAttackQueue(queue);
+                    fire = false;
+                }
+            }
+        ] as unknown as typeof AttackManager.modules;
 
         key("Digit2", 50);
         tick();
@@ -150,8 +164,18 @@ describe("Manual weapon override", () => {
         queue.sequence[0].reason = "appleInsta";
         queue.sequence[0].dontUse = false;
         queue.sequence[1].dontUse = true;
-        queue.onSelect = () => { selected.push(queue.sequence[0].reason); };
-        AttackManager.modules = [{ init() { }, update() { }, run() { AttackManager.addAttackQueue(queue); } }] as unknown as typeof AttackManager.modules;
+        queue.onSelect = () => {
+            selected.push(queue.sequence[0].reason);
+        };
+        AttackManager.modules = [
+            {
+                init() {},
+                update() {},
+                run() {
+                    AttackManager.addAttackQueue(queue);
+                }
+            }
+        ] as unknown as typeof AttackManager.modules;
 
         key("Digit2", 50);
         tick();
@@ -161,7 +185,7 @@ describe("Manual weapon override", () => {
         expect(selected).toEqual(["appleInsta"]);
     });
 
-    it("\"When I re-enable\": the primary key never starts an override", async () => {
+    it('"When I re-enable": the primary key never starts an override', async () => {
         const { g, tick } = await setup();
         key("Digit1", 49);
         expect((await controller()).isManualOverride()).toBe(false);
@@ -171,7 +195,7 @@ describe("Manual weapon override", () => {
         expect(weaponPackets(g, start).get(g.tick)).toEqual([POLEARM]);
     });
 
-    it("\"When I re-enable\": the primary key resumes automation", async () => {
+    it('"When I re-enable": the primary key resumes automation', async () => {
         const { g, tick } = await setup();
         await pickMusket(g, tick, 2);
         key("Digit1", 49);
@@ -184,7 +208,11 @@ describe("Manual weapon override", () => {
     });
 
     it("the Resume Weapon Automation key resumes automation in any mode", async () => {
-        const { g, tick } = await setup({ "keybind:resumeAutomation": "KeyY", "manualOverride:resume": "seconds", "manualOverride:seconds": 30 });
+        const { g, tick } = await setup({
+            "keybind:resumeAutomation": "KeyY",
+            "manualOverride:resume": "seconds",
+            "manualOverride:seconds": 30
+        });
         await pickMusket(g, tick, 2);
         key("KeyY", 89);
         expect((await controller()).isManualOverride()).toBe(false);
@@ -193,7 +221,7 @@ describe("Manual weapon override", () => {
         expect(weaponPackets(g, start).get(g.tick)).toEqual([POLEARM]);
     });
 
-    it("\"On my next attack\": the attack toggle ends it, the primary key does not", async () => {
+    it('"On my next attack": the attack toggle ends it, the primary key does not', async () => {
         const { g, tick } = await setup({ "manualOverride:resume": "attack", "keybind:tankSpam": "KeyX" });
         const CombatController = await controller();
         await pickMusket(g, tick, 2);
@@ -208,7 +236,7 @@ describe("Manual weapon override", () => {
         expect(CombatController.isManualOverride()).toBe(false);
     });
 
-    it("\"After N seconds\": resumes after N seconds of ticks", async () => {
+    it('"After N seconds": resumes after N seconds of ticks', async () => {
         const { g, tick } = await setup({ "manualOverride:resume": "seconds", "manualOverride:seconds": 2 });
         // 2 s is 18 ticks of 111 ms.
         expect(await pickMusket(g, tick, 15)).toEqual([]);
@@ -222,11 +250,14 @@ describe("Manual weapon override", () => {
 
     describe("Bull Spam during the override", () => {
         /** Holds Bull Spam (Input.keys, so Hook's attack-input hook doesn't run) for `ticks` ticks. */
-        async function bullSpam(tick: () => void, ticks: number, during: () => void = () => { }) {
+        async function bullSpam(tick: () => void, ticks: number, during: () => void = () => {}) {
             const { Input } = await import("@ui/Input");
             Input.keys.Space = true;
             try {
-                for (let i = 0; i < ticks; i++) { tick(); during(); }
+                for (let i = 0; i < ticks; i++) {
+                    tick();
+                    during();
+                }
             } finally {
                 delete Input.keys.Space;
             }

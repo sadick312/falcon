@@ -22,14 +22,14 @@ async function setUp(enable: string[] = []) {
     return PlacementSystem;
 }
 
-const placedNow = () => game!.sent.filter(p => p.type === "z" && p.args[1] === false).map(p => p.args[0]);
+const placedNow = () => game!.sent.filter((p) => p.type === "z" && p.args[1] === false).map((p) => p.args[0]);
 
 describe("Placement System: placing one item", () => {
     it("places on a free spot: select the item, then 'hit' at the angle", async () => {
         const PlacementSystem = await setUp();
         expect(PlacementSystem.checkPlace(SPIKES, Math.PI)).toBe(true);
         expect(placedNow()).toEqual([SPIKES]);
-        expect(game!.sent.find(p => p.type === "F")?.args).toEqual([1, Math.PI]);
+        expect(game!.sent.find((p) => p.type === "F")?.args).toEqual([1, Math.PI]);
     });
 
     it("doesn't place on an occupied spot, or an item we don't have", async () => {
@@ -131,7 +131,7 @@ describe("Placement System: hotkeys", () => {
 describe("Placement System: Auto Place", () => {
     it("runs Auto Place for an enemy within Range, with a pit trap in the trap slot", async () => {
         const PlacementSystem = await setUp(["autoPlacing"]);
-        const execute = vi.spyOn(PlacementSystem.AutoPlacer, "execute").mockImplementation(() => { });
+        const execute = vi.spyOn(PlacementSystem.AutoPlacer, "execute").mockImplementation(() => {});
         PlacementSystem.main();
         expect(execute).toHaveBeenCalledTimes(1);
     });
@@ -139,13 +139,13 @@ describe("Placement System: Auto Place", () => {
     it("not for an enemy beyond Range, or with Auto Place off", async () => {
         let PlacementSystem = await setUp(["autoPlacing"]);
         game!.Menu.itemMap.autoPlaceRange.status = 200;
-        let execute = vi.spyOn(PlacementSystem.AutoPlacer, "execute").mockImplementation(() => { });
+        let execute = vi.spyOn(PlacementSystem.AutoPlacer, "execute").mockImplementation(() => {});
         PlacementSystem.main();
         expect(execute).not.toHaveBeenCalled();
         game!.done();
 
         PlacementSystem = await setUp([]);
-        execute = vi.spyOn(PlacementSystem.AutoPlacer, "execute").mockImplementation(() => { });
+        execute = vi.spyOn(PlacementSystem.AutoPlacer, "execute").mockImplementation(() => {});
         PlacementSystem.main();
         expect(execute).not.toHaveBeenCalled();
     });

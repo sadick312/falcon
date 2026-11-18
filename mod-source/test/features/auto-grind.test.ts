@@ -36,8 +36,7 @@ async function grind(s: Scenario = {}) {
     game.Client.weaponIndex = POLEARM;
     game.update();
     // We held the hammer once, at the given variant.
-    if (s.heldSecondary !== false)
-        game.update([{ sid: ME, weaponIndex: GREAT_HAMMER, weaponVariant: s.secondaryVariant ?? 0 }]);
+    if (s.heldSecondary !== false) game.update([{ sid: ME, weaponIndex: GREAT_HAMMER, weaponVariant: s.secondaryVariant ?? 0 }]);
     game.update([{ sid: ME, weaponIndex: POLEARM, weaponVariant: s.primaryVariant ?? 0 }]);
 
     game.Menu.itemMap.autoGrind.status = s.enable !== false;
@@ -51,9 +50,9 @@ async function grind(s: Scenario = {}) {
     game.update();
     const sent = game.sent.slice(before);
     return {
-        placed: sent.filter(p => p.type === "z" && p.args[1] === false).map(p => p.args[0]),
-        held: sent.filter(p => p.type === "z" && p.args[1] === true).map(p => p.args[0]),
-        tank: sent.some(p => p.type === "c" && p.args[1] === TANK_GEAR),
+        placed: sent.filter((p) => p.type === "z" && p.args[1] === false).map((p) => p.args[0]),
+        held: sent.filter((p) => p.type === "z" && p.args[1] === true).map((p) => p.args[0]),
+        tank: sent.some((p) => p.type === "c" && p.args[1] === TANK_GEAR),
         stillOn: game.Menu.getValue("autoGrind")
     };
 }

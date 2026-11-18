@@ -25,9 +25,9 @@ async function play(s: Scenario = {}) {
     game.setLoadout([5], [0, 3, 6, 10]);
     for (let i = 0; i < 3; i++) game.update();
 
-    const bull = game.sent.filter(p => p.type === "c" && p.args[1] === BULL_HELMET);
-    const aims = game.sent.filter(p => p.type === "D" && bull.some(b => b.tick === p.tick)).map(p => p.args[0] as number);
-    return { ticks: bull.map(b => b.tick), aims };
+    const bull = game.sent.filter((p) => p.type === "c" && p.args[1] === BULL_HELMET);
+    const aims = game.sent.filter((p) => p.type === "D" && bull.some((b) => b.tick === p.tick)).map((p) => p.args[0] as number);
+    return { ticks: bull.map((b) => b.tick), aims };
 }
 
 describe("Melee Sync", () => {

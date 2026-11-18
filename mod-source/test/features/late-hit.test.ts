@@ -31,13 +31,15 @@ async function trappedTicks(ticks: number, beforeTick?: (tick: number) => Promis
 describe("late-hit check", () => {
     it("runs while we're trapped next to an enemy spike (so the test below means something)", async () => {
         const ticks = await trappedTicks(6);
-        expect(ticks.some(sources => sources.includes("checkLateHit:2"))).toBe(true);
+        expect(ticks.some((sources) => sources.includes("checkLateHit:2"))).toBe(true);
     });
 
     it("never counts the same enemy's weapon damage twice in one tick", async () => {
         const ticks = await trappedTicks(6);
         for (const sources of ticks) {
-            const counted = sources.filter(s => /^(primary|secondary|reducedPrimary|reducedSecondary|superReducedPrimary|superReducedSecondary)Damage$/.test(s));
+            const counted = sources.filter((s) =>
+                /^(primary|secondary|reducedPrimary|reducedSecondary|superReducedPrimary|superReducedSecondary)Damage$/.test(s)
+            );
             expect(counted.length).toBeLessThanOrEqual(1);
         }
     });
@@ -53,12 +55,14 @@ describe("late-hit check", () => {
             // The first pass leaves the enemy out (as pattern recognition does for a pre-hitter); later calls run normally.
             vi.spyOn(ds, "processEnemy").mockImplementation((...args) => {
                 calls++;
-                return calls === 1 ? { primaryDamage: 0, hasRuby: false, hasSecondaryHitRecently: false, ignored: true } as never : original(...args);
+                return calls === 1
+                    ? ({ primaryDamage: 0, hasRuby: false, hasSecondaryHitRecently: false, ignored: true } as never)
+                    : original(...args);
             });
         });
 
         expect(ticks[1]).toContain("checkLateHit:2");
         expect(calls).toBe(2);
-        expect(ticks[1].filter(s => s === "secondaryDamage")).toHaveLength(1);
+        expect(ticks[1].filter((s) => s === "secondaryDamage")).toHaveLength(1);
     });
 });

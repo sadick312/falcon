@@ -36,12 +36,20 @@ function toward(dir: number, x: number, y: number) {
 describe("single threat: identical to the old top-threat-only planner", () => {
     const blockers: [string, (dir: number) => boolean][] = [
         ["nothing blocked", free],
-        ["east half blocked", d => Math.cos(d) > 0.1],
-        ["north blocked", d => Math.sin(d) < -0.5],
-        ["only toward the threat free", d => Math.cos(d) > -0.5],
+        ["east half blocked", (d) => Math.cos(d) > 0.1],
+        ["north blocked", (d) => Math.sin(d) < -0.5],
+        ["only toward the threat free", (d) => Math.cos(d) > -0.5],
         ["everything blocked", () => true]
     ];
-    const positions: [number, number][] = [[900, 1000], [1150, 1000], [1000, 850], [1100, 1100], [870, 1210], [1003, 997], [1400, 640]];
+    const positions: [number, number][] = [
+        [900, 1000],
+        [1150, 1000],
+        [1000, 850],
+        [1100, 1100],
+        [870, 1210],
+        [1003, 997],
+        [1400, 640]
+    ];
     for (const [name, isBlocked] of blockers) {
         it.each(positions)(`${name}: threat at (%i, %i)`, (x, y) => {
             for (const level of [THREAT_LOW, THREAT_CRITICAL]) {
@@ -60,11 +68,22 @@ describe("several threats", () => {
     const cases: { name: string; threats: EscapeThreat[] }[] = [
         { name: "opposite sides (east top, west)", threats: [threat(1150, 1000, THREAT_CRITICAL), threat(850, 1000, THREAT_HIGH)] },
         { name: "front + rear, rear farther", threats: [threat(1120, 1000, THREAT_CRITICAL), threat(780, 1000, THREAT_MODERATE)] },
-        { name: "left + right of the escape line", threats: [threat(1000, 850, THREAT_CRITICAL), threat(850, 1040, THREAT_HIGH), threat(1150, 1040, THREAT_HIGH)] },
-        { name: "three around", threats: [threat(1150, 1000, THREAT_CRITICAL), threat(1000, 820, THREAT_HIGH), threat(1000, 1180, THREAT_HIGH)] },
+        {
+            name: "left + right of the escape line",
+            threats: [threat(1000, 850, THREAT_CRITICAL), threat(850, 1040, THREAT_HIGH), threat(1150, 1040, THREAT_HIGH)]
+        },
+        {
+            name: "three around",
+            threats: [threat(1150, 1000, THREAT_CRITICAL), threat(1000, 820, THREAT_HIGH), threat(1000, 1180, THREAT_HIGH)]
+        },
         {
             name: "four around",
-            threats: [threat(1150, 1000, THREAT_CRITICAL), threat(1000, 820, THREAT_HIGH), threat(1000, 1180, THREAT_HIGH), threat(820, 1000, THREAT_HIGH)]
+            threats: [
+                threat(1150, 1000, THREAT_CRITICAL),
+                threat(1000, 820, THREAT_HIGH),
+                threat(1000, 1180, THREAT_HIGH),
+                threat(820, 1000, THREAT_HIGH)
+            ]
         }
     ];
 
@@ -144,13 +163,15 @@ describe("anti flip-flop", () => {
         const away = Math.atan2(ME.y - 1000, ME.x - 1150);
         for (let k = -15; k <= 15; k++) {
             const prev = away + k * 0.1; // off the 8-direction grid too, where the old hysteresis would hold it
-            expect(chooseEscapeDir(ME.x, ME.y, 1150, 1000, free, far, prev)).toBe(chooseEscapeDir(ME.x, ME.y, 1150, 1000, free, [top], prev));
+            expect(chooseEscapeDir(ME.x, ME.y, 1150, 1000, free, far, prev)).toBe(
+                chooseEscapeDir(ME.x, ME.y, 1150, 1000, free, [top], prev)
+            );
         }
     });
 
     it("drops the previous direction when it is now blocked", () => {
         const first = chooseEscapeDir(ME.x, ME.y, 1150, 1000, free, north)!;
-        const next = chooseEscapeDir(ME.x, ME.y, 1150, 1000, d => d === first, south, first);
+        const next = chooseEscapeDir(ME.x, ME.y, 1150, 1000, (d) => d === first, south, first);
         expect(next).not.toBe(first);
         expect(next).not.toBeNull();
     });

@@ -8,9 +8,9 @@ class FakeNativeWebSocket {
     static readonly OPEN = 1;
     readyState = 0;
     binaryType = "blob";
-    constructor(public url: string) { }
-    send() { }
-    close() { }
+    constructor(public url: string) {}
+    send() {}
+    close() {}
 }
 
 /** Same shape as hackfix.js's MooWebSocket: returns a different object and shares the native prototype. */

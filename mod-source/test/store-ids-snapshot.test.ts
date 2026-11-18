@@ -50,7 +50,7 @@ const HATS: [number, string, number, boolean][] = [
     [40, "Tank Gear", 120, false],
     [52, "Thief Gear", 120, false],
     [55, "Bloodthirster", 120, false],
-    [56, "Assassin Gear", 120, false],
+    [56, "Assassin Gear", 120, false]
 ];
 
 const ACCESSORIES: [number, string, number, boolean][] = [
@@ -74,15 +74,15 @@ const ACCESSORIES: [number, string, number, boolean][] = [
     [13, "Angel Wings", 138, false],
     [19, "Shadow Wings", 138, false],
     [18, "Blood Wings", 178, false],
-    [21, "Corrupt X Wings", 178, false],
+    [21, "Corrupt X Wings", 178, false]
 ];
 
 describe("store ids snapshot", () => {
     it("hats match the pinned table (order, id, name, scale, topSprite)", () => {
-        expect(hats.map(h => [h.id, h.name, h.scale, !!h.topSprite])).toEqual(HATS);
+        expect(hats.map((h) => [h.id, h.name, h.scale, !!h.topSprite])).toEqual(HATS);
     });
 
     it("accessories match the pinned table (order, id, name, scale, spin)", () => {
-        expect(accessories.map(a => [a.id, a.name, a.scale, !!a.spin])).toEqual(ACCESSORIES);
+        expect(accessories.map((a) => [a.id, a.name, a.scale, !!a.spin])).toEqual(ACCESSORIES);
     });
 });

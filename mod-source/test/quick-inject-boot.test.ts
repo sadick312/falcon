@@ -13,14 +13,23 @@ describe("Quick Inject build", () => {
         // The bundle runs as an inline <script> in jsdom's own window, which doesn't see Node's globals: give it a
         // MessageChannel (every browser has one) and stub the network there, so nothing leaves the test.
         const page = (globalThis as unknown as { jsdom: { window: Record<string, unknown> } }).jsdom.window;
-        const saved = { fetch: page.fetch, WebSocket: page.WebSocket, MessageChannel: page.MessageChannel, CanvasRenderingContext2D: page.CanvasRenderingContext2D };
+        const saved = {
+            fetch: page.fetch,
+            WebSocket: page.WebSocket,
+            MessageChannel: page.MessageChannel,
+            CanvasRenderingContext2D: page.CanvasRenderingContext2D
+        };
         page.MessageChannel = MessageChannel;
         // setup.ts's stand-in for jsdom's missing canvas context class.
         page.CanvasRenderingContext2D = (globalThis as Record<string, unknown>).CanvasRenderingContext2D;
-        page.fetch = () => new Promise(() => { });
-        page.WebSocket = class { close() { } send() { } addEventListener() { } };
+        page.fetch = () => new Promise(() => {});
+        page.WebSocket = class {
+            close() {}
+            send() {}
+            addEventListener() {}
+        };
         // The page has its own console; Falcon's "[Falcon] ... failed" messages go there.
-        const errors = vi.spyOn(page.console as Console, "error").mockImplementation(() => { });
+        const errors = vi.spyOn(page.console as Console, "error").mockImplementation(() => {});
         const pageErrors: unknown[] = [];
         const onError = (event: ErrorEvent) => pageErrors.push(event.error ?? event.message);
         window.addEventListener("error", onError);
@@ -28,10 +37,10 @@ describe("Quick Inject build", () => {
         try {
             // Like pasting it into the page's console: run in the page's own window.
             (page.eval as (code: string) => void)(readFileSync(injectFile, "utf8"));
-            await new Promise(r => setTimeout(r, 50));
+            await new Promise((r) => setTimeout(r, 50));
 
             expect(pageErrors).toEqual([]);
-            expect(errors.mock.calls.filter(c => String(c[0]).includes("[Falcon]"))).toEqual([]);
+            expect(errors.mock.calls.filter((c) => String(c[0]).includes("[Falcon]"))).toEqual([]);
             expect(page.__falconLoaded).toBe(true);
             expect(document.getElementById("scriptMenu")).not.toBeNull();
         } finally {

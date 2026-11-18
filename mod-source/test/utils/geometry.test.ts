@@ -116,11 +116,26 @@ describe("IntervalHelper.subtractInterval", () => {
     };
 
     it("splits, trims or keeps intervals", () => {
-        expect(run([[0, 10]], 3, 5)).toEqual([[0, 3], [5, 10]]);
+        expect(run([[0, 10]], 3, 5)).toEqual([
+            [0, 3],
+            [5, 10]
+        ]);
         expect(run([[0, 10]], -1, 4)).toEqual([[4, 10]]);
         expect(run([[0, 10]], 20, 30)).toEqual([[0, 10]]);
         expect(run([[0, 10]], -5, 15)).toEqual([]);
-        expect(run([[0, 2], [4, 6]], 1, 5)).toEqual([[0, 1], [5, 6]]);
+        expect(
+            run(
+                [
+                    [0, 2],
+                    [4, 6]
+                ],
+                1,
+                5
+            )
+        ).toEqual([
+            [0, 1],
+            [5, 6]
+        ]);
     });
 });
 

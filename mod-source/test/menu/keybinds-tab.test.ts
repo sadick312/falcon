@@ -23,7 +23,7 @@ afterEach(() => {
 
 describe("Keybinds tab", () => {
     it("sits between Configs and Experimentals, like the original", () => {
-        const labels = menuTabs.map(tab => tab.label);
+        const labels = menuTabs.map((tab) => tab.label);
         expect(labels.indexOf("Keybinds")).toBe(labels.indexOf("Configs") + 1);
         expect(labels[labels.indexOf("Keybinds") + 1]).toBe("Experimentals");
         // The Console tab's index is used by the chat log; it must not move.
@@ -31,20 +31,34 @@ describe("Keybinds tab", () => {
     });
 
     it("renders the Combat / Placement / Utility headings and one key button per action", () => {
-        document.getElementById(`menuTab:${menuTabs.findIndex(tab => tab.label === "Keybinds")}`)!.click();
+        document.getElementById(`menuTab:${menuTabs.findIndex((tab) => tab.label === "Keybinds")}`)!.click();
         const content = Menu.contentElement;
-        expect([...content.querySelectorAll(".keybindCategory")].map(h => h.textContent)).toEqual(["Combat", "Placement", "Utility"]);
-        expect([...content.querySelectorAll("button.keybindButton")].map(b => b.textContent)).toEqual([
+        expect([...content.querySelectorAll(".keybindCategory")].map((h) => h.textContent)).toEqual(["Combat", "Placement", "Utility"]);
+        expect([...content.querySelectorAll("button.keybindButton")].map((b) => b.textContent)).toEqual([
             "Reset all",
-            "Left Click", "R", "T", "G", "Space", "ShiftLeft", "None", // tank, insta, one tick, auto break manual, bull spam, override, resume automation
-            "Q", "F", "V", "H", "K", "None", "Z", // eat, trap, spike, seven, spawn pads, wall, auto mill
-            "E", "Equal", "Space" // auto gather, reset zoom, replay pause
+            "Left Click",
+            "R",
+            "T",
+            "G",
+            "Space",
+            "ShiftLeft",
+            "None", // tank, insta, one tick, auto break manual, bull spam, override, resume automation
+            "Q",
+            "F",
+            "V",
+            "H",
+            "K",
+            "None",
+            "Z", // eat, trap, spike, seven, spawn pads, wall, auto mill
+            "E",
+            "Equal",
+            "Space" // auto gather, reset zoom, replay pause
         ]);
         document.getElementById("menuTab:1")!.click();
     });
 
     it("the Utility tab no longer has its own Keybinds group", () => {
-        expect(utilitySettings.some(item => item.label === "Keybinds")).toBe(false);
+        expect(utilitySettings.some((item) => item.label === "Keybinds")).toBe(false);
     });
 
     it("a moved macro keeps its setting id, so a saved binding still loads", async () => {
@@ -57,7 +71,15 @@ describe("importing the original Falcon's keybinds", () => {
     const storeOld = (value: string) => localStorage.setItem(ORIGINAL_KEYBINDS_KEY, value);
 
     it("converts plain keys to the current ids and leaves the old key in place", () => {
-        const old = JSON.stringify({ eat: "KeyC", placeTrap: "KeyX", place7th: "", autoInsta: "KeyY", replayPause: "KeyP", autoMill: "KeyZ", bullSpam: "KeyB" });
+        const old = JSON.stringify({
+            eat: "KeyC",
+            placeTrap: "KeyX",
+            place7th: "",
+            autoInsta: "KeyY",
+            replayPause: "KeyP",
+            autoMill: "KeyZ",
+            bullSpam: "KeyB"
+        });
         storeOld(old);
         const data = migrateSettings({ classicHats: false }, true);
         expect(data).toEqual({
@@ -79,7 +101,17 @@ describe("importing the original Falcon's keybinds", () => {
     });
 
     it("skips actions with no equivalent, other mouse buttons and Shift combos", () => {
-        storeOld(JSON.stringify({ tankSpam: "Shift+KeyA", reloadSprites: "Shift+KeyZ", chat: "Enter", placeSpike: "Mouse2", resetZoom: "Shift+Equal", unknownAction: "KeyU", autoGather: 5 }));
+        storeOld(
+            JSON.stringify({
+                tankSpam: "Shift+KeyA",
+                reloadSprites: "Shift+KeyZ",
+                chat: "Enter",
+                placeSpike: "Mouse2",
+                resetZoom: "Shift+Equal",
+                unknownAction: "KeyU",
+                autoGather: 5
+            })
+        );
         expect(migrateSettings({}, true)).toEqual({});
     });
 
@@ -96,7 +128,7 @@ describe("importing the original Falcon's keybinds", () => {
     });
 
     it("ignores invalid JSON and non-object data", () => {
-        for (const bad of ["{not json", "null", "[\"KeyF\"]", "\"KeyF\""]) {
+        for (const bad of ["{not json", "null", '["KeyF"]', '"KeyF"']) {
             storeOld(bad);
             expect(migrateSettings({}, true)).toEqual({});
         }
@@ -124,7 +156,7 @@ describe("capturing a key", () => {
     const press = (code: string) => window.dispatchEvent(new KeyboardEvent("keydown", { code, bubbles: true, cancelable: true }));
 
     it("takes a free key but ignores keys the game always uses", () => {
-        document.getElementById(`menuTab:${menuTabs.findIndex(tab => tab.label === "Keybinds")}`)!.click();
+        document.getElementById(`menuTab:${menuTabs.findIndex((tab) => tab.label === "Keybinds")}`)!.click();
         // Re-found each time: a capture redraws the tab.
         const button = () => Menu.contentElement.querySelectorAll<HTMLButtonElement>("button.keybindButton")[2]!;
         for (const code of ["KeyW", "KeyA", "KeyS", "KeyD", "ArrowUp", "ArrowLeft", "Enter", "Escape"]) {
@@ -140,11 +172,13 @@ describe("capturing a key", () => {
 
 describe("Reset all", () => {
     it("puts every keybind back to its default, saves and redraws", () => {
-        document.getElementById(`menuTab:${menuTabs.findIndex(tab => tab.label === "Keybinds")}`)!.click();
+        document.getElementById(`menuTab:${menuTabs.findIndex((tab) => tab.label === "Keybinds")}`)!.click();
         Menu.itemMap["keybind:autoInsta"]!.status = "KeyJ";
         Menu.itemMap["keybind:macroWall"]!.status = "KeyB";
         Menu.itemMap["keybind:bullSpam"]!.status = "";
-        const reset = [...Menu.contentElement.querySelectorAll<HTMLButtonElement>("button.keybindButton")].find(b => b.textContent === "Reset all")!;
+        const reset = [...Menu.contentElement.querySelectorAll<HTMLButtonElement>("button.keybindButton")].find(
+            (b) => b.textContent === "Reset all"
+        )!;
         reset.click();
         for (const id of Object.keys(KEYBIND_DEFAULTS) as KeybindId[]) expect(Keybinds.get(id)).toBe(KEYBIND_DEFAULTS[id]);
         const saved = readAlwaysSavedSettings();
@@ -156,8 +190,8 @@ describe("Reset all", () => {
 });
 
 describe("duplicate keys", () => {
-    const openTab = () => document.getElementById(`menuTab:${menuTabs.findIndex(tab => tab.label === "Keybinds")}`)!.click();
-    const marked = () => [...Menu.contentElement.querySelectorAll<HTMLButtonElement>("button.keybindConflict")].map(b => b.textContent);
+    const openTab = () => document.getElementById(`menuTab:${menuTabs.findIndex((tab) => tab.label === "Keybinds")}`)!.click();
+    const marked = () => [...Menu.contentElement.querySelectorAll<HTMLButtonElement>("button.keybindConflict")].map((b) => b.textContent);
 
     it("marks both buttons red when two actions share a key", () => {
         Menu.itemMap["keybind:bullSpam"]!.status = "KeyQ";
@@ -189,8 +223,10 @@ describe("duplicate keys", () => {
 });
 
 describe("capturing a mouse button or Shift", () => {
-    const keyButton = (label: string) => [...Menu.contentElement.querySelectorAll<HTMLButtonElement>("button.keybindButton")]
-        .find(b => b.getAttribute("aria-label")?.startsWith(label + ":"))!;
+    const keyButton = (label: string) =>
+        [...Menu.contentElement.querySelectorAll<HTMLButtonElement>("button.keybindButton")].find((b) =>
+            b.getAttribute("aria-label")?.startsWith(label + ":")
+        )!;
     const realClick = (target: HTMLElement, button = 0) => {
         target.dispatchEvent(new MouseEvent("mousedown", { button, bubbles: true }));
         target.dispatchEvent(new MouseEvent("mouseup", { button, bubbles: true }));
@@ -200,7 +236,7 @@ describe("capturing a mouse button or Shift", () => {
     it("ignores the click that started waiting, then takes a mouse button pressed on it", () => {
         vi.useFakeTimers();
         try {
-            document.getElementById(`menuTab:${menuTabs.findIndex(tab => tab.label === "Keybinds")}`)!.click();
+            document.getElementById(`menuTab:${menuTabs.findIndex((tab) => tab.label === "Keybinds")}`)!.click();
             realClick(keyButton("Eat Food (hold)"));
             expect(Keybinds.get("macroFood")).toBe("KeyQ");
             expect(keyButton("Eat Food (hold)").classList.contains("keybindCapturing")).toBe(true);
@@ -223,7 +259,7 @@ describe("capturing a mouse button or Shift", () => {
     it("a pressed-once action ignores mouse buttons and keeps waiting for a key", () => {
         vi.useFakeTimers();
         try {
-            document.getElementById(`menuTab:${menuTabs.findIndex(tab => tab.label === "Keybinds")}`)!.click();
+            document.getElementById(`menuTab:${menuTabs.findIndex((tab) => tab.label === "Keybinds")}`)!.click();
             realClick(keyButton("Insta Toggle"));
             realClick(keyButton("Insta Toggle"), 0);
             vi.runAllTimers();
@@ -238,7 +274,7 @@ describe("capturing a mouse button or Shift", () => {
     });
 
     it("takes Shift", () => {
-        document.getElementById(`menuTab:${menuTabs.findIndex(tab => tab.label === "Keybinds")}`)!.click();
+        document.getElementById(`menuTab:${menuTabs.findIndex((tab) => tab.label === "Keybinds")}`)!.click();
         keyButton("Bull Spam (hold)").click();
         window.dispatchEvent(new KeyboardEvent("keydown", { code: "ShiftRight", bubbles: true, cancelable: true }));
         expect(Keybinds.get("bullSpam")).toBe("ShiftRight");

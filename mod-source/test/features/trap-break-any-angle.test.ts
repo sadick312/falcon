@@ -11,7 +11,12 @@ afterEach(() => game?.done());
 
 const deg = (d: number) => (d * Math.PI) / 180;
 const at = (angleDeg: number, dist: number, extra: Partial<BreakAimObject> = {}): BreakAimObject => ({
-    x: Math.cos(deg(angleDeg)) * dist, y: Math.sin(deg(angleDeg)) * dist, scale: 40, danger: true, friendly: false, ...extra
+    x: Math.cos(deg(angleDeg)) * dist,
+    y: Math.sin(deg(angleDeg)) * dist,
+    scale: 40,
+    danger: true,
+    friendly: false,
+    ...extra
 });
 const ORIGIN = { x: 0, y: 0 };
 const RANGE = 75;
@@ -64,11 +69,17 @@ describe("Auto Break with the setting", () => {
         game.spawn({ sid: 2, x: 1400, y: 1400 });
         game.setLoadout([5, GREAT_HAMMER], [0, 3, 6, 10, 15]);
         const spikeAt = (sid: number, a: number) => ({
-            sid, x: 1000 + Math.round(Math.cos(deg(a)) * 90), y: 1000 + Math.round(Math.sin(deg(a)) * 90), itemId: LIST_ID_MAP.SPIKES as number, owner: 2
+            sid,
+            x: 1000 + Math.round(Math.cos(deg(a)) * 90),
+            y: 1000 + Math.round(Math.sin(deg(a)) * 90),
+            itemId: LIST_ID_MAP.SPIKES as number,
+            owner: 2
         });
         game.addObjects([
             { sid: 600, x: 1000, y: 1000, itemId: LIST_ID_MAP.PIT_TRAP as number, owner: 2 },
-            spikeAt(701, 0), spikeAt(702, 60), spikeAt(703, 120)
+            spikeAt(701, 0),
+            spikeAt(702, 60),
+            spikeAt(703, 120)
         ]);
         game.update();
         game.update();
@@ -76,7 +87,7 @@ describe("Auto Break with the setting", () => {
         const { default: AutoBreaker } = await import("@core/mod/defense/modules/AutoBreaker");
         const { default: ObjectManager } = await import("@core/logic/ObjectManager");
         const { getWeapon } = await import("@constants/items");
-        const objects = [701, 702, 703].map(sid => {
+        const objects = [701, 702, 703].map((sid) => {
             const o = ObjectManager.getObject(sid)!;
             return { x: o.x, y: o.y, scale: o.scale, danger: true, friendly: false };
         });

@@ -32,7 +32,9 @@ describe("readJson", () => {
     });
 
     it("falls back when storage itself throws", () => {
-        vi.spyOn(Storage.prototype, "getItem").mockImplementation(() => { throw new Error("denied"); });
+        vi.spyOn(Storage.prototype, "getItem").mockImplementation(() => {
+            throw new Error("denied");
+        });
         vi.spyOn(console, "warn").mockImplementation(() => undefined);
         expect(readJson("k", 42)).toBe(42);
     });

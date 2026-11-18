@@ -13,7 +13,7 @@ async function setUp(objects: { sid: number; x: number; y: number; itemId: "SPIK
     game.spawn({ sid: ME, x: 1000, y: 1000, weaponIndex: 5 });
     game.spawn({ sid: 2, x: enemyX, y: 1000, weaponIndex: 5 });
     game.setLoadout([5], [0, 3, 6, 10, 15]);
-    game.addObjects(objects.map(o => ({ ...o, itemId: LIST_ID_MAP[o.itemId], owner: 2 })));
+    game.addObjects(objects.map((o) => ({ ...o, itemId: LIST_ID_MAP[o.itemId], owner: 2 })));
     game.update();
     game.update();
     const { default: ObjectManager } = await import("@core/logic/ObjectManager");
@@ -21,7 +21,7 @@ async function setUp(objects: { sid: number; x: number; y: number; itemId: "SPIK
     return { pool: ObjectManager.pool, enemy: PlayerManager.get(2)! };
 }
 
-const sids = (list: { sid: number }[]) => list.map(o => o.sid).sort((a, b) => a - b);
+const sids = (list: { sid: number }[]) => list.map((o) => o.sid).sort((a, b) => a - b);
 
 describe("Nearby-object lists", () => {
     it("sorts nearby objects into spikes and traps", async () => {
@@ -41,7 +41,7 @@ describe("Nearby-object lists", () => {
         // list used to stop at 300 from us, so it predicted spots on the wall.
         const { enemy } = await setUp([{ sid: 703, x: 1515, y: 1000, itemId: "WOOD_WALL" }], 1600);
         const spots = enemy.placePotential.all.slice(0, enemy.placePotential.allBufferIndex);
-        const onWall = spots.filter(s => Math.hypot(s.x - 1515, s.y - 1000) < s.scale + 50 - 0.1);
+        const onWall = spots.filter((s) => Math.hypot(s.x - 1515, s.y - 1000) < s.scale + 50 - 0.1);
         expect(spots.length).toBeGreaterThan(0);
         expect(onWall).toEqual([]);
     });
@@ -58,7 +58,9 @@ describe("Nearby-object lists", () => {
         game.update();
         const { default: AngleFinder } = await import("@placing/AngleFinder");
         const count = AngleFinder.compute(game.Client.player, { grade: false });
-        const blocked = AngleFinder.angleBuffer.slice(0, count).filter(s => Math.hypot(s.x - 1400, s.y - 1000) < s.scale + items.list[LIST_ID_MAP.BLOCKER].blocker!);
+        const blocked = AngleFinder.angleBuffer
+            .slice(0, count)
+            .filter((s) => Math.hypot(s.x - 1400, s.y - 1000) < s.scale + items.list[LIST_ID_MAP.BLOCKER].blocker!);
         expect(count).toBeGreaterThan(0);
         expect(blocked).toEqual([]);
     });

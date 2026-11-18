@@ -20,7 +20,11 @@ async function batcher(opts: { alive?: boolean } = {}) {
     const socket = {
         readyState: 1,
         processPacket: (type: string, data: unknown[][]) => {
-            handled.push({ type, fake: type === "a" && Array.isArray(data) && data.every(d => Array.isArray(d) && d.length === 0), at: performance.now() });
+            handled.push({
+                type,
+                fake: type === "a" && Array.isArray(data) && data.every((d) => Array.isArray(d) && d.length === 0),
+                at: performance.now()
+            });
         }
     };
     PacketBatcher.init(socket as never);
@@ -36,7 +40,7 @@ async function batcher(opts: { alive?: boolean } = {}) {
         PacketBatcher.add("a" as never, [[1], [1], []] as never);
         internals.flush();
     };
-    const fakes = () => handled.filter(h => h.fake);
+    const fakes = () => handled.filter((h) => h.fake);
     return { PacketBatcher, PlayerUpdateEvent, socket, handled, internals, realUpdate, fakes };
 }
 
@@ -133,7 +137,7 @@ describe("tick jitter", () => {
 describe("handling a batch", () => {
     it("keeps going when one packet's handler throws", async () => {
         const { PacketBatcher, socket, internals } = await batcher();
-        const error = vi.spyOn(console, "error").mockImplementation(() => { });
+        const error = vi.spyOn(console, "error").mockImplementation(() => {});
         const seen: string[] = [];
         socket.processPacket = (type: string) => {
             seen.push(type);
@@ -143,7 +147,7 @@ describe("handling a batch", () => {
         PacketBatcher.add("O" as never, [1, 50] as never);
         internals.flush();
 
-        expect(seen.filter(type => type !== "a")).toEqual(["K", "O"]); // "a": the fake tick for the missing update
+        expect(seen.filter((type) => type !== "a")).toEqual(["K", "O"]); // "a": the fake tick for the missing update
         expect(error).toHaveBeenCalledTimes(1);
     });
 
@@ -155,7 +159,7 @@ describe("handling a batch", () => {
         expect(handled).toHaveLength(0);
         vi.advanceTimersByTime(0.3);
         internals.poll();
-        expect(handled.filter(h => !h.fake).map(h => h.type)).toEqual(["O"]);
+        expect(handled.filter((h) => !h.fake).map((h) => h.type)).toEqual(["O"]);
     });
 
     it("does nothing before a socket is set", async () => {

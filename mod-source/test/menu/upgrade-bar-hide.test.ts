@@ -7,7 +7,7 @@ let updateUpgrades: typeof import("@core/events/updateUpgrades").default;
 let sent: number[];
 
 beforeAll(async () => {
-    vi.spyOn(console, "log").mockImplementation(() => { });
+    vi.spyOn(console, "log").mockImplementation(() => {});
     await import("@core/socket/SocketListener");
     const { default: items } = await import("@constants/items");
     Menu = (await import("@menu/Menu")).default;
@@ -28,7 +28,9 @@ beforeAll(async () => {
 beforeEach(() => {
     Menu.itemMap.autoUpgrade!.status = true as never;
     sent = [];
-    vi.spyOn(Client.socket, "sendMsg").mockImplementation(((type: string, id: number) => { if (type === "H") sent.push(id); }) as never);
+    vi.spyOn(Client.socket, "sendMsg").mockImplementation(((type: string, id: number) => {
+        if (type === "H") sent.push(id);
+    }) as never);
 });
 afterEach(() => vi.restoreAllMocks());
 

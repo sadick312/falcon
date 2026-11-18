@@ -24,7 +24,8 @@ afterEach(() => {
 });
 
 /** The placement macros' key settings, in the order these tests expect their buttons. */
-const macroItems = () => ["macroTrap", "macroSpike", "macroFood", "macroSeven", "macroSpawnPad", "macroWall"].map(id => Menu.itemMap[`keybind:${id}`]!);
+const macroItems = () =>
+    ["macroTrap", "macroSpike", "macroFood", "macroSeven", "macroSpawnPad", "macroWall"].map((id) => Menu.itemMap[`keybind:${id}`]!);
 
 /** What Menu.init() loads on a page reload. */
 async function reload() {
@@ -63,9 +64,22 @@ describe("Keybinds", () => {
     it("default to the keys used before they could be rebound", () => {
         // Each is the key the action used before it could be rebound, so default play is unchanged.
         expect(KEYBIND_DEFAULTS).toEqual({
-            macroTrap: "KeyF", macroSpike: "KeyV", macroFood: "KeyQ", macroSeven: "KeyH", macroSpawnPad: "KeyK", macroWall: "",
-            autoInsta: "KeyR", oneTickMode: "KeyT", autoBreakManual: "KeyG", bullSpam: "Space", autoMill: "KeyZ", autoGather: "KeyE",
-            resetZoom: "Equal", replayPause: "Space", tankSpam: "Mouse0", override: "ShiftLeft",
+            macroTrap: "KeyF",
+            macroSpike: "KeyV",
+            macroFood: "KeyQ",
+            macroSeven: "KeyH",
+            macroSpawnPad: "KeyK",
+            macroWall: "",
+            autoInsta: "KeyR",
+            oneTickMode: "KeyT",
+            autoBreakManual: "KeyG",
+            bullSpam: "Space",
+            autoMill: "KeyZ",
+            autoGather: "KeyE",
+            resetZoom: "Equal",
+            replayPause: "Space",
+            tankSpam: "Mouse0",
+            override: "ShiftLeft",
             resumeAutomation: "" // new action, unbound
         });
         for (const id of Object.keys(KEYBIND_DEFAULTS) as KeybindId[]) {
@@ -107,7 +121,7 @@ describe("Keybinds", () => {
         document.body.appendChild(holder);
         Menu.renderItems(macroItems(), holder, undefined, true);
         const buttons = holder.querySelectorAll("button");
-        expect([...buttons].map(b => b.textContent)).toEqual(["F", "V", "Q", "H", "K", "None"]);
+        expect([...buttons].map((b) => b.textContent)).toEqual(["F", "V", "Q", "H", "K", "None"]);
         const trap = buttons[0]!;
 
         // The menu toggles itself on Esc; a key press meant for the keybind must not reach it.

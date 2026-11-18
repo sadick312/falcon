@@ -79,7 +79,7 @@ describe("Apple Insta: marking a spike", () => {
 describe("Apple Insta: the attack", () => {
     it("runs with Preplacements on and Replacements off, as the menu describes", async () => {
         const { AttackManager } = await setUp({ enable: ["appleInsta", "autoPlacing", "preplacer"] });
-        const queued = vi.spyOn(AttackManager, "addAttackQueue").mockImplementation(() => { });
+        const queued = vi.spyOn(AttackManager, "addAttackQueue").mockImplementation(() => {});
         AttackManager.placeIntent.appleInstaIntent = true;
         AttackManager.appleInstakiller.run();
         expect(queued).toHaveBeenCalledTimes(1);
@@ -88,7 +88,7 @@ describe("Apple Insta: the attack", () => {
     it("queues tank gear + hammer, then bull helmet + polearm, once a marked spike is going to be placed", async () => {
         const { AttackManager } = await setUp();
         const { STORE_HAT_MAP } = await import("@constants/store");
-        const queued = vi.spyOn(AttackManager, "addAttackQueue").mockImplementation(() => { });
+        const queued = vi.spyOn(AttackManager, "addAttackQueue").mockImplementation(() => {});
         AttackManager.placeIntent.appleInstaIntent = true;
         AttackManager.appleInstakiller.run();
 
@@ -100,7 +100,7 @@ describe("Apple Insta: the attack", () => {
 
     it("waits until a marked spike is going to be placed", async () => {
         const { AttackManager } = await setUp();
-        const queued = vi.spyOn(AttackManager, "addAttackQueue").mockImplementation(() => { });
+        const queued = vi.spyOn(AttackManager, "addAttackQueue").mockImplementation(() => {});
         AttackManager.placeIntent.appleInstaIntent = false;
         AttackManager.appleInstakiller.run();
         expect(queued).not.toHaveBeenCalled();
@@ -112,7 +112,7 @@ describe("Apple Insta: the attack", () => {
         ["Preplacements", ["appleInsta", "autoPlacing"]]
     ])("does nothing with %s off", async (_label, enable) => {
         const { AttackManager } = await setUp({ enable });
-        const queued = vi.spyOn(AttackManager, "addAttackQueue").mockImplementation(() => { });
+        const queued = vi.spyOn(AttackManager, "addAttackQueue").mockImplementation(() => {});
         AttackManager.placeIntent.appleInstaIntent = true;
         AttackManager.appleInstakiller.run();
         expect(queued).not.toHaveBeenCalled();

@@ -50,7 +50,7 @@ describe("Tick-Based Shot Window", () => {
         const { utilitySettings } = await import("@menu/content/utility");
         type Item = { id: string; status?: unknown; settings?: Item[] };
         const find = (items: Item[], id: string): Item | undefined =>
-            items.map(i => i.id === id ? i : find(i.settings ?? [], id)).find(Boolean);
+            items.map((i) => (i.id === id ? i : find(i.settings ?? [], id))).find(Boolean);
         expect(find(utilitySettings as Item[], "tickShotWindow")?.status).toBe(false);
     });
 });

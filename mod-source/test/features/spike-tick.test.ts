@@ -59,7 +59,7 @@ describe("Spike Tick: marking a spike", () => {
 describe("Spike Tick: the hit", () => {
     it("bull-hits on the tick after a spike-tick spike was placed", async () => {
         const { AttackManager } = await setUp();
-        const queued = vi.spyOn(AttackManager, "addAttackQueue").mockImplementation(() => { });
+        const queued = vi.spyOn(AttackManager, "addAttackQueue").mockImplementation(() => {});
         AttackManager.spikeTicker.consider = true;
         AttackManager.spikeTicker.run();
         expect(queued).toHaveBeenCalledTimes(1);
@@ -68,7 +68,7 @@ describe("Spike Tick: the hit", () => {
 
     it("does nothing without a spike-tick spike", async () => {
         const { AttackManager } = await setUp();
-        const queued = vi.spyOn(AttackManager, "addAttackQueue").mockImplementation(() => { });
+        const queued = vi.spyOn(AttackManager, "addAttackQueue").mockImplementation(() => {});
         AttackManager.spikeTicker.run();
         expect(queued).not.toHaveBeenCalled();
     });
@@ -76,7 +76,7 @@ describe("Spike Tick: the hit", () => {
     it("forgets the chance if it can't hit on that tick, instead of hitting later", async () => {
         // Spike Tick off when the spike is placed, turned on two ticks later: the old code hit then.
         const { AttackManager } = await setUp({ enable: ["autoPlacing", "replacer"] });
-        const queued = vi.spyOn(AttackManager, "addAttackQueue").mockImplementation(() => { });
+        const queued = vi.spyOn(AttackManager, "addAttackQueue").mockImplementation(() => {});
         AttackManager.spikeTicker.consider = true;
         AttackManager.spikeTicker.run();
         expect(AttackManager.spikeTicker.consider).toBe(false);
@@ -92,7 +92,7 @@ describe("Spike Tick: the hit", () => {
         const { STORE_ACCESSORY_MAP } = await import("@constants/store");
         const { AttackManager } = await setUp();
         game!.update([{ sid: ME, tailIndex: STORE_ACCESSORY_MAP.MONKEY_TAIL }]);
-        const queued = vi.spyOn(AttackManager, "addAttackQueue").mockImplementation(() => { });
+        const queued = vi.spyOn(AttackManager, "addAttackQueue").mockImplementation(() => {});
         AttackManager.spikeTicker.consider = true;
         AttackManager.spikeTicker.run();
         expect(queued).not.toHaveBeenCalled();

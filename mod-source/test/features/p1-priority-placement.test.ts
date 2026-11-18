@@ -43,8 +43,8 @@ async function setUp(enable: string[] = [], enemy = true) {
     return { PlacementSystem, PacketTracker, tickState, nextTick };
 }
 
-const placed = () => game!.sent.filter(p => p.type === "z" && p.args[1] === false).map(p => p.args[0]);
-const hitAngles = () => game!.sent.filter(p => p.type === "F").map(p => p.args[1] as number);
+const placed = () => game!.sent.filter((p) => p.type === "z" && p.args[1] === false).map((p) => p.args[0]);
+const hitAngles = () => game!.sent.filter((p) => p.type === "F").map((p) => p.args[1] as number);
 
 describe("P1 requestPriorityPlacement: toggles", () => {
     it("refuses everything and changes nothing while defencePlacement is off (the default)", async () => {

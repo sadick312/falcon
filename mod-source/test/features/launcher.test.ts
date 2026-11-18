@@ -17,11 +17,11 @@ describe("Page loader", () => {
         expect(document.getElementById("falcon")).not.toBeNull();
         expect(document.getElementById("old")).toBeNull();
         expect(window.oldHTML).toContain("game");
-        expect([...document.querySelectorAll("style")].some(s => s.textContent?.includes("#falcon"))).toBe(true);
+        expect([...document.querySelectorAll("style")].some((s) => s.textContent?.includes("#falcon"))).toBe(true);
     });
 
     it("starts the client once, and reports a missing or failing bundle", () => {
-        const error = vi.spyOn(console, "error").mockImplementation(() => { });
+        const error = vi.spyOn(console, "error").mockImplementation(() => {});
         const init = vi.fn();
         window.initFalconClient = init;
         startFalconClient();
@@ -29,7 +29,9 @@ describe("Page loader", () => {
         expect(init).toHaveBeenCalledTimes(1);
         expect(error).toHaveBeenCalledWith("[Falcon] The bundle did not define initFalconClient.");
 
-        window.initFalconClient = () => { throw new Error("boom"); };
+        window.initFalconClient = () => {
+            throw new Error("boom");
+        };
         expect(() => startFalconClient()).not.toThrow();
     });
 });

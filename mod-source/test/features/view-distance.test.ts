@@ -66,7 +66,7 @@ describe("Limit Wheel Zoom", () => {
         const { visualSettings } = await import("@menu/content/visual");
         type Item = { id: string; status?: unknown; settings?: Item[] };
         const find = (items: Item[], id: string): Item | undefined =>
-            items.map(i => i.id === id ? i : find(i.settings ?? [], id)).find(Boolean);
+            items.map((i) => (i.id === id ? i : find(i.settings ?? [], id))).find(Boolean);
         expect(find(visualSettings as Item[], "viewDistance")?.status).toBe(100);
         expect(find(visualSettings as Item[], "limitWheelZoom")?.status).toBe(false);
     });

@@ -3,7 +3,10 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { type Game, startGame } from "../helpers/game";
 
 let game: Game | undefined;
-afterEach(() => { game?.done(); vi.restoreAllMocks(); });
+afterEach(() => {
+    game?.done();
+    vi.restoreAllMocks();
+});
 
 async function setup(on: boolean) {
     game = await startGame({ enable: on ? ["manualOverrideIndicator"] : [] });
@@ -13,7 +16,7 @@ async function setup(on: boolean) {
     // The test canvas context ignores every call; give it one recording fillText (set() stores it on the fake).
     const text = vi.fn();
     mainContext.fillText = text;
-    return { CombatController, render, drawn: () => text.mock.calls.some(c => c[0] === "MANUAL"), reset: () => text.mockClear() };
+    return { CombatController, render, drawn: () => text.mock.calls.some((c) => c[0] === "MANUAL"), reset: () => text.mockClear() };
 }
 
 describe("manual override indicator", () => {

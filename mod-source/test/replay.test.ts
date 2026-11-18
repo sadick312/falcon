@@ -9,11 +9,16 @@ import { describe, expect, it } from "vitest";
 import { readRecording, recordingsDir, replay, StateSummary } from "../bench/replay";
 
 const fixturePath = path.join(import.meta.dirname, "fixtures", "replay-fingerprints.json");
-const expected: Record<string, { packets: string; angles: string; state: string; sentPackets: number; angleComputes: number; finalState: StateSummary }> =
-    fs.existsSync(fixturePath) ? JSON.parse(fs.readFileSync(fixturePath, "utf8")) : {};
+const expected: Record<
+    string,
+    { packets: string; angles: string; state: string; sentPackets: number; angleComputes: number; finalState: StateSummary }
+> = fs.existsSync(fixturePath) ? JSON.parse(fs.readFileSync(fixturePath, "utf8")) : {};
 const update = process.env.UPDATE_REPLAY_FINGERPRINTS === "1";
 
-const recordings = fs.readdirSync(recordingsDir).filter(f => f.endsWith(".fpl")).sort();
+const recordings = fs
+    .readdirSync(recordingsDir)
+    .filter((f) => f.endsWith(".fpl"))
+    .sort();
 
 describe("replaying the sample recordings", () => {
     for (const file of recordings) {
@@ -22,8 +27,12 @@ describe("replaying the sample recordings", () => {
         it(`${name} sends the same packets, finds the same angles and ends each tick in the same state`, async () => {
             const result = await replay(readRecording(path.join(recordingsDir, file)), { traceAngles: true, traceState: true });
             const actual = {
-                packets: result.fingerprint, angles: result.angleFingerprint!, state: result.stateFingerprint!,
-                sentPackets: result.sentPackets, angleComputes: result.angleComputes, finalState: result.finalState!
+                packets: result.fingerprint,
+                angles: result.angleFingerprint!,
+                state: result.stateFingerprint!,
+                sentPackets: result.sentPackets,
+                angleComputes: result.angleComputes,
+                finalState: result.finalState!
             };
 
             if (update) {

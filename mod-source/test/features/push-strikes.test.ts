@@ -16,7 +16,10 @@ interface Scenario {
 }
 
 /** Sets the scene, makes the spike Auto Push's current target, runs the module once; returns the queued attacks. */
-async function strike(s: Scenario = {}, before?: (ctx: { enemy: import("@entities/Player").default; tick: number }) => void | Promise<void>) {
+async function strike(
+    s: Scenario = {},
+    before?: (ctx: { enemy: import("@entities/Player").default; tick: number }) => void | Promise<void>
+) {
     const { LIST_ID_MAP } = await import("@constants/items");
     game = await startGame({ enable: s.enable === false ? [] : ["attackInPush"], settings: s.settings });
     const [prevX, enemyX] = s.enemyPath ?? [1095, 1095];
@@ -38,7 +41,7 @@ async function strike(s: Scenario = {}, before?: (ctx: { enemy: import("@entitie
     await before?.({ enemy: ModManager.enemyData.nearest!, tick: ModManager.tick });
     const module = new AutoPushStriker();
     module.init();
-    const queued = vi.spyOn(AttackManager, "addAttackQueue").mockImplementation(() => { });
+    const queued = vi.spyOn(AttackManager, "addAttackQueue").mockImplementation(() => {});
     module.run();
     return queued.mock.calls.map(([queue]) => queue.sequence[0]);
 }
@@ -48,7 +51,7 @@ const BULLSPAM = { "attackInPush:polearm_katana_method": 1 };
 describe("Auto Push Strikes: Bullspam", () => {
     it("bull-hits when the pushed enemy touches the spike", async () => {
         const hits = await strike({ settings: BULLSPAM });
-        expect(hits.map(h => h.reason)).toEqual(["spikeStrikes"]);
+        expect(hits.map((h) => h.reason)).toEqual(["spikeStrikes"]);
     });
 
     it("waits while the enemy is still away from the spike", async () => {
@@ -64,17 +67,21 @@ describe("Auto Push Strikes: Bullspam", () => {
 describe("Auto Push Strikes: waiting for other attacks", () => {
     it("doesn't cut off an attack already in progress", async () => {
         // Mid-way through a 2-step combo: the next step is still to come. (Imported here: startGame reloads modules.)
-        expect(await strike({ settings: BULLSPAM }, async () => {
-            const { default: AttackManager } = await import("@core/mod/combat/core/AttackManager");
-            vi.spyOn(AttackManager, "isAttacking").mockReturnValue(true);
-        })).toEqual([]);
+        expect(
+            await strike({ settings: BULLSPAM }, async () => {
+                const { default: AttackManager } = await import("@core/mod/combat/core/AttackManager");
+                vi.spyOn(AttackManager, "isAttacking").mockReturnValue(true);
+            })
+        ).toEqual([]);
     });
 
     it("doesn't replace a hat defense chose", async () => {
-        expect(await strike({ settings: BULLSPAM }, async () => {
-            const { default: HatSystem } = await import("@core/mod/defense/defense-modules/HatSystem");
-            vi.spyOn(HatSystem, "allowHatSwitch").mockReturnValue(false);
-        })).toEqual([]);
+        expect(
+            await strike({ settings: BULLSPAM }, async () => {
+                const { default: HatSystem } = await import("@core/mod/defense/defense-modules/HatSystem");
+                vi.spyOn(HatSystem, "allowHatSwitch").mockReturnValue(false);
+            })
+        ).toEqual([]);
     });
 });
 
@@ -82,30 +89,44 @@ describe("Auto Push Strikes: Shame Strike (daggers)", () => {
     const DAGGERS = [7, 10];
 
     it("hits with turret gear once the enemy's shame count reaches the threshold", async () => {
-        const hits = await strike({ weapons: DAGGERS }, ({ enemy }) => { enemy.shameCount = 4; });
-        expect(hits.map(h => h.reason)).toEqual(["daggerSpikeHit"]);
+        const hits = await strike({ weapons: DAGGERS }, ({ enemy }) => {
+            enemy.shameCount = 4;
+        });
+        expect(hits.map((h) => h.reason)).toEqual(["daggerSpikeHit"]);
     });
 
     it("also fires a tick early, when the enemy is about to reach the spike", async () => {
         // 90 away from the spike now (not touching), moving 15 per tick toward it. Before the fix, "will hit" used
         // the current position too, so this waited a tick.
-        const hits = await strike({ weapons: DAGGERS, enemyPath: [1045, 1060] }, ({ enemy }) => { enemy.shameCount = 4; });
-        expect(hits.map(h => h.reason)).toEqual(["daggerSpikeHit"]);
+        const hits = await strike({ weapons: DAGGERS, enemyPath: [1045, 1060] }, ({ enemy }) => {
+            enemy.shameCount = 4;
+        });
+        expect(hits.map((h) => h.reason)).toEqual(["daggerSpikeHit"]);
     });
 
     it("waits below the shame threshold, and never hits an enemy wearing Shame", async () => {
         const { STORE_HAT_MAP } = await import("@constants/store");
-        expect(await strike({ weapons: DAGGERS }, ({ enemy }) => { enemy.shameCount = 2; })).toEqual([]);
-        expect(await strike({ weapons: DAGGERS }, ({ enemy }) => {
-            enemy.shameCount = 4;
-            enemy.skinIndex = STORE_HAT_MAP.SHAME;
-        })).toEqual([]);
+        expect(
+            await strike({ weapons: DAGGERS }, ({ enemy }) => {
+                enemy.shameCount = 2;
+            })
+        ).toEqual([]);
+        expect(
+            await strike({ weapons: DAGGERS }, ({ enemy }) => {
+                enemy.shameCount = 4;
+                enemy.skinIndex = STORE_HAT_MAP.SHAME;
+            })
+        ).toEqual([]);
     });
 });
 
 describe("Auto Push Strikes: Predictive (polearm)", () => {
     it("waits without any learned tank-gear timing for this enemy", async () => {
-        expect(await strike({}, ({ enemy }) => { enemy.profilingData.tankUseHits[0] = [0, 0, 0, 0, 0, 0, 0, 0, 0]; })).toEqual([]);
+        expect(
+            await strike({}, ({ enemy }) => {
+                enemy.profilingData.tankUseHits[0] = [0, 0, 0, 0, 0, 0, 0, 0, 0];
+            })
+        ).toEqual([]);
     });
 
     it("bull-hits one tick before the enemy usually switches to tank gear", async () => {
@@ -114,7 +135,7 @@ describe("Auto Push Strikes: Predictive (polearm)", () => {
             enemy.profilingData.tankUseHits[0] = [0, 0, 0, 5, 0, 0, 0, 0, 0];
             enemy.weaponData.lastTickSincePrimaryReloaded = tick - 2;
         });
-        expect(hits.map(h => h.reason)).toEqual(["predictiveSpikeStrikes"]);
+        expect(hits.map((h) => h.reason)).toEqual(["predictiveSpikeStrikes"]);
     });
 });
 
@@ -146,13 +167,20 @@ describe("Auto Push Strikes: Predictive, learning the enemy's tank-gear timing",
         const { default: PredictiveMethod } = await import("@core/mod/combat/modules/push-strikes/modules/PredictiveMethod");
 
         const spike = ObjectManager.getObject(700)!;
-        AutoPusher.theSpike = opts.spike === false ? undefined as never : spike;
+        AutoPusher.theSpike = opts.spike === false ? (undefined as never) : spike;
         const method = new PredictiveMethod();
         method.initialize();
-        const queued = vi.spyOn(AttackManager, "addAttackQueue").mockImplementation(() => { });
+        const queued = vi.spyOn(AttackManager, "addAttackQueue").mockImplementation(() => {});
         const enemy = ModManager.enemyData.nearest!;
         const player = game.Client.player;
-        const ctx = () => ({ nearestEnemy: enemy, primary: PlayerCombatManager.fetch(player, 0), spike, scale: spike.scale + 35.8, player, tick: ModManager.tick });
+        const ctx = () => ({
+            nearestEnemy: enemy,
+            primary: PlayerCombatManager.fetch(player, 0),
+            spike,
+            scale: spike.scale + 35.8,
+            player,
+            tick: ModManager.tick
+        });
         return { method, enemy, ModManager, GameEventTracker, queued, ctx, player, primaryId };
     }
 

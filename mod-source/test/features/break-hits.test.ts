@@ -21,7 +21,7 @@ async function hammerHits(exact: boolean, healths: number[]) {
     const enemy = PlayerManager.get(2)!;
     enemy.weaponData.secondary = GREAT_HAMMER;
     enemy.weaponData.secondaryVariant = 0;
-    return healths.map(h => BreakerUtils.hitsUntilBreak(enemy, GREAT_HAMMER, h));
+    return healths.map((h) => BreakerUtils.hitsUntilBreak(enemy, GREAT_HAMMER, h));
 }
 
 describe("hits until a building breaks", () => {

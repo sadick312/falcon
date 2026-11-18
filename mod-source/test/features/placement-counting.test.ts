@@ -37,7 +37,7 @@ describe("predictive preplacement", () => {
         const before = game.sent.length;
         PlacementSystem.totalPlacements = 0;
         (placer as unknown as { placePreplacement(i: number): void }).placePreplacement(0);
-        const placed = game.sent.slice(before).filter(s => s.type === "z" && s.args[0] === 15 && s.args[1] === false);
+        const placed = game.sent.slice(before).filter((s) => s.type === "z" && s.args[0] === 15 && s.args[1] === false);
 
         expect(placed.length).toBe(1);
         expect(PlacementSystem.totalPlacements).toBe(1);
@@ -72,7 +72,7 @@ describe("Auto Grind and the 4-per-tick cap", () => {
 
         const before = game.sent.length;
         game.update();
-        const placed = game.sent.slice(before).filter(p => p.type === "z" && p.args[0] === TURRET && p.args[1] === false);
+        const placed = game.sent.slice(before).filter((p) => p.type === "z" && p.args[0] === TURRET && p.args[1] === false);
         return { placed: placed.length, counted };
     }
 
@@ -102,7 +102,7 @@ describe("Auto Mill and the packet budget", () => {
 
         const before = game.sent.length;
         game.update([{ sid: ME, x: 1120, y: 1000 }]);
-        const mills = game.sent.slice(before).filter(p => p.type === "z" && p.args[0] === WINDMILL && p.args[1] === false);
+        const mills = game.sent.slice(before).filter((p) => p.type === "z" && p.args[0] === WINDMILL && p.args[1] === false);
         expect(mills.length).toBe(1);
     });
 });

@@ -37,7 +37,10 @@ async function walk(s: Scenario = {}) {
 }
 
 function moves(from: number) {
-    return game!.sent.slice(from).filter(p => p.type === "9").map(p => p.args[0]);
+    return game!.sent
+        .slice(from)
+        .filter((p) => p.type === "9")
+        .map((p) => p.args[0]);
 }
 
 describe("Safe Walk", () => {

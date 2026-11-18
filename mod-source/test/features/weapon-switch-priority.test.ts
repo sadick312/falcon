@@ -20,14 +20,15 @@ async function setup() {
     g.Client.weaponIndex = KATANA;
     const { default: CombatController } = await import("@core/mod/combat/core/CombatController");
     const { tickState } = await import("@core/TickState");
-    const weaponPackets = () => g.sent.filter(p => p.type === "z" && p.args[1] === true).map(p => p.args[0]);
+    const weaponPackets = () => g.sent.filter((p) => p.type === "z" && p.args[1] === true).map((p) => p.args[0]);
     return { g, CombatController, tickState, weaponPackets, stats: CombatController.switchStats };
 }
 
 describe("weapon switch priority", () => {
     it("blocks a lower-priority switch after a higher one in the same tick, and counts it", async () => {
         const { g, CombatController, tickState, weaponPackets, stats } = await setup();
-        const start = weaponPackets().length, blocked = stats.blockedSwitches;
+        const start = weaponPackets().length,
+            blocked = stats.blockedSwitches;
         tickState.tick = 500;
         CombatController.selectWeapon(MUSKET, false, "attack");
         CombatController.selectWeapon(KATANA, false, "restoreShot");
@@ -56,7 +57,8 @@ describe("weapon switch priority", () => {
             tickState.tick = 700 + t * 10; // spaced past the loop guard's 6-tick window
             const start = weaponPackets().length;
             // The first reason picks one weapon; every lower one after it tries to switch to the other.
-            const first = t % 2 === 0 ? MUSKET : KATANA, other = first === MUSKET ? KATANA : MUSKET;
+            const first = t % 2 === 0 ? MUSKET : KATANA,
+                other = first === MUSKET ? KATANA : MUSKET;
             for (let i = t; i < order.length; i++) CombatController.selectWeapon(i === t ? first : other, false, order[i]);
             expect(weaponPackets().length - start).toBe(1);
         }
@@ -64,7 +66,9 @@ describe("weapon switch priority", () => {
 
     it("a higher-priority switch after a lower one still goes out and counts as an inversion", async () => {
         const { CombatController, tickState, weaponPackets, stats } = await setup();
-        const start = weaponPackets().length, inversions = stats.priorityInversions, blocked = stats.blockedSwitches;
+        const start = weaponPackets().length,
+            inversions = stats.priorityInversions,
+            blocked = stats.blockedSwitches;
         tickState.tick = 800;
         CombatController.selectWeapon(MUSKET, false, "bull");
         CombatController.selectWeapon(KATANA, false, "attack");
@@ -75,7 +79,8 @@ describe("weapon switch priority", () => {
 
     it("a re-send of the selected weapon is never blocked (placement inside main carries main's reason)", async () => {
         const { CombatController, tickState, weaponPackets, stats } = await setup();
-        const start = weaponPackets().length, blocked = stats.blockedSwitches;
+        const start = weaponPackets().length,
+            blocked = stats.blockedSwitches;
         tickState.tick = 850;
         CombatController.selectWeapon(MUSKET, false, "autoBreak"); // e.g. an Auto Grind turret placement re-select
         CombatController.selectWeapon(MUSKET, false, "grind"); // the same weapon again this tick: dropped as a duplicate
@@ -87,7 +92,8 @@ describe("weapon switch priority", () => {
 
     it("placement re-selects are never blocked and block nothing", async () => {
         const { CombatController, tickState, weaponPackets, stats } = await setup();
-        const start = weaponPackets().length, blocked = stats.blockedSwitches;
+        const start = weaponPackets().length,
+            blocked = stats.blockedSwitches;
         tickState.tick = 900;
         CombatController.selectWeapon(KATANA, false, "placement");
         CombatController.selectWeapon(MUSKET, false, "best");
@@ -138,7 +144,8 @@ describe("weapon switch priority", () => {
 
         it("the same weapon twice in one tick with nothing selected between goes out once, and is counted", async () => {
             const { CombatController, tickState, weaponPackets, stats } = await setup();
-            const start = weaponPackets().length, dropped = stats.duplicatesSuppressed;
+            const start = weaponPackets().length,
+                dropped = stats.duplicatesSuppressed;
             tickState.tick = 1200;
             CombatController.selectWeapon(MUSKET, true, "bull");
             CombatController.selectWeapon(MUSKET, false, "attack");
@@ -162,8 +169,8 @@ describe("weapon switch priority", () => {
                 delete Input.keys.Space;
             }
             const sent = g.sent.slice(start);
-            expect(sent.filter(p => p.type === "z" && p.args[1] === true).map(p => p.args[0])).toEqual([KATANA]);
-            expect(sent.some(p => p.type === "K")).toBe(true); // the hit still goes out
+            expect(sent.filter((p) => p.type === "z" && p.args[1] === true).map((p) => p.args[0])).toEqual([KATANA]);
+            expect(sent.some((p) => p.type === "K")).toBe(true); // the hit still goes out
             expect(weaponPackets().at(-1)).toBe(KATANA);
         });
 
@@ -197,8 +204,16 @@ describe("weapon switch priority", () => {
             tickState.tick = 1400;
             expect(PlacementSystem.place(FOOD)).toBe("placed");
             expect(PlacementSystem.place(FOOD)).toBe("placed");
-            const z = g.sent.slice(start).filter(p => p.type === "z").map(p => [p.args[0], p.args[1]]);
-            expect(z).toEqual([[FOOD, false], [KATANA, true], [FOOD, false], [KATANA, true]]);
+            const z = g.sent
+                .slice(start)
+                .filter((p) => p.type === "z")
+                .map((p) => [p.args[0], p.args[1]]);
+            expect(z).toEqual([
+                [FOOD, false],
+                [KATANA, true],
+                [FOOD, false],
+                [KATANA, true]
+            ]);
             expect(weaponPackets().at(-1)).toBe(KATANA);
         });
     });

@@ -37,8 +37,16 @@ function oldCount(history: Float64Array, head: number, count: number, refTime: n
 }
 
 /** request() after its checks with the linear scan (oldCount); window time as fixed by F-07 (no half-ping shift). */
-function oldRequest(unitCost: number, amount: number, padding: number, now: number, jitter: number,
-    maxCapacity: number, ticksToPredict: number, current: number) {
+function oldRequest(
+    unitCost: number,
+    amount: number,
+    padding: number,
+    now: number,
+    jitter: number,
+    maxCapacity: number,
+    ticksToPredict: number,
+    current: number
+) {
     const windowNow = now - jitter;
     const currentUsage = current + T.currentBaseline + T.reservedPackets;
     const maxAllowedCost = maxCapacity - currentUsage;
@@ -47,7 +55,7 @@ function oldRequest(unitCost: number, amount: number, padding: number, now: numb
     for (let i = 1; i <= ticksToPredict; i++) {
         const futureTime = windowNow + ScriptConfig.SERVER_UPDATE_SPEED * i;
         const survivingHistory = oldCount(T.history, T.head, T.count, futureTime);
-        const futureHeadroom = maxCapacity - (survivingHistory + T.currentBaseline + T.reservedPackets + (i * T.BASELINE));
+        const futureHeadroom = maxCapacity - (survivingHistory + T.currentBaseline + T.reservedPackets + i * T.BASELINE);
         if (futureHeadroom < unitCost + padding) return 0;
         amount = Math.min(amount, Math.floor(futureHeadroom / unitCost));
     }
@@ -59,7 +67,10 @@ const ringArb = fc.record({
     head: fc.integer({ min: 0, max: SIZE - 1 }),
     count: fc.integer({ min: 0, max: SIZE }),
     start: fc.double({ min: 0, max: 1e7, noNaN: true }),
-    gaps: fc.array(fc.oneof(fc.constant(0), fc.double({ min: 0, max: 50, noNaN: true }), fc.integer({ min: 0, max: 400 })), { minLength: SIZE, maxLength: SIZE }),
+    gaps: fc.array(fc.oneof(fc.constant(0), fc.double({ min: 0, max: 50, noNaN: true }), fc.integer({ min: 0, max: 400 })), {
+        minLength: SIZE,
+        maxLength: SIZE
+    }),
     shuffle: fc.boolean(),
     garbage: fc.double({ min: -1e7, max: 1e7, noNaN: true })
 });
@@ -69,9 +80,14 @@ function load(r: Ring) {
     const history = new Float64Array(SIZE).fill(r.garbage); // unused slots hold anything
     const times: number[] = [];
     let t = r.start;
-    for (let k = 0; k < r.count; k++) { t += r.gaps[k]!; times.push(t); }
+    for (let k = 0; k < r.count; k++) {
+        t += r.gaps[k]!;
+        times.push(t);
+    }
     if (r.shuffle && times.length > 1) times.reverse().splice(times.length >> 1, 0, times.pop()!);
-    times.forEach((time, k) => { history[(r.head - r.count + k + SIZE * 2) % SIZE] = time; });
+    times.forEach((time, k) => {
+        history[(r.head - r.count + k + SIZE * 2) % SIZE] = time;
+    });
     let inOrder = true;
     for (let k = 1; k < times.length; k++) if (times[k]! < times[k - 1]!) inOrder = false;
     T.history = history;
@@ -83,13 +99,22 @@ function load(r: Ring) {
 
 describe("O-02: binary-search window count is identical to the linear scan", () => {
     it("countInWindow == old scan for random rings and window times (sorted and unsorted)", () => {
-        fc.assert(fc.property(ringArb, fc.double({ min: -2000, max: 3000, noNaN: true }), (r, offset) => {
-            const { history, last } = load(r);
-            // Window times around the newest entry, plus exact boundary hits (refTime - time === 1000).
-            for (const ref of [last + offset, last + 1000, (history[(r.head - 1 - (r.count >> 1) + SIZE) % SIZE] ?? 0) + 1000, NaN, Infinity]) {
-                expect(T.countInWindow(ref)).toBe(oldCount(history, r.head, r.count, ref));
-            }
-        }), { numRuns: 1500 });
+        fc.assert(
+            fc.property(ringArb, fc.double({ min: -2000, max: 3000, noNaN: true }), (r, offset) => {
+                const { history, last } = load(r);
+                // Window times around the newest entry, plus exact boundary hits (refTime - time === 1000).
+                for (const ref of [
+                    last + offset,
+                    last + 1000,
+                    (history[(r.head - 1 - (r.count >> 1) + SIZE) % SIZE] ?? 0) + 1000,
+                    NaN,
+                    Infinity
+                ]) {
+                    expect(T.countInWindow(ref)).toBe(oldCount(history, r.head, r.count, ref));
+                }
+            }),
+            { numRuns: 1500 }
+        );
     });
 
     it("request() gives the old result for random rings, pings, jitter, limits and strictness", () => {
@@ -98,34 +123,50 @@ describe("O-02: binary-search window count is identical to the linear scan", () 
         T.isInitialized = true;
         const types = ["PLACE", "MOVE", "FOOD", "ATTACK"] as const;
         const unit = { PLACE: 3, MOVE: 1, FOOD: 3, ATTACK: 1 };
-        fc.assert(fc.property(
-            ringArb, fc.double({ min: -500, max: 2500, noNaN: true }), fc.integer({ min: 0, max: 300 }), fc.integer({ min: 0, max: 80 }),
-            fc.integer({ min: 0, max: 200 }), fc.integer({ min: 0, max: 5 }), fc.integer({ min: 0, max: 30 }), fc.integer({ min: 0, max: 20 }),
-            fc.constantFrom(...types), fc.integer({ min: 1, max: 12 }), fc.integer({ min: 0, max: 4 }),
-            (r, offset, ping, jitter, limit, strict, baseline, reserved, type, amount, padding) => {
-                const { last } = load(r);
-                const now = last + offset;
-                T.BASELINE = baseline;
-                T.currentBaseline = baseline;
-                T.reservedPackets = reserved;
-                store.packetBudgetLimit = String(limit);
-                store.packetBudgetStrictness = String(strict);
-                vi.spyOn(performance, "now").mockReturnValue(now);
-                vi.spyOn(Timing, "oneWayMs").mockReturnValue(ping / 2); // no longer read by request(): must not matter
-                vi.spyOn(Timing, "jitterMargin").mockReturnValue(jitter);
-                const current = oldCount(T.history, T.head, T.count, now);
-                expect(PacketTracker.request(type, amount, padding))
-                    .toBe(oldRequest(unit[type], amount, padding, now, jitter, limit, strict, current));
-            }), { numRuns: 1500 });
+        fc.assert(
+            fc.property(
+                ringArb,
+                fc.double({ min: -500, max: 2500, noNaN: true }),
+                fc.integer({ min: 0, max: 300 }),
+                fc.integer({ min: 0, max: 80 }),
+                fc.integer({ min: 0, max: 200 }),
+                fc.integer({ min: 0, max: 5 }),
+                fc.integer({ min: 0, max: 30 }),
+                fc.integer({ min: 0, max: 20 }),
+                fc.constantFrom(...types),
+                fc.integer({ min: 1, max: 12 }),
+                fc.integer({ min: 0, max: 4 }),
+                (r, offset, ping, jitter, limit, strict, baseline, reserved, type, amount, padding) => {
+                    const { last } = load(r);
+                    const now = last + offset;
+                    T.BASELINE = baseline;
+                    T.currentBaseline = baseline;
+                    T.reservedPackets = reserved;
+                    store.packetBudgetLimit = String(limit);
+                    store.packetBudgetStrictness = String(strict);
+                    vi.spyOn(performance, "now").mockReturnValue(now);
+                    vi.spyOn(Timing, "oneWayMs").mockReturnValue(ping / 2); // no longer read by request(): must not matter
+                    vi.spyOn(Timing, "jitterMargin").mockReturnValue(jitter);
+                    const current = oldCount(T.history, T.head, T.count, now);
+                    expect(PacketTracker.request(type, amount, padding)).toBe(
+                        oldRequest(unit[type], amount, padding, now, jitter, limit, strict, current)
+                    );
+                }
+            ),
+            { numRuns: 1500 }
+        );
     });
 
     it("getCurrent() gives the old count for random rings and clock times", () => {
         T.isInitialized = true;
-        fc.assert(fc.property(ringArb, fc.double({ min: -500, max: 2500, noNaN: true }), (r, offset) => {
-            const { history, last } = load(r);
-            vi.spyOn(performance, "now").mockReturnValue(last + offset);
-            expect(PacketTracker.getCurrent()).toBe(oldCount(history, r.head, r.count, last + offset));
-        }), { numRuns: 1500 });
+        fc.assert(
+            fc.property(ringArb, fc.double({ min: -500, max: 2500, noNaN: true }), (r, offset) => {
+                const { history, last } = load(r);
+                vi.spyOn(performance, "now").mockReturnValue(last + offset);
+                expect(PacketTracker.getCurrent()).toBe(oldCount(history, r.head, r.count, last + offset));
+            }),
+            { numRuns: 1500 }
+        );
     });
 
     it("add() keeps the in-order flag right: a time that goes back switches to the linear scan for good", () => {
@@ -135,7 +176,10 @@ describe("O-02: binary-search window count is identical to the linear scan", () 
         T.count = 0;
         T.inOrder = true;
         const now = vi.spyOn(performance, "now");
-        for (const t of [10_000, 10_005, 10_005, 10_400]) { now.mockReturnValue(t); PacketTracker.add(); }
+        for (const t of [10_000, 10_005, 10_005, 10_400]) {
+            now.mockReturnValue(t);
+            PacketTracker.add();
+        }
         expect(T.inOrder).toBe(true);
         now.mockReturnValue(10_100); // earlier than the newest entry
         PacketTracker.add();

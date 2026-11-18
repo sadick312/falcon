@@ -16,7 +16,10 @@ async function setUp() {
     game.setLoadout([5], [0, 3, 6, 10, 15]);
     const { default: ObjectManager } = await import("@core/logic/ObjectManager");
     const { LIST_ID_MAP } = await import("@constants/items");
-    const near = () => ObjectManager.getObjects(1000, 1000).map(o => o.sid).sort((a, b) => a - b);
+    const near = () =>
+        ObjectManager.getObjects(1000, 1000)
+            .map((o) => o.sid)
+            .sort((a, b) => a - b);
     return { ObjectManager, LIST_ID_MAP, near };
 }
 

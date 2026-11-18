@@ -51,8 +51,8 @@ async function trapped(s: Scenario = {}) {
     const { default: CombatController } = await import("@core/mod/combat/core/CombatController");
     const { default: AutoBreaker } = await import("@core/mod/defense/modules/AutoBreaker");
     return {
-        tank: sent.some(p => p.type === "c" && p.args[1] === TANK_GEAR),
-        soldier: sent.some(p => p.type === "c" && p.args[1] === SOLDIER_HELMET),
+        tank: sent.some((p) => p.type === "c" && p.args[1] === TANK_GEAR),
+        soldier: sent.some((p) => p.type === "c" && p.args[1] === SOLDIER_HELMET),
         // Falcon swings by holding auto-gather on (packet K); status says whether it is swinging after this tick.
         hit: CombatController.attackState.status,
         mode: CombatController.currentMode,
@@ -73,7 +73,12 @@ describe("Auto Break: other paths", () => {
     });
 
     it("aims between two enemy spikes that one swing reaches", async () => {
-        const { mode, aim } = await trapped({ spikes: [[1000, 1085], [1085, 1000]] });
+        const { mode, aim } = await trapped({
+            spikes: [
+                [1000, 1085],
+                [1085, 1000]
+            ]
+        });
         expect(mode).toBe("autobreakspike");
         // Straight down is 90 deg, straight right 0 deg: the midpoint is at 45 deg.
         expect(Math.cos(aim)).toBeCloseTo(Math.SQRT1_2, 1);

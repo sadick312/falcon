@@ -100,7 +100,10 @@ describe("Defense System: no random decisions (B1)", () => {
         // The coin flip this replaced would say 2 here on every tick.
         vi.spyOn(Math, "random").mockReturnValue(0.99);
 
-        for (const [tick, expected] of [[10, 1], [11, 2]]) {
+        for (const [tick, expected] of [
+            [10, 1],
+            [11, 2]
+        ]) {
             const data = ds.spikeTickPatternRec;
             data.currentMax = 3;
             data.amount = 2;

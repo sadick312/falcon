@@ -40,8 +40,8 @@ async function play(s: Scenario = {}) {
     // Listen from the first tick: the combo goes as soon as everything is ready.
     const { default: AttackManager } = await import("@core/mod/combat/core/AttackManager");
     let combo: [number, number][] | null = null;
-    vi.spyOn(AttackManager, "addAttackQueue").mockImplementation(action => {
-        if (action.sequence[0].reason === "musketInsta") combo ??= action.sequence.map(a => [a.wpnId, a.skinData[0]]);
+    vi.spyOn(AttackManager, "addAttackQueue").mockImplementation((action) => {
+        if (action.sequence[0].reason === "musketInsta") combo ??= action.sequence.map((a) => [a.wpnId, a.skinData[0]]);
     });
     game.update();
     if (s.enemyHealth !== undefined) game.setHealth(2, s.enemyHealth);
@@ -52,7 +52,10 @@ async function play(s: Scenario = {}) {
 
 describe("Musket Insta", () => {
     it("bull polearm, then turret gear musket, when it kills", async () => {
-        expect(await play()).toEqual([[POLEARM, BULL], [MUSKET, TURRET_GEAR]]);
+        expect(await play()).toEqual([
+            [POLEARM, BULL],
+            [MUSKET, TURRET_GEAR]
+        ]);
     });
 
     it("does nothing when off, without polearm + musket, out of polearm reach, or behind a wall", async () => {
@@ -64,7 +67,10 @@ describe("Musket Insta", () => {
 
     describe("Katana + musket", () => {
         it("bull katana, then turret gear musket, when the sub-toggle is on", async () => {
-            expect(await play({ katana: true, weapons: [KATANA, MUSKET] })).toEqual([[KATANA, BULL], [MUSKET, TURRET_GEAR]]);
+            expect(await play({ katana: true, weapons: [KATANA, MUSKET] })).toEqual([
+                [KATANA, BULL],
+                [MUSKET, TURRET_GEAR]
+            ]);
         });
 
         it("does nothing with katana when the sub-toggle is off (the old behaviour)", async () => {
@@ -74,20 +80,30 @@ describe("Musket Insta", () => {
         it("uses katana reach: an enemy inside polearm reach but outside katana reach is skipped", async () => {
             // 190 away: inside polearm reach (141 + 63) but outside katana reach (117 + 63).
             expect(await play({ katana: true, weapons: [KATANA, MUSKET], enemyX: 1190 })).toBeNull();
-            expect(await play({ katana: true, enemyX: 1190 })).toEqual([[POLEARM, BULL], [MUSKET, TURRET_GEAR]]);
+            expect(await play({ katana: true, enemyX: 1190 })).toEqual([
+                [POLEARM, BULL],
+                [MUSKET, TURRET_GEAR]
+            ]);
         });
 
         it("uses katana damage: 120 health survives katana (116.25) but not polearm (123.75)", async () => {
             expect(await play({ katana: true, weapons: [KATANA, MUSKET], enemyHealth: 120 })).toBeNull();
-            expect(await play({ katana: true, enemyHealth: 120 })).toEqual([[POLEARM, BULL], [MUSKET, TURRET_GEAR]]);
+            expect(await play({ katana: true, enemyHealth: 120 })).toEqual([
+                [POLEARM, BULL],
+                [MUSKET, TURRET_GEAR]
+            ]);
         });
     });
 
     describe("Any other melee + musket", () => {
-        const GREAT_AXE = 2, TOOL_HAMMER = 0;
+        const GREAT_AXE = 2,
+            TOOL_HAMMER = 0;
 
         it("bull great axe, then turret gear musket, with the sub-toggle on, within great axe reach (75 + 63)", async () => {
-            expect(await play({ anyMelee: true, weapons: [GREAT_AXE, MUSKET], enemyX: 1120 })).toEqual([[GREAT_AXE, BULL], [MUSKET, TURRET_GEAR]]);
+            expect(await play({ anyMelee: true, weapons: [GREAT_AXE, MUSKET], enemyX: 1120 })).toEqual([
+                [GREAT_AXE, BULL],
+                [MUSKET, TURRET_GEAR]
+            ]);
             // 150 away: inside polearm reach, outside great axe reach.
             expect(await play({ anyMelee: true, weapons: [GREAT_AXE, MUSKET] })).toBeNull();
         });
@@ -98,7 +114,10 @@ describe("Musket Insta", () => {
         });
 
         it("covers katana too", async () => {
-            expect(await play({ anyMelee: true, weapons: [KATANA, MUSKET] })).toEqual([[KATANA, BULL], [MUSKET, TURRET_GEAR]]);
+            expect(await play({ anyMelee: true, weapons: [KATANA, MUSKET] })).toEqual([
+                [KATANA, BULL],
+                [MUSKET, TURRET_GEAR]
+            ]);
         });
     });
 
@@ -114,10 +133,12 @@ describe("Musket Insta", () => {
         vi.resetModules();
         const { combatSettings } = await import("@core/menu/content/combat");
         const find = (node: unknown, id: string): { status?: unknown } | undefined => {
-            if (Array.isArray(node)) return node.map(n => find(n, id)).find(Boolean);
+            if (Array.isArray(node)) return node.map((n) => find(n, id)).find(Boolean);
             if (node && typeof node === "object") {
                 if ((node as { id?: string }).id === id) return node as { status?: unknown };
-                return Object.values(node).map(n => find(n, id)).find(Boolean);
+                return Object.values(node)
+                    .map((n) => find(n, id))
+                    .find(Boolean);
             }
             return undefined;
         };

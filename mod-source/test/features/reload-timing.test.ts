@@ -45,10 +45,21 @@ function ticksUntilReady(enemy: { reloads: Record<number, number> }, weaponIndex
 describe("reload per weapon", () => {
     // [weapon id, name, reload in ms]
     const WEAPONS: [number, string, number][] = [
-        [0, "tool hammer", 300], [1, "hand axe", 400], [2, "great axe", 400], [3, "short sword", 300],
-        [4, "katana", 300], [5, "polearm", 700], [6, "bat", 300], [7, "daggers", 100], [8, "stick", 400],
-        [9, "hunting bow", 600], [10, "great hammer", 400], [12, "crossbow", 700], [13, "repeater crossbow", 230],
-        [14, "mc grabby", 700], [15, "musket", 1500]
+        [0, "tool hammer", 300],
+        [1, "hand axe", 400],
+        [2, "great axe", 400],
+        [3, "short sword", 300],
+        [4, "katana", 300],
+        [5, "polearm", 700],
+        [6, "bat", 300],
+        [7, "daggers", 100],
+        [8, "stick", 400],
+        [9, "hunting bow", 600],
+        [10, "great hammer", 400],
+        [12, "crossbow", 700],
+        [13, "repeater crossbow", 230],
+        [14, "mc grabby", 700],
+        [15, "musket", 1500]
     ];
 
     for (const [id, name, reload] of WEAPONS) {
@@ -69,9 +80,16 @@ describe("reload per weapon", () => {
     });
 
     // 1.8.2's weapon variants (gold, diamond, ruby) only have a damage multiplier (`val`), no speed: the reload stays.
-    for (const [variant, name] of [[1, "gold"], [2, "diamond"], [3, "ruby"]] as const) {
+    for (const [variant, name] of [
+        [1, "gold"],
+        [2, "diamond"],
+        [3, "ruby"]
+    ] as const) {
         it(`a ${name} polearm and musket reload exactly like plain ones`, async () => {
-            for (const [id, reload] of [[5, 700], [15, 1500]] as const) {
+            for (const [id, reload] of [
+                [5, 700],
+                [15, 1500]
+            ] as const) {
                 game?.done();
                 game = await startGame();
                 game.spawn({ sid: ME, x: 1000, y: 1000, weaponIndex: 5 });
@@ -90,7 +108,10 @@ describe("reload per weapon", () => {
         game!.update(); // the swing's tick: still Samurai
         game!.update([{ sid: ENEMY, skinIndex: BULL_HELMET }]);
         let k = 1;
-        while (enemy.reloads[5] !== 1 && k < 20) { game!.update(); k++; }
+        while (enemy.reloads[5] !== 1 && k < 20) {
+            game!.update();
+            k++;
+        }
         expect(k).toBe(decideAfter(700 * 0.78));
     });
 
@@ -110,7 +131,10 @@ describe("reload per weapon", () => {
         game!.update();
         expect(enemy.reloads[12]).toBe(0);
         let k = 0;
-        while (enemy.reloads[12] !== 1 && k < 20) { game!.update(); k++; }
+        while (enemy.reloads[12] !== 1 && k < 20) {
+            game!.update();
+            k++;
+        }
         expect(k).toBe(decideAfter(700));
     });
 });
@@ -124,7 +148,8 @@ describe("our own hit fires on the first tick reload allows", () => {
         game.setLoadout([5], [0, 3, 6, 10]);
         game.addObjects([{ sid: 500, x: 1180, y: 1000, itemId: LIST_ID_MAP.GREATER_SPIKES, owner: ME }]);
 
-        const hitTicks = () => game!.sent.filter(p => p.type === "c" && p.args[0] === false && p.args[1] === BULL_HELMET).map(p => p.tick);
+        const hitTicks = () =>
+            game!.sent.filter((p) => p.type === "c" && p.args[0] === false && p.args[1] === BULL_HELMET).map((p) => p.tick);
 
         game.update();
         const firstHit = hitTicks()[0]!;
@@ -136,7 +161,7 @@ describe("our own hit fires on the first tick reload allows", () => {
         const swing = game.tick;
 
         for (let i = 0; i < 10; i++) game.update();
-        const later = hitTicks().filter(t => t > swing);
+        const later = hitTicks().filter((t) => t > swing);
         expect(later[0]).toBe(swing + decideAfter(700));
     });
 });
@@ -188,7 +213,6 @@ describe("guessing an enemy's other weapon", () => {
         game!.update([{ sid: ENEMY, weaponIndex: 5 }]);
         expect(enemy.getReload(1)).toBe(0);
     });
-
 });
 
 describe("Trust Seen Weapons (default off)", () => {
@@ -214,7 +238,10 @@ describe("Trust Seen Weapons (default off)", () => {
     it("on: the kept crossbow finishes reloading once held again, on the usual tick", async () => {
         const enemy = await crossbowThenPolearm(TRUST);
         let k = 0;
-        while (enemy.getReload(1) !== 1 && k < 20) { game!.update([{ sid: ENEMY, weaponIndex: 12 }]); k++; }
+        while (enemy.getReload(1) !== 1 && k < 20) {
+            game!.update([{ sid: ENEMY, weaponIndex: 12 }]);
+            k++;
+        }
         // The server only counts down the held weapon, and the switch came right after the shot: the full 7 ticks.
         expect(k).toBe(decideAfter(700));
     });
@@ -267,7 +294,7 @@ describe("Trust Seen Weapons (default off)", () => {
         vi.resetModules(); // earlier games turned it on in their copy of the settings
         const { combatSettings } = await import("@menu/content/combat");
         const find = (items: { id: string; status?: unknown; settings?: unknown[] }[]): unknown =>
-            items.map(i => i.id === "trustSeenWeapons" ? i : find((i.settings ?? []) as never)).find(Boolean);
+            items.map((i) => (i.id === "trustSeenWeapons" ? i : find((i.settings ?? []) as never))).find(Boolean);
         expect((find(combatSettings as never) as { status: boolean }).status).toBe(false);
     });
 });

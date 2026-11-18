@@ -4,9 +4,24 @@ import type { IMenuItem } from "@menu/Menu";
 import { beforeAll, describe, expect, it } from "vitest";
 
 const HIDDEN = [
-    "instaUsesEnemyHealth", "empAwareInstas", "syncHitsUseHealth", "exactThreatReload", "exactTrapDistance", "resyncPredictedSpeed",
-    "exactBreakHits", "rememberSentEquips", "angelWingsRegen", "upgradeManualWait", "sendMovementInstantly", "tickShotWindow",
-    "autoBreak:debugHud", "autoBreak:realHitDamage", "trapBreakAnyAngle", "showHatDecision", "reloadBars:hud", "combatDebugLog"
+    "instaUsesEnemyHealth",
+    "empAwareInstas",
+    "syncHitsUseHealth",
+    "exactThreatReload",
+    "exactTrapDistance",
+    "resyncPredictedSpeed",
+    "exactBreakHits",
+    "rememberSentEquips",
+    "angelWingsRegen",
+    "upgradeManualWait",
+    "sendMovementInstantly",
+    "tickShotWindow",
+    "autoBreak:debugHud",
+    "autoBreak:realHitDamage",
+    "trapBreakAnyAngle",
+    "showHatDecision",
+    "reloadBars:hud",
+    "combatDebugLog"
 ];
 
 let defaults: Record<string, unknown>;
@@ -18,7 +33,10 @@ beforeAll(async () => {
 
 describe("hidden settings", () => {
     it("flags exactly the approved ids and they all exist", () => {
-        const flagged = Object.values(Menu.itemMap).filter((item) => item.hidden).map((item) => item.id).sort();
+        const flagged = Object.values(Menu.itemMap)
+            .filter((item) => item.hidden)
+            .map((item) => item.id)
+            .sort();
         expect(flagged).toEqual([...HIDDEN].sort());
     });
 

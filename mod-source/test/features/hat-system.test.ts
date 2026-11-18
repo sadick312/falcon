@@ -39,7 +39,7 @@ async function hat(s: Scenario = {}) {
 
     const before = game.sent.length;
     game.update([{ sid: ME, skinIndex: s.wearing ?? 0 }]);
-    const change = game.sent.slice(before).find(p => p.type === "c" && p.args[0] === false && p.args[2] === false);
+    const change = game.sent.slice(before).find((p) => p.type === "c" && p.args[0] === false && p.args[2] === false);
     return change?.args[1] as number | undefined;
 }
 

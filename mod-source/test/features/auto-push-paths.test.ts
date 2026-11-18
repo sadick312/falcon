@@ -7,7 +7,10 @@ import { type Game, ME, startGame } from "../helpers/game";
 let game: Game | undefined;
 afterEach(() => game?.done());
 
-interface Point { x: number; y: number }
+interface Point {
+    x: number;
+    y: number;
+}
 
 /** Lets the pathfinder's answer (a resolved promise) reach AutoPusher before the next tick. */
 async function flush() {
@@ -28,8 +31,9 @@ async function setUp(meX: number, spikeX: number, route?: (start: Point, goal: P
 
     const { default: AutoPusher } = await import("@core/mod/combat/core/AutoPusher");
     const { default: Pathfinder } = await import("@services/pathfinding/Pathfinder");
-    const find = vi.spyOn(Pathfinder, "find").mockImplementation((start: Point, goal: Point) =>
-        Promise.resolve(route ? route({ ...start }, { ...goal }) : []));
+    const find = vi
+        .spyOn(Pathfinder, "find")
+        .mockImplementation((start: Point, goal: Point) => Promise.resolve(route ? route({ ...start }, { ...goal }) : []));
     return { AutoPusher, find };
 }
 

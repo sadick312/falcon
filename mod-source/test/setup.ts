@@ -15,12 +15,15 @@ function fakeContext(canvas: HTMLCanvasElement): CanvasRenderingContext2D {
     const ctx: Record<PropertyKey, unknown> = { canvas, measureText: () => ({ width: 0 }) };
     return new Proxy(ctx, {
         get: (target, prop) => (prop in target ? target[prop] : noop),
-        set: (target, prop, value) => { target[prop] = value; return true; }
+        set: (target, prop, value) => {
+            target[prop] = value;
+            return true;
+        }
     }) as unknown as CanvasRenderingContext2D;
 }
 
 if (typeof globalThis.CanvasRenderingContext2D === "undefined") {
-    (globalThis as Record<string, unknown>).CanvasRenderingContext2D = class CanvasRenderingContext2D { };
+    (globalThis as Record<string, unknown>).CanvasRenderingContext2D = class CanvasRenderingContext2D {};
 }
 HTMLCanvasElement.prototype.getContext = function (this: HTMLCanvasElement) {
     return fakeContext(this);

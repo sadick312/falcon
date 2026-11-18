@@ -172,10 +172,20 @@ describe("settings migration and validation", () => {
         expect(["", "abc", null, {}].some((v) => isValidSettingValue(item("number"), v))).toBe(false);
 
         const ranged = item("slider", { min: 1, max: 10 });
-        expect([clampSettingValue(ranged, 99), clampSettingValue(ranged, "-4"), clampSettingValue(ranged, "5"), clampSettingValue(item("slider"), 99)]).toEqual([10, 1, "5", 99]);
+        expect([
+            clampSettingValue(ranged, 99),
+            clampSettingValue(ranged, "-4"),
+            clampSettingValue(ranged, "5"),
+            clampSettingValue(item("slider"), 99)
+        ]).toEqual([10, 1, "5", 99]);
         expect(clampSettingValue(item("toggle", { min: 1 }), true)).toBe(true);
 
-        const select = item("select", { options: [{ label: "A", value: 0 }, { label: "B", value: "1" }] });
+        const select = item("select", {
+            options: [
+                { label: "A", value: 0 },
+                { label: "B", value: "1" }
+            ]
+        });
         expect([0, "0", 1, "1"].every((v) => isValidSettingValue(select, v))).toBe(true);
         expect(isValidSettingValue(select, 2)).toBe(false);
     });
@@ -187,31 +197,42 @@ describe("fetchJson", () => {
     const response = (status: number, body: string) => new Response(body, { status });
 
     it("returns parsed JSON", async () => {
-        vi.stubGlobal("fetch", vi.fn(async () => response(200, '{"ok":1}')));
+        vi.stubGlobal(
+            "fetch",
+            vi.fn(async () => response(200, '{"ok":1}'))
+        );
         await expect(fetchJson("https://x/", {}, { step: "test", timeoutMs: 1000 })).resolves.toEqual({ ok: 1 });
     });
 
     it("retries server errors with backoff, but not client errors", async () => {
-        const fetchMock = vi.fn()
-            .mockResolvedValueOnce(response(503, "busy"))
-            .mockResolvedValueOnce(response(200, "[1]"));
+        const fetchMock = vi.fn().mockResolvedValueOnce(response(503, "busy")).mockResolvedValueOnce(response(200, "[1]"));
         vi.stubGlobal("fetch", fetchMock);
         await expect(fetchJson("https://x/", {}, { step: "test", timeoutMs: 1000, retries: 1, backoffMs: 0 })).resolves.toEqual([1]);
         expect(fetchMock).toHaveBeenCalledTimes(2);
 
         const notFound = vi.fn(async () => response(404, "nope"));
         vi.stubGlobal("fetch", notFound);
-        const err = await fetchJson("https://x/", {}, { step: "list", timeoutMs: 1000, retries: 3, backoffMs: 0 }).catch((e: unknown) => e) as NetworkError;
+        const err = (await fetchJson("https://x/", {}, { step: "list", timeoutMs: 1000, retries: 3, backoffMs: 0 }).catch(
+            (e: unknown) => e
+        )) as NetworkError;
         expect(err).toBeInstanceOf(NetworkError);
         expect([err.step, err.status, err.retryable, err.message]).toEqual(["list", 404, false, "HTTP 404: nope"]);
         expect(notFound).toHaveBeenCalledTimes(1);
     });
 
     it("explains timeouts and invalid JSON", async () => {
-        vi.stubGlobal("fetch", vi.fn(async () => { throw new DOMException("timed out", "TimeoutError"); }));
+        vi.stubGlobal(
+            "fetch",
+            vi.fn(async () => {
+                throw new DOMException("timed out", "TimeoutError");
+            })
+        );
         await expect(fetchJson("https://x/", {}, { step: "t", timeoutMs: 2000 })).rejects.toThrow("Request timed out after 2s");
 
-        vi.stubGlobal("fetch", vi.fn(async () => response(200, "<html>")));
+        vi.stubGlobal(
+            "fetch",
+            vi.fn(async () => response(200, "<html>"))
+        );
         await expect(fetchJson("https://x/", {}, { step: "t", timeoutMs: 2000 })).rejects.toThrow("not valid JSON");
     });
 });

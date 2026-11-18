@@ -56,6 +56,6 @@ describe("Packet replayer", () => {
         log.mockClear();
         game.update();
         game.update();
-        expect(log.mock.calls.some(args => args[0] === tickState.brainState)).toBe(false);
+        expect(log.mock.calls.some((args) => args[0] === tickState.brainState)).toBe(false);
     });
 });

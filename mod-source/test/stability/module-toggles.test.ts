@@ -13,7 +13,11 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const recording = process.env.STABILITY_RECORDING ?? path.join(here, "..", "..", "bench", "recordings", "sample-synthetic.fpl");
 const gamePage = fs.readFileSync(path.join(here, "..", "..", "..", "public", "index.html"), "utf8");
 
-interface Packet { time: number; type: string; data: unknown[] }
+interface Packet {
+    time: number;
+    type: string;
+    data: unknown[];
+}
 
 /** PacketRecorder.compileBinaryLog layout: f64 time, i32 length, msgpack [type, data], i32 length + brain state. */
 function readRecording(): Packet[] {
@@ -31,7 +35,7 @@ function readRecording(): Packet[] {
         packets.push({ time, type, data: Array.isArray(data) ? data : [] });
     }
 
-    const start = packets.find(p => p.time > 0)?.time ?? 0;
+    const start = packets.find((p) => p.time > 0)?.time ?? 0;
     for (const p of packets) p.time = p.time === 0 ? 0 : p.time - start;
     return packets;
 }
@@ -48,12 +52,26 @@ const SKIPPED = new Set(["autoSaveSettings", "improvementLogging", "improvementL
 async function replay(setup: (menu: MenuApi, toggles: string[]) => void, midway?: (menu: MenuApi, toggles: string[]) => void) {
     vi.resetModules();
     document.documentElement.innerHTML = gamePage;
-    vi.useFakeTimers({ now: 0, toFake: ["performance", "Date", "setTimeout", "clearTimeout", "setInterval", "clearInterval", "requestAnimationFrame", "cancelAnimationFrame"] });
+    vi.useFakeTimers({
+        now: 0,
+        toFake: [
+            "performance",
+            "Date",
+            "setTimeout",
+            "clearTimeout",
+            "setInterval",
+            "clearInterval",
+            "requestAnimationFrame",
+            "cancelAnimationFrame"
+        ]
+    });
 
     const errors: string[] = [];
-    vi.spyOn(console, "error").mockImplementation((...args) => { errors.push(args.map(a => a instanceof Error ? a.stack : String(a)).join(" ")); });
-    vi.spyOn(console, "log").mockImplementation(() => { });
-    vi.spyOn(console, "warn").mockImplementation(() => { });
+    vi.spyOn(console, "error").mockImplementation((...args) => {
+        errors.push(args.map((a) => (a instanceof Error ? a.stack : String(a))).join(" "));
+    });
+    vi.spyOn(console, "log").mockImplementation(() => {});
+    vi.spyOn(console, "warn").mockImplementation(() => {});
 
     try {
         await import("@core/socket/SocketListener");
@@ -73,7 +91,7 @@ async function replay(setup: (menu: MenuApi, toggles: string[]) => void, midway?
         const { default: Menu } = await import("@menu/Menu");
         await Menu.init();
         const menu = Menu as unknown as MenuApi;
-        const toggles = Object.keys(menu.itemMap).filter(id => typeof menu.itemMap[id].status === "boolean" && !SKIPPED.has(id));
+        const toggles = Object.keys(menu.itemMap).filter((id) => typeof menu.itemMap[id].status === "boolean" && !SKIPPED.has(id));
 
         const { default: Client } = await import("@core/Client");
         Client.mode = "replay";
@@ -125,7 +143,7 @@ const setAll = (value: boolean) => (menu: MenuApi, toggles: string[]) => {
 };
 
 /** First line of each distinct error, so a repeated per-tick error shows once. */
-const distinct = (errors: string[]) => [...new Set(errors.map(e => e.split("\n").slice(0, 2).join(" | ")))];
+const distinct = (errors: string[]) => [...new Set(errors.map((e) => e.split("\n").slice(0, 2).join(" | ")))];
 
 describe("menu toggles at runtime", () => {
     it("runs a fight with every module on", async () => {
@@ -148,17 +166,24 @@ describe("menu toggles at runtime", () => {
 
     // One replay per toggle (about 45 s on the default recording), so it only runs when asked for:
     // STABILITY_SWEEP=1 npx vitest run mod-source/test/stability
-    it.runIf(process.env.STABILITY_SWEEP === "1")("survives each module being flipped on its own mid-fight", async () => {
-        const failures: Record<string, string[]> = {};
-        const { toggles } = await replay(() => { });
+    it.runIf(process.env.STABILITY_SWEEP === "1")(
+        "survives each module being flipped on its own mid-fight",
+        async () => {
+            const failures: Record<string, string[]> = {};
+            const { toggles } = await replay(() => {});
 
-        for (const id of toggles) {
-            const { errors } = await replay(() => { }, (menu) => {
-                menu.setValue(id, !menu.itemMap[id].status);
-            });
-            if (errors.length) failures[id] = distinct(errors);
-        }
+            for (const id of toggles) {
+                const { errors } = await replay(
+                    () => {},
+                    (menu) => {
+                        menu.setValue(id, !menu.itemMap[id].status);
+                    }
+                );
+                if (errors.length) failures[id] = distinct(errors);
+            }
 
-        expect(failures).toEqual({});
-    }, Number(process.env.STABILITY_TIMEOUT ?? 300_000));
+            expect(failures).toEqual({});
+        },
+        Number(process.env.STABILITY_TIMEOUT ?? 300_000)
+    );
 });

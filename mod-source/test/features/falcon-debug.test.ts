@@ -21,7 +21,9 @@ describe("window.__falconDebug", () => {
         const { installFalconDebug } = await import("@services/debug/FalconDebug");
         const { default: CombatController } = await import("@core/mod/combat/core/CombatController");
         installFalconDebug();
-        const debug = (window as unknown as { __falconDebug: Record<string, unknown> & { setSkin(id: number): void; setTail(id: number): void } }).__falconDebug;
+        const debug = (
+            window as unknown as { __falconDebug: Record<string, unknown> & { setSkin(id: number): void; setTail(id: number): void } }
+        ).__falconDebug;
 
         CombatController.selectWeapon(MUSKET, true, "reload");
         expect(debug.weapon).toBe(MUSKET);
@@ -31,7 +33,9 @@ describe("window.__falconDebug", () => {
         expect(debug.manualOverride).toMatchObject({ active: false });
         expect(debug.loopSuppressed).toBe(0);
         expect(debug.droppedActions).toBe(0);
-        expect(() => { debug.weapon = 1; }).toThrow();
+        expect(() => {
+            debug.weapon = 1;
+        }).toThrow();
 
         debug.setSkin(7);
         debug.setTail(11);

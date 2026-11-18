@@ -18,7 +18,7 @@ async function setup() {
     g.Client.weaponIndex = KATANA;
     const { default: CombatController } = await import("@core/mod/combat/core/CombatController");
     const { tickState } = await import("@core/TickState");
-    const weaponPackets = () => g.sent.filter(p => p.type === "z" && p.args[1] === true).map(p => p.args[0]);
+    const weaponPackets = () => g.sent.filter((p) => p.type === "z" && p.args[1] === true).map((p) => p.args[0]);
     return { g, CombatController, tickState, weaponPackets };
 }
 

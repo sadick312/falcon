@@ -7,7 +7,7 @@ type Handlers = Record<string, (...args: unknown[]) => void>;
 /** Fresh client in replay mode with us (sid 1) and one enemy (sid 2) spawned. */
 async function spawnedClient(): Promise<Handlers> {
     vi.resetModules();
-    vi.spyOn(console, "log").mockImplementation(() => { });
+    vi.spyOn(console, "log").mockImplementation(() => {});
 
     await import("@core/socket/SocketListener");
     const { default: items } = await import("@constants/items");
@@ -38,11 +38,8 @@ async function spawnedClient(): Promise<Handlers> {
     return handlers;
 }
 
-const tick = (handlers: Handlers) => handlers.a(
-    [1, 100, 100, 0, 2, 200, 100, 0],
-    [1, -1, 5, 0, null, 0, 0, 0, 0, 0, 2, -1, 5, 0, null, 0, 7, 0, 0, 0],
-    []
-);
+const tick = (handlers: Handlers) =>
+    handlers.a([1, 100, 100, 0, 2, 200, 100, 0], [1, -1, 5, 0, null, 0, 0, 0, 0, 0, 2, -1, 5, 0, null, 0, 7, 0, 0, 0], []);
 
 describe("malformed packets", () => {
     it.each([
@@ -55,7 +52,10 @@ describe("malformed packets", () => {
 
         handlers["4"](...args);
 
-        expect(() => { tick(handlers); tick(handlers); }).not.toThrow();
+        expect(() => {
+            tick(handlers);
+            tick(handlers);
+        }).not.toThrow();
     });
 });
 
@@ -77,7 +77,10 @@ describe("death and respawn", () => {
 
         handlers.D(["me", 1, "me", 300, 300, 0, 100, 100, 35, 0], true);
         expect(Client.isAlive).toBe(true);
-        expect(() => { tick(handlers); tick(handlers); }).not.toThrow();
+        expect(() => {
+            tick(handlers);
+            tick(handlers);
+        }).not.toThrow();
         expect(ModManager.brainState).not.toBe(brainBefore);
     });
 });
@@ -85,7 +88,7 @@ describe("death and respawn", () => {
 describe("packets before we spawn", () => {
     it("handles world packets that arrive before our ADD_PLAYER", async () => {
         vi.resetModules();
-        vi.spyOn(console, "log").mockImplementation(() => { });
+        vi.spyOn(console, "log").mockImplementation(() => {});
         await import("@core/socket/SocketListener");
         const { default: Menu } = await import("@menu/Menu");
         await Menu.init();

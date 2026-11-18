@@ -47,7 +47,7 @@ describe("UI events", () => {
 
         const before = game!.sent.length;
         (display.querySelectorAll(".notif-button")[1] as HTMLElement).click();
-        expect(game!.sent.slice(before).map(p => [p.type, ...p.args])).toEqual([["P", 7, true]]);
+        expect(game!.sent.slice(before).map((p) => [p.type, ...p.args])).toEqual([["P", 7, true]]);
         expect(display.style.display).toBe("none");
     });
 

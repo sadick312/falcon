@@ -29,7 +29,7 @@ async function play(s: Scenario = {}) {
     const { Input } = await import("@ui/Input");
     const { default: AutoPusher } = await import("@core/mod/combat/core/AutoPusher");
     const { default: Pathfinder } = await import("@services/pathfinding/Pathfinder");
-    const find = vi.spyOn(Pathfinder, "find").mockImplementation(() => new Promise(() => { }));
+    const find = vi.spyOn(Pathfinder, "find").mockImplementation(() => new Promise(() => {}));
     Input.keys["ShiftLeft"] = !!s.shift;
     try {
         for (let i = 0; i < (s.ticks ?? 2); i++) game.update();

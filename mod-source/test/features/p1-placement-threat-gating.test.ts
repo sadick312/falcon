@@ -21,7 +21,7 @@ async function setUp(defencePlacement: boolean) {
     (game.Menu.itemMap as Record<string, unknown>).defencePlacement = { status: defencePlacement };
     const { default: PlacementSystem } = await import("@core/mod/combat/core/PlacementSystem");
     const { default: PlacementAdapters } = await import("@placing/utils/PlacementAdapters");
-    const execute = vi.spyOn(PlacementSystem.AutoPlacer, "execute").mockImplementation(() => { });
+    const execute = vi.spyOn(PlacementSystem.AutoPlacer, "execute").mockImplementation(() => {});
     return { PlacementSystem, PlacementAdapters, execute };
 }
 

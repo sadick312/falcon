@@ -16,10 +16,10 @@ const TELEPORTER = 22;
 function lastTick(g: Game, before: number) {
     const sent = g.sent.slice(before);
     return {
-        placed: sent.filter(p => p.type === "z" && p.args[1] === false).map(p => p.args[0]),
+        placed: sent.filter((p) => p.type === "z" && p.args[1] === false).map((p) => p.args[0]),
         // A placement is "select the item, then hit at the angle": F [1, angle].
-        angles: sent.filter(p => p.type === "F" && p.args[0] === 1).map(p => p.args[1] as number),
-        held: sent.filter(p => p.type === "z" && p.args[1] === true).map(p => p.args[0])
+        angles: sent.filter((p) => p.type === "F" && p.args[0] === 1).map((p) => p.args[1] as number),
+        held: sent.filter((p) => p.type === "z" && p.args[1] === true).map((p) => p.args[0])
     };
 }
 

@@ -41,7 +41,11 @@ export interface ObjectState {
     dir?: number;
 }
 
-export interface Sent { tick: number; type: string; args: unknown[] }
+export interface Sent {
+    tick: number;
+    type: string;
+    args: unknown[];
+}
 
 export interface StartOptions {
     /** Menu toggles to turn on. Every other toggle is turned off, so a test sees one feature at a time. */
@@ -54,8 +58,20 @@ export async function startGame(options: StartOptions = {}) {
     vi.resetModules();
     document.documentElement.innerHTML = gamePage;
     localStorage.clear();
-    vi.useFakeTimers({ now: 0, toFake: ["performance", "Date", "setTimeout", "clearTimeout", "setInterval", "clearInterval", "requestAnimationFrame", "cancelAnimationFrame"] });
-    vi.spyOn(console, "log").mockImplementation(() => { });
+    vi.useFakeTimers({
+        now: 0,
+        toFake: [
+            "performance",
+            "Date",
+            "setTimeout",
+            "clearTimeout",
+            "setInterval",
+            "clearInterval",
+            "requestAnimationFrame",
+            "cancelAnimationFrame"
+        ]
+    });
+    vi.spyOn(console, "log").mockImplementation(() => {});
 
     await import("@core/socket/SocketListener");
 
@@ -90,7 +106,9 @@ export async function startGame(options: StartOptions = {}) {
     const handlers = socket.handlers;
     const sent: Sent[] = [];
     let tick = 0;
-    socket.sendMsg = (type, ...args) => { sent.push({ tick, type, args }); };
+    socket.sendMsg = (type, ...args) => {
+        sent.push({ tick, type, args });
+    };
 
     const players = new Map<number, PlayerState>();
 
@@ -99,7 +117,9 @@ export async function startGame(options: StartOptions = {}) {
         Menu,
         handlers,
         sent,
-        get tick() { return tick; },
+        get tick() {
+            return tick;
+        },
 
         /** Spawns a player (ADD_PLAYER). The first one with sid ME is us. */
         spawn(state: PlayerState, name = `p${state.sid}`) {
@@ -118,7 +138,16 @@ export async function startGame(options: StartOptions = {}) {
             const flat: unknown[] = [];
             for (const o of objects) {
                 const item = o.itemId === undefined ? undefined : items.list[o.itemId];
-                flat.push(o.sid, o.x, o.y, o.dir ?? 0, o.scale ?? item?.scale ?? 100, o.type ?? (item ? null : 0), o.itemId ?? null, o.owner ?? null);
+                flat.push(
+                    o.sid,
+                    o.x,
+                    o.y,
+                    o.dir ?? 0,
+                    o.scale ?? item?.scale ?? 100,
+                    o.type ?? (item ? null : 0),
+                    o.itemId ?? null,
+                    o.owner ?? null
+                );
             }
             handlers.H(flat);
         },
@@ -141,14 +170,25 @@ export async function startGame(options: StartOptions = {}) {
             for (const sid of order ?? [...players.keys()]) {
                 const p = players.get(sid)!;
                 positions.push(p.sid, p.x, p.y, Math.round((p.dir ?? 0) * 100));
-                attributes.push(p.sid, p.buildIndex ?? -1, p.weaponIndex ?? 0, p.weaponVariant ?? 0, p.team ?? null, 0, p.skinIndex ?? 0, p.tailIndex ?? 0, 0, p.zIndex ?? 0);
+                attributes.push(
+                    p.sid,
+                    p.buildIndex ?? -1,
+                    p.weaponIndex ?? 0,
+                    p.weaponVariant ?? 0,
+                    p.team ?? null,
+                    0,
+                    p.skinIndex ?? 0,
+                    p.tailIndex ?? 0,
+                    0,
+                    p.zIndex ?? 0
+                );
             }
             handlers.a(positions, attributes, []);
         },
 
         /** Packets sent during the last `ticks` updates. */
         sentInLast(ticks = 1) {
-            return sent.filter(s => s.tick > tick - ticks);
+            return sent.filter((s) => s.tick > tick - ticks);
         },
 
         done() {

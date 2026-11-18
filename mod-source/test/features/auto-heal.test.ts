@@ -38,7 +38,7 @@ async function play(s: Scenario) {
     if (s.forceSoldier) DefenseSystem.forceSoldierTicks = 1;
     const before = game.sent.length;
     game.update();
-    const eaten = game.sent.slice(before).filter(p => p.type === "z" && p.args[0] === 0 && p.args[1] === false).length;
+    const eaten = game.sent.slice(before).filter((p) => p.type === "z" && p.args[0] === 0 && p.args[1] === false).length;
     return { eaten, response: ModManager.brainState.healingResponse };
 }
 

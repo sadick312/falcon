@@ -11,7 +11,10 @@ const WOOD_WALL = 3;
 const SPIKES = 6;
 const PIT_TRAP = 15;
 const DEFENCE = {
-    defenceSystem: true, defenceThreatDetection: true, defencePlacement: true, defenceEmergencySpikes: true
+    defenceSystem: true,
+    defenceThreatDetection: true,
+    defencePlacement: true,
+    defenceEmergencySpikes: true
 };
 
 async function emergencyTick(autoPlacing: boolean) {
@@ -33,7 +36,7 @@ async function emergencyTick(autoPlacing: boolean) {
     game.setHealth(ME, 30); // below the 40 threshold: EMERGENCY
     game.sent.length = 0;
     game.update();
-    const hits = cached.mock.results.filter(r => r.value === true).length;
+    const hits = cached.mock.results.filter((r) => r.value === true).length;
     return { cached, hits, PlacementSystem };
 }
 
@@ -50,9 +53,9 @@ describe("Advanced Defence emergency spike spot", () => {
         expect(cached).toHaveBeenCalled();
         expect(hits).toBe(0);
         expect(PlacementSystem.EmergencyPlacer.lastReason).toBe("defence emergency");
-        const spikes = game!.sent.filter(p => p.type === "z" && p.args[0] === SPIKES && p.args[1] === false);
+        const spikes = game!.sent.filter((p) => p.type === "z" && p.args[0] === SPIKES && p.args[1] === false);
         expect(spikes.length).toBe(1);
-        const angle = game!.sent.find(p => p.type === "F")?.args[1] as number;
+        const angle = game!.sent.find((p) => p.type === "F")?.args[1] as number;
         expect(Math.abs(angle)).toBeLessThan(1.5); // toward the enemy (east), within the sweep
     });
 });

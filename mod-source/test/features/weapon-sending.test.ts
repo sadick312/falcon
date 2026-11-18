@@ -12,7 +12,10 @@ import { readRecording, recordingsDir, replay, type ModApi } from "../../bench/r
 
 const { SELECT_TO_BUILD, SEND_HIT } = PacketMap.CLIENT_TO_SERVER;
 
-const recordings = fs.readdirSync(recordingsDir).filter(f => f.endsWith(".fpl")).sort();
+const recordings = fs
+    .readdirSync(recordingsDir)
+    .filter((f) => f.endsWith(".fpl"))
+    .sort();
 
 describe("weapon switch sending", () => {
     for (const file of recordings) {
@@ -25,7 +28,9 @@ describe("weapon switch sending", () => {
                     onTick: (_t: number, mod: ModApi) => {
                         if (applied) return;
                         applied = true;
-                        const item = (mod.Menu as unknown as { itemMap: Record<string, { status: unknown }> }).itemMap["resyncPredictedSpeed"];
+                        const item = (mod.Menu as unknown as { itemMap: Record<string, { status: unknown }> }).itemMap[
+                            "resyncPredictedSpeed"
+                        ];
                         expect(item).toBeDefined();
                         item!.status = resync;
                     },
@@ -36,7 +41,7 @@ describe("weapon switch sending", () => {
                 const weapons = new Map<number, Set<unknown>>();
                 const itemUses = new Map<number, number>();
                 const exempt = new Map<number, number>();
-                const isItemSelect = (q: typeof sent[number] | undefined) => q?.type === SELECT_TO_BUILD && q.args[1] === false;
+                const isItemSelect = (q: (typeof sent)[number] | undefined) => q?.type === SELECT_TO_BUILD && q.args[1] === false;
                 /** The weapon last selected before this packet; item selects (flag false) don't change it. */
                 let held: unknown;
                 sent.forEach((p, i) => {

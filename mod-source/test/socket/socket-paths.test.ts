@@ -13,9 +13,13 @@ class FakeNativeWebSocket {
     binaryType = "blob";
     sent: Uint8Array[] = [];
     closeCalls = 0;
-    constructor(public url: string) { }
-    send(data: Uint8Array) { this.sent.push(data.slice()); }
-    close() { this.closeCalls++; }
+    constructor(public url: string) {}
+    send(data: Uint8Array) {
+        this.sent.push(data.slice());
+    }
+    close() {
+        this.closeCalls++;
+    }
 }
 
 type Native = FakeNativeWebSocket;
@@ -24,8 +28,8 @@ beforeEach(() => {
     globalThis.WebSocket = FakeNativeWebSocket as unknown as typeof WebSocket;
     localStorage.setItem("falcon-host-mode", "moomodding");
     vi.resetModules();
-    vi.spyOn(console, "log").mockImplementation(() => { });
-    vi.spyOn(console, "error").mockImplementation(() => { });
+    vi.spyOn(console, "log").mockImplementation(() => {});
+    vi.spyOn(console, "error").mockImplementation(() => {});
     window.onbeforeunload = null;
 });
 
@@ -40,7 +44,9 @@ async function connect(url = "wss://s1.moomodding.io/?token=x", protocol: unknow
     const { default: PacketBatcher } = await import("@core/utils/PacketBatcher");
     const { default: Menu } = await import("@menu/Menu");
     const batched: [string, unknown][] = [];
-    vi.spyOn(PacketBatcher, "add").mockImplementation((type, data) => { batched.push([type, data]); });
+    vi.spyOn(PacketBatcher, "add").mockImplementation((type, data) => {
+        batched.push([type, data]);
+    });
 
     const socket = new Socket(url, protocol as null);
     const native = socket as unknown as Native;
@@ -121,7 +127,7 @@ describe("from a packet to its handler", () => {
         expect(handler).toHaveBeenCalledWith(5, 80);
     });
 
-    it("calls the handler with no arguments when the data isn't a list (e.g. [\"P\"])", async () => {
+    it('calls the handler with no arguments when the data isn\'t a list (e.g. ["P"])', async () => {
         const { socket } = await connect();
         const handler = vi.fn();
         socket.on("P", handler);
@@ -132,7 +138,9 @@ describe("from a packet to its handler", () => {
 
     it("logs a handler that throws and keeps going", async () => {
         const { socket } = await connect();
-        socket.on("O", () => { throw new Error("boom"); });
+        socket.on("O", () => {
+            throw new Error("boom");
+        });
         const next = vi.fn();
         socket.on("Q", next);
 
@@ -152,7 +160,7 @@ describe("from a packet to its handler", () => {
         vi.useFakeTimers({ toFake: ["setInterval", "clearInterval", "setTimeout", "clearTimeout"] });
         const { socket, open } = await connect();
         const { default: PacketRecorder } = await import("@services/packet-recorder/PacketRecorder");
-        const add = vi.spyOn(PacketRecorder, "add").mockImplementation(() => { });
+        const add = vi.spyOn(PacketRecorder, "add").mockImplementation(() => {});
         open(); // starts the recorder
 
         socket.processPacket("O", [5, 80]);
@@ -193,7 +201,9 @@ describe("the artificial ping setting", () => {
         ctx.Menu.itemMap.artificialPingAmt.status = amount;
         const { default: TaskScheduler } = await import("@services/event-timer/TaskScheduler");
         const delayed: { cb: () => void; ms: number }[] = [];
-        vi.spyOn(TaskScheduler, "setTimeout").mockImplementation((cb, ms) => { delayed.push({ cb, ms }); });
+        vi.spyOn(TaskScheduler, "setTimeout").mockImplementation((cb, ms) => {
+            delayed.push({ cb, ms });
+        });
         return { ...ctx, delayed };
     }
 
@@ -224,8 +234,11 @@ describe("the artificial ping setting", () => {
         socket.sendMsg("z", 3, false);
         expect(native.sent).toHaveLength(0);
 
-        delayed.forEach(d => d.cb());
-        expect(native.sent.map(bytes => decode(bytes))).toEqual([["6", ["first"]], ["z", [3, false]]]);
+        delayed.forEach((d) => d.cb());
+        expect(native.sent.map((bytes) => decode(bytes))).toEqual([
+            ["6", ["first"]],
+            ["z", [3, false]]
+        ]);
     });
 
     it("adds no delay at all when off, also after being on (nothing scheduled, sent and handled at once)", async () => {
@@ -240,7 +253,7 @@ describe("the artificial ping setting", () => {
         socket.sendMsg("6", "now");
 
         expect(handler).toHaveBeenCalledWith(1, 2);
-        expect(native.sent.map(bytes => decode(bytes))).toEqual([["6", ["now"]]]);
+        expect(native.sent.map((bytes) => decode(bytes))).toEqual([["6", ["now"]]]);
         expect(delayed).toHaveLength(0);
     });
 });
@@ -256,7 +269,14 @@ describe("TaskScheduler (runs the artificial ping's delays)", () => {
         const { default: TaskScheduler } = await import("@services/event-timer/TaskScheduler");
         let queued = 0;
         const port1: { onmessage: null | (() => void) } = { onmessage: null };
-        (TaskScheduler as unknown as { channel: unknown }).channel = { port1, port2: { postMessage: () => { queued++; } } };
+        (TaskScheduler as unknown as { channel: unknown }).channel = {
+            port1,
+            port2: {
+                postMessage: () => {
+                    queued++;
+                }
+            }
+        };
         TaskScheduler.init();
         /** Delivers the queued message `ms` later, as the browser would; false when nothing is queued. */
         const deliver = (ms: number) => {
@@ -277,7 +297,9 @@ describe("TaskScheduler (runs the artificial ping's delays)", () => {
         const { TaskScheduler, deliver, queued } = await manualScheduler();
         const start = performance.now();
         let ranAt = -1;
-        TaskScheduler.setTimeout(() => { ranAt = performance.now() - start; }, 30);
+        TaskScheduler.setTimeout(() => {
+            ranAt = performance.now() - start;
+        }, 30);
         expect(queued()).toBe(1); // polls through the message loop, not a timer a background tab would slow to 1 s
 
         while (ranAt < 0 && deliver(STEP)) expect(performance.now() - start).toBeLessThanOrEqual(30);
@@ -292,7 +314,9 @@ describe("TaskScheduler (runs the artificial ping's delays)", () => {
         const { TaskScheduler, deliver } = await manualScheduler();
         const start = performance.now();
         let ranAt = -1;
-        TaskScheduler.setTimeout(() => { ranAt = performance.now() - start; }, 12);
+        TaskScheduler.setTimeout(() => {
+            ranAt = performance.now() - start;
+        }, 12);
         deliver(5);
         expect(ranAt).toBe(-1);
         deliver(5);
@@ -304,10 +328,12 @@ describe("TaskScheduler (runs the artificial ping's delays)", () => {
         vi.resetModules();
         const { default: TaskScheduler } = await import("@services/event-timer/TaskScheduler");
         TaskScheduler.init();
-        vi.spyOn(console, "error").mockImplementation(() => { });
+        vi.spyOn(console, "error").mockImplementation(() => {});
 
-        TaskScheduler.setTimeout(() => { throw new Error("boom"); }, 5);
-        const ran = await new Promise<boolean>(resolve => TaskScheduler.setTimeout(() => resolve(true), 15));
+        TaskScheduler.setTimeout(() => {
+            throw new Error("boom");
+        }, 5);
+        const ran = await new Promise<boolean>((resolve) => TaskScheduler.setTimeout(() => resolve(true), 15));
         expect(ran).toBe(true);
     });
 });
@@ -326,7 +352,10 @@ describe("sending", () => {
         socket.sendMsg("9", 1.5);
         socket.sendMsg("9", 1.5);
         socket.sendMsg("9", null);
-        expect(native.sent.map(bytes => decode(bytes))).toEqual([["9", [1.5]], ["9", [null]]]);
+        expect(native.sent.map((bytes) => decode(bytes))).toEqual([
+            ["9", [1.5]],
+            ["9", [null]]
+        ]);
     });
 
     it("drops numeric packet ids the 1.8.2 cipher table doesn't have", async () => {

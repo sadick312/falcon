@@ -16,7 +16,7 @@ async function setUp() {
     game.update();
     game.update();
     const { default: PotentialObjectManager } = await import("@core/logic/PotentialObjectManager");
-    const active = () => PotentialObjectManager.allObjects.filter(o => o.active);
+    const active = () => PotentialObjectManager.allObjects.filter((o) => o.active);
     return { active };
 }
 
@@ -24,7 +24,7 @@ describe("Predicted placements", () => {
     it("puts ghosts around an enemy, owned by them", async () => {
         const { active } = await setUp();
         expect(active().length).toBeGreaterThan(0);
-        expect(active().every(o => o.ownerSID === 2 && Math.hypot(o.x - 1250, o.y - 1000) < 200)).toBe(true);
+        expect(active().every((o) => o.ownerSID === 2 && Math.hypot(o.x - 1250, o.y - 1000) < 200)).toBe(true);
     });
 
     it("drops a ghost when a real building appears on it, and all of them when the owner leaves", async () => {
@@ -39,12 +39,12 @@ describe("Predicted placements", () => {
 
     it("drops an enemy's ghosts once they walk away (P23)", async () => {
         const { active } = await setUp();
-        const before = active().map(o => [o.x, o.y]);
+        const before = active().map((o) => [o.x, o.y]);
         // The enemy walks 600 away (still on screen) and stays there for 5 s.
         game!.update([{ sid: 2, x: 1850, y: 1000 }]);
         for (let i = 0; i < 45; i++) game!.update();
         // They used to stay while within 800 of us.
-        const stale = active().filter(o => before.some(([x, y]) => x === o.x && y === o.y));
+        const stale = active().filter((o) => before.some(([x, y]) => x === o.x && y === o.y));
         expect(stale).toEqual([]);
     });
 
@@ -53,6 +53,6 @@ describe("Predicted placements", () => {
         const before = active().length;
         for (let i = 0; i < 45; i++) game!.update();
         expect(active().length).toBeGreaterThanOrEqual(before);
-        expect(active().every(o => Math.hypot(o.x - 1250, o.y - 1000) < 200)).toBe(true);
+        expect(active().every((o) => Math.hypot(o.x - 1250, o.y - 1000) < 200)).toBe(true);
     });
 });

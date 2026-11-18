@@ -9,7 +9,9 @@ import { type Game, ME, startGame } from "../helpers/game";
 let game: Game | undefined;
 afterEach(() => game?.done());
 
-const BOOSTER = 12, WINTER_CAP = 15, MONKEY_TAIL = 11;
+const BOOSTER = 12,
+    WINTER_CAP = 15,
+    MONKEY_TAIL = 11;
 const POLEARM = 5;
 
 /** We move on open ground (booster hat + monkey tail wanted); the server reports `hat`/`acc` each tick. */
@@ -25,7 +27,10 @@ async function setup(on: boolean, ping: number) {
     /** One tick with the server still showing `hat`/`acc`; returns this tick's equips as [id, isAccessory]. */
     const tick = (hat = 0, acc = 0) => {
         game!.update([{ sid: ME, skinIndex: hat, tailIndex: acc }]);
-        return game!.sentInLast(1).filter(p => p.type === "c" && p.args[0] === false).map(p => [p.args[1], p.args[2]]);
+        return game!
+            .sentInLast(1)
+            .filter((p) => p.type === "c" && p.args[0] === false)
+            .map((p) => [p.args[1], p.args[2]]);
     };
     return { tick, player: game.Client.player };
 }
@@ -62,7 +67,12 @@ describe("Remember Sent Equips (B2)", () => {
         const { default: HatSystem } = await import("@core/mod/defense/defense-modules/HatSystem");
         HatSystem.sentHatPacket = false;
         HatSystem.storeEquip(WINTER_CAP, false);
-        expect(game!.sent.filter(p => p.type === "c").slice(-1).map(p => p.args)).toEqual([[false, WINTER_CAP, false]]);
+        expect(
+            game!.sent
+                .filter((p) => p.type === "c")
+                .slice(-1)
+                .map((p) => p.args)
+        ).toEqual([[false, WINTER_CAP, false]]);
     });
 
     it("on: forgets equips on their way when we respawn", async () => {

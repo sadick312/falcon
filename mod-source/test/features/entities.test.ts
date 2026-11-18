@@ -21,7 +21,7 @@ describe("Entities", () => {
         list.add(c);
         list.add(a); // already there
         list.remove(1);
-        expect(list.all.map(e => e.sid)).toEqual([3, 2]);
+        expect(list.all.map((e) => e.sid)).toEqual([3, 2]);
         expect(c.listHandlerIndex).toBe(0);
         list.remove(3);
         list.remove(2);
@@ -35,16 +35,16 @@ describe("Entities", () => {
         for (const type of [0, 1] as const) {
             const list = new EntityHandler<E>(type);
             const index = (e: E) => (type === 0 ? e.listHandlerIndex : e.turretHandlerIndex);
-            const items = [1, 2, 3, 4].map(sid => ({ sid, listHandlerIndex: -1, turretHandlerIndex: -1 }));
+            const items = [1, 2, 3, 4].map((sid) => ({ sid, listHandlerIndex: -1, turretHandlerIndex: -1 }));
             for (const e of items) list.add(e);
 
             list.remove(4); // the last one
-            expect(list.all.map(e => e.sid)).toEqual([1, 2, 3]);
+            expect(list.all.map((e) => e.sid)).toEqual([1, 2, 3]);
             list.remove(1); // the first: the last one moves into its place
-            expect(list.all.map(e => e.sid)).toEqual([3, 2]);
+            expect(list.all.map((e) => e.sid)).toEqual([3, 2]);
             for (const [i, e] of list.all.entries()) expect(index(e)).toBe(i);
             list.remove(99); // not there
-            expect(list.all.map(e => e.sid)).toEqual([3, 2]);
+            expect(list.all.map((e) => e.sid)).toEqual([3, 2]);
         }
     });
 
@@ -54,7 +54,7 @@ describe("Entities", () => {
         for (const sid of [2, 3, 4]) game.spawn({ sid, x: 2000 + sid * 100, y: 1000 });
         const { default: PlayerManager } = await import("@core/logic/players/PlayerManager");
         const handler = PlayerManager.players.handler;
-        const sids = () => handler.all.map(p => p.sid);
+        const sids = () => handler.all.map((p) => p.sid);
 
         const last = handler.all[handler.all.length - 1]!;
         handler.remove(last.sid);

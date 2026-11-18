@@ -89,12 +89,15 @@ describe("settings versioning", () => {
 
     it("keeps the default when a saved value doesn't fit its setting", async () => {
         reset();
-        localStorage.setItem(SETTINGS, JSON.stringify({
-            __version: SETTINGS_VERSION,
-            [TOGGLE]: "yes",
-            [SLIDER]: "far",
-            [SELECT]: 99
-        }));
+        localStorage.setItem(
+            SETTINGS,
+            JSON.stringify({
+                __version: SETTINGS_VERSION,
+                [TOGGLE]: "yes",
+                [SLIDER]: "far",
+                [SELECT]: 99
+            })
+        );
         await Menu.loadSettings();
         expect(Menu.getValue(TOGGLE)).toBe(initial[TOGGLE]);
         expect(Menu.getValue(SLIDER)).toBe(initial[SLIDER]);
@@ -141,7 +144,7 @@ describe("favorites", () => {
 
     it("ignores corrupted or non-array favorites", () => {
         vi.spyOn(console, "warn").mockImplementation(() => undefined);
-        for (const value of ["{oops", "{\"a\":1}", "42"]) {
+        for (const value of ["{oops", '{"a":1}', "42"]) {
             localStorage.setItem(FAVORITES, value);
             expect(() => Menu.loadFavorites()).not.toThrow();
         }

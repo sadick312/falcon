@@ -4,8 +4,12 @@ import Menu from "@menu/Menu";
 import { ORIGINAL_KEYBINDS_KEY, SETTINGS_VERSION, SETTINGS_VERSION_KEY, formatImportNotice, newImportReport } from "@menu/settingsVersion";
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
 
-beforeAll(async () => { await Menu.init(); });
-afterEach(() => { localStorage.clear(); });
+beforeAll(async () => {
+    await Menu.init();
+});
+afterEach(() => {
+    localStorage.clear();
+});
 
 const lastLog = () => Menu.chatLogs.at(-1)?.msg;
 
@@ -22,14 +26,14 @@ describe("settings import notice", () => {
     });
 
     it("lists unknown ids and misfitting values, and never counts them as imported", async () => {
-        const toggle = Object.values(Menu.itemMap).find(i => i.type === "toggle")!;
+        const toggle = Object.values(Menu.itemMap).find((i) => i.type === "toggle")!;
         const r = await Menu.loadSettings({ [SETTINGS_VERSION_KEY]: SETTINGS_VERSION, notASetting: 1, [toggle.id]: "yes" });
         expect(r).toMatchObject({ imported: 0, dropped: ["notASetting"], defaulted: [toggle.id] });
         expect(lastLog()).toContain("0 imported");
     });
 
     it("shows no notice for a clean import", async () => {
-        const toggle = Object.values(Menu.itemMap).find(i => i.type === "toggle")!;
+        const toggle = Object.values(Menu.itemMap).find((i) => i.type === "toggle")!;
         const before = Menu.chatLogs.length;
         const r = await Menu.loadSettings({ [SETTINGS_VERSION_KEY]: SETTINGS_VERSION, [toggle.id]: toggle.status });
         expect(r).toEqual({ imported: 1, renamed: [], dropped: [], defaulted: [] });
@@ -40,7 +44,10 @@ describe("settings import notice", () => {
         const stored = () => JSON.parse(localStorage.getItem("falcon-settings") ?? "{}");
 
         it("tells about a dropped id once, then the saved store is clean", async () => {
-            localStorage.setItem("falcon-settings", JSON.stringify({ [SETTINGS_VERSION_KEY]: SETTINGS_VERSION, autoSaveSettings: true, notASetting: 1 }));
+            localStorage.setItem(
+                "falcon-settings",
+                JSON.stringify({ [SETTINGS_VERSION_KEY]: SETTINGS_VERSION, autoSaveSettings: true, notASetting: 1 })
+            );
             const before = Menu.chatLogs.length;
             await Menu.init();
             expect(Menu.chatLogs.length).toBe(before + 1);

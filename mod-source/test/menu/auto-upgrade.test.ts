@@ -16,7 +16,7 @@ const GREATER_SPIKES_ITEM = 7;
 const POISON_SPIKES = W + 8;
 
 beforeAll(async () => {
-    vi.spyOn(console, "log").mockImplementation(() => { });
+    vi.spyOn(console, "log").mockImplementation(() => {});
     await import("@core/socket/SocketListener");
     const { default: items } = await import("@constants/items");
     Menu = (await import("@menu/Menu")).default;
@@ -34,13 +34,23 @@ beforeAll(async () => {
     await Client.connect();
 }, 30_000);
 
-const DEFAULTS: Record<string, unknown> = { autoUpgrade: true, upgradeSpendAll: false, upgradeAge2: -1, upgradeAge6: -1, upgradeAge8: -1, upgradeAge9: -1, upgradeManualWait: 10 };
+const DEFAULTS: Record<string, unknown> = {
+    autoUpgrade: true,
+    upgradeSpendAll: false,
+    upgradeAge2: -1,
+    upgradeAge6: -1,
+    upgradeAge8: -1,
+    upgradeAge9: -1,
+    upgradeManualWait: 10
+};
 
 beforeEach(() => {
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
     for (const [id, value] of Object.entries(DEFAULTS)) Menu.itemMap[id]!.status = value as never;
     sent = [];
-    vi.spyOn(Client.socket, "sendMsg").mockImplementation(((type: string, id: number) => { if (type === "H") sent.push(id); }) as never);
+    vi.spyOn(Client.socket, "sendMsg").mockImplementation(((type: string, id: number) => {
+        if (type === "H") sent.push(id);
+    }) as never);
 });
 
 afterEach(() => {
@@ -57,7 +67,9 @@ function offer(age: number, weapons: number[] = [0], ownedItems: number[] = [0, 
     return player;
 }
 
-const set = (values: Record<string, unknown>) => { for (const [id, v] of Object.entries(values)) Menu.itemMap[id]!.status = v as never; };
+const set = (values: Record<string, unknown>) => {
+    for (const [id, v] of Object.entries(values)) Menu.itemMap[id]!.status = v as never;
+};
 
 describe("Auto Upgrade, defaults (as before)", () => {
     it("takes cookie at age 3 and leaves the age 2 weapon to you", () => {

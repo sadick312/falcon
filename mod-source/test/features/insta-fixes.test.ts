@@ -27,8 +27,8 @@ describe("EMP-Aware Instas: Musket Insta", () => {
         game.setLoadout([POLEARM, MUSKET], [0, 3, 6, 10, 15]);
         const { default: AttackManager } = await import("@core/mod/combat/core/AttackManager");
         let combo: [number, number][] | null = null;
-        vi.spyOn(AttackManager, "addAttackQueue").mockImplementation(action => {
-            if (action.sequence[0].reason === "musketInsta") combo ??= action.sequence.map(a => [a.wpnId, a.skinData[0]]);
+        vi.spyOn(AttackManager, "addAttackQueue").mockImplementation((action) => {
+            if (action.sequence[0].reason === "musketInsta") combo ??= action.sequence.map((a) => [a.wpnId, a.skinData[0]]);
         });
         game.update();
         game.setHealth(2, enemyHealth);
@@ -46,7 +46,10 @@ describe("EMP-Aware Instas: Musket Insta", () => {
     });
 
     it("off (default): fires at an EMP enemy with 120 health, counting a turret bullet that does nothing", async () => {
-        expect(await musket(EMP_HELMET, 120, [])).toEqual([[POLEARM, BULL], [MUSKET, TURRET_GEAR]]);
+        expect(await musket(EMP_HELMET, 120, [])).toEqual([
+            [POLEARM, BULL],
+            [MUSKET, TURRET_GEAR]
+        ]);
     });
 
     it("on: doesn't waste the insta on that EMP enemy (117.5 can't kill 120)", async () => {
@@ -54,7 +57,10 @@ describe("EMP-Aware Instas: Musket Insta", () => {
     });
 
     it("on: still fires when the enemy has no EMP Helmet", async () => {
-        expect(await musket(0, 120, ["empAwareInstas"])).toEqual([[POLEARM, BULL], [MUSKET, TURRET_GEAR]]);
+        expect(await musket(0, 120, ["empAwareInstas"])).toEqual([
+            [POLEARM, BULL],
+            [MUSKET, TURRET_GEAR]
+        ]);
     });
 });
 
@@ -89,8 +95,8 @@ describe("Knockback Instakills", () => {
         for (let i = 0; i < 3; i++) game.update();
 
         const steps: [number, unknown, unknown][] = [];
-        for (const hat of game.sent.filter(p => p.type === "c" && (p.args[1] === BULL || p.args[1] === TURRET_GEAR))) {
-            const weapon = game.sent.find(p => p.type === "z" && p.tick === hat.tick);
+        for (const hat of game.sent.filter((p) => p.type === "c" && (p.args[1] === BULL || p.args[1] === TURRET_GEAR))) {
+            const weapon = game.sent.find((p) => p.type === "z" && p.tick === hat.tick);
             steps.push([hat.tick, weapon?.args[0], hat.args[1]]);
         }
         return { steps, turretDamages, totals };
@@ -100,16 +106,16 @@ describe("Knockback Instakills", () => {
         it("off (default): simulates the turret bullet's 25 against an EMP enemy", async () => {
             const { turretDamages } = await knockback({ weapons: [POLEARM, MUSKET], enemyHat: EMP_HELMET, spike: true });
             expect(turretDamages.length).toBeGreaterThan(0);
-            expect(turretDamages.every(d => d === 25)).toBe(true);
+            expect(turretDamages.every((d) => d === 25)).toBe(true);
         });
 
         it("on: simulates 0 turret damage against an EMP enemy, 25 against others", async () => {
             const emp = await knockback({ weapons: [POLEARM, MUSKET], enemyHat: EMP_HELMET, spike: true, enable: ["empAwareInstas"] });
             expect(emp.turretDamages.length).toBeGreaterThan(0);
-            expect(emp.turretDamages.every(d => d === 0)).toBe(true);
+            expect(emp.turretDamages.every((d) => d === 0)).toBe(true);
             game!.done();
             const plain = await knockback({ weapons: [POLEARM, MUSKET], spike: true, enable: ["empAwareInstas"] });
-            expect(plain.turretDamages.every(d => d === 25)).toBe(true);
+            expect(plain.turretDamages.every((d) => d === 25)).toBe(true);
         });
     });
 
@@ -120,7 +126,10 @@ describe("Knockback Instakills", () => {
 
         it("on: fires when the two hits reach the enemy's health", async () => {
             const { steps } = await knockback({ weapons: [POLEARM, MUSKET], enemyHealth: 30, enable: ["instaUsesEnemyHealth"] });
-            expect(steps.slice(0, 2)).toEqual([[1, POLEARM, BULL], [2, MUSKET, TURRET_GEAR]]);
+            expect(steps.slice(0, 2)).toEqual([
+                [1, POLEARM, BULL],
+                [2, MUSKET, TURRET_GEAR]
+            ]);
         });
 
         it("on: leaves a soldier-helmet enemy at full health alone when the hits can't reach it", async () => {
@@ -129,7 +138,12 @@ describe("Knockback Instakills", () => {
             expect(full.steps).toEqual([]);
             expect(full.totals.length).toBeGreaterThan(0); // it did consider the insta
             game!.done();
-            const hurt = await knockback({ weapons: [HAND_AXE, MUSKET], enemyHat: SOLDIER, enemyHealth: 80, enable: ["instaUsesEnemyHealth"] });
+            const hurt = await knockback({
+                weapons: [HAND_AXE, MUSKET],
+                enemyHat: SOLDIER,
+                enemyHealth: 80,
+                enable: ["instaUsesEnemyHealth"]
+            });
             expect(hurt.steps.length, `simulated totals ${JSON.stringify(hurt.totals)}`).toBeGreaterThan(0);
         });
     });

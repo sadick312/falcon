@@ -16,9 +16,14 @@ const win = window as unknown as Record<string, unknown>;
 
 describe("stopVanillaGame, edge cases", () => {
     it("keeps going when the game's socket throws on close, and still guards the slots", async () => {
-        const broken = { readyState: 1, close: vi.fn(() => { throw new Error("already closing"); }) };
+        const broken = {
+            readyState: 1,
+            close: vi.fn(() => {
+                throw new Error("already closing");
+            })
+        };
         win.activeMooSocket = broken;
-        const warn = vi.spyOn(console, "warn").mockImplementation(() => { });
+        const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
 
         const { stopVanillaGame } = await loadGuard();
         const result = stopVanillaGame();
@@ -53,7 +58,7 @@ describe("stopVanillaGame, edge cases", () => {
         const lookalike = press(85, true, true);
         const copy = press(67, true, false);
 
-        expect([jsConsole, pick, source].map(e => e.defaultPrevented)).toEqual([false, false, false]);
+        expect([jsConsole, pick, source].map((e) => e.defaultPrevented)).toEqual([false, false, false]);
         expect(gameBlocker.mock.calls.map(([e]) => e)).toEqual([lookalike, copy]);
         window.removeEventListener("keydown", gameBlocker);
         delete win.requestAnimFrame;
@@ -65,7 +70,10 @@ describe("stopVanillaGame, edge cases", () => {
         const scheduled: (() => void)[] = [];
         // Writable but not configurable: the guard falls back to assigning its no-op scheduler.
         Object.defineProperty(window, "requestAnimFrame", {
-            value: (cb: () => void) => scheduled.push(cb), configurable: false, writable: true, enumerable: true
+            value: (cb: () => void) => scheduled.push(cb),
+            configurable: false,
+            writable: true,
+            enumerable: true
         });
 
         const { stopVanillaGame } = await loadGuard();
@@ -74,7 +82,7 @@ describe("stopVanillaGame, edge cases", () => {
         expect(locked.close).toHaveBeenCalledTimes(1);
         expect(result.closedSockets).toBe(1);
         expect(result.stoppedDrawLoop).toBe(true);
-        (win.requestAnimFrame as (cb: () => void) => void)(() => { });
+        (win.requestAnimFrame as (cb: () => void) => void)(() => {});
         expect(scheduled).toHaveLength(0);
     });
 });

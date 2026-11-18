@@ -36,7 +36,7 @@ async function play(s: Scenario = {}) {
 
     const { default: AttackManager } = await import("@core/mod/combat/core/AttackManager");
     const hats: number[] = [];
-    vi.spyOn(AttackManager, "addAttackQueue").mockImplementation(action => {
+    vi.spyOn(AttackManager, "addAttackQueue").mockImplementation((action) => {
         if (action.sequence[0].reason === "defKB") hats.push(action.sequence[0].skinData[0]);
     });
     game.update([{ sid: ME, x: 1000, y: 1000 }]);

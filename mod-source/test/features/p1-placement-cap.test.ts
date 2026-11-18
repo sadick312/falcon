@@ -24,7 +24,7 @@ async function setUp(enable: string[] = []) {
 }
 
 const placements = (packets: { type: string; args: unknown[] }[]) =>
-    packets.filter(p => p.type === "z" && p.args[1] === false).map(p => p.args[0]);
+    packets.filter((p) => p.type === "z" && p.args[1] === false).map((p) => p.args[0]);
 
 describe("P1 F-06: K macro respects the 4-per-tick cap", () => {
     it("K alone places 4 spawn pads and counts all 4", async () => {

@@ -41,7 +41,7 @@ describe("Advanced Defence controller", () => {
         game.spawn({ sid: 3, x: 1000, y: 1390, weaponIndex: 5 }); // farther, running at us
         for (let t = 1; t <= 4; t++) game.update([{ sid: 3, y: 1390 - t * 25 }]);
         const ranked: readonly ThreatEntry[] = DefenceController.getRankedThreats();
-        expect(ranked.map(e => e.sid)).toEqual([3, 2]);
+        expect(ranked.map((e) => e.sid)).toEqual([3, 2]);
         expect(ranked[0]!.level).toBeGreaterThan(ranked[1]!.level);
         expect(ranked[0]!.player?.sid).toBe(3);
         expect(ranked[0]!.closingSpeed).toBeGreaterThan(20);
@@ -104,7 +104,7 @@ describe("Advanced Defence controller", () => {
         game.spawn({ sid: 2, x: 1100, y: 1000, weaponIndex: 5, dir: Math.PI }); // facing us
         game.spawn({ sid: 3, x: 1000, y: 1100, weaponIndex: 5, dir: Math.PI / 2 }); // facing away
         for (let i = 0; i < 6; i++) game.update();
-        const bySid = (sid: number) => DefenceController.getRankedThreats().find(e => e.sid === sid)!;
+        const bySid = (sid: number) => DefenceController.getRankedThreats().find((e) => e.sid === sid)!;
         expect(bySid(2).attack).toBe("predicted");
         expect(bySid(3).attack).toBe("none");
         expect(DefenceController.lastAttack).toBe("predicted");
@@ -180,7 +180,7 @@ describe("Advanced Defence controller", () => {
         game.update();
         game.setHealth(ME, 30);
         game.update();
-        expect(request.mock.calls.map(c => c[0])).toEqual(["spike", "wall"]);
+        expect(request.mock.calls.map((c) => c[0])).toEqual(["spike", "wall"]);
         expect(request.mock.calls[1]![1]).toBeCloseTo(0); // east, toward the enemy
     });
 });
@@ -200,7 +200,7 @@ describe("Priority (defencePriority)", () => {
         game.update();
         game.setHealth(ME, 30);
         game.update();
-        return { game, DefenceController, request, kinds: request.mock.calls.map(c => c[0]) };
+        return { game, DefenceController, request, kinds: request.mock.calls.map((c) => c[0]) };
     }
 
     it("missing or unknown value = balanced: spike (P1 picks the spot) before wall, flags only in an emergency", async () => {
@@ -255,7 +255,7 @@ describe("Priority (defencePriority)", () => {
         expect(refused.DefenceController.escapeDir).not.toBeNull(); // nothing placed: escape
         expect(refused.DefenceController.healPriority).toBe(true); // 30 <= threshold 40
 
-        const blocked = await emergency({ defencePriority: "placement", defenceMovement: true }, kind => kind === "spike");
+        const blocked = await emergency({ defencePriority: "placement", defenceMovement: true }, (kind) => kind === "spike");
         expect(blocked.kinds).toEqual(["spike"]);
         expect(blocked.DefenceController.escapeDir).toBeNull(); // the block came first, no movement
 

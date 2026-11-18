@@ -12,7 +12,9 @@ const secondsShown = () => {
     return Menu.contentElement.textContent!.includes(Menu.itemMap[SECONDS]!.label);
 };
 const pick = (value: string) => {
-    const select = [...Menu.contentElement.querySelectorAll("select")].find((s) => s.getAttribute("aria-label") === Menu.itemMap[RESUME]!.label)!;
+    const select = [...Menu.contentElement.querySelectorAll("select")].find(
+        (s) => s.getAttribute("aria-label") === Menu.itemMap[RESUME]!.label
+    )!;
     select.value = value;
     select.dispatchEvent(new Event("change"));
 };
@@ -25,7 +27,9 @@ describe("visibleIf errors", () => {
     it("treats a throwing visibleIf as visible and still draws the rest", () => {
         const item = Menu.itemMap[SECONDS]!;
         const orig = item.visibleIf;
-        item.visibleIf = () => { throw new Error("boom"); };
+        item.visibleIf = () => {
+            throw new Error("boom");
+        };
         try {
             expect(secondsShown()).toBe(true);
         } finally {
@@ -37,7 +41,12 @@ describe("visibleIf errors", () => {
 describe("Manual Override Seconds visibility", () => {
     it("is hidden for reenable and attack, shown for seconds, and keeps its value", () => {
         Menu.itemMap[SECONDS]!.status = 12;
-        for (const [mode, shown] of [["reenable", false], ["attack", false], ["seconds", true], ["reenable", false]] as const) {
+        for (const [mode, shown] of [
+            ["reenable", false],
+            ["attack", false],
+            ["seconds", true],
+            ["reenable", false]
+        ] as const) {
             Menu.itemMap[RESUME]!.status = mode;
             expect(secondsShown(), mode).toBe(shown);
         }

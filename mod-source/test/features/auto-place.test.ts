@@ -20,7 +20,7 @@ async function play(enable: string[], ticks = 4, during?: () => Promise<void>) {
     (await import("@core/utils/PacketTracker")).default.init();
     await during?.();
     for (let i = 0; i < ticks; i++) game.update();
-    return game.sent.filter(p => p.type === "z" && p.args[1] === false).map(p => `${p.tick}:${p.args[0]}`);
+    return game.sent.filter((p) => p.type === "z" && p.args[1] === false).map((p) => `${p.tick}:${p.args[0]}`);
 }
 
 describe("Auto Place", () => {
@@ -30,7 +30,7 @@ describe("Auto Place", () => {
     });
 
     it("with Two Tick Placements, only places on even ticks", async () => {
-        const ticks = new Set((await play(["autoPlacing", "twoTickPlacements"], 4)).map(p => p.split(":")[0]));
+        const ticks = new Set((await play(["autoPlacing", "twoTickPlacements"], 4)).map((p) => p.split(":")[0]));
         expect([...ticks]).toEqual(["2", "4"]);
     });
 
@@ -46,14 +46,16 @@ describe("Auto Place", () => {
         const { Input } = await import("@ui/Input");
         Input.keys["KeyV"] = false;
         // Auto Place picked its 4 spots before the hotkey placed; it used to place all of them (1 spike + 4 traps).
-        expect(placed.filter(p => p === `1:${SPIKES}`).length).toBe(1);
+        expect(placed.filter((p) => p === `1:${SPIKES}`).length).toBe(1);
         expect(placed.length).toBe(4);
     });
 });
 
 describe("Auto Place: preplacements", () => {
     type PlacerInternals = {
-        cachedBestAngles: { redefine(x: number, y: number, scale: number, angle: number, id: number, pre?: boolean, predict?: boolean): void }[];
+        cachedBestAngles: {
+            redefine(x: number, y: number, scale: number, angle: number, id: number, pre?: boolean, predict?: boolean): void;
+        }[];
         cachedBestAnglesCount: number;
         execute(player: unknown): void;
     };
@@ -80,7 +82,11 @@ describe("Auto Place: preplacements", () => {
 
         const before = game.sent.length;
         placer.execute(game.Client.player);
-        const placed = () => game!.sent.slice(before).filter(p => p.type === "z" && p.args[1] === false).map(p => p.args[0]);
+        const placed = () =>
+            game!.sent
+                .slice(before)
+                .filter((p) => p.type === "z" && p.args[1] === false)
+                .map((p) => p.args[0]);
         return { placed, PlacementSystem };
     }
 
@@ -103,7 +109,7 @@ describe("Auto Place: preplacements", () => {
         expect(placed()).toEqual([]);
     });
 
-    it("waits the same way with \"No Rounding\" on (no half-millisecond padding)", async () => {
+    it('waits the same way with "No Rounding" on (no half-millisecond padding)', async () => {
         const { placed } = await preplace({ sinceUpdate: 0, enable: ["autoPlacing", "preplacer", "prenorounding"] });
         vi.advanceTimersByTime(120);
         expect(placed()).toEqual([PIT_TRAP]);
@@ -112,7 +118,7 @@ describe("Auto Place: preplacements", () => {
     it("marks a predicted placement as predictive", async () => {
         await preplace({ sinceUpdate: 500, predict: true });
         const { PlacementTypes } = await import("@placing/utils/Placer");
-        expect(game!.Client.markers.map(m => m.type)).toContain(PlacementTypes.PREDICTIVE);
+        expect(game!.Client.markers.map((m) => m.type)).toContain(PlacementTypes.PREDICTIVE);
     });
 
     it("still sends preplacements on odd ticks with Two Tick Placements", async () => {

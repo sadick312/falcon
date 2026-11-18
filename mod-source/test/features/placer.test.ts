@@ -27,7 +27,7 @@ async function choose(spots: Spot[], blocked?: number) {
     const { default: ModManager } = await import("@core/ModManager");
     const { LIST_ID_MAP, default: items } = await import("@constants/items");
 
-    const buffer = spots.map(s => {
+    const buffer = spots.map((s) => {
         const id = s.trap ? LIST_ID_MAP.PIT_TRAP : LIST_ID_MAP.SPIKES;
         const scale = items.list[id].scale;
         const angle = new Angle(1000 + Math.cos(s.angle) * (35 + scale), 1000 + Math.sin(s.angle) * (35 + scale), scale, s.angle, id);
@@ -47,35 +47,58 @@ async function choose(spots: Spot[], blocked?: number) {
     const placer = PlacementSystem.AutoPlacer as unknown as {
         process(buffer: unknown[], count: number, total: number, options: object, dontPlace?: boolean): { angle: number }[];
     };
-    return placer.process(buffer, buffer.length, 4, {}, true).map(a => a.angle);
+    return placer.process(buffer, buffer.length, 4, {}, true).map((a) => a.angle);
 }
 
 describe("Placer", () => {
     it("picks the best spots first, never two that overlap", async () => {
         // 0 and 0.2 overlap; 0 and 0.6 overlap too, but are 0.3+ apart, so 0.6 is only a backup.
-        const chosen = await choose([{ angle: 0.2, grade: 1 }, { angle: 0, grade: 5 }, { angle: Math.PI, grade: 3 }]);
+        const chosen = await choose([
+            { angle: 0.2, grade: 1 },
+            { angle: 0, grade: 5 },
+            { angle: Math.PI, grade: 3 }
+        ]);
         expect(chosen).toEqual([0, Math.PI]);
     });
 
     it("prefers a trap when grades are equal", async () => {
-        const chosen = await choose([{ angle: 0, grade: 2 }, { angle: Math.PI, grade: 2, trap: true }]);
+        const chosen = await choose([
+            { angle: 0, grade: 2 },
+            { angle: Math.PI, grade: 2, trap: true }
+        ]);
         expect(chosen[0]).toBe(Math.PI);
     });
 
     it("adds overlapping backups when it has fewer than 4", async () => {
-        const chosen = await choose([{ angle: 0, grade: 5 }, { angle: 0.4, grade: 4 }]);
+        const chosen = await choose([
+            { angle: 0, grade: 5 },
+            { angle: 0.4, grade: 4 }
+        ]);
         expect(chosen).toEqual([0, 0.4]);
     });
 
     it("skips a spot overlapping a recent replacement", async () => {
-        const chosen = await choose([{ angle: 0, grade: 5 }, { angle: Math.PI, grade: 4 }], Math.PI);
+        const chosen = await choose(
+            [
+                { angle: 0, grade: 5 },
+                { angle: Math.PI, grade: 4 }
+            ],
+            Math.PI
+        );
         expect(chosen).toEqual([0]);
     });
 
     it("adds the backups even when the lowest-graded spot is skipped (P16)", async () => {
         // Same as the backup case plus a low-graded spot that a replacement blocks. The second pass used to start
         // from the last candidate, which is skipped here, so 0.4 was never added.
-        const chosen = await choose([{ angle: 0, grade: 5 }, { angle: 0.4, grade: 4 }, { angle: Math.PI, grade: 1 }], Math.PI);
+        const chosen = await choose(
+            [
+                { angle: 0, grade: 5 },
+                { angle: 0.4, grade: 4 },
+                { angle: Math.PI, grade: 1 }
+            ],
+            Math.PI
+        );
         expect(chosen).toEqual([0, 0.4]);
     });
 });

@@ -17,15 +17,24 @@ describe.skipIf(!existsSync(injectFile))("Quick Inject: failed boot", () => {
     let saved: Record<string, unknown>;
 
     beforeEach(() => {
-        saved = { fetch: page.fetch, WebSocket: page.WebSocket, MessageChannel: page.MessageChannel, CanvasRenderingContext2D: page.CanvasRenderingContext2D };
+        saved = {
+            fetch: page.fetch,
+            WebSocket: page.WebSocket,
+            MessageChannel: page.MessageChannel,
+            CanvasRenderingContext2D: page.CanvasRenderingContext2D
+        };
         page.MessageChannel = MessageChannel;
         page.CanvasRenderingContext2D = (globalThis as Record<string, unknown>).CanvasRenderingContext2D;
-        page.fetch = () => new Promise(() => { });
-        page.WebSocket = class { close() { } send() { } addEventListener() { } };
+        page.fetch = () => new Promise(() => {});
+        page.WebSocket = class {
+            close() {}
+            send() {}
+            addEventListener() {}
+        };
         delete page.__falconLoaded;
         delete page.initFalconClient;
         document.documentElement.innerHTML = `<head></head><body><div id="mainMenu"></div></body>`;
-        vi.spyOn(page.console as Console, "error").mockImplementation(() => { });
+        vi.spyOn(page.console as Console, "error").mockImplementation(() => {});
     });
 
     afterEach(() => {
@@ -34,19 +43,23 @@ describe.skipIf(!existsSync(injectFile))("Quick Inject: failed boot", () => {
     });
 
     it("resets __falconLoaded when boot throws, so pasting again works", async () => {
-        const create = vi.spyOn(page.document as Document, "createElement").mockImplementation(() => { throw new Error("boom"); });
+        const create = vi.spyOn(page.document as Document, "createElement").mockImplementation(() => {
+            throw new Error("boom");
+        });
         expect(run).toThrow("boom");
         expect(page.__falconLoaded).toBe(false);
         expect((page.console as Console).error).toHaveBeenCalledTimes(1);
 
         create.mockRestore();
         run();
-        await new Promise(r => setTimeout(r, 50));
+        await new Promise((r) => setTimeout(r, 50));
         expect(document.querySelectorAll("#scriptMenu")).toHaveLength(1);
     });
 
     it("resets __falconLoaded when the client fails to start", () => {
-        page.initFalconClient = () => { throw new Error("init failed"); };
+        page.initFalconClient = () => {
+            throw new Error("init failed");
+        };
         run();
         expect(page.__falconLoaded).toBe(false);
     });
@@ -54,8 +67,8 @@ describe.skipIf(!existsSync(injectFile))("Quick Inject: failed boot", () => {
 
 describe("second boot is skipped", () => {
     beforeEach(() => {
-        document.documentElement.innerHTML = "<head></head><body><div id=\"scriptMenu\"></div></body>";
-        vi.spyOn(console, "info").mockImplementation(() => { });
+        document.documentElement.innerHTML = '<head></head><body><div id="scriptMenu"></div></body>';
+        vi.spyOn(console, "info").mockImplementation(() => {});
     });
     afterEach(() => {
         delete (window as unknown as Page).initFalconClient;
@@ -87,6 +100,8 @@ describe("second boot is skipped", () => {
 
         expect(document.querySelectorAll("#scriptMenu")).toHaveLength(1);
         expect(marker.childElementCount).toBe(0);
-        expect((console.info as unknown as { mock: { calls: unknown[][] } }).mock.calls.filter(c => String(c[0]).includes("already running"))).toHaveLength(1);
+        expect(
+            (console.info as unknown as { mock: { calls: unknown[][] } }).mock.calls.filter((c) => String(c[0]).includes("already running"))
+        ).toHaveLength(1);
     });
 });

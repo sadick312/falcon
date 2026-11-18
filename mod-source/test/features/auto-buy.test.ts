@@ -22,7 +22,10 @@ async function buys(points: number, s: { enable?: boolean; ownMonkeyTail?: boole
 
     const before = game.sent.length;
     game.handlers.N("points", points);
-    return game.sent.slice(before).filter(p => p.type === "c" && p.args[0] === true).map(p => [p.args[1], p.args[2]]);
+    return game.sent
+        .slice(before)
+        .filter((p) => p.type === "c" && p.args[0] === true)
+        .map((p) => [p.args[1], p.args[2]]);
 }
 
 describe("Auto Buy", () => {

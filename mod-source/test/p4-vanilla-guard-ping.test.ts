@@ -45,14 +45,18 @@ function fakeVanillaClient() {
             client.socket!.send(packet(type));
         }
     };
-    client.socket!.onclose = () => { client.socket = null; };
-    client.socket!.onerror = () => { client.socket = null; };
+    client.socket!.onclose = () => {
+        client.socket = null;
+    };
+    client.socket!.onerror = () => {
+        client.socket = null;
+    };
     return client;
 }
 
 async function guard(isOwnSocket?: (socket: unknown) => boolean) {
     vi.resetModules();
-    vi.spyOn(console, "info").mockImplementation(() => { });
+    vi.spyOn(console, "info").mockImplementation(() => {});
     const module = await import("@core/utils/VanillaGameGuard");
     module.stopVanillaGame({ isOwnSocket });
     return module;
@@ -90,7 +94,9 @@ describe("the vanilla game's ping after the guard closed its socket", () => {
     it("a vanilla socket found in a hackfix.js slot keeps its object too", async () => {
         const socket = fakeSocket();
         let gameSocket: typeof socket | null = socket;
-        socket.onclose = () => { gameSocket = null; };
+        socket.onclose = () => {
+            gameSocket = null;
+        };
         (window as unknown as Record<string, unknown>).activeMooSocket = socket;
         await guard();
         nativeSend.mockClear();
@@ -106,7 +112,7 @@ describe("the vanilla game's ping after the guard closed its socket", () => {
         const own = fakeSocket();
         const onclose = vi.fn();
         own.onclose = onclose;
-        await guard(socket => socket === own);
+        await guard((socket) => socket === own);
         nativeSend.mockClear();
 
         own.send(packet("F", 1, 0.5));
@@ -131,7 +137,7 @@ describe("hidden stand-ins for the vanilla action bar", () => {
             expect(item).not.toBeNull();
             // What bundle.js:9126 / 9130 do once an icon has loaded.
             item!.style.backgroundImage = "url(x)";
-            item!.onmouseover = () => { };
+            item!.onmouseover = () => {};
         }
         expect(document.getElementById("falcon-vanilla-action-bar")!.style.display).toBe("none");
     });

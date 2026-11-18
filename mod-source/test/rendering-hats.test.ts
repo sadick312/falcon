@@ -2,9 +2,12 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import RendererUtils from "@rendering/RendererUtils";
 
 const oldSpin = RendererUtils.spinHats;
-afterEach(() => { RendererUtils.spinHats = oldSpin; });
+afterEach(() => {
+    RendererUtils.spinHats = oldSpin;
+});
 
-const ctx = () => ({ drawImage: vi.fn(), save: vi.fn(), restore: vi.fn(), rotate: vi.fn(), translate: vi.fn() }) as unknown as CanvasRenderingContext2D;
+const ctx = () =>
+    ({ drawImage: vi.fn(), save: vi.fn(), restore: vi.fn(), rotate: vi.fn(), translate: vi.fn() }) as unknown as CanvasRenderingContext2D;
 
 describe("renderSkin", () => {
     it("unknown hat id: draws nothing, does not throw", () => {

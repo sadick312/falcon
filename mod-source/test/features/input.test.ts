@@ -87,7 +87,7 @@ describe("Input", () => {
         key("keydown", "Digit2", 50);
         key("keydown", "Digit2", 50, true);
         key("keyup", "Digit2", 50);
-        expect(game!.sent.slice(before).filter(p => p.type === "z")).toHaveLength(1);
+        expect(game!.sent.slice(before).filter((p) => p.type === "z")).toHaveLength(1);
     });
 
     it("moving still follows a held key's auto-repeat", async () => {
@@ -101,7 +101,12 @@ describe("Input", () => {
         await setUp();
         const before = game!.sent.length;
         key("keydown", "Digit2", 50);
-        expect(game!.sent.slice(before).filter(p => p.type === "z").map(p => p.args)).toEqual([[10, true]]);
+        expect(
+            game!.sent
+                .slice(before)
+                .filter((p) => p.type === "z")
+                .map((p) => p.args)
+        ).toEqual([[10, true]]);
     });
 });
 

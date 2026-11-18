@@ -39,7 +39,7 @@ async function enemyThreats(s: Scenario = {}) {
     return counts;
 }
 
-const shots = (counts: number[]) => counts.filter(c => c > 0).length;
+const shots = (counts: number[]) => counts.filter((c) => c > 0).length;
 
 describe("Turret Manager: threats to other players", () => {
     it("counts one threat on the enemy when our turret fires and it is the closest target in bullet reach", async () => {

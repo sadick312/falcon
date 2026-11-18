@@ -32,7 +32,7 @@ describe("ping", () => {
         vi.advanceTimersByTime(42);
         h["0"]();
 
-        expect(game!.sent.filter(s => s.type === "0")).toHaveLength(1);
+        expect(game!.sent.filter((s) => s.type === "0")).toHaveLength(1);
         expect(Client.pingTime).toBe(42);
         expect(byId("ping-display").innerText).toMatch(/^Ping: 42 ms/);
     });
@@ -45,7 +45,7 @@ describe("ping", () => {
         vi.advanceTimersByTime(5_001);
         SocketListener.pingSocket();
 
-        expect(game!.sent.filter(s => s.type === "0")).toHaveLength(2);
+        expect(game!.sent.filter((s) => s.type === "0")).toHaveLength(2);
     });
 
     it("ignores a reply nobody asked for", async () => {
@@ -71,7 +71,7 @@ describe("alliances and teams", () => {
         h.A({ teams: [{ sid: "red", owner: 7 }] });
         h.g({ sid: "blue", owner: ENEMY });
 
-        expect(Client.alliances.map(a => a.sid)).toEqual(["red", "blue"]);
+        expect(Client.alliances.map((a) => a.sid)).toEqual(["red", "blue"]);
         expect([...Client.allianceMap.get("red")!]).toEqual([7]);
         expect([...Client.allianceMap.get("blue")!]).toEqual([ENEMY]);
     });
@@ -100,12 +100,17 @@ describe("alliances and teams", () => {
 
     it("deletes a clan, and ignores deleting one it never saw", async () => {
         const { h, Client } = await spawned();
-        h.A({ teams: [{ sid: "red", owner: 7 }, { sid: "blue", owner: 8 }] });
+        h.A({
+            teams: [
+                { sid: "red", owner: 7 },
+                { sid: "blue", owner: 8 }
+            ]
+        });
 
         h["1"]("red");
         h["1"]("ghost");
 
-        expect(Client.alliances.map(a => a.sid)).toEqual(["blue"]);
+        expect(Client.alliances.map((a) => a.sid)).toEqual(["blue"]);
         expect(Client.allianceMap.has("red")).toBe(false);
     });
 
@@ -164,13 +169,13 @@ describe("our own values", () => {
         h.N("kills", 1);
         vi.advanceTimersByTime(750);
 
-        expect(game!.sent.filter(s => s.type === "6").map(s => s.args[0])).toEqual(["Dumbasses Down: 1", "I'm Super Pro"]);
+        expect(game!.sent.filter((s) => s.type === "6").map((s) => s.args[0])).toEqual(["Dumbasses Down: 1", "I'm Super Pro"]);
     });
 
     it("hands new upgrade points to Auto Buy", async () => {
         const { h } = await spawned();
         const { default: AutoBuyer } = await import("@core/mod/utils/AutoBuyer");
-        const buy = vi.spyOn(AutoBuyer, "main").mockImplementation(() => { });
+        const buy = vi.spyOn(AutoBuyer, "main").mockImplementation(() => {});
 
         h.N("points", 3);
         expect(buy).toHaveBeenCalledWith(3);
@@ -182,7 +187,7 @@ describe("chat", () => {
         const { h, PlayerManager } = await spawned();
         for (const msg of ["one", "two", "three", "/shrug"]) h["6"](ENEMY, msg);
 
-        expect(PlayerManager.get(ENEMY)!.chatMessages.map(m => m.msg)).toEqual(["¯\\_(ツ)_/¯", "three", "two"]);
+        expect(PlayerManager.get(ENEMY)!.chatMessages.map((m) => m.msg)).toEqual(["¯\\_(ツ)_/¯", "three", "two"]);
     });
 
     it("keeps hidden (@@@@@) and empty messages out of the chat log", async () => {
@@ -208,7 +213,7 @@ describe("leaderboard", () => {
         h.G([ME, "me", 1500, ENEMY, "", 20]);
 
         const rows = [...byId("leaderboard").querySelectorAll<HTMLElement>(".leaderboard-label")];
-        expect(rows.map(r => r.innerText)).toEqual([`1. me {${ME}}`, `2. unknown {${ENEMY}}`]);
+        expect(rows.map((r) => r.innerText)).toEqual([`1. me {${ME}}`, `2. unknown {${ENEMY}}`]);
         expect(rows[0].classList.contains("is-owner")).toBe(true);
         expect(rows[1].classList.contains("is-owner")).toBe(false);
     });
@@ -219,7 +224,7 @@ describe("death", () => {
         const { h, Client } = await spawned({ enable: ["autoRespawn"] });
         Client.mode = "normal";
         const { enterGameBtn } = await import("@ui/enterGameBtn");
-        const click = vi.spyOn(enterGameBtn, "click").mockImplementation(() => { });
+        const click = vi.spyOn(enterGameBtn, "click").mockImplementation(() => {});
         document.documentElement.setAttribute("uhohboring", "");
 
         h.P();

@@ -10,7 +10,7 @@ let Client: typeof import("@core/Client").default;
 beforeEach(async () => {
     vi.resetModules();
     document.getElementById("falcon-restart-notice")?.remove();
-    vi.spyOn(console, "log").mockImplementation(() => { });
+    vi.spyOn(console, "log").mockImplementation(() => {});
 
     await import("@core/socket/SocketListener");
     const { default: Menu } = await import("@menu/Menu");

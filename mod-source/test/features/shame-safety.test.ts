@@ -29,7 +29,7 @@ describe("D1: Shame-Safe Healing", () => {
         for (let i = 0; i < 2; i++) {
             const before = game.sent.length;
             game.update();
-            eaten.push(game.sent.slice(before).filter(p => p.type === "z" && p.args[0] === 0 && p.args[1] === false).length);
+            eaten.push(game.sent.slice(before).filter((p) => p.type === "z" && p.args[0] === 0 && p.args[1] === false).length);
         }
         return eaten;
     }

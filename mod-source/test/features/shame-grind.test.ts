@@ -124,7 +124,7 @@ describe("Shame Grind", () => {
 
     it("does nothing without Apple Insta, Preplacements or Auto Place, or when off", async () => {
         for (const missing of ALL) {
-            const g = await setUp(ALL.filter(id => id !== missing));
+            const g = await setUp(ALL.filter((id) => id !== missing));
             expect(g.tick()).not.toBe("shameGrind");
             expect(g.grinder.holdsAppleInsta()).toBe(false);
             game!.done();

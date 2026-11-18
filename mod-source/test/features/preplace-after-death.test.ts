@@ -13,7 +13,9 @@ const PIT_TRAP = 15;
 const SPIKES = 6;
 
 type PlacerInternals = {
-    cachedBestAngles: { redefine(x: number, y: number, scale: number, angle: number, id: number, pre?: boolean, predict?: boolean): void }[];
+    cachedBestAngles: {
+        redefine(x: number, y: number, scale: number, angle: number, id: number, pre?: boolean, predict?: boolean): void;
+    }[];
     cachedBestAnglesCount: number;
     execute(player: unknown): void;
 };
@@ -42,7 +44,7 @@ async function preplace(dieDuringWait: boolean) {
     placer.execute(game.Client.player);
     if (dieDuringWait) game.Client.isAlive = false;
     vi.advanceTimersByTime(400);
-    return game.sent.slice(before).some(p => p.type === "z" && p.args[0] === PIT_TRAP && p.args[1] === false);
+    return game.sent.slice(before).some((p) => p.type === "z" && p.args[0] === PIT_TRAP && p.args[1] === false);
 }
 
 describe("preplacement after death", () => {

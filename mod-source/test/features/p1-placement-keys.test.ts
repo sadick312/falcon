@@ -38,7 +38,7 @@ async function setUp() {
         } finally {
             Input.keys[key] = false;
         }
-        return game!.sent.filter(p => p.type === "z" && p.args[1] === false).map(p => p.args[0]);
+        return game!.sent.filter((p) => p.type === "z" && p.args[1] === false).map((p) => p.args[0]);
     };
     return { PlacementAdapters, press };
 }
@@ -70,7 +70,7 @@ describe("P1 F-08: placement hotkeys through Keybinds", () => {
     it("a key source set with setKeybinds overrides Keybinds; null goes back", async () => {
         const { PlacementAdapters } = await setUp();
         const { Input } = await import("@ui/Input");
-        PlacementAdapters.setKeybinds({ isDown: id => id === "macroSpike" });
+        PlacementAdapters.setKeybinds({ isDown: (id) => id === "macroSpike" });
         Input.keys["KeyF"] = true;
         expect(PlacementAdapters.isKeyDown("macroSpike")).toBe(true);
         expect(PlacementAdapters.isKeyDown("macroTrap")).toBe(false);

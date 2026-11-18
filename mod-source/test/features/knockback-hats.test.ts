@@ -46,9 +46,10 @@ async function play(module: "TurretGearKnockbacker" | "BarbarianKnockbacker", s:
     const { default: DefenseSystem } = await import("@core/mod/defense/DefenseSystem");
     const { default: AttackManager } = await import("@core/mod/combat/core/AttackManager");
     const { default: MovementPhysicsSimulator } = await import("@simulation/MovementPhysicsSimulator");
-    const { default: Module } = module === "TurretGearKnockbacker"
-        ? await import("@combat-modules/TurretGearKnockbacker")
-        : await import("@combat-modules/BarbarianKnockbacker");
+    const { default: Module } =
+        module === "TurretGearKnockbacker"
+            ? await import("@combat-modules/TurretGearKnockbacker")
+            : await import("@combat-modules/BarbarianKnockbacker");
     const instance = new Module();
     instance.init();
 
@@ -57,7 +58,7 @@ async function play(module: "TurretGearKnockbacker" | "BarbarianKnockbacker", s:
         game.update();
         // In close range the enemy can nearly always spike us, and both modules then hold back on purpose.
         DefenseSystem.canPlaceOnMe = false;
-        const queued = vi.spyOn(AttackManager, "addAttackQueue").mockImplementation(() => { });
+        const queued = vi.spyOn(AttackManager, "addAttackQueue").mockImplementation(() => {});
         vi.spyOn(AttackManager, "isAttacking").mockReturnValue(false);
         vi.spyOn(MovementPhysicsSimulator, "simulate").mockReturnValue((s.sim ?? PUSHED_INTO_SPIKES) as never);
         instance.run();

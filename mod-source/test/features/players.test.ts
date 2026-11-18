@@ -34,7 +34,7 @@ describe("Players", () => {
         PlayerManager.remove(enemy);
         expect(PlayerManager.get(2)).toBeUndefined();
         expect(PlayerManager.players.visible.all).not.toContain(enemy);
-        expect(PlayerManager.players.handler.all.map(p => p.sid)).toEqual([ME]);
+        expect(PlayerManager.players.handler.all.map((p) => p.sid)).toEqual([ME]);
     });
 
     it("knows the server update order, and says so when it doesn't", async () => {
@@ -79,7 +79,7 @@ describe("Players", () => {
         const { default: items } = await import("@constants/items");
         const { enemy } = await setUp({ skinIndex: SAMURAI_ARMOR });
         game!.handlers.K(2, false, POLEARM);
-        const ticks = Math.ceil(items.weapons[POLEARM].speed * 0.8 / 111);
+        const ticks = Math.ceil((items.weapons[POLEARM].speed * 0.8) / 111);
         for (let i = 0; i < ticks; i++) game!.update();
         expect(enemy.reloads[POLEARM]).toBe(1);
     });
@@ -88,7 +88,7 @@ describe("Players", () => {
         const { default: items } = await import("@constants/items");
         const { enemy } = await setUp();
         game!.handlers.K(2, false, POLEARM);
-        const ticks = Math.ceil(items.weapons[POLEARM].speed * 0.8 / 111);
+        const ticks = Math.ceil((items.weapons[POLEARM].speed * 0.8) / 111);
         for (let i = 0; i < ticks; i++) game!.update();
         expect(enemy.reloads[POLEARM]).toBeLessThan(1);
     });
