@@ -267,6 +267,19 @@ describe("Manual weapon override", () => {
             expect([...weaponPackets(g, start).values()].flat()).toEqual([]);
             expect(g.Client.weaponIndex).toBe(POLEARM);
         });
+
+        it("the primary upgrades during Bull Spam: the new primary is selected on release", async () => {
+            const { g, tick } = await setup({ "manualOverride:resume": "seconds" }); // the primary key would end "reenable"
+            g.Client.weaponIndex = MUSKET;
+            tick();
+            key("Digit1", 49);
+            tick();
+            expect((await controller()).manualOverride).toMatchObject({ active: true, weapon: POLEARM, slot: 0 });
+            const KATANA = 4;
+            await bullSpam(tick, 3, () => g.setLoadout([KATANA, MUSKET], [0, 3, 6, 15]));
+            for (let i = 0; i < 5; i++) tick();
+            expect(g.Client.weaponIndex).toBe(KATANA);
+        });
     });
 
     it("death ends the override", async () => {

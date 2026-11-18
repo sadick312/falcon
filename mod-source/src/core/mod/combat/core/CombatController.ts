@@ -70,7 +70,7 @@ export default class CombatController {
      * actions still switch; after Auto Break we go back to the hand-picked `weapon`.
      * `untilTick` is the tick it ends at ("After N seconds"), Infinity otherwise.
      */
-    static manualOverride = { active: false, untilTick: Infinity, weapon: 0 };
+    static manualOverride = { active: false, untilTick: Infinity, weapon: 0, slot: -1 };
 
     /** Attack action reasons that defend us (DefensiveKnockbacker, AntiBuller): a manual override keeps them. */
     static readonly DEFENSIVE_ATTACK_REASONS: ReadonlySet<string> = new Set(["defKB", "pAB"]);
@@ -90,6 +90,7 @@ export default class CombatController {
         const seconds = Number(Menu.getValue("manualOverride:seconds"));
         this.manualOverride.active = true;
         this.manualOverride.weapon = weapon;
+        this.manualOverride.slot = (Client.player?.weapons.indexOf(weapon)) ?? -1;
         this.manualOverride.untilTick = Menu.getValue("manualOverride:resume") === "seconds"
             ? tickState.tick + Math.ceil(seconds * 1000 / ScriptConfig.SERVER_UPDATE_SPEED)
             : Infinity;
@@ -111,8 +112,11 @@ export default class CombatController {
     private static restoreOverrideWeapon() {
         if (!this.restoreOverridePending) return;
         this.restoreOverridePending = false;
-        const id = this.manualOverride.weapon;
-        if (Client.player.weapons.includes(id)) this.selectWeapon(id, true, "manual");
+        const { weapon: id, slot } = this.manualOverride;
+        const weapons = Client.player.weapons;
+        // An upgrade during the spam replaces the id but keeps the slot: hold whatever the slot has now.
+        const target = weapons.includes(id) ? id : weapons[slot];
+        if (target !== undefined) this.selectWeapon(target, true, "manual");
     }
 
     /** The user pressed an attack input (Toggle Attacking, Auto Gather, Bull Spam): ends the override in "attack" mode. */
