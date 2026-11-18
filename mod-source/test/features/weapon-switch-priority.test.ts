@@ -177,6 +177,19 @@ describe("weapon switch priority", () => {
             expect(weaponPackets().slice(start)).toEqual([MUSKET, MUSKET]);
         });
 
+        it("an item select sent outside PlacementSystem (digit key) then the same-tick weapon re-select: still sent", async () => {
+            const { CombatController, tickState, weaponPackets } = await setup();
+            const { default: PacketMap } = await import("@root/utils/socket/PacketMap");
+            const { default: PacketManager } = await import("@core/utils/PacketManager");
+            const start = weaponPackets().length;
+            tickState.tick = 1250;
+            CombatController.selectWeapon(MUSKET, true, "bull");
+            // The game stub replaces Socket.sendMsg, so run the real outgoing hook that Hook.ts's digit pick goes through.
+            new PacketManager().manage(PacketMap.CLIENT_TO_SERVER.SELECT_TO_BUILD, [FOOD, false]);
+            CombatController.selectWeapon(MUSKET, false, "attack");
+            expect(weaponPackets().slice(start)).toEqual([MUSKET, MUSKET]);
+        });
+
         it("two foods in one tick keep both re-selects", async () => {
             const { g, tickState, weaponPackets } = await setup();
             const { default: PlacementSystem } = await import("@core/mod/combat/core/PlacementSystem");

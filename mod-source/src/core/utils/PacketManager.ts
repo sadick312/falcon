@@ -2,6 +2,7 @@ import items, { FOOD_GROUP_ID } from "@constants/items";
 import { at } from "@utils/array/at";
 import Client from "@core/Client";
 import { tickState } from "@core/TickState";
+import CombatController from "@core/mod/combat/core/CombatController";
 import ChatCommands from "@core/utils/ChatCommands";
 import { MooMooProtocol } from "@core/utils/CaptchaManager";
 import { hmac } from "@noble/hashes/hmac.js";
@@ -243,6 +244,8 @@ export default class PacketManager {
             this.aimDirection = data[0];
         } else if (type === PacketMap.CLIENT_TO_SERVER.SELECT_TO_BUILD) {
             this.foodSelected = !data[1] && items.list[data[0]]?.group.id === FOOD_GROUP_ID;
+            // Every item select, the mod's own and a digit key's: the next weapon packet must go out even if it repeats this tick's.
+            if (!data[1]) CombatController.onItemSelected();
         } else if (type === PacketMap.CLIENT_TO_SERVER.SEND_HIT) {
             // A hit carries its own direction, so the next identical aim packet is redundant.
             if (typeof data[1] === "number") this.aimDirection = data[1];
