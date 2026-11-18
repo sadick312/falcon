@@ -95,11 +95,24 @@ export default class CombatController {
             : Infinity;
         // The hand pick replaces the weapon Auto Break meant to go back to (Hook.ts clears weaponBeforeShot).
         this.weaponBeforeBreak = null;
+        this.restoreOverridePending = false;
     }
 
     static clearManualOverride() {
         this.manualOverride.active = false;
         this.manualOverride.untilTick = Infinity;
+        this.restoreOverridePending = false;
+    }
+
+    /** Tank Spam, Auto Grind or Bull Spam ran during the override: go back to the hand pick once they end. */
+    private static restoreOverridePending = false;
+
+    /** Once Tank Spam / Auto Grind / Bull Spam end while the override still stands, hold the hand-picked weapon again (once). */
+    private static restoreOverrideWeapon() {
+        if (!this.restoreOverridePending) return;
+        this.restoreOverridePending = false;
+        const id = this.manualOverride.weapon;
+        if (Client.player.weapons.includes(id)) this.selectWeapon(id, true, "manual");
     }
 
     /** The user pressed an attack input (Toggle Attacking, Auto Gather, Bull Spam): ends the override in "attack" mode. */
@@ -389,6 +402,7 @@ export default class CombatController {
             }
 
             if (this.tankSpam) {
+                if (manualOverride) this.restoreOverridePending = true;
                 this.currentMode = "tankspam";
                 const bestId = Keybinds.isDown("override") ? (player.weapons[0] ?? NaN) : this.bestWeaponForBreak();
                 this.selectWeapon(bestId, true, "tank");
@@ -402,12 +416,14 @@ export default class CombatController {
             }
 
             if (AutoGrinder.main()) {
+                if (manualOverride) this.restoreOverridePending = true;
                 this.currentMode = "autogrind";
                 activityList.push("autoGrind");
                 return;
             }
 
             if (Keybinds.isDown("bullSpam")) {
+                if (manualOverride) this.restoreOverridePending = true;
                 this.currentMode = "bullspam";
                 activityList.push("bullSpam");
                 const id = player.weapons[0];
@@ -424,9 +440,9 @@ export default class CombatController {
             }
 
             // Everything below picks weapons on its own, so it waits while the user's hand pick stands; only the
-            // weapon Auto Break took goes back to the hand pick.
+            // weapon Auto Break, Tank Spam, Auto Grind or Bull Spam took goes back to the hand pick.
             if (manualOverride) {
-                this.restoreWeaponAfterBreak(true);
+                if (!this.restoreWeaponAfterBreak(true)) this.restoreOverrideWeapon();
                 return;
             }
 

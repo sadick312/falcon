@@ -220,6 +220,55 @@ describe("Manual weapon override", () => {
         expect((await controller()).isManualOverride()).toBe(false);
     });
 
+    describe("Bull Spam during the override", () => {
+        /** Holds Bull Spam (Input.keys, so Hook's attack-input hook doesn't run) for `ticks` ticks. */
+        async function bullSpam(tick: () => void, ticks: number, during: () => void = () => { }) {
+            const { Input } = await import("@ui/Input");
+            Input.keys.Space = true;
+            try {
+                for (let i = 0; i < ticks; i++) { tick(); during(); }
+            } finally {
+                delete Input.keys.Space;
+            }
+        }
+
+        it("goes back to the hand-picked musket once Bull Spam is released", async () => {
+            const { g, tick } = await setup();
+            await pickMusket(g, tick, 2);
+            await bullSpam(tick, 3);
+            expect(g.Client.weaponIndex).toBe(POLEARM);
+            const start = g.sent.length;
+            for (let i = 0; i < 5; i++) tick();
+            const perTick = weaponPackets(g, start);
+            expectOnePerTick(perTick);
+            expect([...perTick.values()].flat()).toEqual([MUSKET]);
+            expect(g.Client.weaponIndex).toBe(MUSKET);
+            expect((await controller()).isManualOverride()).toBe(true);
+        });
+
+        it("override ended during Bull Spam: normal behavior afterwards (Always Pick Best Weapon keeps the polearm)", async () => {
+            const { g, tick } = await setup();
+            await pickMusket(g, tick, 2);
+            const CombatController = await controller();
+            await bullSpam(tick, 3, () => CombatController.clearManualOverride());
+            const start = g.sent.length;
+            for (let i = 0; i < 5; i++) tick();
+            expect([...weaponPackets(g, start).values()].flat()).toEqual([]);
+            expect(g.Client.weaponIndex).toBe(POLEARM);
+        });
+
+        it("the hand-picked weapon is no longer owned: no restore", async () => {
+            const { g, tick } = await setup();
+            await pickMusket(g, tick, 2);
+            await bullSpam(tick, 3);
+            g.setLoadout([POLEARM], [0, 3, 6, 15]);
+            const start = g.sent.length;
+            for (let i = 0; i < 5; i++) tick();
+            expect([...weaponPackets(g, start).values()].flat()).toEqual([]);
+            expect(g.Client.weaponIndex).toBe(POLEARM);
+        });
+    });
+
     it("death ends the override", async () => {
         const { g, tick } = await setup();
         await pickMusket(g, tick, 2);
