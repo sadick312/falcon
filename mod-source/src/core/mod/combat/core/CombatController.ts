@@ -231,7 +231,7 @@ export default class CombatController {
         if (requiredSwitchCheck && this.isHolding(id)) return;
         const previous = Client.weaponIndex;
         const tick = tickState.tick;
-        // shortcut: a digit-key item pick (Hook.ts) doesn't call onItemSelected; it runs between ticks, outside main().
+        // Every item select (digit keys too, via PacketManager) calls onItemSelected, so a re-select after an item passes.
         if (id === previous && id === this.weaponSentId && tick === this.weaponSentTick) {
             this.switchStats.duplicatesSuppressed++;
             return;
