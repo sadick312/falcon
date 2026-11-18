@@ -168,11 +168,25 @@ export default class Menu {
 
     static itemMap: Record<string, IMenuItem> = {};
 
+    /** Each item's status when the map was built, before any saved value loads. */
+    private static defaults: Record<string, unknown> = {};
+
+    /**
+     * Whether an item is left out of the menu. A hidden item that was moved off its default is still drawn, so the user can
+     * turn it back off; it hides again on the next draw once it is back at the default.
+     */
+    static isHidden(item: IMenuItem): boolean {
+        if (item.hidden) return item.status === this.defaults[item.id];
+        if (item.type === "group" && item.settings?.length) return item.settings.every((s) => this.isHidden(s));
+        return false;
+    }
+
     static buildItemMap(items?: IMenuItem[]) {
         if (!items) items = Object.values(menuContent).flat() as IMenuItem[];
 
         for (const item of items) {
             this.itemMap[item.id] = item;
+            if (!Object.hasOwn(this.defaults, item.id)) this.defaults[item.id] = item.status;
             if (item.settings) this.buildItemMap(item.settings);
         }
     }
@@ -359,7 +373,7 @@ export default class Menu {
         }
 
         // A group whose settings are all hidden has nothing to show, so it is hidden too.
-        const shown = items.filter((item) => !item.hidden && !(item.type === "group" && item.settings?.length && item.settings.every((s) => s.hidden)));
+        const shown = items.filter((item) => !this.isHidden(item));
 
         if (shown.length) {
             for (const item of shown) {
@@ -432,7 +446,7 @@ export default class Menu {
                     const favoriteItems = [];
 
                     for (const item of Object.values(this.itemMap)) {
-                        if (!item.isFavorited || item.hidden) continue;
+                        if (!item.isFavorited || this.isHidden(item)) continue;
                         favoriteItems.push(item);
                     }
 

@@ -64,3 +64,47 @@ describe("hidden settings", () => {
         Menu.setValue("autoSaveSettings", false);
     });
 });
+
+describe("hidden settings that are off their default", () => {
+    const labelsShown = () => {
+        Menu.renderItems(menuContent.defense as IMenuItem[]);
+        const all = new Set<string>();
+        const walk = (items: IMenuItem[]) => {
+            Menu.renderItems(items);
+            for (const el of Menu.contentElement.querySelectorAll(".menuItemLabel")) all.add(el.textContent?.trim() ?? "");
+            for (const item of items) if (item.settings) walk(item.settings);
+        };
+        for (const items of Object.values(menuContent)) walk(items as IMenuItem[]);
+        return all;
+    };
+
+    it("a hidden toggle saved on is drawn, can be turned off and stays off, then hides again", async () => {
+        const id = "tickShotWindow";
+        const item = Menu.itemMap[id]!;
+        expect(defaults[id]).toBe(false);
+        Menu.setValue("autoSaveSettings", true);
+
+        await Menu.applySettings({ [id]: true });
+        expect(labelsShown().has(item.label)).toBe(true);
+
+        Menu.setValue(id, false); // what clicking the toggle does
+        expect(Menu.getValue(id)).toBe(false);
+        expect(JSON.parse(localStorage.getItem("falcon-settings")!)[id]).toBe(false);
+
+        await Menu.loadSettings(JSON.parse(localStorage.getItem("falcon-settings")!));
+        expect(labelsShown().has(item.label)).toBe(false);
+        Menu.setValue("autoSaveSettings", false);
+    });
+
+    it("a hidden toggle whose default is on stays hidden", () => {
+        // No hidden toggle ships on by default, so make one: value == default means hidden.
+        const item = Menu.itemMap.combatDebugLog!;
+        const store = (Menu as unknown as { defaults: Record<string, unknown> }).defaults;
+        const [oldStatus, oldDefault] = [item.status, store.combatDebugLog];
+        item.status = true;
+        store.combatDebugLog = true;
+        expect(labelsShown().has(item.label)).toBe(false);
+        item.status = oldStatus;
+        store.combatDebugLog = oldDefault;
+    });
+});
