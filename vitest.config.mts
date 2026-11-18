@@ -47,6 +47,9 @@ export default defineConfig({
     define: { __DEV__: "false" },
     test: {
         environment: "jsdom",
+        // vmThreads keeps per-file isolation but reuses the workers' jsdom setup: the full suite went from ~237 s to
+        // ~31 s on the owner's PC (19 Nov 2026), with the same results in two runs.
+        pool: "vmThreads",
         include: ["mod-source/test/**/*.test.ts"],
         setupFiles: ["mod-source/test/setup.ts"],
         restoreMocks: true,

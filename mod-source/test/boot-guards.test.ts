@@ -68,6 +68,8 @@ describe.skipIf(!existsSync(injectFile))("Quick Inject: failed boot", () => {
 describe("second boot is skipped", () => {
     beforeEach(() => {
         document.documentElement.innerHTML = '<head></head><body><div id="scriptMenu"></div></body>';
+        // An earlier test's prepareGamePage may have saved a page; these tests check nothing new is saved.
+        delete (window as unknown as Page).oldHTML;
         vi.spyOn(console, "info").mockImplementation(() => {});
     });
     afterEach(() => {
