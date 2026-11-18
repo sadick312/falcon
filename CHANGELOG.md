@@ -16,6 +16,8 @@ What changed in Falcon, newest first. Each entry names the commit(s) for the det
 ### Changed
 - "Lead Falcon's Ranged Shots" now waits the round-trip time in ticks (1 to 4; 1 when ping is unknown). The setting is
   still off by default. (b090f1b)
+- A hidden setting that a Combat Profile turns on now shows in the menu, because it is off its shipped default. This is
+  intended: it lets you turn it off. It hides again once it is back at the default.
 - The AngleFinder overflow message is logged only when Combat Debug Log is on. (8f740a0)
 - Internal speed tweaks in the combat and defence tick paths. Replays are identical; no measurable gain. (fc2bc72)
 
