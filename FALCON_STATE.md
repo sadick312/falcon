@@ -18,7 +18,13 @@ Dagger + Bow, Polearm + Repeater) and checks age 8/9 weapons from the table. Ham
 One Tick (polearm/katana tap mode) and Apple Insta (great hammer building damage) stay weapon-specific on purpose:
 changing them changes gameplay and needs a live 2-player test. `__falconDebug.musketInstaPair` added.
 
-Next: Package 3 (defence/placement priorities), Package 4 (settings, live checklist). Per-combo priorities and
+Package 3 (tag v5-p3): no priority gap found. Survival already runs first (DefenseSystem.respond heals before
+PlacementSystem.main; the budget reserves food; emergency placements go before Auto Place). New
+`test/features/survival-priority.test.ts` proves it in a real tick: a full heal goes out before any pit trap, Auto Place
+still places afterwards, and a nearly spent budget stops Auto Place but not the heal. Hat and movement conflicts were
+already covered (hat-contract, hat-callers-branches, p2-defence-scenarios-v2).
+
+Next: Package 4 (settings, live checklist). Per-combo priorities and
 switch-back stay in the plan's "later optional" list.
 
 Earlier history: branch `claude/v4` based on falcon-v2 @066f169 (tag v3-rc4).
