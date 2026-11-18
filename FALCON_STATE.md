@@ -1,4 +1,6 @@
-# Falcon state (branch claude/combat-defense-perf)
+# Falcon state (branch claude/v4)
+
+Worktree `C:\Users\sarip\falcon-new\falcon-v4`, branch `claude/v4`, based on falcon-v2 @066f169 (tag v3-rc4).
 
 ## Architecture
 
@@ -16,14 +18,15 @@
 - One hat sender: `HatSystem`.
 - Hat priority: defence > attack combo > breaker > everyday.
 - At most 4 placements per tick.
-- Replay fingerprints must stay identical unless a behaviour change is approved. Current six:
+- Duplicate weapon packets: at most one per tick, except a re-select after an item select.
+- Replay fingerprints unchanged and must stay identical unless a behaviour change is approved. Current six:
     - sample-base: off 23a154a24573, on c130152f7138
     - sample-busy: off c0427ed3be99, on 7d7dafc11a30
     - sample-synthetic: off f815fbedf675, on cec8acb34bc0
 
 ## Test status
 
-173 files, 1404 passed, 1 skipped at b6be077; typecheck/lint/inject:build clean; fingerprints unchanged.
+192 files, 1611 passed, 1 skipped. typecheck, lint, format:check, inject:build, ext:build and test:smoke all exit 0.
 
 ## Performance
 
@@ -33,34 +36,41 @@
 
 ## Completed this cycle
 
-- fc2bc72 perf: exact speed wins in hot combat/defense tick paths
-- b090f1b feat: ping-aware send delay for led ranged shots; weapon-switch-per-tick test
-- 17de457 boot guards: retry after failed Quick Inject boot, skip double boot
-- 7813f67 Classic Hats toggle, Megalodon hat, unknown hat id guard, upgrade bar hidden after auto-pick
-- 536f6d9 clear message for close code 4001 (IP connection limit)
-- 6d8be26 pass player to renderTail so spin accessories rotate
-- 7e994dc fix: count each placement once; Auto Grind cap, Auto Mill packet budget
-- 8f740a0 chore: gate AngleFinder overflow log; tighten weapon-sending test
-- 8dc70fc Socket: pick 4001 screen by connection stage; restore spinHats in afterEach
-- bd58542 fix: emergency spikes use this tick's graded spot (was open issue a)
-- fe49b14, 88ecd15, b6be077 Keybinds tab, original-Falcon keybind import, fixed keys (was open issue c)
+- Defence: escape directions scored against all ranked threats; hysteresis only when a non-top threat adds a penalty; defence bench budget lowered to 20 us and made robust on a busy PC.
+- Combat: Dynamic One Tick works with any melee primary behind "Any Melee Primary".
+- Combat: repeated weapon packet in the same tick dropped; guard reset on every item select, digit keys too.
+- Combat: manual override restored after Bull Spam, including by slot when the weapon id was upgraded.
+- Visual: optional MANUAL label while Manual Override is active; HUD reads the override without side effects.
+- Menu: hidden toggle stays visible while off its default; throwing `visibleIf` treated as visible; Manual Override Seconds slider shown only for the seconds mode; changelog note for profile-enabled hidden settings.
+- Settings import: reports renamed/dropped/defaulted keys, chat log notice shown once at startup, not on every page load.
+- Live: gameplay test helper, procedure, and 2026-11-18 results plus run 2 re-test.
+- Repo: `.gitattributes` (LF) and line-ending renormalize; 9 prettier commits over src, test, bench, scripts, launcher, docs; CI runs on pull requests with a format check.
+- Chore: `ImportReport` un-exported so `check:dead` passes.
 
 ## Known open issues
 
-- (b) WON'T FIX: Auto Heal multi-food weapon re-send. d0ed492 was reverted in e73a2e6: a server-refused middle food
-  would make the next use swing the weapon. Unsafe under server refusal.
-- Rejected upgrade blocks retry until next level-up: investigated 17 Nov, left as is — the server only rejects wrong-age/no-point upgrades, so a retry would fail anyway; a fix (0563dfd, 535f08f) added race handling for no real gain and was reverted.
-- (e) Classic Hats spin and Megalodon wear were not checked live.
+- Advanced Defence stays OFF by default: not validated in a real fight.
+- Auto Heal multi-food weapon re-select is intentional: a server-refused middle food would make the next use swing the weapon.
+- Real-fight recordings (C3) not added: needs a real PvP fight to record.
+- `duplicatesSuppressed` is not shown in `__falconDebug`.
+- AutoInstakiller and Apple Insta are still weapon-specific (Apple Insta needs the great hammer building multiplier).
 
 ## Remaining
 
 - Shift (override) and Mouse0 (tank spam) are not rebindable, by design.
 
-## Live check (17 Nov 2026)
+## Live check (sandbox s1, 2026-11-18)
 
-Done: boot, double boot, Classic Hats setting, upgrade bar, Keybinds tab. `hat_59.png` exists.
-Not done: hat spin, Megalodon wear, fights.
+Results in `scripts/live/results/2026-11-18` and `2026-11-18-run2`.
+
+- PASS: hats spin + Megalodon, manual override (digit keys), musket switch-back, Any Ranged (repeater), at most 1 weapon packet per tick, Bull Spam override restore, MANUAL label, smoke.
+- BLOCKED: Advanced Defence escape and One Tick Any Melee behaviour (sandbox bot `\b` is passive; `\f` is a player-vs-player duel only), crossbow, switchBack options live, Shift hold-override.
+- NOT TESTED: public server Classic Upgrades, Chrome extension load, Quick Inject paste by a human.
 
 ## Next recommended tasks
 
-1. Check (e) live, plus fights and Classic Upgrades on a public server.
+1. Record 2-3 real fights with Packet Recorder and add them to `bench/recordings`.
+2. Live-test Advanced Defence and escape in a real fight (a friend or second account via `\f` duel).
+3. Public-server Classic Upgrades and Chrome extension check.
+4. Then decide on the Advanced Defence default.
+5. Merge `claude/v4` into falcon-v2 (owner's call).
