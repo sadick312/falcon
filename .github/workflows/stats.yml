@@ -1,6 +1,8 @@
 name: Lint, type check, build, tests and stats
 
-on: push
+on:
+    push:
+    pull_request:
 
 permissions:
     contents: read
@@ -26,10 +28,10 @@ jobs:
 
             - run: npm run lint
 
+            - run: npm run format:check
+
             - run: npm run typecheck
 
-            # npm ci's postinstall also installed tools/lint (ESLint with its own TypeScript 6).
-            - run: npm run lint
             # docs/SETTINGS.md is generated from the menu's settings; fail if someone changed a setting without it.
             - run: npm run docs:settings -- --check
 
