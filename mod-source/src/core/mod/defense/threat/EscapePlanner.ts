@@ -27,12 +27,12 @@ export interface EscapeThreat {
     player: { real_position: { x: number; y: number } } | null;
 }
 
-/** Sum of weight * closeness of each threat to the segment from (x, y), ESCAPE_STEP px along `dir`. */
-function threatPenalty(x: number, y: number, dir: number, threats: readonly EscapeThreat[]) {
+/** Sum of weight * closeness of each threat (from index `from`) to the segment from (x, y), ESCAPE_STEP px along `dir`. */
+function threatPenalty(x: number, y: number, dir: number, threats: readonly EscapeThreat[], from = 0) {
     const ux = Math.cos(dir);
     const uy = Math.sin(dir);
     let penalty = 0;
-    for (let i = 0, len = threats.length; i < len; i++) {
+    for (let i = from, len = threats.length; i < len; i++) {
         const threat = threats[i]!;
         if (threat.player === null) continue;
         const pos = threat.player.real_position;
@@ -55,6 +55,9 @@ export function chooseEscapeDir(
     const away = Math.atan2(myY - threatY, myX - threatX);
     let best: number | null = null;
     let bestScore = -Infinity;
+    // Hysteresis only matters once a non-top threat really adds a penalty to some candidate (a far one adds 0).
+    const multi = prevDir !== null && threats.length > 1;
+    let othersMatter = false;
 
     for (let k = 0; k < ESCAPE_DIRECTIONS; k++) {
         // k = 0 is straight away; then 1, -1, 2, -2 ... steps either side, so ties keep the more direct one.
@@ -63,14 +66,15 @@ export function chooseEscapeDir(
         if (directness < -1e-9) continue;
 
         const dir = away + offset;
+        if (multi && !othersMatter) othersMatter = threatPenalty(myX, myY, dir, threats, 1) > 0;
         const score = directness - threatPenalty(myX, myY, dir, threats);
         if (score <= bestScore + TIE || isBlocked(dir)) continue;
         best = dir;
         bestScore = score;
     }
 
-    // Anti flip-flop, only with several threats (one threat keeps the plain result).
-    if (best !== null && prevDir !== null && threats.length > 1 && Math.cos(prevDir - away) >= -1e-9) {
+    // Anti flip-flop, only when other threats matter (otherwise the plain single-threat result).
+    if (best !== null && prevDir !== null && othersMatter && Math.cos(prevDir - away) >= -1e-9) {
         const prevScore = Math.cos(prevDir - away) - threatPenalty(myX, myY, prevDir, threats);
         if (bestScore < prevScore + HYSTERESIS && !isBlocked(prevDir)) return prevDir;
     }

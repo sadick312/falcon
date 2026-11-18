@@ -139,6 +139,15 @@ describe("anti flip-flop", () => {
         expect(toward(next, inPath[1]!.player!.real_position.x, inPath[1]!.player!.real_position.y)).toBeLessThan(0.8);
     });
 
+    it("a far level-0 enemy changes nothing: same as the single-threat result for any previous direction", () => {
+        const far = [top, threat(5000, 5000, THREAT_LOW)];
+        const away = Math.atan2(ME.y - 1000, ME.x - 1150);
+        for (let k = -15; k <= 15; k++) {
+            const prev = away + k * 0.1; // off the 8-direction grid too, where the old hysteresis would hold it
+            expect(chooseEscapeDir(ME.x, ME.y, 1150, 1000, free, far, prev)).toBe(chooseEscapeDir(ME.x, ME.y, 1150, 1000, free, [top], prev));
+        }
+    });
+
     it("drops the previous direction when it is now blocked", () => {
         const first = chooseEscapeDir(ME.x, ME.y, 1150, 1000, free, north)!;
         const next = chooseEscapeDir(ME.x, ME.y, 1150, 1000, d => d === first, south, first);
