@@ -1,4 +1,33 @@
-# Falcon state (falcon-v2, tag v5-p1)
+# Falcon state (falcon-v2, tag v6-rc1)
+
+This file is the current source of truth. History: `CHANGELOG.md`. Install and setup: `README.md`. Older notes
+(`AUDIT.md`, `PROGRESS.md`, `REVIEW-SUMMARY.md`, `UNDERSTANDING.md`, `COMBAT_DEFENSE.md`) describe earlier rounds and
+are kept for reference; where they disagree with this file, this file wins.
+
+## Release readiness (19 Nov 2026): ready for extended testing, not for release
+
+| #   | Task                             | Status                     | Evidence / what is left                                                                                                                                                               |
+| --- | -------------------------------- | -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1   | Two-player fight                 | Partly done                | Run 3 (18 Nov): Advanced Defence PASS, single escape PASS, trap escape and multi-enemy escape BLOCKED. One Tick, Musket Insta, Apple Insta not yet live. Needs you + a second player. |
+| 2   | Real fight recordings            | Partly done                | 2 anonymized run-3 recordings in `bench/recordings` (about 135 ticks each, little combat). A longer fight is still wanted.                                                            |
+| 3   | Real Tampermonkey install        | Blocked (needs you)        | Boot checked with Playwright at document-start only.                                                                                                                                  |
+| 4   | Extension on public MooMoo.io    | Blocked (needs your OK)    | —                                                                                                                                                                                     |
+| 5   | Heal and packet budget           | Done                       | The heal's full-heal share is reserved every tick; test proves placements + full heal + per-tick actions stay within 110.                                                             |
+| 6   | Artificial Ping accounting       | Done                       | Delayed packets counted when queued (8105378), with a test.                                                                                                                           |
+| 7   | Debug log and diagnostics        | Done                       | 128 entries, per-owner counters, skip reasons, dev builds only (f60273e).                                                                                                             |
+| 8   | False version warning            | Done                       | Checked live: "Game version v1.8.2 (supported)" (83d19cc).                                                                                                                            |
+| 9   | Bundle size                      | Explained                  | 706 KB raw / 215 KB gzip; +14% since 30 Oct is a month of features. `npm run size:report`.                                                                                            |
+| 10  | Peaceful Until Attacked          | Not started                | Next feature to build; default OFF.                                                                                                                                                   |
+| 11  | Universal One Tick / Apple Insta | Waiting                    | Needs the live test (task 1) first.                                                                                                                                                   |
+| 12  | Per-combo settings               | Deferred                   | Only on user demand.                                                                                                                                                                  |
+| 13  | On-screen explanation            | Existing                   | The HUD activity list already shows what modules do; skip reasons are in `__falconDebug.recentSkips`.                                                                                 |
+| 14  | Faster tests                     | Done                       | vmThreads: about 31 s instead of about 237 s, same results in two runs.                                                                                                               |
+| 15  | GitHub push and CI               | Blocked (needs your login) | `gh` not logged in. CI workflow ready (lint, format, typecheck, smoke builds, tests, stats, size report).                                                                             |
+| 16  | Old copies cleanup               | Report only                | `Downloads\opmod\FALCON_CLEANUP_REPORT.md`; nothing deleted. Never delete `falcon-main` (it holds the git database).                                                                  |
+| 17  | Docs consolidation               | Partly done                | This file is the single current state; merging the older notes is left for your OK.                                                                                                   |
+
+Advanced Defence stays **OFF** by default: run 3 passed its single-threat scenarios, but trap escape and multi-enemy
+escape are still unproven.
 
 ## Rebuild plan progress (19 Nov 2026)
 

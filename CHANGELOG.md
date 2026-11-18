@@ -2,6 +2,33 @@
 
 What changed in Falcon, newest first. Each entry names the commit(s) for the details.
 
+## Unreleased (falcon-v2, tags v5-p1 to v5-menu and this release)
+
+### Added
+
+- **Actions gateway**: every gameplay packet goes through one place with an owner, priority and reason; exclusive
+  kinds (move, aim, hat, accessory) keep one value per tick by priority. No behaviour change. (d8e93df, d69e183)
+- **Tampermonkey userscript** build `dist/falcon.user.js` (sandbox.moomodding.io only; not yet installed in real
+  Tampermonkey). (87e6bfe)
+- **Development diagnostics** in `__falconDebug`: 128-entry action log, packets per owner, overwritten count, skip
+  reasons such as "musketInsta: enemy would survive" and "autoPlace: packet budget"; none of it is in production
+  builds. (f60273e)
+- `npm run size:report` (raw, gzip, brotli, largest modules) and `scripts/anonymize-recording.mjs`. (fd7c0f4, 9a22e5c)
+
+### Fixed
+
+- **Artificial Ping** no longer hides packets from the packet budget: a delayed packet is counted when queued, so Auto
+  Place and the food reservation see it. (8105378)
+- False "Could not read the game version" warning with the extension and the userscript. (83d19cc)
+- Menu: original 900px size, fits small windows (was cut off below about 950px), drag keeps the header on screen, no
+  hover zoom, dark Config Name box. (1c266a3, 4b18cc2)
+
+### Tests
+
+- Every planned weapon pair for Musket Insta, age 8/9 weapons, survival before placement in one tick, the packet budget
+  leaves room for a full heal at every load, and two anonymized real two-player recordings as replay fingerprints.
+- The suite runs in Vitest's vmThreads pool: about 31 s instead of about 237 s.
+
 ## Unreleased (branch claude/combat-defense-perf)
 
 ### Added
