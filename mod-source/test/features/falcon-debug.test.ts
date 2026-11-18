@@ -37,6 +37,8 @@ describe("window.__falconDebug", () => {
         // The switch above went through the Actions gateway with its owner and reason.
         expect(debug.recentActions).toEqual(expect.arrayContaining([expect.objectContaining({ owner: "weapon", reason: "reload" })]));
         expect(debug.actions).toMatchObject({ sent: expect.any(Number), blocked: 0 });
+        // startGame turns every toggle off: katana needs "Katana + musket", the musket always closes the combo.
+        expect(debug.musketInstaPair).toEqual({ primary: KATANA, secondary: MUSKET, primaryAllowed: false, secondaryAllowed: true });
         expect(() => {
             debug.weapon = 1;
         }).toThrow();

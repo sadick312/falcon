@@ -2,6 +2,7 @@ import Actions from "@core/actions/Actions";
 import Client from "@core/Client";
 import AttackManager from "@core/mod/combat/core/AttackManager";
 import CombatController from "@core/mod/combat/core/CombatController";
+import MusketInstakiller from "@core/mod/combat/modules/MusketInstakiller";
 import { tickState } from "@core/TickState";
 
 /**
@@ -61,6 +62,18 @@ export function installFalconDebug() {
         /** The last gameplay packets with owner, priority and reason, newest first. */
         get recentActions() {
             return Actions.recent();
+        },
+        /** Whether the current loadout can run Musket Insta with today's sub-toggles (null before spawning). */
+        get musketInstaPair() {
+            const weapons = Client.player?.weapons;
+            if (!weapons) return null;
+            const [primary = -1, secondary = -1] = weapons;
+            return {
+                primary,
+                secondary,
+                primaryAllowed: MusketInstakiller.meleeAllowed(primary),
+                secondaryAllowed: MusketInstakiller.secondaryAllowed(secondary)
+            };
         },
         /** The mod's last tick decision time in ms (ModManager), null before the first one. */
         get lastTickMs() {
