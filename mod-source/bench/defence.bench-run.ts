@@ -1,6 +1,6 @@
 /**
  * Package 2 (defence) bench: what DefenseSystem.start (damage sum, O-01) and the Advanced Defence controller
- * (DefenceController.update) cost per tick with 4 enemies around us. Budget for the controller: 0.05 ms per tick.
+ * (DefenceController.update) cost per tick with 4 enemies around us. Budget for the controller: 0.02 ms per tick.
  * Each part runs WARMUP unmeasured rounds, then ROUNDS rounds of TICKS calls; median, p90 and min round are reported.
  * The budget fails only when the median AND the best round are both over it: a busy PC inflates the median but rarely
  * the best round, while a real regression raises both. Budget override: FALCON_BENCH_DEFENCE_BUDGET_US.
@@ -15,7 +15,8 @@ import { ME, startGame } from "../test/helpers/game";
 const TICKS = 2000;
 const ROUNDS = 9;
 const WARMUP = 3;
-const BUDGET_US = Number(process.env.FALCON_BENCH_DEFENCE_BUDGET_US) || 50;
+// 20 µs: a quiet PC runs ~3-7 µs, so this catches a ~4x regression; busy-PC noise is covered by needing median AND min over it.
+const BUDGET_US = Number(process.env.FALCON_BENCH_DEFENCE_BUDGET_US) || 20;
 const ENEMIES = 4;
 
 function stats(values: number[]) {
@@ -74,7 +75,7 @@ describe("defence cost per tick (4 enemies)", () => {
         game.done();
     });
 
-    it("DefenceController.update (budget 50 µs)", async () => {
+    it("DefenceController.update (budget 20 µs)", async () => {
         const game = await setup(true);
         const { default: DefenceController } = await import("@core/mod/defense/threat/DefenceController");
         const { tickState } = await import("@core/TickState");
