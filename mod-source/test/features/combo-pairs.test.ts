@@ -1,7 +1,9 @@
 // Universal weapon pairs for Musket Insta, checked against the weapon table instead of a hand-written list:
-// - every pair in the master plan runs the real combo (bull melee hit, then turret gear shot) when it kills;
+// - every pair in the master plan queues the combo (bull melee hit, then turret gear shot) when it kills, and nothing
+//   when the enemy survives it (the ammo, shot-speed and wall gates are covered in musket-insta*.test.ts);
 // - with every sub-toggle on, exactly the melee primaries (not the tool hammer) and the projectile secondaries qualify;
-// - the age each weapon needs comes from the table (age 8: great axe, katana, crossbow; age 9: repeater, musket).
+// - the age each weapon needs comes from the table (age 8: great axe, katana, crossbow; age 9: repeater, musket);
+//   Musket Insta itself never reads the age, it goes by the weapons the player holds.
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { type Game, ME, startGame } from "../helpers/game";
 
@@ -24,8 +26,8 @@ const TURRET_GEAR = 53;
 
 const ALL_ON = { "musketInsta:katana": true, "musketInsta:anyMelee": true, "musketInsta:anyRanged": true };
 
-/** Plays one fight at 120 px (inside every primary's reach) against a low-health enemy; returns the queued combo or null. */
-async function play(weapons: [number, number], settings: Record<string, boolean> = ALL_ON) {
+/** Plays one fight at 120 px (inside every primary's reach) with the enemy at `health`; returns the queued combo (the spy captures it, nothing runs) or null. */
+async function play(weapons: [number, number], settings: Record<string, boolean> = ALL_ON, health = 40) {
     game = await startGame({ enable: ["musketInsta"], settings });
     game.spawn({ sid: ME, x: 1000, y: 1000, weaponIndex: weapons[0] });
     game.spawn({ sid: 2, x: 1120, y: 1000, weaponIndex: POLEARM });
@@ -38,7 +40,7 @@ async function play(weapons: [number, number], settings: Record<string, boolean>
         if (action.sequence[0].reason === "musketInsta") combo ??= action.sequence.map((a) => [a.wpnId, a.skinData[0]]);
     });
     game.update();
-    game.setHealth(2, 40);
+    game.setHealth(2, health);
     game.update();
     game.update();
     return combo;
@@ -61,6 +63,10 @@ describe("Musket Insta: every weapon pair in the plan", () => {
                 [primary, BULL],
                 [secondary, TURRET_GEAR]
             ]);
+        });
+        // The strongest pair (polearm + musket) deals 45 × 1.5 + (50 + 25) × 0.75 = 123.75 to a soldier-free enemy.
+        it(`${label}: nothing when the enemy survives it (130 health)`, async () => {
+            expect(await play([primary, secondary], ALL_ON, 130)).toBeNull();
         });
     }
 
@@ -99,7 +105,7 @@ describe("Musket Insta: rules match the weapon table", () => {
     });
 });
 
-describe("Age 8 and Age 9 weapons", () => {
+describe("Age 8 and Age 9 loadouts", () => {
     it("reads the ages from the weapon table", async () => {
         const { default: items } = await import("@constants/items");
         const age = (id: number) => items.weapons[id]!.age;
@@ -107,7 +113,7 @@ describe("Age 8 and Age 9 weapons", () => {
         expect([REPEATER, MUSKET].map(age)).toEqual([9, 9]);
     });
 
-    it("age 8 (katana + crossbow, no musket yet): waits for the musket unless Any Ranged Weapon is on", async () => {
+    it("age 8 loadout (katana + crossbow, no musket yet): the crossbow needs Any Ranged Weapon", async () => {
         expect(await play([KATANA, CROSSBOW], { "musketInsta:katana": true })).toBeNull();
         expect(await play([KATANA, CROSSBOW])).toEqual([
             [KATANA, BULL],
@@ -115,7 +121,7 @@ describe("Age 8 and Age 9 weapons", () => {
         ]);
     });
 
-    it("age 9 (great axe + musket, katana + repeater)", async () => {
+    it("age 9 loadouts: great axe + musket, katana + repeater", async () => {
         expect(await play([GREAT_AXE, MUSKET])).toEqual([
             [GREAT_AXE, BULL],
             [MUSKET, TURRET_GEAR]

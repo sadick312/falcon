@@ -13,7 +13,7 @@ Plan: `Downloads\opmod\FALCON_REBUILD_AUDIT.md` (approach A, evolve falcon-v2). 
 
 Package 2 (tag v5-p2): the audit's "combo engine" turned out unnecessary. Musket Insta already picks its pair from the
 weapon table (`meleeAllowed`/`secondaryAllowed` + `weaponCaps`), so no rewrite; instead `test/features/combo-pairs.test.ts`
-runs the real combo for every planned pair (Katana + Musket/Crossbow/Bow, Sword + Musket, Axe + Bow, Great Axe + Musket,
+checks every planned pair queues the combo when it kills and not when the enemy survives (Katana + Musket/Crossbow/Bow, Sword + Musket, Axe + Bow, Great Axe + Musket,
 Dagger + Bow, Polearm + Repeater) and checks age 8/9 weapons from the table. Hammer + Musket cannot exist (same slot).
 One Tick (polearm/katana tap mode) and Apple Insta (great hammer building damage) stay weapon-specific on purpose:
 changing them changes gameplay and needs a live 2-player test. `__falconDebug.musketInstaPair` added.
