@@ -45,7 +45,7 @@ export default function drawMenuSelect(item: IMenuItem, contentElement: HTMLElem
             item.onChange?.(menu);
             menu.saveSettings();
         }
-    }
+    };
 
     contentElement.appendChild(body);
 }

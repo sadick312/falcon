@@ -30,8 +30,7 @@ pauseIcon.onclick = () => {
     PacketReplayer.isPaused = !PacketReplayer.isPaused;
 
     const pauseMaterialIcon = pauseIcon.querySelector(".material-symbols-outlined");
-    if (pauseMaterialIcon)
-        pauseMaterialIcon.innerHTML = PacketReplayer.isPaused ? "play_arrow" : "pause";
+    if (pauseMaterialIcon) pauseMaterialIcon.innerHTML = PacketReplayer.isPaused ? "play_arrow" : "pause";
 
     pauseIcon.blur();
 };
@@ -110,7 +109,7 @@ document.addEventListener("keyup", (ev) => {
             ObjectManager.removeAll();
             ProjectileManager.projectiles.removeAll();
             ais.removeAll();
-            PacketReplayer.slowTime = PacketReplayer.currentDelta - (1e3 / frameStats.fps);
+            PacketReplayer.slowTime = PacketReplayer.currentDelta - 1e3 / frameStats.fps;
             PacketReplayer.runForOneTick = true;
             PacketReplayer.currentDelta = 0;
             PacketReplayer.currentIndex = 0;
@@ -126,7 +125,7 @@ export default class PacketReplayer {
     static currentDelta = 0;
 
     static currentSpeedIndex = 3;
-    static speeds = [.125, .25, .5, 1];
+    static speeds = [0.125, 0.25, 0.5, 1];
 
     static totalDuration = 0;
     static runForOneTick = false;
@@ -157,9 +156,10 @@ export default class PacketReplayer {
             const packetData = {
                 // Recordings made before the marker packet was renamed log it as a 5-value "Z"; the game's
                 // own "Z" (restart countdown) has one value.
-                type: decoded[0] === PacketMap.SERVER_TO_CLIENT.SERVER_RESTARTING && Array.isArray(decoded[1]) && decoded[1].length === 5
-                    ? PacketMap.CUSTOM_PACKETS.SERVER_TO_CLIENT.ADD_PLACEMENT_MARKER
-                    : decoded[0],
+                type:
+                    decoded[0] === PacketMap.SERVER_TO_CLIENT.SERVER_RESTARTING && Array.isArray(decoded[1]) && decoded[1].length === 5
+                        ? PacketMap.CUSTOM_PACKETS.SERVER_TO_CLIENT.ADD_PLACEMENT_MARKER
+                        : decoded[0],
                 data: decoded[1]
             };
 
@@ -202,7 +202,15 @@ export default class PacketReplayer {
         sources: ["value is not defined"],
         healingResponse: "value not defined",
         activityList: ["value is undefined"],
-        healingInternal: { currentHealth: -100, expectedDamage: -100, healthAfterDamage: -676767, willDieIfDoNothing: true, alreadyForcedHat: false, empDamage: 6967, healthAfterSoldier: Infinity },
+        healingInternal: {
+            currentHealth: -100,
+            expectedDamage: -100,
+            healthAfterDamage: -676767,
+            willDieIfDoNothing: true,
+            alreadyForcedHat: false,
+            empDamage: 6967,
+            healthAfterSoldier: Infinity
+        },
         canPlaceOnMe: false,
         pingTime: -100,
         shameCount: 67,
@@ -213,15 +221,24 @@ export default class PacketReplayer {
         trapHitState: -1,
         hatUsed: -1,
         accUsed: -1,
-        effectiveBatchWindow: -.5,
-        realBatchWindow: -.5,
+        effectiveBatchWindow: -0.5,
+        realBatchWindow: -0.5,
         preHitStates: [],
         randomHitStates: [],
         latePreHitStates: [],
         trapData: { x: -1, y: -1 },
         isTrapped: false,
         wasTrapped: false,
-        spikeTickPot: { amount: 0, resetTicks: -1, resolveOccurances: 0, hasOccuredBefore: false, currentMax: 0, max: 0, reset: false, lastOccured: 0 },
+        spikeTickPot: {
+            amount: 0,
+            resetTicks: -1,
+            resolveOccurances: 0,
+            hasOccuredBefore: false,
+            currentMax: 0,
+            max: 0,
+            reset: false,
+            lastOccured: 0
+        },
         modVersion: "unknown"
     };
 
@@ -310,7 +327,7 @@ export default class PacketReplayer {
             return false;
         }
 
-        const first = this.allData.find(e => e.timestamp > 0);
+        const first = this.allData.find((e) => e.timestamp > 0);
         const last = this.allData.at(-1);
         if (!first || !last) return false;
 

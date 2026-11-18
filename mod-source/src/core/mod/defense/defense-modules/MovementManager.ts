@@ -39,7 +39,7 @@ export default class MovementManager {
     static terrainSpeedMult(player: Player, skin: Hat | undefined) {
         const pos = player.real_position;
         let mult = pos.y <= ScriptConfig.SNOW_BIOME_TOP ? (skin?.coldM ? 1 : SNOW_SPEED) : 1;
-        if (isInWater(pos.y, player.zIndex)) mult *= skin?.watrImm ? .75 : .33;
+        if (isInWater(pos.y, player.zIndex)) mult *= skin?.watrImm ? 0.75 : 0.33;
         return mult;
     }
 
@@ -65,9 +65,11 @@ export default class MovementManager {
         const skin = hatMap.get(skinIndex)!;
         const tail = accessoryMap.get(tailIndex)!;
 
-        const spdMult = (player.buildIndex >= 0 ? .5 : 1) * (wpn?.spdMult || 1) *
-            (skin ? (skin.spdMult || 1) : 1) *
-            (tail ? (tail.spdMult || 1) : 1) *
+        const spdMult =
+            (player.buildIndex >= 0 ? 0.5 : 1) *
+            (wpn?.spdMult || 1) *
+            (skin ? skin.spdMult || 1 : 1) *
+            (tail ? tail.spdMult || 1 : 1) *
             (withTerrain ? this.terrainSpeedMult(player, skin) : 1);
 
         const realPos = player.real_position;
@@ -76,7 +78,7 @@ export default class MovementManager {
 
         const accelDist = ScriptConfig.PLAYER_SPEED * spdMult * delta * delta;
         // The river pushes east like a second acceleration (× 0.4 with a water-immune hat).
-        const current = withTerrain && isInWater(realPos.y, player.zIndex) ? WATER_CURRENT * (skin?.watrImm ? .4 : 1) * delta * delta : 0;
+        const current = withTerrain && isInWater(realPos.y, player.zIndex) ? WATER_CURRENT * (skin?.watrImm ? 0.4 : 1) * delta * delta : 0;
         const accelX = Math.cos(moveDir) * accelDist + current;
         const accelY = Math.sin(moveDir) * accelDist;
 
@@ -164,11 +166,7 @@ export default class MovementManager {
         const closeObjects = ObjectManager.pool.closeObjects;
         const player = Client.player;
 
-        const decentGear: [number, number, number] = [
-            this.fastestHat(player),
-            player.tailIndex,
-            player.weaponIndex
-        ];
+        const decentGear: [number, number, number] = [this.fastestHat(player), player.tailIndex, player.weaponIndex];
 
         const realPos = player.real_position;
         const project = this.project(player, moveDir, false, decentGear, true);
@@ -189,8 +187,7 @@ export default class MovementManager {
             const isDangerousObject = isCactus || (isSpike && isEnemy);
             const isTeleport = gameObject.teleport && (shouldIgnoreMyTeleports ? isEnemy : true);
 
-            if (!isBoostPad && !isTeleport && !isDangerousObject)
-                continue;
+            if (!isBoostPad && !isTeleport && !isDangerousObject) continue;
 
             const scale = PLAYER_SCALE + gameObject.getScale();
             const projectCollision = lineInCircle(realPos, project, gameObject, scale);

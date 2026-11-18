@@ -85,11 +85,9 @@ export default class HatSystem {
             Client.player.bullTick = tickState.tick + 1;
         }
 
-        if (DefenseSystem.state.totalDamage + 5 >= 100)
-            return false; // don't bTick when we can get sync'd by 100+ dmg
+        if (DefenseSystem.state.totalDamage + 5 >= 100) return false; // don't bTick when we can get sync'd by 100+ dmg
 
-        if (!player.skins[STORE_HAT_MAP.BULL_HELMET] || player.clowned)
-            return false;
+        if (!player.skins[STORE_HAT_MAP.BULL_HELMET] || player.clowned) return false;
 
         if (tickOffset === 0 && execute && player.shameCount > 0) {
             this.needTick++;
@@ -111,7 +109,10 @@ export default class HatSystem {
         return nextDistSq < distSq && nextDistSq <= rangeSq;
     }
 
-    private static weaponDataArrayBuffer: [[0 | 1, number], [0 | 1, number]] = [[0, 0], [1, 15]];
+    private static weaponDataArrayBuffer: [[0 | 1, number], [0 | 1, number]] = [
+        [0, 0],
+        [1, 15]
+    ];
 
     private static canDaggerEscape(enemy: Player) {
         const trap = enemy.trap;
@@ -179,23 +180,22 @@ export default class HatSystem {
         return true;
     }
 
-
     private static fetchBestHat(): STORE_HAT_ID {
         const player = Client.player;
         const currentKillAction = AttackManager.currentAttackAction;
         const activityList = tickState.activityList;
         const nearestEnemy = tickState.enemyData.nearest;
         const rangedInstaThreats = tickState.enemyData.rangedInstaThreats;
-        const canUseSpikeGear = AttackManager.antiBuller.consider && !DefenseSystem.canPlaceOnMe && DefenseSystem.state.spikeThreats === 0 && player.tailIndex === STORE_ACCESSORY_MAP.CORRUPT_X_WINGS;
+        const canUseSpikeGear =
+            AttackManager.antiBuller.consider &&
+            !DefenseSystem.canPlaceOnMe &&
+            DefenseSystem.state.spikeThreats === 0 &&
+            player.tailIndex === STORE_ACCESSORY_MAP.CORRUPT_X_WINGS;
 
-        if (typeof Client.lastMoveDir === "number")
-            this.stopMoveDuration = 0;
+        if (typeof Client.lastMoveDir === "number") this.stopMoveDuration = 0;
 
         if (DefenseSystem.skinIndex !== STORE_HAT_MAP.IGNORE) {
-            activityList.push(
-                DefenseSystem.skinIndex === STORE_HAT_MAP.SOLDIER_HELMET ?
-                    "forceSoldier" : "forceEMP"
-            );
+            activityList.push(DefenseSystem.skinIndex === STORE_HAT_MAP.SOLDIER_HELMET ? "forceSoldier" : "forceEMP");
             return this.hatBy("1 defense forces it", DefenseSystem.skinIndex);
         }
 
@@ -269,8 +269,7 @@ export default class HatSystem {
         }
 
         this.stopMoveDuration++;
-        if (this.stopMoveDuration < 2)
-            return this.hatBy("13 just stopped (keep hat)", STORE_HAT_MAP.IGNORE);
+        if (this.stopMoveDuration < 2) return this.hatBy("13 just stopped (keep hat)", STORE_HAT_MAP.IGNORE);
 
         return this.hatBy("13 standing still", STORE_HAT_MAP.SOLDIER_HELMET);
     }
@@ -289,14 +288,11 @@ export default class HatSystem {
         if (nearestEnemy && getDistSq(player.real_position, nearestEnemy.real_position) <= this.CLASSIC_ENEMY_DIST_SQ)
             return this.hatBy("classic: enemy near", STORE_HAT_MAP.SOLDIER_HELMET);
 
-        if (isInWater(player.real_position.y, player.zIndex))
-            return this.hatBy("classic: river", STORE_HAT_MAP.FLIPPER_HAT);
+        if (isInWater(player.real_position.y, player.zIndex)) return this.hatBy("classic: river", STORE_HAT_MAP.FLIPPER_HAT);
 
-        if (player.real_position.y <= ScriptConfig.SNOW_BIOME_TOP)
-            return this.hatBy("classic: snow", STORE_HAT_MAP.WINTER_CAP);
+        if (player.real_position.y <= ScriptConfig.SNOW_BIOME_TOP) return this.hatBy("classic: snow", STORE_HAT_MAP.WINTER_CAP);
 
-        if (typeof Client.lastMoveDir === "number")
-            return this.hatBy("classic: moving", STORE_HAT_MAP.BOOSTER_HAT);
+        if (typeof Client.lastMoveDir === "number") return this.hatBy("classic: moving", STORE_HAT_MAP.BOOSTER_HAT);
 
         return this.hatBy("classic: standing still", STORE_HAT_MAP.SOLDIER_HELMET);
     }
@@ -337,7 +333,12 @@ export default class HatSystem {
 
         // Blood Wings Optimizations: a melee hit on an enemy heals 20% of its damage with Blood Wings on, and that
         // healing doesn't add shame (it isn't eating).
-        if (Menu.getValue("bloodWingsOptimizations") && isHurt && player.tails[STORE_ACCESSORY_MAP.BLOOD_WINGS] && WingsUtils.willHitPlayer()) {
+        if (
+            Menu.getValue("bloodWingsOptimizations") &&
+            isHurt &&
+            player.tails[STORE_ACCESSORY_MAP.BLOOD_WINGS] &&
+            WingsUtils.willHitPlayer()
+        ) {
             tickState.activityList.push("bloodWings");
             return this.accBy("4 Blood Wings heal", STORE_ACCESSORY_MAP.BLOOD_WINGS);
         }
@@ -349,8 +350,11 @@ export default class HatSystem {
             const isWithinClosestRange = distSq <= this.SUPER_CLOSE_DISTANCE_SQ;
 
             const enemyPrimaryId = nearestEnemy.weaponData.primary;
-            const isAntiBullable = CombatUtils.isAntiBullablePrimary(enemyPrimaryId) ||
-                (enemyPrimaryId === WEAPON_ID_MAP.DAGGERS && player.weapons[0] === WEAPON_ID_MAP.POLEARM && player.weaponData.primaryVariant >= WEAPON_VARIANT_MAP.DIAMOND);
+            const isAntiBullable =
+                CombatUtils.isAntiBullablePrimary(enemyPrimaryId) ||
+                (enemyPrimaryId === WEAPON_ID_MAP.DAGGERS &&
+                    player.weapons[0] === WEAPON_ID_MAP.POLEARM &&
+                    player.weaponData.primaryVariant >= WEAPON_VARIANT_MAP.DIAMOND);
 
             const hasAntiBullWeapon = CombatUtils.isAttackPrimary(player.weaponData.primary);
             const isAntiBullOn = Menu.getValue("antiBull");

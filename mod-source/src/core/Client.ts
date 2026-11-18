@@ -20,8 +20,7 @@ export class Marker {
         public dir: number,
         public id: number,
         public type: PlacementType
-    ) {
-    }
+    ) {}
 
     redefine(x: number, y: number, dir: number, id: number, type: PlacementType) {
         this.active = true;

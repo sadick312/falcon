@@ -25,7 +25,7 @@ export default class GatherAnimationEvent extends MessageHandler<GatherAnimation
 
             const wpn = getWeapon(index);
             player.animTime = player.animSpeed = wpn.speed;
-            player.targetAngle = (didHit ? -ScriptConfig.HIT_ANGLE : -Math.PI);
+            player.targetAngle = didHit ? -ScriptConfig.HIT_ANGLE : -Math.PI;
             player.tmpRatio = 0;
             player.animIndex = 0;
 
@@ -33,7 +33,7 @@ export default class GatherAnimationEvent extends MessageHandler<GatherAnimation
             ModManager.justAttacked.push(player);
 
             if (player.sid === Client.mySID) {
-                player.next_state.slowMult -= wpn.hitSlow ?? .3;
+                player.next_state.slowMult -= wpn.hitSlow ?? 0.3;
                 if (player.next_state.slowMult <= 0) player.next_state.slowMult = 0;
             }
 
@@ -57,7 +57,11 @@ export default class GatherAnimationEvent extends MessageHandler<GatherAnimation
                 Client.buildingsHit = [];
 
                 ModManager.nextTick(() => {
-                    const totalDamage = BreakerUtils.getObjectDamage(player, index < 9 ? 0 : 1, player.skinIndex !== STORE_HAT_MAP.TANK_GEAR);
+                    const totalDamage = BreakerUtils.getObjectDamage(
+                        player,
+                        index < 9 ? 0 : 1,
+                        player.skinIndex !== STORE_HAT_MAP.TANK_GEAR
+                    );
 
                     for (const obj of tmpB) {
                         obj.health -= totalDamage;
@@ -67,10 +71,7 @@ export default class GatherAnimationEvent extends MessageHandler<GatherAnimation
                             obj.playerDamageDealt += totalDamage;
                         }
 
-                        logPacket(
-                            PacketMap.CUSTOM_PACKETS.SERVER_TO_CLIENT.UPDATE_OBJECT_HEALTH,
-                            [obj.sid, obj.health]
-                        );
+                        logPacket(PacketMap.CUSTOM_PACKETS.SERVER_TO_CLIENT.UPDATE_OBJECT_HEALTH, [obj.sid, obj.health]);
                     }
                 });
             }

@@ -4,9 +4,15 @@ import Grader from "@core/mod/combat/placing/grader-modules/Grader";
 import getAngleDist from "@utils/angle/getAngleDist";
 
 export default class TrapGrader extends Grader {
-    private get spikesNearMap() { return this.internalCache.enemies.spikesNearMap; }
-    private get distanceSqMap() { return this.internalCache.enemies.distanceSqMap; }
-    private get directionMap() { return this.internalCache.enemies.directionMap; }
+    private get spikesNearMap() {
+        return this.internalCache.enemies.spikesNearMap;
+    }
+    private get distanceSqMap() {
+        return this.internalCache.enemies.distanceSqMap;
+    }
+    private get directionMap() {
+        return this.internalCache.enemies.directionMap;
+    }
 
     private readonly CLOSEST_OBJ_DISTANCE_SQ = 20 * 20;
     private readonly TRAP_SCALE_SQ = 49 * 49;
@@ -19,10 +25,10 @@ export default class TrapGrader extends Grader {
             trap.grade++;
         }
 
-        if (distanceSq < this.CLOSEST_OBJ_DISTANCE_SQ) trap.grade += .5;
+        if (distanceSq < this.CLOSEST_OBJ_DISTANCE_SQ) trap.grade += 0.5;
         if (distanceSq <= placeReach * placeReach) {
             if (this.internalCache.canAbuse) trap.grade++;
-            else trap.grade += .5;
+            else trap.grade += 0.5;
         }
     }
 
@@ -38,8 +44,8 @@ export default class TrapGrader extends Grader {
         }
 
         if (!enemy.trap || !enemy.trap.active || enemy.trap.isGhost || (trap.preplace && enemy.trap.willBreak)) {
-            trap.grade += .5;
-            if (enemy.wasTrapped) trap.grade += .5;
+            trap.grade += 0.5;
+            if (enemy.wasTrapped) trap.grade += 0.5;
         }
 
         this.factorTrapHit(trap, enemy);

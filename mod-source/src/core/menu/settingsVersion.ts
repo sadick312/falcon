@@ -6,7 +6,7 @@ import { KEYBIND_SETTING_PREFIX, type KeybindId } from "./content/keybinds";
 import { IMenuItem } from "./types";
 
 /** Slot of each weapon id (0 primary, 1 secondary), for the version 2 migration. */
-const WEAPON_TYPES: readonly number[] = items.weapons.map(w => w.type);
+const WEAPON_TYPES: readonly number[] = items.weapons.map((w) => w.type);
 
 /**
  * Format version of saved settings ("falcon-settings" and each saved config), stored under SETTINGS_VERSION_KEY.
@@ -31,7 +31,7 @@ const listNames = (names: string[]) => names.slice(0, 5).join(", ") + (names.len
 /** A short notice for a load that renamed, dropped or defaulted anything; undefined for a clean one. */
 export function formatImportNotice(r: ImportReport): string | undefined {
     const parts = [
-        r.renamed.length && `${r.renamed.length} renamed (${listNames(r.renamed.map(x => `${x.from} -> ${x.to}`))})`,
+        r.renamed.length && `${r.renamed.length} renamed (${listNames(r.renamed.map((x) => `${x.from} -> ${x.to}`))})`,
         r.dropped.length && `${r.dropped.length} dropped (${listNames(r.dropped)})`,
         r.defaulted.length && `${r.defaulted.length} reset to default (${listNames(r.defaulted)})`
     ].filter(Boolean);
@@ -71,7 +71,7 @@ const MOUSE_IMPORTS: ReadonlySet<KeybindId> = new Set(["tankSpam", "override"]);
  */
 const SETTINGS_MIGRATIONS: Record<number, (data: Record<string, unknown>, ownSettings: boolean, report?: ImportReport) => void> = {
     // Version 0: saved before versioning existed. Same ids and kinds of values as version 1.
-    0: () => { },
+    0: () => {},
     // Version 2: Classic Upgrades' "Favourite Combo" + "Auto Pick Favourite" became Auto Upgrade's Primary / Secondary
     // Weapon. The combo value is age 8 weapon id * 100 + age 9 weapon id; each pick sets its slot, the later one wins.
     1: (data, _own, report) => {
@@ -94,7 +94,7 @@ const SETTINGS_MIGRATIONS: Record<number, (data: Record<string, unknown>, ownSet
     // rest (pingCompensation*, showPingDisplay, weaponBuild, debugMode, debugLogPackets) have no equivalent and are
     // skipped on load like any unknown id.
     2: (data, ownSettings, report) => {
-        if (!ownSettings || Object.keys(data).some(id => id.startsWith(KEYBIND_SETTING_PREFIX))) return;
+        if (!ownSettings || Object.keys(data).some((id) => id.startsWith(KEYBIND_SETTING_PREFIX))) return;
         const old = readJson<unknown>(ORIGINAL_KEYBINDS_KEY, null);
         if (!old || typeof old !== "object" || Array.isArray(old)) return;
 
@@ -146,7 +146,7 @@ export function isValidSettingValue(item: IMenuItem, value: unknown) {
         case "keybind":
             return typeof value === "string";
         case "select":
-            return item.options?.some(option => String(option.value) === String(value)) ?? false;
+            return item.options?.some((option) => String(option.value) === String(value)) ?? false;
         default:
             return true;
     }

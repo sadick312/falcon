@@ -1,4 +1,3 @@
-
 import { at } from "@utils/array/at";
 import { LIST_ID_MAP, WEAPON_ID_MAP, WEAPON_VARIANT_MAP } from "@constants/items";
 import { handleAllianceUpdates } from "@core/logic/alliances";
@@ -20,7 +19,15 @@ import getDir from "@utils/angle/getDir";
 import ScriptConfig from "@utils/config/ScriptConfig";
 import getDistSq from "@utils/geometry/getDistSq";
 import inRange from "@utils/math/inRange";
-import { BOOST_TICK_MAX_DIST_SQ, BOOST_TICK_MIN_DIST_SQ, BOW_INSTA_MAX_DIST_SQ, BOW_INSTA_MIN_DIST_SQ, NEARBY_ENEMY_DIST_SQ, PLAYER_DECELERATION, MAX_WALK_PER_TICK } from "@constants/world";
+import {
+    BOOST_TICK_MAX_DIST_SQ,
+    BOOST_TICK_MIN_DIST_SQ,
+    BOW_INSTA_MAX_DIST_SQ,
+    BOW_INSTA_MIN_DIST_SQ,
+    NEARBY_ENEMY_DIST_SQ,
+    PLAYER_DECELERATION,
+    MAX_WALK_PER_TICK
+} from "@constants/world";
 import type Player from "@entities/Player";
 type UpdatePlayerPacket = typeof PacketMap.SERVER_TO_CLIENT.UPDATE_PLAYERS;
 
@@ -41,8 +48,8 @@ export function resyncPredictedSpeed(player: Player) {
         return;
     }
 
-    let velX = dx / ScriptConfig.SERVER_UPDATE_SPEED * PLAYER_DECELERATION;
-    let velY = dy / ScriptConfig.SERVER_UPDATE_SPEED * PLAYER_DECELERATION;
+    let velX = (dx / ScriptConfig.SERVER_UPDATE_SPEED) * PLAYER_DECELERATION;
+    let velY = (dy / ScriptConfig.SERVER_UPDATE_SPEED) * PLAYER_DECELERATION;
     if (Math.abs(velX) <= 0.01) velX = 0;
     if (Math.abs(velY) <= 0.01) velY = 0;
     state.velX = velX;
@@ -83,8 +90,8 @@ export default class PlayerUpdateEvent extends MessageHandler<UpdatePlayerPacket
             // Back in view (missing from the last update): its old position is out of date, so this tick counts as no
             // movement instead of one huge step.
             const backInView = !player.visible;
-            const lastX = player.last_position.x = backInView ? x : player.real_position.x;
-            const lastY = player.last_position.y = backInView ? y : player.real_position.y;
+            const lastX = (player.last_position.x = backInView ? x : player.real_position.x);
+            const lastY = (player.last_position.y = backInView ? y : player.real_position.y);
 
             player.last_render_position.x = player.render_position.x;
             player.last_render_position.y = player.render_position.y;
@@ -192,8 +199,7 @@ export default class PlayerUpdateEvent extends MessageHandler<UpdatePlayerPacket
             const player = allVisible[i];
             if (!player) continue;
 
-            if (player.clowned && player.skinIndex === STORE_HAT_MAP.SHAME)
-                player.shameTimer -= ScriptConfig.SERVER_UPDATE_SPEED;
+            if (player.clowned && player.skinIndex === STORE_HAT_MAP.SHAME) player.shameTimer -= ScriptConfig.SERVER_UPDATE_SPEED;
 
             // Restart the on-screen slide only for players whose position came in this tick (onTick already did, so
             // this is the same values). On a fake tick nobody's did: restarting it there pulled everyone back toward
@@ -232,20 +238,31 @@ export default class PlayerUpdateEvent extends MessageHandler<UpdatePlayerPacket
                 const isMcGrabby = secondaryId === WEAPON_ID_MAP.MC_GRABBY;
                 const isKatana = primaryId === WEAPON_ID_MAP.KATANA;
                 const isMusket = secondaryId === WEAPON_ID_MAP.MUSKET && player.weaponData.secondaryConfirmed;
-                const isHomoWeapon = (secondaryId === WEAPON_ID_MAP.CROSSBOW || secondaryId === WEAPON_ID_MAP.REPEATER_CROSSBOW) && player.weaponData.secondaryConfirmed;
+                const isHomoWeapon =
+                    (secondaryId === WEAPON_ID_MAP.CROSSBOW || secondaryId === WEAPON_ID_MAP.REPEATER_CROSSBOW) &&
+                    player.weaponData.secondaryConfirmed;
                 const hasNormalHammer = primaryId === WEAPON_ID_MAP.TOOL_HAMMER;
-                const canBowInsta = !hasNormalHammer && !isGreatHammer && !isShield && !isKatana && !isMcGrabby && !isMusket && !isHomoWeapon;
+                const canBowInsta =
+                    !hasNormalHammer && !isGreatHammer && !isShield && !isKatana && !isMcGrabby && !isMusket && !isHomoWeapon;
 
-                const hasDiaPolearm = player.weaponData.primary === WEAPON_ID_MAP.POLEARM && player.weaponData.primaryVariant >= WEAPON_VARIANT_MAP.DIAMOND;
-                const hasCorrectBow = player.weaponData.secondary === WEAPON_ID_MAP.CROSSBOW || player.weaponData.secondary === WEAPON_ID_MAP.REPEATER_CROSSBOW;
-                const canBoostTick = hasDiaPolearm && hasCorrectBow && player.getReload(0) === 1 && player.getReload(1) === 1 && player.getReload(2) === 1;
+                const hasDiaPolearm =
+                    player.weaponData.primary === WEAPON_ID_MAP.POLEARM && player.weaponData.primaryVariant >= WEAPON_VARIANT_MAP.DIAMOND;
+                const hasCorrectBow =
+                    player.weaponData.secondary === WEAPON_ID_MAP.CROSSBOW ||
+                    player.weaponData.secondary === WEAPON_ID_MAP.REPEATER_CROSSBOW;
+                const canBoostTick =
+                    hasDiaPolearm && hasCorrectBow && player.getReload(0) === 1 && player.getReload(1) === 1 && player.getReload(2) === 1;
 
                 // idk if these ranges are right, just guessed pls no attack me :(
                 if (canBoostTick && inRange(distanceSq, BOOST_TICK_MIN_DIST_SQ, BOOST_TICK_MAX_DIST_SQ)) {
                     tickState.enemyData.rangedInstaThreats++;
                 }
 
-                if (inRange(distanceSq, BOW_INSTA_MIN_DIST_SQ, BOW_INSTA_MAX_DIST_SQ) && canBowInsta && DefenseUtils.isInLineOfSight(player, PlayerCombatManager.fetch(player, 1))) {
+                if (
+                    inRange(distanceSq, BOW_INSTA_MIN_DIST_SQ, BOW_INSTA_MAX_DIST_SQ) &&
+                    canBowInsta &&
+                    DefenseUtils.isInLineOfSight(player, PlayerCombatManager.fetch(player, 1))
+                ) {
                     tickState.enemyData.rangedInstaThreats++;
                 }
 
@@ -260,8 +277,7 @@ export default class PlayerUpdateEvent extends MessageHandler<UpdatePlayerPacket
                         player.profilingData.preHitAttacks = 0;
                         player.profilingData.latePreHitAttacks = 0;
 
-                        if (player.spikeId !== LIST_ID_MAP.POISON_SPIKES)
-                            player.spikeId = LIST_ID_MAP.SPINNING_SPIKES;
+                        if (player.spikeId !== LIST_ID_MAP.POISON_SPIKES) player.spikeId = LIST_ID_MAP.SPINNING_SPIKES;
                     }
                 }
             }
@@ -295,8 +311,7 @@ export default class PlayerUpdateEvent extends MessageHandler<UpdatePlayerPacket
             player.damageTaken = 0;
         }
 
-        if (tickState.enemyData.nearest && myPos)
-            tickState.enemyData.angle = getDir(tickState.enemyData.nearest.real_position, myPos);
+        if (tickState.enemyData.nearest && myPos) tickState.enemyData.angle = getDir(tickState.enemyData.nearest.real_position, myPos);
     }
 
     run(positions: number[], attributes: WireValue[], hidden: number[]) {

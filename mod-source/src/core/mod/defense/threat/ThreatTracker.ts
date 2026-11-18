@@ -45,8 +45,12 @@ class TrackedEnemy {
     private rawVx = 0;
     private rawVy = 0;
 
-    get x() { return this.xs[this.head]!; }
-    get y() { return this.ys[this.head]!; }
+    get x() {
+        return this.xs[this.head]!;
+    }
+    get y() {
+        return this.ys[this.head]!;
+    }
 
     start(sid: number) {
         this.sid = sid;
@@ -77,7 +81,10 @@ class TrackedEnemy {
                 const prevSq = this.rawVx * this.rawVx + this.rawVy * this.rawVy;
                 const curSq = rvx * rvx + rvy * rvy;
                 const minSq = MIN_TURN_SPEED * MIN_TURN_SPEED;
-                this.directionChanged = this.count >= 2 && prevSq > minSq && curSq > minSq &&
+                this.directionChanged =
+                    this.count >= 2 &&
+                    prevSq > minSq &&
+                    curSq > minSq &&
                     (this.rawVx * rvx + this.rawVy * rvy) / Math.sqrt(prevSq * curSq) < DIRECTION_CHANGE_COS;
 
                 if (this.count === 1) {

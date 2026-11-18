@@ -34,7 +34,7 @@ export default class ShameStrikeMethod extends PushSpikeMethod {
         if (!withinDist(enemyPos, player.real_position, 100)) return;
 
         // "Will hit" looks at where the enemy is going, as PredictiveMethod does; both used the current position before.
-        const willHitSpike = withinDist(nearestEnemy.next_position, spike, scale - .8);
+        const willHitSpike = withinDist(nearestEnemy.next_position, spike, scale - 0.8);
         const isHittingSpike = withinDist(enemyPos, spike, scale);
 
         if (!willHitSpike && !isHittingSpike) return;

@@ -11,14 +11,40 @@ import { GAME_V182 } from "@constants/gameVersion";
 import PacketMap, { clientToServerArr, serverToClientArr, WireValue } from "@root/utils/socket/PacketMap";
 
 const profanityList = [
-    "cunt", "whore", "fuck", "shit", "faggot", "nigger", "mohmoh", "moh ",
-    "nigga", "dick", "vagina", "minge", "cock", "rape", "cum", "sex",
-    "tits", "penis", "clit", "pussy", "meatcurtain", "jizz", "prune",
-    "douche", "wanker", "damn", "bitch", "dick", "fag", "bastard"
+    "cunt",
+    "whore",
+    "fuck",
+    "shit",
+    "faggot",
+    "nigger",
+    "mohmoh",
+    "moh ",
+    "nigga",
+    "dick",
+    "vagina",
+    "minge",
+    "cock",
+    "rape",
+    "cum",
+    "sex",
+    "tits",
+    "penis",
+    "clit",
+    "pussy",
+    "meatcurtain",
+    "jizz",
+    "prune",
+    "douche",
+    "wanker",
+    "damn",
+    "bitch",
+    "dick",
+    "fag",
+    "bastard"
 ];
 
 // Built once instead of a new RegExp per word on every chat message.
-const profanityFilters = [...new Set(profanityList)].map(word => ({
+const profanityFilters = [...new Set(profanityList)].map((word) => ({
     word,
     regex: new RegExp(word, "g"),
     replacement: word[0] + String.fromCharCode(0) + word.slice(1)
@@ -28,11 +54,10 @@ const mohRegex = /m\s*o\s*h/gi;
 function createPRNG(seed: number) {
     return function nextRandom() {
         seed |= 0;
-        seed = seed + 1831565813 | 0;
+        seed = (seed + 1831565813) | 0;
 
-        let t = Math.imul(seed ^ seed >>> 15, 1 | seed);
-        return t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t,
-            ((t ^ t >>> 14) >>> 0) / 4294967296
+        let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+        return ((t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t), ((t ^ (t >>> 14)) >>> 0) / 4294967296);
     };
 }
 
@@ -41,7 +66,7 @@ function createMasks(key: Uint8Array) {
 
     return {
         c2s: (data.getUint32(0, true) ^ 3266489909) >>> 0,
-        s2c: (data.getUint32(4, true) ^ 668265263) >>> 0,
+        s2c: (data.getUint32(4, true) ^ 668265263) >>> 0
     };
 }
 
@@ -152,7 +177,7 @@ export default class PacketManager {
 
         this.tables = {
             c2s: createCipherMap(c2sArr, c2sSeedBase),
-            s2c: createCipherMap(s2cArr, s2cSeedBase),
+            s2c: createCipherMap(s2cArr, s2cSeedBase)
         };
     }
 

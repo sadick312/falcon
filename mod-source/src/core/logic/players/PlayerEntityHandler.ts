@@ -38,5 +38,7 @@ export default class PlayerEntityHandler {
         lastEntity.listHandlerIndex = index;
     }
 
-    get all() { return this.playersList };
+    get all() {
+        return this.playersList;
+    }
 }

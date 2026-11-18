@@ -33,8 +33,7 @@ export default class AutoHealer {
     static readonly BLOOD_WINGS_SHAME = 4;
 
     static heal() {
-        if (DefenseSystem.alreadyHealed || !Menu.getValue("autoHeal"))
-            return;
+        if (DefenseSystem.alreadyHealed || !Menu.getValue("autoHeal")) return;
 
         // Shame-Safe Healing: eating now would lock eating for 30 s without healing; the next tick it works.
         if (Menu.getValue("shameSafeHealing") && this.wouldShameLock(Client.player)) {
@@ -63,14 +62,15 @@ export default class AutoHealer {
 
     private static healIfNoShame() {
         const player = Client.player;
-        if (tickState.tick - player.hitTime <= 1)
-            return;
+        if (tickState.tick - player.hitTime <= 1) return;
 
         // Blood Wings Optimizations: at high shame, let a hit with Blood Wings (already on) heal instead of eating:
         // that healing doesn't add shame. Only for this non-lethal heal; lethal damage is handled above.
         if (
-            Menu.getValue("bloodWingsOptimizations") && player.shameCount >= AutoHealer.BLOOD_WINGS_SHAME &&
-            player.tailIndex === STORE_ACCESSORY_MAP.BLOOD_WINGS && WingsUtils.willHitPlayer()
+            Menu.getValue("bloodWingsOptimizations") &&
+            player.shameCount >= AutoHealer.BLOOD_WINGS_SHAME &&
+            player.tailIndex === STORE_ACCESSORY_MAP.BLOOD_WINGS &&
+            WingsUtils.willHitPlayer()
         ) {
             tickState.brainState.healingResponse = "blood wings heal";
             return;
@@ -125,7 +125,11 @@ export default class AutoHealer {
             if (ctx.canEMP && ctx.empDamage > 0 && healthAfterDamage + ctx.empDamage > 0 && player.skins[STORE_HAT_MAP.EMP_HELMET]) {
                 DefenseSystem.skinIndex = STORE_HAT_MAP.EMP_HELMET;
                 tickState.brainState.healingResponse = "0shame emp anti";
-            } else if (ctx.canSoldier && player.health - ctx.totalDamage * SOLDIER_DAMAGE_TAKEN > 0 && player.skins[STORE_HAT_MAP.SOLDIER_HELMET]) {
+            } else if (
+                ctx.canSoldier &&
+                player.health - ctx.totalDamage * SOLDIER_DAMAGE_TAKEN > 0 &&
+                player.skins[STORE_HAT_MAP.SOLDIER_HELMET]
+            ) {
                 DefenseSystem.skinIndex = STORE_HAT_MAP.SOLDIER_HELMET;
                 tickState.brainState.healingResponse = "0shame soldier anti";
             } else {
@@ -138,7 +142,9 @@ export default class AutoHealer {
         // Advanced Defence emergency (soldierPriority stays false while "defenceSystem" is off): soldier helmet when
         // nothing chose a hat yet and soldier is allowed this tick.
         if (
-            DefenceController.soldierPriority && ctx.canSoldier && DefenseSystem.skinIndex === STORE_HAT_MAP.IGNORE &&
+            DefenceController.soldierPriority &&
+            ctx.canSoldier &&
+            DefenseSystem.skinIndex === STORE_HAT_MAP.IGNORE &&
             player.skins[STORE_HAT_MAP.SOLDIER_HELMET]
         ) {
             DefenseSystem.skinIndex = STORE_HAT_MAP.SOLDIER_HELMET;

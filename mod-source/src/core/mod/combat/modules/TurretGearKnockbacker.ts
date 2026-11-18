@@ -14,10 +14,7 @@ import MovementPhysicsSimulator, { DamageSimAction, KnockbackSimAction } from "@
 import withinDist from "@utils/geometry/withinDist";
 import { TURRET_BULLET_DAMAGE } from "@constants/hatNumbers";
 
-type TurretGearKBSimActions = [
-    [DamageSimAction],
-    [KnockbackSimAction]
-];
+type TurretGearKBSimActions = [[DamageSimAction], [KnockbackSimAction]];
 
 export default class TurretGearKnockbacker extends CombatModule {
     private attackAction!: AttackQueue;
@@ -39,15 +36,19 @@ export default class TurretGearKnockbacker extends CombatModule {
     }
 
     private simActions: TurretGearKBSimActions = [
-        [{
-            type: "damage",
-            damage: TURRET_BULLET_DAMAGE
-        }],
-        [{
-            type: "knockback",
-            pos: { x: 0, y: 0 },
-            knockPower: .3
-        }]
+        [
+            {
+                type: "damage",
+                damage: TURRET_BULLET_DAMAGE
+            }
+        ],
+        [
+            {
+                type: "knockback",
+                pos: { x: 0, y: 0 },
+                knockPower: 0.3
+            }
+        ]
     ];
 
     protected canExecute() {

@@ -13,7 +13,12 @@ import PacketManager from "@core/utils/PacketManager";
 import PacketTracker from "@core/utils/PacketTracker";
 import Menu from "@menu/Menu";
 import { Decoder } from "@msgpack/msgpack";
-import PacketMap, { knownServerPackets, MOOMOO_CLIENT_TO_SERVER_MAP, MOOMOO_SERVER_TO_CLIENT_MAP, WireValue } from "@root/utils/socket/PacketMap";
+import PacketMap, {
+    knownServerPackets,
+    MOOMOO_CLIENT_TO_SERVER_MAP,
+    MOOMOO_SERVER_TO_CLIENT_MAP,
+    WireValue
+} from "@root/utils/socket/PacketMap";
 import TaskScheduler from "@services/event-timer/TaskScheduler";
 import { profileEnd, profileStart } from "@services/profiler/Profiler";
 import PacketRecorder from "@services/packet-recorder/PacketRecorder";
@@ -25,10 +30,7 @@ import getElem from "@utils/dom/getElem";
 type EventKey = keyof MOOMOO_SERVER_TO_CLIENT_MAP;
 type EventCallback<K extends EventKey> = (...args: MOOMOO_SERVER_TO_CLIENT_MAP[K]) => void;
 
-type SendMsgSignature = <K extends keyof MOOMOO_CLIENT_TO_SERVER_MAP>(
-    type: K,
-    ...args: MOOMOO_CLIENT_TO_SERVER_MAP[K]
-) => void;
+type SendMsgSignature = <K extends keyof MOOMOO_CLIENT_TO_SERVER_MAP>(type: K, ...args: MOOMOO_CLIENT_TO_SERVER_MAP[K]) => void;
 
 const disconnectedPage = getElem("disconnected-page");
 const disconnectedReason = getElem("disconnected-reason");
@@ -48,7 +50,7 @@ const NativeWebSocket = WebSocket.prototype.constructor as typeof WebSocket;
 
 export default class Socket extends NativeWebSocket {
     private handlers: {
-        [K in EventKey]?: EventCallback<K>
+        [K in EventKey]?: EventCallback<K>;
     } = {};
 
     private manager = new PacketManager();
@@ -124,7 +126,10 @@ export default class Socket extends NativeWebSocket {
 
         // The browser gives no detail for failed connections, only code 1006.
         if (!this.hasOpened) {
-            showConnectionError("socket-open", `${code}${reason ? `, ${reason}` : ""}. The server refused or could not be reached (bad/expired ticket, wrong host, or build id mismatch).`);
+            showConnectionError(
+                "socket-open",
+                `${code}${reason ? `, ${reason}` : ""}. The server refused or could not be reached (bad/expired ticket, wrong host, or build id mismatch).`
+            );
         } else if (!this.handshakeDone) {
             showConnectionError("handshake", `${code}${reason ? `, ${reason}` : ""}. Closed before the server sent its init packet.`);
         } else {
@@ -149,12 +154,13 @@ export default class Socket extends NativeWebSocket {
         // Local private servers use the plain encoder and may never send io-init, so don't police them.
         if (this.isPrivateServer) this.handshakeDone = true;
 
-        if (!this.handshakeDone) this.handshakeTimer = window.setTimeout(() => {
-            if (this.handshakeDone) return;
-            this.errorShown = true;
-            showConnectionError("handshake", `No init packet from the server within ${HANDSHAKE_TIMEOUT_MS / 1000}s.`);
-            this.close();
-        }, HANDSHAKE_TIMEOUT_MS);
+        if (!this.handshakeDone)
+            this.handshakeTimer = window.setTimeout(() => {
+                if (this.handshakeDone) return;
+                this.errorShown = true;
+                showConnectionError("handshake", `No init packet from the server within ${HANDSHAKE_TIMEOUT_MS / 1000}s.`);
+                this.close();
+            }, HANDSHAKE_TIMEOUT_MS);
 
         PacketRecorder.init();
         PacketBatcher.init(this);
@@ -264,10 +270,7 @@ export default class Socket extends NativeWebSocket {
         PacketBatcher.add(parsed[0], parsed[1]);
     }
 
-    private dispatch<K extends keyof MOOMOO_SERVER_TO_CLIENT_MAP>(
-        type: K,
-        data: unknown
-    ) {
+    private dispatch<K extends keyof MOOMOO_SERVER_TO_CLIENT_MAP>(type: K, data: unknown) {
         if (this.disposed) return;
         socketHooks.onDispatch(type, data);
 
@@ -348,7 +351,7 @@ export default class Socket extends NativeWebSocket {
             this.populateBuffer(arg1, arg2, arg3);
             this.sendActualMsg(type);
         }, delay);
-    }
+    };
 
     private binaryPacketBuffer = new Uint8Array(1024);
 

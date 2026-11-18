@@ -16,7 +16,7 @@ export default class BreakerUtils {
 
         let dmg = wpn.dmg;
         if (!dontUseTank && haveTankGear) dmg *= 3.3;
-        dmg *= (wpnData.sDmg ?? 1);
+        dmg *= wpnData.sDmg ?? 1;
 
         return dmg;
     }
@@ -39,7 +39,7 @@ export default class BreakerUtils {
         const dx = posA.x - b.x;
         const dy = posA.y - b.y;
 
-        return (dx * dx + dy * dy) < (totalRange * totalRange);
+        return dx * dx + dy * dy < totalRange * totalRange;
     }
 
     static isDoubleHitPrimary(id: number, targetObjectId?: number) {

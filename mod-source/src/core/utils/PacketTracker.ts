@@ -39,7 +39,7 @@ export default class PacketTracker {
     private static get maxCapacity() {
         const parsed = parseInt(Menu.getValue("packetBudgetLimit"));
         return isNaN(parsed) ? 110 : parsed;
-    };
+    }
 
     private static preallocationPool: AllocationPool = {
         ATTACK: PacketAllocationPool.ATTACK,
@@ -67,9 +67,13 @@ export default class PacketTracker {
         this.TOTAL_FOOD = total;
 
         const totalFoodCost = PacketAllocationPool.FOOD * this.TOTAL_FOOD;
-        this.BASELINE = PacketAllocationPool.ATTACK + PacketAllocationPool.AIM +
-            PacketAllocationPool.HAT_SWITCH + totalFoodCost +
-            PacketAllocationPool.MOVE + PacketAllocationPool.WEAPON_SELECT;
+        this.BASELINE =
+            PacketAllocationPool.ATTACK +
+            PacketAllocationPool.AIM +
+            PacketAllocationPool.HAT_SWITCH +
+            totalFoodCost +
+            PacketAllocationPool.MOVE +
+            PacketAllocationPool.WEAPON_SELECT;
     }
 
     static allocate() {
@@ -130,7 +134,7 @@ export default class PacketTracker {
             const futureTime = windowNow + ScriptConfig.SERVER_UPDATE_SPEED * i;
             const survivingHistory = this.countInWindow(futureTime);
 
-            const futureGuaranteedBaseline = this.currentBaseline + this.reservedPackets + (i * this.BASELINE);
+            const futureGuaranteedBaseline = this.currentBaseline + this.reservedPackets + i * this.BASELINE;
             const futureLoadBeforeRequest = survivingHistory + futureGuaranteedBaseline;
             const futureHeadroom = this.maxCapacity - futureLoadBeforeRequest;
 
@@ -152,7 +156,7 @@ export default class PacketTracker {
         if (this.count > 0 && now < (this.history[(this.head - 1 + this.history.length) % this.history.length] ?? 0)) {
             this.inOrder = false;
         }
-        this.history[this.head] = now
+        this.history[this.head] = now;
         this.head = (this.head + 1) % this.history.length;
         this.count = Math.min(this.count + 1, this.history.length);
     }

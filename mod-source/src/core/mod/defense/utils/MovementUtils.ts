@@ -8,8 +8,8 @@ export default class MovementUtils {
 
         let frictionMult = 0;
 
-        if (accelMagSq >= .0001) {
-            const n = Math.ceil(Math.log(.0001 / accelMagSq) / logR);
+        if (accelMagSq >= 0.0001) {
+            const n = Math.ceil(Math.log(0.0001 / accelMagSq) / logR);
             frictionMult = (1 - Math.pow(r, n)) * invOneMinusR;
         }
 

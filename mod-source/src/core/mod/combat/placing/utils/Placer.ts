@@ -27,7 +27,7 @@ export const PlacementTypes = {
     PREDICTIVE: 5
 } as const;
 
-export type PlacementType = typeof PlacementTypes[keyof typeof PlacementTypes];
+export type PlacementType = (typeof PlacementTypes)[keyof typeof PlacementTypes];
 
 export default abstract class Placer {
     protected shouldSkip(item: RawPlacement) {
@@ -62,7 +62,7 @@ export default abstract class Placer {
             candidates.push(angle);
         }
 
-        const sortCandidates = (a: Angle, b: Angle) => b.grade - a.grade || +(b.isTrap) - +(a.isTrap);
+        const sortCandidates = (a: Angle, b: Angle) => b.grade - a.grade || +b.isTrap - +a.isTrap;
         candidates.sort(sortCandidates);
 
         const oldUsedAnglesCount = PlacementSystem.usedAnglesCount;

@@ -9,46 +9,60 @@ interface ShopItem {
 }
 
 export default class AutoBuyer {
-    private static shopList: ShopItem[] = [{
-        id: STORE_ACCESSORY_MAP.MONKEY_TAIL,
-        isAccessory: true
-    }, {
-        id: STORE_HAT_MAP.WINTER_CAP,
-        isAccessory: false
-    }, {
-        id: STORE_HAT_MAP.SOLDIER_HELMET,
-        isAccessory: false
-    }, {
-        id: STORE_HAT_MAP.BULL_HELMET,
-        isAccessory: false
-    }, {
-        id: STORE_HAT_MAP.TANK_GEAR,
-        isAccessory: false
-    }, {
-        id: STORE_HAT_MAP.TURRET_GEAR,
-        isAccessory: false
-    }, {
-        id: STORE_HAT_MAP.FLIPPER_HAT,
-        isAccessory: false
-    }, {
-        id: STORE_HAT_MAP.BOOSTER_HAT,
-        isAccessory: false
-    }, {
-        id: STORE_HAT_MAP.EMP_HELMET,
-        isAccessory: false
-    }, {
-        id: STORE_ACCESSORY_MAP.SHADOW_WINGS,
-        isAccessory: true
-    }, {
-        id: STORE_HAT_MAP.SPIKE_GEAR,
-        isAccessory: false
-    }, {
-        id: STORE_ACCESSORY_MAP.CORRUPT_X_WINGS,
-        isAccessory: true
-    }, {
-        id: STORE_HAT_MAP.BARBARIAN_ARMOR,
-        isAccessory: false
-    }];
+    private static shopList: ShopItem[] = [
+        {
+            id: STORE_ACCESSORY_MAP.MONKEY_TAIL,
+            isAccessory: true
+        },
+        {
+            id: STORE_HAT_MAP.WINTER_CAP,
+            isAccessory: false
+        },
+        {
+            id: STORE_HAT_MAP.SOLDIER_HELMET,
+            isAccessory: false
+        },
+        {
+            id: STORE_HAT_MAP.BULL_HELMET,
+            isAccessory: false
+        },
+        {
+            id: STORE_HAT_MAP.TANK_GEAR,
+            isAccessory: false
+        },
+        {
+            id: STORE_HAT_MAP.TURRET_GEAR,
+            isAccessory: false
+        },
+        {
+            id: STORE_HAT_MAP.FLIPPER_HAT,
+            isAccessory: false
+        },
+        {
+            id: STORE_HAT_MAP.BOOSTER_HAT,
+            isAccessory: false
+        },
+        {
+            id: STORE_HAT_MAP.EMP_HELMET,
+            isAccessory: false
+        },
+        {
+            id: STORE_ACCESSORY_MAP.SHADOW_WINGS,
+            isAccessory: true
+        },
+        {
+            id: STORE_HAT_MAP.SPIKE_GEAR,
+            isAccessory: false
+        },
+        {
+            id: STORE_ACCESSORY_MAP.CORRUPT_X_WINGS,
+            isAccessory: true
+        },
+        {
+            id: STORE_HAT_MAP.BARBARIAN_ARMOR,
+            isAccessory: false
+        }
+    ];
 
     /**
      * "Fight-First Order": the items the Hat System's rules use most in a fight first, then the rest, then the two wings
@@ -83,7 +97,7 @@ export default class AutoBuyer {
             const owned = entry.isAccessory ? player.tails : player.skins;
             if (owned[entry.id]) continue;
 
-            const item = (entry.isAccessory ? store.accessories : store.hats).find(e => e.id === entry.id);
+            const item = (entry.isAccessory ? store.accessories : store.hats).find((e) => e.id === entry.id);
             if (!item || item.price > points) continue;
 
             HatSystem.storeBuy(item.id, entry.isAccessory);
@@ -107,7 +121,7 @@ export default class AutoBuyer {
         if (!player) return;
 
         const items = currentItem.isAccessory ? store.accessories : store.hats;
-        const item = items.find(e => e.id === currentItem.id);
+        const item = items.find((e) => e.id === currentItem.id);
         const group = currentItem.isAccessory ? player.tails : player.skins;
 
         // Skip what we already own first: this used to happen only once we could afford it, holding up cheaper items.

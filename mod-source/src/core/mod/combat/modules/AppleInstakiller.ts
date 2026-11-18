@@ -53,11 +53,9 @@ export default class AppleInstakiller extends CombatModule {
         if (AttackManager.shameGrinder.holdsAppleInsta()) return false;
         if (!Menu.getValue("appleInstaWhileTrapped") && Client.player.trap) return false;
 
-        if (Menu.getValue("appleInstaWhileTrapped") && Client.player.trap && AutoBreaker.allSpikesBuffer.length)
-            return false;
+        if (Menu.getValue("appleInstaWhileTrapped") && Client.player.trap && AutoBreaker.allSpikesBuffer.length) return false;
 
-        if (AttackManager.checkForAutoPushingStatus())
-            return false;
+        if (AttackManager.checkForAutoPushingStatus()) return false;
 
         return true;
     }
@@ -86,7 +84,7 @@ export default class AppleInstakiller extends CombatModule {
         if (enemyTrap.health > hitDamage) return;
 
         if (DefenseSystem.canPlaceOnMe) angle.grade -= 1.5;
-        if (primary.dmg >= 53 && angle.id === LIST_ID_MAP.SPINNING_SPIKES && enemy.shameCount >= 7) angle.grade += .75;
+        if (primary.dmg >= 53 && angle.id === LIST_ID_MAP.SPINNING_SPIKES && enemy.shameCount >= 7) angle.grade += 0.75;
         angle.appleInsta = true;
     }
 

@@ -10,22 +10,32 @@ import AutoPusher from "@core/mod/combat/core/AutoPusher";
 import Angle from "@core/mod/combat/placing/Angle";
 import Grader from "@core/mod/combat/placing/grader-modules/Grader";
 import MovementManager from "@core/mod/defense/defense-modules/MovementManager";
-import MovementPhysicsSimulator, { DamageSimAction, KnockbackSimAction, PlacementSimAction, SimulationOptions } from "@core/mod/simulation/MovementPhysicsSimulator";
+import MovementPhysicsSimulator, {
+    DamageSimAction,
+    KnockbackSimAction,
+    PlacementSimAction,
+    SimulationOptions
+} from "@core/mod/simulation/MovementPhysicsSimulator";
 import getAngleDist from "@utils/angle/getAngleDist";
 import getDistSq from "@utils/geometry/getDistSq";
 import withinDist from "@utils/geometry/withinDist";
 import { BULL_DAMAGE_MULT, isCactusObject, PLAYER_SCALE } from "@constants/world";
 
-type GraderSimActions = [
-    [PlacementSimAction, DamageSimAction, KnockbackSimAction],
-    [KnockbackSimAction]
-];
+type GraderSimActions = [[PlacementSimAction, DamageSimAction, KnockbackSimAction], [KnockbackSimAction]];
 
 export default class SpikeGrader extends Grader {
-    private get trapsNearMap() { return this.internalCache.enemies.trapsNearMap; }
-    private get spikesNearMap() { return this.internalCache.enemies.spikesNearMap; }
-    private get distanceSqMap() { return this.internalCache.enemies.distanceSqMap; }
-    private get directionMap() { return this.internalCache.enemies.directionMap; }
+    private get trapsNearMap() {
+        return this.internalCache.enemies.trapsNearMap;
+    }
+    private get spikesNearMap() {
+        return this.internalCache.enemies.spikesNearMap;
+    }
+    private get distanceSqMap() {
+        return this.internalCache.enemies.distanceSqMap;
+    }
+    private get directionMap() {
+        return this.internalCache.enemies.directionMap;
+    }
 
     private readonly projection = { x: 0, y: 0 };
 
@@ -45,29 +55,35 @@ export default class SpikeGrader extends Grader {
     }
 
     private simulationActions: GraderSimActions = [
-        [{
-            type: "place",
-            placementData: {
+        [
+            {
+                type: "place",
+                placementData: {
+                    pos: { x: 0, y: 0 },
+                    id: 9,
+                    ownerSID: -9999
+                }
+            },
+            {
+                dontUse: true,
+                type: "damage",
+                damage: -1
+            },
+            {
+                dontUse: true,
+                type: "knockback",
                 pos: { x: 0, y: 0 },
-                id: 9,
-                ownerSID: -9999
+                knockPower: 67.69
             }
-        }, {
-            dontUse: true,
-            type: "damage",
-            damage: -1
-        }, {
-            dontUse: true,
-            type: "knockback",
-            pos: { x: 0, y: 0 },
-            knockPower: 67.69
-        }],
-        [{
-            dontUse: true,
-            type: "knockback",
-            pos: { x: 0, y: 0 },
-            knockPower: 67.69
-        }]
+        ],
+        [
+            {
+                dontUse: true,
+                type: "knockback",
+                pos: { x: 0, y: 0 },
+                knockPower: 67.69
+            }
+        ]
     ];
 
     private simulationOptions = new SimulationOptions();
@@ -117,12 +133,13 @@ export default class SpikeGrader extends Grader {
             nextTickKbAction.dontUse = true;
         }
 
-        this.simulationOptions.ignoreObject(spike.preplace ? enemy.trap?.sid ?? -1 : -1);
+        this.simulationOptions.ignoreObject(spike.preplace ? (enemy.trap?.sid ?? -1) : -1);
 
         const simResult = MovementPhysicsSimulator.simulate(
             enemy.getSimulationState(),
             actions,
-            spike.spikeTick ? 2 : 1, this.simulationOptions
+            spike.spikeTick ? 2 : 1,
+            this.simulationOptions
         );
 
         if (simResult.teleported) {
@@ -137,14 +154,14 @@ export default class SpikeGrader extends Grader {
         }
 
         if (simResult.totalDamage > 133) {
-            spike.grade += .25;
+            spike.grade += 0.25;
         }
 
         if (simResult.spikesHit > 1) {
-            spike.grade += (simResult.spikesHit - 1) * .5;
+            spike.grade += (simResult.spikesHit - 1) * 0.5;
 
             if (simResult.spikesHit > 2) {
-                spike.grade += .5;
+                spike.grade += 0.5;
 
                 if (isAttackPrimary) {
                     spike.kill.add(enemy.sid);
@@ -173,13 +190,13 @@ export default class SpikeGrader extends Grader {
 
                 if ((isTrap || isSpike) && obj.health <= goldHammerDamage) continue;
 
-                if (isSpike || isCactus) spike.grade += .5;
-                if (isTrap) spike.grade += .25;
+                if (isSpike || isCactus) spike.grade += 0.5;
+                if (isTrap) spike.grade += 0.25;
                 if (obj.teleport) spike.grade -= 1;
             }
 
             if (!player.trap || (player.trap.active && player.trap.willBreak)) {
-                spike.grade += .5;
+                spike.grade += 0.5;
             } else {
                 spike.grade--;
             }
@@ -204,12 +221,11 @@ export default class SpikeGrader extends Grader {
         const closeDistSq = 150 * 150;
         const isEnemyInTrap = enemy.trap && enemy.trap.active && !enemy.trap.isGhost && (!spike.preplace || !enemy.trap.willBreak);
 
-        if (isEnemyInTrap && distanceSq <= closeDistSq)
-            spike.grade += .5;
+        if (isEnemyInTrap && distanceSq <= closeDistSq) spike.grade += 0.5;
 
         const hitScale = spike.scale + 34.5;
         if (distanceSq >= hitScale * hitScale) return;
-        if (enemy.clowned) spike.grade += .25;
+        if (enemy.clowned) spike.grade += 0.25;
 
         if (spike.replace || spike.preplace) {
             AttackManager.spikeTicker.process(spike, enemy);
@@ -241,15 +257,15 @@ export default class SpikeGrader extends Grader {
         const spikesNear = this.spikesNearMap[enemySid]!;
         if (!spikesNear) spike.spikePush.add(enemySid);
 
-        spike.grade += !spikesNear ? .5 : .25;
-        if (distanceSq <= preferedRadiusSq) spike.grade += spikesNear ? 1.5 : .75;
+        spike.grade += !spikesNear ? 0.5 : 0.25;
+        if (distanceSq <= preferedRadiusSq) spike.grade += spikesNear ? 1.5 : 0.75;
     }
 
     grade(spike: Angle, enemy: Player) {
         this.factorBlockedMovement(spike, enemy);
 
         const trapsNear = this.trapsNearMap[enemy.sid]!;
-        if (trapsNear) spike.grade += .5;
+        if (trapsNear) spike.grade += 0.5;
         spike.grade += trapsNear;
 
         if (!spike.preplace) {

@@ -44,7 +44,7 @@ export function objectsHit(from: { x: number; y: number }, aim: number, range: n
  */
 export function bestBreakAim(from: { x: number; y: number }, currentAim: number, range: number, objects: readonly BreakAimObject[]) {
     // Every enemy spike and trap the usual aim hits must still be hit (our own buildings it hits needn't be).
-    const mustHit = objectsHit(from, currentAim, range, objects).filter(i => objects[i]?.danger);
+    const mustHit = objectsHit(from, currentAim, range, objects).filter((i) => objects[i]?.danger);
     const candidates = [currentAim];
     for (let i = 0; i < STEPS; i++) candidates.push(-Math.PI + (2 * Math.PI * i) / STEPS);
     for (const obj of objects) {
@@ -58,7 +58,7 @@ export function bestBreakAim(from: { x: number; y: number }, currentAim: number,
 
     for (const aim of candidates) {
         const hit = objectsHit(from, aim, range, objects);
-        if (mustHit.some(i => !hit.includes(i))) continue;
+        if (mustHit.some((i) => !hit.includes(i))) continue;
 
         let danger = 0;
         let friendly = 0;

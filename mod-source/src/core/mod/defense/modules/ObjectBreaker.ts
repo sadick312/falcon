@@ -250,8 +250,12 @@ export default class ObjectBreaker {
                 } else {
                     this.gameObjectQueue.push(gameObject);
                 }
-            } else if (isNotFriendly && detectExtra > 0 && gameObject.hasHealth &&
-                BreakerUtils.getObjectAttackDistance(player, gameObject, wpn.range - 1 + detectExtra)) {
+            } else if (
+                isNotFriendly &&
+                detectExtra > 0 &&
+                gameObject.hasHealth &&
+                BreakerUtils.getObjectAttackDistance(player, gameObject, wpn.range - 1 + detectExtra)
+            ) {
                 // Spikes first, then the closest, then the lowest health (the Closest First order). Walk To Targets
                 // skips a building it gave up on (couldn't get closer), so it tries the next one.
                 if (walking && this.isWalkGivenUp(gameObject.sid)) continue;

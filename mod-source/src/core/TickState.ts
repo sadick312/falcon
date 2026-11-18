@@ -33,9 +33,9 @@ export interface ModBrainState {
     totalDamage: number;
     isTrapped: boolean;
     wasTrapped: boolean;
-    preHitStates: { sid: number, hits: number }[];
-    randomHitStates: { sid: number, hits: number }[];
-    latePreHitStates: { sid: number, hits: number }[];
+    preHitStates: { sid: number; hits: number }[];
+    randomHitStates: { sid: number; hits: number }[];
+    latePreHitStates: { sid: number; hits: number }[];
     spikeTickPot: ISpikeTickPatternRec;
     modVersion: string;
     trapData: Point;
@@ -55,7 +55,9 @@ export function createDefaultBrainState(): ModBrainState {
         tick: -1,
         modBrainRuntime: -1,
         preHitChances: -1,
-        damages: [], sources: [], activityList: [],
+        damages: [],
+        sources: [],
+        activityList: [],
         healingResponse: "no response",
         canPlaceOnMe: false,
         pingTime: 6967,
@@ -71,12 +73,29 @@ export function createDefaultBrainState(): ModBrainState {
         wasTrapped: false,
         modVersion: FALCON_VERSION_LABEL,
         healingUsed: 9999,
-        effectiveBatchWindow: -.5,
-        realBatchWindow: -.5,
+        effectiveBatchWindow: -0.5,
+        realBatchWindow: -0.5,
         breakerInternal: { replaceSpike: false, replaceTrap: false, trapBreakFaster: false, isConsidering: false },
         trapHitState: -1,
-        healingInternal: { healthAfterDamage: -676767, willDieIfDoNothing: true, alreadyForcedHat: false, empDamage: 6967, healthAfterSoldier: Infinity, currentHealth: 0, expectedDamage: 0 },
-        spikeTickPot: { amount: 1000, resetTicks: -1, resolveOccurances: 1000, hasOccuredBefore: false, currentMax: 1000, reset: false, max: 1000, lastOccured: 67 },
+        healingInternal: {
+            healthAfterDamage: -676767,
+            willDieIfDoNothing: true,
+            alreadyForcedHat: false,
+            empDamage: 6967,
+            healthAfterSoldier: Infinity,
+            currentHealth: 0,
+            expectedDamage: 0
+        },
+        spikeTickPot: {
+            amount: 1000,
+            resetTicks: -1,
+            resolveOccurances: 1000,
+            hasOccuredBefore: false,
+            currentMax: 1000,
+            reset: false,
+            max: 1000,
+            lastOccured: 67
+        },
         trapData: { x: -1, y: -1 }
     };
 }

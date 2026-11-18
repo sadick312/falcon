@@ -103,7 +103,7 @@
     box-sizing: border-box;
     background-color: var(--bg-secondary);
     border-radius: 4px;
-    transition: all .3s;
+    transition: all 0.3s;
     cursor: pointer;
     overflow: visible;
 }
@@ -114,7 +114,7 @@
     padding: 0px;
     background: none;
     cursor: auto;
-    transition: all .3s;
+    transition: all 0.3s;
     box-sizing: content-box;
     pointer-events: none;
 }
@@ -131,7 +131,7 @@
     box-sizing: border-box;
     background-color: var(--bg-secondary);
     border-radius: 4px;
-    transition: all .3s;
+    transition: all 0.3s;
     cursor: pointer;
 }
 
@@ -162,7 +162,7 @@
     gap: 8px;
     font-size: 14px;
     cursor: pointer;
-    transition: all .3s;
+    transition: all 0.3s;
 }
 
 .menuTab:hover {
@@ -173,7 +173,7 @@
     pointer-events: none;
     color: var(--theme-primary);
     border-left: 3px solid var(--theme-primary);
-    background-color: rgba(var(--theme-secondary-rgb), .15);
+    background-color: rgba(var(--theme-secondary-rgb), 0.15);
 }
 
 .bunPadding {
@@ -224,11 +224,11 @@
 }
 
 .activeMenuItem {
-    background-color: rgba(var(--theme-secondary-rgb), .13);
+    background-color: rgba(var(--theme-secondary-rgb), 0.13);
 }
 
 .menuItemIconHolder.activeMenuItem {
-    background-color: rgba(var(--theme-secondary-rgb), .27);
+    background-color: rgba(var(--theme-secondary-rgb), 0.27);
 }
 
 .menuItemSettings {
@@ -245,7 +245,7 @@
     flex-shrink: 0;
     border: 1px solid var(--text-primary);
     background-color: var(--bg-white);
-    transition: all .2s;
+    transition: all 0.2s;
 }
 
 .menuItemSettings.active {
@@ -269,14 +269,14 @@
     height: 27px;
     border-radius: 16px;
     background-color: var(--text-primary);
-    transition: all .6s;
+    transition: all 0.6s;
     /* Windows high-contrast mode repaints backgrounds with system colours, which made the switch and its knob
        the same colour; keep our own so the switch stays visible. */
     forced-color-adjust: none;
 }
 
 .menuItemToggleCircle {
-    transition: all .3s;
+    transition: all 0.3s;
     width: 19px;
     height: 19px;
     border-radius: 100%;
@@ -386,7 +386,7 @@ select {
     border-radius: 4px;
     background-color: rgba(80, 80, 80, 0.35);
     filter: grayscale(70%) brightness(0.6);
-    backdrop-filter: blur(.75px);
+    backdrop-filter: blur(0.75px);
     cursor: not-allowed;
 }
 
@@ -447,7 +447,7 @@ select {
     padding-top: 7px;
     width: calc(100% - 30px);
     border-radius: 0px 0px 4px 4px;
-    transition: all .2s;
+    transition: all 0.2s;
     overflow: visible;
 }
 
@@ -500,7 +500,7 @@ input::-webkit-inner-spin-button {
     margin: 0;
 }
 
-input[type=number] {
+input[type="number"] {
     -moz-appearance: textfield;
     appearance: textfield;
 }
@@ -540,7 +540,15 @@ input[type=number] {
     pointer-events: all;
 }
 
-.keybindButton:hover { background: rgba(255, 255, 255, 0.16); }
-.keybindCapturing { border-color: var(--theme-primary); color: var(--theme-primary); }
+.keybindButton:hover {
+    background: rgba(255, 255, 255, 0.16);
+}
+.keybindCapturing {
+    border-color: var(--theme-primary);
+    color: var(--theme-primary);
+}
 /* A key two actions share (the original's style). */
-.keybindConflict { border-color: #e05555; color: #ff8a8a; }
+.keybindConflict {
+    border-color: #e05555;
+    color: #ff8a8a;
+}

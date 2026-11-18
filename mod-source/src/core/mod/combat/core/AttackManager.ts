@@ -27,15 +27,29 @@ export default class AttackManager {
 
     // Created by attackModules.ts (through attackModuleRegistry), which ModManager loads. Creating them here made every
     // attack module and AttackManager import each other.
-    static get spikeTicker(): SpikeTicker { return getAttackModules().spikeTicker; }
-    static get appleInstakiller(): AppleInstakiller { return getAttackModules().appleInstakiller; }
-    static get shameGrinder(): ShameGrinder { return getAttackModules().shameGrinder; }
-    static get antiBuller(): AntiBuller { return getAttackModules().antiBuller; }
-    static get oneTicker(): OneTicker { return getAttackModules().oneTicker; }
+    static get spikeTicker(): SpikeTicker {
+        return getAttackModules().spikeTicker;
+    }
+    static get appleInstakiller(): AppleInstakiller {
+        return getAttackModules().appleInstakiller;
+    }
+    static get shameGrinder(): ShameGrinder {
+        return getAttackModules().shameGrinder;
+    }
+    static get antiBuller(): AntiBuller {
+        return getAttackModules().antiBuller;
+    }
+    static get oneTicker(): OneTicker {
+        return getAttackModules().oneTicker;
+    }
 
     /** Every attack module, in the order they run (and win ties). Tests may swap the list. */
-    static get modules(): ModModule[] { return getAttackModules().modules; }
-    static set modules(list: ModModule[]) { getAttackModules().modules = list; }
+    static get modules(): ModModule[] {
+        return getAttackModules().modules;
+    }
+    static set modules(list: ModModule[]) {
+        getAttackModules().modules = list;
+    }
 
     /** Called when we spawn, so no module acts on something it remembered from the previous life. */
     static resetModules() {
@@ -176,7 +190,7 @@ export default class AttackManager {
                 if (queue && queue.grade > bestQueue.grade) bestQueue = queue;
             }
 
-            AttackQueuePool.copySequenceOver(bestQueue.sequence, this._currentAttackActions)
+            AttackQueuePool.copySequenceOver(bestQueue.sequence, this._currentAttackActions);
             this.currentAttackActionHead = 0;
             // CombatController drops it during a manual weapon override, so don't run its side effects either.
             if (!CombatController.dropsAttackAction(bestQueue.sequence[0])) bestQueue.onSelect?.();

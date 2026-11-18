@@ -4,11 +4,11 @@ type EventKey = keyof MOOMOO_SERVER_TO_CLIENT_MAP;
 type EventCallback<K extends EventKey> = (...args: MOOMOO_SERVER_TO_CLIENT_MAP[K]) => void;
 
 export default class FakeSocket {
-    constructor() { }
+    constructor() {}
     isPrivateServer = false;
 
     handlers: {
-        [K in EventKey]?: EventCallback<K>
+        [K in EventKey]?: EventCallback<K>;
     } = {};
 
     on<K extends EventKey>(event: K, callback: EventCallback<K>) {
@@ -16,6 +16,5 @@ export default class FakeSocket {
     }
 
     // Replays never send; the parameters only keep the same signature as Socket.sendMsg.
-    sendMsg<K extends keyof MOOMOO_CLIENT_TO_SERVER_MAP>(_type: K, ..._data: MOOMOO_CLIENT_TO_SERVER_MAP[K]) {
-    }
+    sendMsg<K extends keyof MOOMOO_CLIENT_TO_SERVER_MAP>(_type: K, ..._data: MOOMOO_CLIENT_TO_SERVER_MAP[K]) {}
 }

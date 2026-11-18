@@ -59,9 +59,12 @@ const CLOSE_REASON = "Falcon replaced the vanilla client";
 const noopAnimFrame = () => 0;
 
 function isClosableSocket(value: unknown): value is ClosableSocket {
-    return typeof value === "object" && value !== null &&
+    return (
+        typeof value === "object" &&
+        value !== null &&
         typeof (value as ClosableSocket).close === "function" &&
-        typeof (value as ClosableSocket).readyState === "number";
+        typeof (value as ClosableSocket).readyState === "number"
+    );
 }
 
 /** Keys the game blocks: F12, Ctrl+Shift+I / J / C, Ctrl+U. */
@@ -72,7 +75,7 @@ function isDevToolsShortcut(event: KeyboardEvent) {
     return event.ctrlKey && !event.shiftKey && key === 85;
 }
 
-const GAME_PACKET_TYPES = new Set<number>(GAME_V182.clientToServer.map(type => type.charCodeAt(0)));
+const GAME_PACKET_TYPES = new Set<number>(GAME_V182.clientToServer.map((type) => type.charCodeAt(0)));
 
 /** msgpack `[type, data]` with a one-letter packet type the game sends: 0x92 (array of 2), 0xa1 (1-char string), letter. */
 export function isGamePacket(data: unknown): boolean {
@@ -203,7 +206,9 @@ export function stopVanillaGame(options: VanillaGuardOptions = {}): VanillaGuard
             configurable: true,
             enumerable: true,
             get: () => noopAnimFrame,
-            set: () => { /* the game assigning its own loop scheduler later: keep ours */ }
+            set: () => {
+                /* the game assigning its own loop scheduler later: keep ours */
+            }
         });
     } catch {
         win.requestAnimFrame = noopAnimFrame;
@@ -224,13 +229,19 @@ export function stopVanillaGame(options: VanillaGuardOptions = {}): VanillaGuard
         return false;
     });
 
-    window.addEventListener("keydown", (event) => {
-        if (isDevToolsShortcut(event)) event.stopImmediatePropagation();
-    }, true);
+    window.addEventListener(
+        "keydown",
+        (event) => {
+            if (isDevToolsShortcut(event)) event.stopImmediatePropagation();
+        },
+        true
+    );
 
     if (result.closedSockets || result.stoppedDrawLoop) {
-        console.info(`[Falcon] Stopped the vanilla game underneath Falcon (closed ${result.closedSockets} socket(s), ` +
-            `draw loop ${result.stoppedDrawLoop ? "stopped" : "not running"}).`);
+        console.info(
+            `[Falcon] Stopped the vanilla game underneath Falcon (closed ${result.closedSockets} socket(s), ` +
+                `draw loop ${result.stoppedDrawLoop ? "stopped" : "not running"}).`
+        );
     }
 
     installed = result;

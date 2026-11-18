@@ -77,7 +77,12 @@ export default class AutoMeleeSyncer extends CombatModule {
             const allyRangeDecrement = 1;
             const myRangeDecrement = 1;
 
-            const canPartnerHit = CombatUtils.getCombatDistance(partner, enemy, getWeapon(partnerPrimary.id).range - allyRangeDecrement, partnerFirst);
+            const canPartnerHit = CombatUtils.getCombatDistance(
+                partner,
+                enemy,
+                getWeapon(partnerPrimary.id).range - allyRangeDecrement,
+                partnerFirst
+            );
             const canWeHit = CombatUtils.getCombatDistance(player, enemy, getWeapon(ourPrimary.id).range - myRangeDecrement, weFirst);
 
             if (canPartnerHit && canWeHit) {

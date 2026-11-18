@@ -9,9 +9,20 @@ import type { IMenuItem } from "./types";
 const STORAGE_KEY = "falcon-settings-always";
 
 const ADVANCED_DEFENCE_IDS = new Set([
-    "defenceSystem", "defenceThreatDetection", "defencePrediction", "defenceAttackPrediction", "defencePlacement",
-    "defenceEmergencyWalls", "defenceEmergencySpikes", "defenceTrapEscape", "defenceMovement",
-    "defenceHealthThreshold", "defenceRange", "defenceHorizon", "defencePriority", "defenceDebug"
+    "defenceSystem",
+    "defenceThreatDetection",
+    "defencePrediction",
+    "defenceAttackPrediction",
+    "defencePlacement",
+    "defenceEmergencyWalls",
+    "defenceEmergencySpikes",
+    "defenceTrapEscape",
+    "defenceMovement",
+    "defenceHealthThreshold",
+    "defenceRange",
+    "defenceHorizon",
+    "defencePriority",
+    "defenceDebug"
 ]);
 
 function isAlwaysSaved(id: string) {

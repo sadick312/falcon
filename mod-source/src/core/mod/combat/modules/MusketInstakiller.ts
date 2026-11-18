@@ -31,7 +31,7 @@ export default class MusketInstakiller extends CombatModule {
     private attackAction!: AttackQueue;
 
     protected initialize() {
-        const attackAction = this.attackAction = AttackQueuePool.createAttackQueue();
+        const attackAction = (this.attackAction = AttackQueuePool.createAttackQueue());
         const [first, second] = attackAction.sequence;
 
         first.skinData[0] = STORE_HAT_MAP.BULL_HELMET;
@@ -99,14 +99,19 @@ export default class MusketInstakiller extends CombatModule {
         if (!DefenseUtils.isInLineOfSight(enemy, secondary)) return;
         // A slower shot than the musket's must still land within one tick, or the enemy gets a tick to heal between hits.
         // Every shot's range (1000+) is far past melee reach, so only its speed can rule it out here.
-        if (shot !== WEAPON_ID_MAP.MUSKET && getDist(player.real_position, enemy.real_position) > projectileSpeed(shot) * ScriptConfig.SERVER_UPDATE_SPEED) return;
+        if (
+            shot !== WEAPON_ID_MAP.MUSKET &&
+            getDist(player.real_position, enemy.real_position) > projectileSpeed(shot) * ScriptConfig.SERVER_UPDATE_SPEED
+        )
+            return;
         // The shot costs ammo (bow 4 wood, crossbow 5, repeater 10); the musket path is left as it was.
         if (shot !== WEAPON_ID_MAP.MUSKET) {
             const [resource, cost] = getWeapon(shot).req ?? ["wood", 0];
             if (((player as unknown as Record<string, number>)[resource] ?? 0) < cost) return;
         }
         const shotDmg = projectileDamage(shot);
-        if (MusketInstakiller.comboDamage(primary.dmg, enemy.skinIndex, Menu.getValue("empAwareInstas") === true, shotDmg) < enemy.health) return;
+        if (MusketInstakiller.comboDamage(primary.dmg, enemy.skinIndex, Menu.getValue("empAwareInstas") === true, shotDmg) < enemy.health)
+            return;
 
         const attackAction = this.attackAction;
         attackAction.sequence[0].wpnId = melee;
@@ -115,5 +120,5 @@ export default class MusketInstakiller extends CombatModule {
         AttackManager.addAttackQueue(attackAction);
     }
 
-    override update() { }
+    override update() {}
 }

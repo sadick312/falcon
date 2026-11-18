@@ -115,10 +115,7 @@ export default class AutoPusher {
                         closestSpike = gameObject;
                     }
 
-                    pushVector.add(
-                        spikeDirVec.x * weight,
-                        spikeDirVec.y * weight
-                    );
+                    pushVector.add(spikeDirVec.x * weight, spikeDirVec.y * weight);
                 }
 
                 const trapAlign = pushVector.dot(enemyToCenterVector);
@@ -161,7 +158,10 @@ export default class AutoPusher {
         const distanceFromSpike = getDist(closestSpike, enemyPos) - totalScale;
 
         if (withinDist(enemyPos, playerPos, 95) && (withinDist(enemyNext, closestSpike, realScale) || distanceFromSpike <= 0)) {
-            if (this.stopTicks > 0 && !nearestEnemy.damages.some(dmg => dmg === closestSpike.dmg * SOLDIER_DAMAGE_TAKEN || dmg === closestSpike.dmg)) {
+            if (
+                this.stopTicks > 0 &&
+                !nearestEnemy.damages.some((dmg) => dmg === closestSpike.dmg * SOLDIER_DAMAGE_TAKEN || dmg === closestSpike.dmg)
+            ) {
                 return false;
             }
 
@@ -186,7 +186,7 @@ export default class AutoPusher {
             let bestAlignment = moveAlignment;
 
             for (let i = -1; i <= 1; i += 2) {
-                const angle = angleFromEnemyToPlayer + Math.PI / 2 * i;
+                const angle = angleFromEnemyToPlayer + (Math.PI / 2) * i;
                 const tmp = {
                     x: enemyPos.x + Math.cos(angle) * distanceToMaintain,
                     y: enemyPos.y + Math.sin(angle) * distanceToMaintain

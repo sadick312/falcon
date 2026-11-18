@@ -25,10 +25,10 @@ export default abstract class ModModule {
     }
 
     /** Bookkeeping every tick, before any module runs, whether or not the module is switched on. */
-    update(): void { }
+    update(): void {}
 
     /** Forgets what the module remembered from the previous life. Called when we spawn. */
-    reset(): void { }
+    reset(): void {}
 
     protected abstract initialize(): void;
     protected abstract canExecute(): boolean;

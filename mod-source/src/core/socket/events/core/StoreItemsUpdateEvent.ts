@@ -23,7 +23,6 @@ export default class StoreItemsUpdateEvent extends MessageHandler<StoreItemsUpda
             }
         }
 
-        if (!type)
-            AutoBuyer.main(player.points);
+        if (!type) AutoBuyer.main(player.points);
     }
 }

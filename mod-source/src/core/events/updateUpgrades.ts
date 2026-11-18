@@ -33,7 +33,7 @@ function classicPick(age: number, offered: readonly number[]): number | undefine
 
 /** The Weapon Build's wish per slot (-1: none), from the Auto Upgrade menu. */
 function buildWish(): [primary: number, secondary: number] {
-    const toId = (value: number) => isNaN(value) ? -1 : value;
+    const toId = (value: number) => (isNaN(value) ? -1 : value);
     return [toId(parseInt(Menu.getValue("buildPrimary"))), toId(parseInt(Menu.getValue("buildSecondary")))];
 }
 
@@ -53,7 +53,9 @@ function buildPick(age: number, offered: readonly number[]): number | undefined 
         const key = `${primary},${secondary},${classic}`;
         if (warnedBuild !== key) {
             warnedBuild = key;
-            console.warn(`[Falcon] Weapon Build ${primary} + ${secondary} can't be made${classic ? "" : " without Classic Upgrades"}; using the Age Picks.`);
+            console.warn(
+                `[Falcon] Weapon Build ${primary} + ${secondary} can't be made${classic ? "" : " without Classic Upgrades"}; using the Age Picks.`
+            );
         }
         return undefined;
     }
@@ -64,7 +66,7 @@ function buildPick(age: number, offered: readonly number[]): number | undefined 
 
 /** Weapon slots the build keeps on their starting weapon (Tool Hammer): Auto Upgrade picks no weapon for them. */
 function lockedSlots(): number[] {
-    return buildWish().flatMap((id, type) => id !== -1 && items.weapons[id] && items.weapons[id].age === undefined ? [type] : []);
+    return buildWish().flatMap((id, type) => (id !== -1 && items.weapons[id] && items.weapons[id].age === undefined ? [type] : []));
 }
 
 /** One button per Classic combo under the upgrade bar ("Katana + Musket", ...). */
@@ -79,7 +81,8 @@ function addComboButtons(age: number) {
         button.className = "classic-combo";
         button.textContent = combo.label;
         // pointer-events: #game-ui has none, like .action-bar-item the button takes clicks back from the canvas.
-        button.style.cssText = "padding: 4px 8px; border-radius: 4px; background: rgba(0, 0, 0, 0.35); color: #fff; font-size: 14px; cursor: pointer; pointer-events: all;";
+        button.style.cssText =
+            "padding: 4px 8px; border-radius: 4px; background: rgba(0, 0, 0, 0.35); color: #fff; font-size: 14px; cursor: pointer; pointer-events: all;";
         button.onclick = () => {
             clickedCombo = combo;
             const id = planClassicPick(combo.picks, age, Client.player.weapons);
@@ -112,22 +115,28 @@ function chooseAutoUpgrade(offered: readonly number[], age: number): AutoUpgrade
     if (offered.length === 1) return { now: offered[0] };
 
     const seventh = parseInt(Menu.getValue("7thSlot"));
-    const preferred = offered.find(id => PREFERRED.includes(id) || id === seventh);
+    const preferred = offered.find((id) => PREFERRED.includes(id) || id === seventh);
     if (preferred !== undefined) return { now: preferred };
 
-    const choiceId = age === 2 ? parseInt(Menu.getValue("upgradeAge2")) :
-        age === 6 ? parseInt(Menu.getValue("upgradeAge6")) :
-            age === 8 ? parseInt(Menu.getValue("upgradeAge8")) :
-                age === 9 ? parseInt(Menu.getValue("upgradeAge9")) : MANUAL_PICK;
+    const choiceId =
+        age === 2
+            ? parseInt(Menu.getValue("upgradeAge2"))
+            : age === 6
+              ? parseInt(Menu.getValue("upgradeAge6"))
+              : age === 8
+                ? parseInt(Menu.getValue("upgradeAge8"))
+                : age === 9
+                  ? parseInt(Menu.getValue("upgradeAge9"))
+                  : MANUAL_PICK;
     const chosen = isNaN(choiceId) ? MANUAL_PICK : choiceId;
     if (chosen !== MANUAL_PICK && offered.includes(chosen)) return { now: chosen };
 
     if (!Menu.getValue("upgradeSpendAll")) return {};
 
-    const firstBuilding = offered.find(id => id >= items.weapons.length);
+    const firstBuilding = offered.find((id) => id >= items.weapons.length);
     const fallback = firstBuilding ?? offered[0];
     if (chosen !== MANUAL_PICK) return { now: fallback };
-    if (firstBuilding !== undefined && offered.every(id => id >= items.weapons.length)) return { now: fallback };
+    if (firstBuilding !== undefined && offered.every((id) => id >= items.weapons.length)) return { now: fallback };
     return { later: fallback };
 }
 
@@ -212,7 +221,7 @@ export default function updateUpgrades(points: number, age: number) {
             }
 
             const locked = lockedSlots();
-            const offered = locked.length === 0 ? tmpList : tmpList.filter(id => !locked.includes(items.weapons[id]?.type ?? -1));
+            const offered = locked.length === 0 ? tmpList : tmpList.filter((id) => !locked.includes(items.weapons[id]?.type ?? -1));
             const choice = chooseAutoUpgrade(offered, age);
             if (choice.now !== undefined) {
                 Client.socket.sendMsg(PacketMap.CLIENT_TO_SERVER.SEND_UPGRADE, choice.now);
@@ -223,13 +232,16 @@ export default function updateUpgrades(points: number, age: number) {
             const later = choice.later;
             if (later !== undefined) {
                 const waitSeconds = parseInt(Menu.getValue("upgradeManualWait"));
-                fallbackTimer = window.setTimeout(() => {
-                    fallbackTimer = undefined;
-                    const player = Client.player;
-                    // Only if that upgrade is still waiting: no pick by hand, no new age since.
-                    if (!player || player.upgradePoints <= 0 || player.upgrAge !== age || !Menu.getValue("autoUpgrade")) return;
-                    Client.socket.sendMsg(PacketMap.CLIENT_TO_SERVER.SEND_UPGRADE, later);
-                }, (isNaN(waitSeconds) ? 10 : waitSeconds) * 1e3);
+                fallbackTimer = window.setTimeout(
+                    () => {
+                        fallbackTimer = undefined;
+                        const player = Client.player;
+                        // Only if that upgrade is still waiting: no pick by hand, no new age since.
+                        if (!player || player.upgradePoints <= 0 || player.upgrAge !== age || !Menu.getValue("autoUpgrade")) return;
+                        Client.socket.sendMsg(PacketMap.CLIENT_TO_SERVER.SEND_UPGRADE, later);
+                    },
+                    (isNaN(waitSeconds) ? 10 : waitSeconds) * 1e3
+                );
             }
         }
 
@@ -237,10 +249,7 @@ export default function updateUpgrades(points: number, age: number) {
             const elem = getElem(`upgrade-item-${tmpId}`);
 
             elem.onclick = () => {
-                Client.socket.sendMsg(
-                    PacketMap.CLIENT_TO_SERVER.SEND_UPGRADE,
-                    tmpId
-                );
+                Client.socket.sendMsg(PacketMap.CLIENT_TO_SERVER.SEND_UPGRADE, tmpId);
             };
         }
 

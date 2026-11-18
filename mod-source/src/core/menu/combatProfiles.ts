@@ -21,12 +21,12 @@ const classic: Record<string, boolean | string> = {
     "musketInsta:anyRanged": false,
     "musketInsta:anyMelee": false,
     "selectBestWeapon:switchBack": "classic",
-    "empAwareInstas": false,
-    "instaUsesEnemyHealth": false,
-    "syncHitsUseHealth": false
+    empAwareInstas: false,
+    instaUsesEnemyHealth: false,
+    syncHitsUseHealth: false
 };
-const balanced = { ...classic, "musketInsta:anyRanged": true, "selectBestWeapon:switchBack": "last", "empAwareInstas": true };
-const aggressive = { ...balanced, "musketInsta:anyMelee": true, "instaUsesEnemyHealth": true, "syncHitsUseHealth": true };
+const balanced = { ...classic, "musketInsta:anyRanged": true, "selectBestWeapon:switchBack": "last", empAwareInstas: true };
+const aggressive = { ...balanced, "musketInsta:anyMelee": true, instaUsesEnemyHealth: true, syncHitsUseHealth: true };
 
 export const COMBAT_PROFILES: Record<CombatProfile, Record<string, boolean | string>> = { classic, balanced, aggressive };
 

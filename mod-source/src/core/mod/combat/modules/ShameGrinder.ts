@@ -57,8 +57,9 @@ export default class ShameGrinder extends CombatModule {
     }
 
     private static isOn() {
-        return !!Menu.getValue("shameGrind") && !!Menu.getValue("appleInsta") &&
-            !!Menu.getValue("preplacer") && !!Menu.getValue("autoPlacing");
+        return (
+            !!Menu.getValue("shameGrind") && !!Menu.getValue("appleInsta") && !!Menu.getValue("preplacer") && !!Menu.getValue("autoPlacing")
+        );
     }
 
     /** Whether Apple Insta should wait this tick because the enemy is still being ground down. */

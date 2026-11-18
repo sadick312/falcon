@@ -63,7 +63,7 @@ export default class PredictiveMethod extends PushSpikeMethod {
         const enemyPos = nearestEnemy.real_position;
         const scale = 35.8 + spike.scale;
 
-        const willHitSpike = withinDist(nearestEnemy.next_position, spike, scale - .8);
+        const willHitSpike = withinDist(nearestEnemy.next_position, spike, scale - 0.8);
         const isHittingSpike = withinDist(enemyPos, spike, scale);
         if (!willHitSpike && !isHittingSpike) return;
 
@@ -74,7 +74,10 @@ export default class PredictiveMethod extends PushSpikeMethod {
             nearestEnemy.skinIndex === STORE_HAT_MAP.TANK_GEAR &&
             GameEventTracker.confirm(nearestEnemy.sid, PacketMap.SERVER_TO_CLIENT.GATHER_ANIMATION)
         ) {
-            const tickSinceReloaded = slot(nearestEnemy.weaponIndex) === 0 ? nearestEnemy.weaponData.lastTickSincePrimaryReloaded : nearestEnemy.weaponData.lastTickSinceSecondaryReloaded;
+            const tickSinceReloaded =
+                slot(nearestEnemy.weaponIndex) === 0
+                    ? nearestEnemy.weaponData.lastTickSincePrimaryReloaded
+                    : nearestEnemy.weaponData.lastTickSinceSecondaryReloaded;
             const dt = tickState.tick - tickSinceReloaded;
             const hits = nearestEnemy.profilingData.tankUseHits[nearestEnemy.weaponIndex];
             // One slot per tick since reload (9). Later ticks used to grow the list with NaN entries.
@@ -88,7 +91,7 @@ export default class PredictiveMethod extends PushSpikeMethod {
         const { nearestEnemy, primary, spike, scale } = ctx;
 
         const enemyPos = nearestEnemy.real_position;
-        const willHitSpike = withinDist(nearestEnemy.next_position, spike, scale - .8);
+        const willHitSpike = withinDist(nearestEnemy.next_position, spike, scale - 0.8);
         const isHittingSpike = withinDist(enemyPos, spike, scale);
 
         if (!willHitSpike && !isHittingSpike) return;
@@ -114,7 +117,10 @@ export default class PredictiveMethod extends PushSpikeMethod {
 
         if (!isFinite(highestIndex)) return;
 
-        const tickSinceReloaded = slot(nearestEnemy.weaponIndex) === 0 ? nearestEnemy.weaponData.lastTickSincePrimaryReloaded : nearestEnemy.weaponData.lastTickSinceSecondaryReloaded;
+        const tickSinceReloaded =
+            slot(nearestEnemy.weaponIndex) === 0
+                ? nearestEnemy.weaponData.lastTickSincePrimaryReloaded
+                : nearestEnemy.weaponData.lastTickSinceSecondaryReloaded;
         const dt = tickState.tick - tickSinceReloaded;
         if (dt !== highestIndex - 1) return;
 

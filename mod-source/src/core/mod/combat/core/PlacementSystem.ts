@@ -207,10 +207,13 @@ export default class PlacementSystem {
         this.addMarker(angleData, placementType);
 
         // allows the packet replayer to show where our player wanted to place
-        logPacket(
-            PacketMap.CUSTOM_PACKETS.SERVER_TO_CLIENT.ADD_PLACEMENT_MARKER,
-            [angleData.x, angleData.y, angleData.angle, angleData.id, placementType]
-        );
+        logPacket(PacketMap.CUSTOM_PACKETS.SERVER_TO_CLIENT.ADD_PLACEMENT_MARKER, [
+            angleData.x,
+            angleData.y,
+            angleData.angle,
+            angleData.id,
+            placementType
+        ]);
     }
 
     static bestAngles: Angle[] = [];

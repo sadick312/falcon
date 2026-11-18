@@ -27,7 +27,12 @@ interface GraderEnemyCache {
 }
 
 /** What a spike or trap is to an enemy, for prepare's count of what's near it. */
-const enum ObjectKind { None = 0, Spike = 1, Trap = 2, NotWorkedOut = 255 }
+const enum ObjectKind {
+    None = 0,
+    Spike = 1,
+    Trap = 2,
+    NotWorkedOut = 255
+}
 
 interface GraderInternalCache {
     enemies: GraderEnemyCache;
@@ -35,7 +40,7 @@ interface GraderInternalCache {
 }
 
 export default abstract class Grader {
-    constructor() { }
+    constructor() {}
 
     protected internalCache: GraderInternalCache = {
         enemies: {
@@ -125,9 +130,12 @@ export default abstract class Grader {
         // `scale` outside their bounding box can't be in reach (+1 so rounding can't reject a point exactly at `scale`).
         const reach = scale + 1;
         if (
-            item.x < placePotential.allMinX - reach || item.x > placePotential.allMaxX + reach ||
-            item.y < placePotential.allMinY - reach || item.y > placePotential.allMaxY + reach
-        ) return true;
+            item.x < placePotential.allMinX - reach ||
+            item.x > placePotential.allMaxX + reach ||
+            item.y < placePotential.allMinY - reach ||
+            item.y > placePotential.allMaxY + reach
+        )
+            return true;
 
         // Any point in reach gives the same result, and neighbouring angles usually hit the same point.
         const lastHit = placePotential.allLastHit;
@@ -158,8 +166,8 @@ export default abstract class Grader {
         const dist = getDist(obj, item);
         const dir = getDir(obj, item);
 
-        item.grade += 1.5 * (1 - (getAngleDist(dir, item.angle) / Math.PI));
-        item.alignment = 1.5 * (1 - (dist / totalScale));
+        item.grade += 1.5 * (1 - getAngleDist(dir, item.angle) / Math.PI);
+        item.alignment = 1.5 * (1 - dist / totalScale);
         item.grade += item.alignment;
     }
 
@@ -205,7 +213,7 @@ export default abstract class Grader {
             const tickOffset = tick - used.tick;
             if (tickOffset > 18) continue;
 
-            const isOverlapping = getAngleDist(item.angle, used.angle) <= .12;
+            const isOverlapping = getAngleDist(item.angle, used.angle) <= 0.12;
             if (!isOverlapping) continue;
 
             item.dontUse = true;
@@ -224,12 +232,12 @@ export default abstract class Grader {
 
             if (!item.preplace && allowPreplace && obj.willBreak) {
                 item.predict = true;
-                item.grade += .75;
-                item.predictBoost += .75;
+                item.grade += 0.75;
+                item.predictBoost += 0.75;
                 continue;
             }
 
-            item.grade -= item.preplace ? 1 : .5;
+            item.grade -= item.preplace ? 1 : 0.5;
         }
     }
 
@@ -241,8 +249,7 @@ export default abstract class Grader {
         const { directionMap, distanceSqMap, trapsNearMap, spikesNearMap } = this.internalCache.enemies;
 
         this.factorPotentialObjects(item, allowPreplace);
-        if (!item.preplace)
-            this.applyDecay(item);
+        if (!item.preplace) this.applyDecay(item);
 
         let canAbuse = true;
 

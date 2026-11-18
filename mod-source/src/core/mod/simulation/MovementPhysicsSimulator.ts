@@ -62,9 +62,14 @@ export class SimulationOptions {
 
     private static optionsBufferHead = 0;
     private static optionsBuffer: SimulationOptions[] = [
-        this.create(), this.create(), this.create(),
-        this.create(), this.create(), this.create(),
-        this.create(), this.create()
+        this.create(),
+        this.create(),
+        this.create(),
+        this.create(),
+        this.create(),
+        this.create(),
+        this.create(),
+        this.create()
     ];
 
     static get() {
@@ -145,10 +150,26 @@ export default class MovementPhysicsSimulator {
 
     private static createEmptyResult(): SimulationResult {
         const pos = { x: 0, y: 0 };
-        return { spikesHit: 0, trap: undefined, gameObjectsHit: new Set(), oneTicked: false, pos, trapped: false, pitTrapped: false, teleported: false, totalDamage: 0 };
+        return {
+            spikesHit: 0,
+            trap: undefined,
+            gameObjectsHit: new Set(),
+            oneTicked: false,
+            pos,
+            trapped: false,
+            pitTrapped: false,
+            teleported: false,
+            totalDamage: 0
+        };
     }
 
-    private static resolveSimulationAction(victim: PlayerSimulationState, actions: SimulationAction[][], actionsIndex: number, res: SimulationResult, options: SimulationOptions) {
+    private static resolveSimulationAction(
+        victim: PlayerSimulationState,
+        actions: SimulationAction[][],
+        actionsIndex: number,
+        res: SimulationResult,
+        options: SimulationOptions
+    ) {
         const actionsQueue = actions[actionsIndex];
         if (!actionsQueue) return;
 
@@ -164,8 +185,7 @@ export default class MovementPhysicsSimulator {
                 victim.velX += dir.x * knock;
                 victim.velY += dir.y * knock;
 
-                if (action.damage)
-                    this.damageVictim(victim, action.damage, res, options);
+                if (action.damage) this.damageVictim(victim, action.damage, res, options);
             } else if (action.type === "place") {
                 const data = action.placementData!;
                 const item = getItem(data.id);
@@ -178,9 +198,9 @@ export default class MovementPhysicsSimulator {
     }
 
     private static damageVictim(victim: PlayerSimulationState, amt: number, res: SimulationResult, options: SimulationOptions) {
-        const dmg = amt * (victim.skinIndex === STORE_HAT_MAP.SOLDIER_HELMET ? .75 : 1);
+        const dmg = amt * (victim.skinIndex === STORE_HAT_MAP.SOLDIER_HELMET ? 0.75 : 1);
         victim.health -= dmg;
-        res.totalDamage += (options.gatherRawDamage ? amt : dmg);
+        res.totalDamage += options.gatherRawDamage ? amt : dmg;
     }
 
     private static postTick(victim: PlayerSimulationState) {
@@ -210,7 +230,13 @@ export default class MovementPhysicsSimulator {
         }
     }
 
-    private static handleCollision(victim: PlayerSimulationState, gameObject: Readonly<GameObjectSimulationState>, tMlt: number, result: SimulationResult, options: SimulationOptions) {
+    private static handleCollision(
+        victim: PlayerSimulationState,
+        gameObject: Readonly<GameObjectSimulationState>,
+        tMlt: number,
+        result: SimulationResult,
+        options: SimulationOptions
+    ) {
         // This runs for every object, every step of every simulation, and most are out of reach. The padding below is
         // at most 1, so anything farther than that can be skipped before the team lookup and direction.
         const maxReach = victim.scale + gameObject.scale + 1;
@@ -229,9 +255,9 @@ export default class MovementPhysicsSimulator {
         const isMe = victim.sid === Client.mySID;
         const isMeAndEnemySpike = isMe && isDangerous;
 
-        const scalePadding = isMeAndEnemySpike ? 1 : !isMe && (gameObject.trap || isDangerous) ? .5 : 0;
+        const scalePadding = isMeAndEnemySpike ? 1 : !isMe && (gameObject.trap || isDangerous) ? 0.5 : 0;
         const totalScale = victim.scale + gameObject.scale;
-        const totalEffectiveScale = totalScale + scalePadding
+        const totalEffectiveScale = totalScale + scalePadding;
 
         const totalEffectiveScaleSq = totalEffectiveScale * totalEffectiveScale;
         const dir = getDirComp(victim, gameObject);
@@ -239,8 +265,8 @@ export default class MovementPhysicsSimulator {
         if (distSq > totalEffectiveScaleSq) return;
 
         if (!gameObject.ignoreCollision) {
-            victim.x = gameObject.x + (totalScale * dir.x);
-            victim.y = gameObject.y + (totalScale * dir.y);
+            victim.x = gameObject.x + totalScale * dir.x;
+            victim.y = gameObject.y + totalScale * dir.y;
             victim.velX *= 0.75;
             victim.velY *= 0.75;
 
@@ -271,7 +297,13 @@ export default class MovementPhysicsSimulator {
         this.markCollision(gameObject.sid);
     }
 
-    private static handleMovement(victim: PlayerSimulationState, moveDir: number | null, dt: number, currentSpikeHits: number, result: SimulationResult) {
+    private static handleMovement(
+        victim: PlayerSimulationState,
+        moveDir: number | null,
+        dt: number,
+        currentSpikeHits: number,
+        result: SimulationResult
+    ) {
         if (victim.slowMult < 1) {
             victim.slowMult += 0.0888;
             if (victim.slowMult > 1) victim.slowMult = 1;
@@ -294,7 +326,8 @@ export default class MovementPhysicsSimulator {
 
         // Not on a platform last tick (zIndex), as in 1.8.2.
         const isOnRiver = isInWater(victim.y, victim.zIndex);
-        let spdMult = (victim.buildIndex >= 0 ? .5 : 1) * (wpn?.spdMult || 1) * (skin?.spdMult ?? 1) * (tail?.spdMult ?? 1) * victim.slowMult;
+        let spdMult =
+            (victim.buildIndex >= 0 ? 0.5 : 1) * (wpn?.spdMult || 1) * (skin?.spdMult ?? 1) * (tail?.spdMult ?? 1) * victim.slowMult;
 
         if (isOnRiver) {
             const waterCurrent = WATER_CURRENT;
@@ -310,7 +343,7 @@ export default class MovementPhysicsSimulator {
 
         if (typeof moveDir !== "number") return;
         const isInSnow = victim.y <= ScriptConfig.SNOW_BIOME_TOP;
-        const snowMult = (isInSnow ? (skin?.coldM ?? SNOW_SPEED) : 1);
+        const snowMult = isInSnow ? (skin?.coldM ?? SNOW_SPEED) : 1;
         const spdMag = ScriptConfig.PLAYER_SPEED * spdMult * snowMult * dt;
 
         const xVel = Math.cos(moveDir);

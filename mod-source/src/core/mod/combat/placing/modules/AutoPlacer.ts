@@ -57,19 +57,23 @@ export default class AutoPlacer extends Placer {
     };
 
     preplacementsBufferHead = 0;
-    preplacements: PreplacementQueue[] = [{
-        count: 0,
-        tick: 0,
-        placements: Array.from({ length: 4 }, () => new Preplacement())
-    }, {
-        count: 0,
-        tick: 0,
-        placements: Array.from({ length: 4 }, () => new Preplacement())
-    }, {
-        count: 0,
-        tick: 0,
-        placements: Array.from({ length: 4 }, () => new Preplacement())
-    }];
+    preplacements: PreplacementQueue[] = [
+        {
+            count: 0,
+            tick: 0,
+            placements: Array.from({ length: 4 }, () => new Preplacement())
+        },
+        {
+            count: 0,
+            tick: 0,
+            placements: Array.from({ length: 4 }, () => new Preplacement())
+        },
+        {
+            count: 0,
+            tick: 0,
+            placements: Array.from({ length: 4 }, () => new Preplacement())
+        }
+    ];
 
     constructor() {
         super();
@@ -101,7 +105,7 @@ export default class AutoPlacer extends Placer {
     }
 
     private placePreplacement(index: number) {
-        const padding = Menu.getValue("prenorounding") ? 0 : .5;
+        const padding = Menu.getValue("prenorounding") ? 0 : 0.5;
         const preplacement = at(this.preplacements, index);
         const arr = preplacement.placements;
         const count = preplacement.count;
@@ -226,15 +230,14 @@ export default class AutoPlacer extends Placer {
             }
 
             // The spots were picked in preStart(); a hotkey may have placed since then, so re-check the 4-per-tick cap.
-            if (shouldTick && PlacementSystem.totalPlacements < 4)
-                this.place(item);
+            if (shouldTick && PlacementSystem.totalPlacements < 4) this.place(item);
         }
 
         if (hasPreplacements) {
             this.placePreplacement(currentIndex);
         }
 
-        const took = (performance.now() - now) + this.preComputeDuration;
+        const took = performance.now() - now + this.preComputeDuration;
         tickState.activityList.push("autoPlace");
         this.preComputeDuration = 0;
         this.update(took.toFixed(2));

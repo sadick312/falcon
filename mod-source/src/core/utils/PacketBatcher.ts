@@ -12,14 +12,16 @@ export default class PacketBatcher {
     private static channel = new MessageChannel();
 
     private static isPolling = false;
-    static readonly BATCH_WINDOW = .5;
+    static readonly BATCH_WINDOW = 0.5;
 
-    static effectiveBatchWindow = .5; // relative to updatePlayers
-    static realBatchWindow = .5; // relative to the actual last packet received
+    static effectiveBatchWindow = 0.5; // relative to updatePlayers
+    static realBatchWindow = 0.5; // relative to the actual last packet received
 
     static UI_PACKETS = new Set([
-        PacketMap.SERVER_TO_CLIENT.PING_RESPONSE, PacketMap.SERVER_TO_CLIENT.PING_MAP,
-        PacketMap.SERVER_TO_CLIENT.UPDATE_MINIMAP, PacketMap.SERVER_TO_CLIENT.UPDATE_LEADERBOARD
+        PacketMap.SERVER_TO_CLIENT.PING_RESPONSE,
+        PacketMap.SERVER_TO_CLIENT.PING_MAP,
+        PacketMap.SERVER_TO_CLIENT.UPDATE_MINIMAP,
+        PacketMap.SERVER_TO_CLIENT.UPDATE_LEADERBOARD
     ]);
 
     /** Smoothed deviation of real UPDATE_PLAYERS arrivals from the server tick rate (ms). High on Wi-Fi. */

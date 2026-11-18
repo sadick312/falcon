@@ -5,6 +5,6 @@ import type { MOOMOO_SERVER_TO_CLIENT_MAP } from "@root/utils/socket/PacketMap";
  * In its own module with no runtime imports, so it exists whichever of the two loads first.
  */
 export const socketHooks = {
-    onDispatch: (_type: keyof MOOMOO_SERVER_TO_CLIENT_MAP, _data: unknown) => { },
-    onClose: () => { }
+    onDispatch: (_type: keyof MOOMOO_SERVER_TO_CLIENT_MAP, _data: unknown) => {},
+    onClose: () => {}
 };

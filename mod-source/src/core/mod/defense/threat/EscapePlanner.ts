@@ -49,8 +49,13 @@ function threatPenalty(x: number, y: number, dir: number, threats: readonly Esca
 }
 
 export function chooseEscapeDir(
-    myX: number, myY: number, threatX: number, threatY: number, isBlocked: (dir: number) => boolean,
-    threats: readonly EscapeThreat[] = [], prevDir: number | null = null
+    myX: number,
+    myY: number,
+    threatX: number,
+    threatY: number,
+    isBlocked: (dir: number) => boolean,
+    threats: readonly EscapeThreat[] = [],
+    prevDir: number | null = null
 ): number | null {
     const away = Math.atan2(myY - threatY, myX - threatX);
     let best: number | null = null;

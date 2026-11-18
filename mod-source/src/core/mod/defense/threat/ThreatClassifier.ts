@@ -44,8 +44,10 @@ export interface EnemyThreatInput {
 export function classifyEnemy(input: EnemyThreatInput): ThreatLevel {
     if (input.trapped && input.inWeaponRange && input.spikeThreats > 0) return THREAT_CRITICAL;
     if (input.inWeaponRange) return THREAT_HIGH;
-    if (input.horizon > 0 && input.closingSpeed > 0 && input.distance - input.closingSpeed * input.horizon <= input.reach) return THREAT_HIGH;
-    if (input.distance <= input.detectionRange && input.closingSpeed > CLOSING_SPEED && input.closingTicks >= MODERATE_CLOSING_TICKS) return THREAT_MODERATE;
+    if (input.horizon > 0 && input.closingSpeed > 0 && input.distance - input.closingSpeed * input.horizon <= input.reach)
+        return THREAT_HIGH;
+    if (input.distance <= input.detectionRange && input.closingSpeed > CLOSING_SPEED && input.closingTicks >= MODERATE_CLOSING_TICKS)
+        return THREAT_MODERATE;
     return THREAT_LOW;
 }
 

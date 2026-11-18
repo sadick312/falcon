@@ -203,8 +203,13 @@ export default class AngleFinder {
      * would have hit the interval limit, whose cut-off does depend on the order.
      */
     private static reuseObjectPass(
-        player: Player, playerPos: Point, spikeItem: ListItem, trapItem: ListItem,
-        ctx: FinderComputeContext, isOurPlayer: boolean, options: Readonly<FinderOptions>
+        player: Player,
+        playerPos: Point,
+        spikeItem: ListItem,
+        trapItem: ListItem,
+        ctx: FinderComputeContext,
+        isOurPlayer: boolean,
+        options: Readonly<FinderOptions>
     ) {
         const cache = this.objectPass;
         if (!cache.valid || cache.player !== player || cache.x !== playerPos.x || cache.y !== playerPos.y) return false;
@@ -248,12 +253,20 @@ export default class AngleFinder {
         ctx.samples.trapPreplaceSamplesIndex = 0;
     }
 
-    private static computeInterval(playerPos: Point, obj: GameObject, item: ListItem, interval: Float32Array, index: number, isOurPlayer: boolean, isPreplace?: boolean) {
+    private static computeInterval(
+        playerPos: Point,
+        obj: GameObject,
+        item: ListItem,
+        interval: Float32Array,
+        index: number,
+        isOurPlayer: boolean,
+        isPreplace?: boolean
+    ) {
         const itemScale = item.scale;
         const placementOffset = PLAYER_SCALE + itemScale + (item.placeOffset ?? 0);
         const placeDistanceSq = placementOffset * placementOffset;
 
-        const objScale = (obj.blocker ? obj.blocker : obj.getScale(.6, obj.isItem)) + (isOurPlayer ? .01 : -.05);
+        const objScale = (obj.blocker ? obj.blocker : obj.getScale(0.6, obj.isItem)) + (isOurPlayer ? 0.01 : -0.05);
 
         const totalRadius = itemScale + objScale;
         const totalRadiusSq = totalRadius * totalRadius;
@@ -318,7 +331,7 @@ export default class AngleFinder {
      */
     private static computeRiverInterval(playerPos: Point, item: ListItem, interval: Float32Array, index: number, isOurPlayer: boolean) {
         const offset = PLAYER_SCALE + item.scale + (item.placeOffset ?? 0);
-        const halfWidth = AngleFinder.RIVER_HALF_WIDTH + (isOurPlayer ? .01 : -.05);
+        const halfWidth = AngleFinder.RIVER_HALF_WIDTH + (isOurPlayer ? 0.01 : -0.05);
         const center = ScriptConfig.MAP_SIZE / 2;
 
         // The centre lands at y = playerPos.y + offset * sin(angle); blocked while sin(angle) is in [low, high].
@@ -365,8 +378,10 @@ export default class AngleFinder {
 
     private static mergeRawInterval(
         itemCtx: AngleItemContext,
-        sourceInterval: AngleItemContextIntervals, sourceIntervalIndex: AngleItemContextIndexs,
-        destInterval: AngleItemContextIntervals, destIntervalIndex: AngleItemContextIndexs
+        sourceInterval: AngleItemContextIntervals,
+        sourceIntervalIndex: AngleItemContextIndexs,
+        destInterval: AngleItemContextIntervals,
+        destIntervalIndex: AngleItemContextIndexs
     ) {
         const tmpBuffer = this.tmpBuffer;
         const sourceCount = itemCtx[sourceIntervalIndex];
@@ -448,12 +463,7 @@ export default class AngleFinder {
     private static optionalDefaultOther = new Float32Array(0);
     private static getSampleResponse = new Int32Array(2);
 
-    private static getSample(
-        container: Float32Array,
-        intervals: Float32Array, intervalIndex: number,
-        totalWidth: number,
-        budget: number
-    ) {
+    private static getSample(container: Float32Array, intervals: Float32Array, intervalIndex: number, totalWidth: number, budget: number) {
         let index = 0;
 
         for (let i = 0; i < intervalIndex; i += 2) {
@@ -474,7 +484,7 @@ export default class AngleFinder {
                 const step = shrunkenWidth / (count - 1);
 
                 for (let j = 0; j < count; j++) {
-                    container[index++] = sampleStart + (step * j);
+                    container[index++] = sampleStart + step * j;
                 }
             }
         }
@@ -484,10 +494,12 @@ export default class AngleFinder {
 
     private static getSamples(
         samples: Float32Array,
-        valid: Float32Array, validIndex: number,
+        valid: Float32Array,
+        validIndex: number,
         budget: number,
         preplaceSamples?: Float32Array,
-        other?: Float32Array, otherIndex?: number
+        other?: Float32Array,
+        otherIndex?: number
     ) {
         otherIndex = otherIndex ?? 0;
         other = other ?? this.optionalDefaultOther;
@@ -525,9 +537,12 @@ export default class AngleFinder {
 
     private static grade(
         playerPos: Point,
-        samples: Float32Array, samplesIndex: number,
-        item: ListItem, currentIdx: number,
-        isPreplacement: boolean, options: Readonly<FinderOptions>
+        samples: Float32Array,
+        samplesIndex: number,
+        item: ListItem,
+        currentIdx: number,
+        isPreplacement: boolean,
+        options: Readonly<FinderOptions>
     ) {
         const scale = item.scale;
         const offset = PLAYER_SCALE + scale + (item.placeOffset ?? 0);
@@ -549,7 +564,9 @@ export default class AngleFinder {
     private static gradeAll(
         playerPos: Point,
         spikeItem: ListItem,
-        samples: FinderSampleContext, spikeSamplesIndex: number, trapSamplesIndex: number,
+        samples: FinderSampleContext,
+        spikeSamplesIndex: number,
+        trapSamplesIndex: number,
         options: Readonly<FinderOptions>
     ) {
         const trapItem = getItem(15);
@@ -572,27 +589,20 @@ export default class AngleFinder {
 
     private static gradeAllAngles(
         playerPos: Point,
-        spikeItem: ListItem, trapItem: ListItem,
-        samples: FinderSampleContext, spikeSamplesIndex: number, trapSamplesIndex: number,
+        spikeItem: ListItem,
+        trapItem: ListItem,
+        samples: FinderSampleContext,
+        spikeSamplesIndex: number,
+        trapSamplesIndex: number,
         options: Readonly<FinderOptions>
     ) {
         let currentIdx = 0;
         const trapSamples = samples.trapSamples;
         const spikeSamples = samples.spikeSamples;
 
-        currentIdx = this.grade(
-            playerPos,
-            trapSamples, trapSamplesIndex,
-            trapItem, currentIdx,
-            false, options
-        );
+        currentIdx = this.grade(playerPos, trapSamples, trapSamplesIndex, trapItem, currentIdx, false, options);
 
-        currentIdx = this.grade(
-            playerPos,
-            spikeSamples, spikeSamplesIndex,
-            spikeItem, currentIdx,
-            false, options
-        );
+        currentIdx = this.grade(playerPos, spikeSamples, spikeSamplesIndex, spikeItem, currentIdx, false, options);
 
         if (options.preplace) {
             const trapPreplaceSamples = samples.trapPreplaceSamples;
@@ -601,41 +611,57 @@ export default class AngleFinder {
             const trapPreplacementsIndex = samples.trapPreplaceSamplesIndex;
             const spikePreplaceSamplesIndex = samples.spikePreplaceSamplesIndex;
 
-            currentIdx = this.grade(
-                playerPos,
-                trapPreplaceSamples, trapPreplacementsIndex,
-                trapItem, currentIdx,
-                true, options
-            );
+            currentIdx = this.grade(playerPos, trapPreplaceSamples, trapPreplacementsIndex, trapItem, currentIdx, true, options);
 
-            this.grade(
-                playerPos,
-                spikePreplaceSamples, spikePreplaceSamplesIndex,
-                spikeItem, currentIdx,
-                true, options
-            );
+            this.grade(playerPos, spikePreplaceSamples, spikePreplaceSamplesIndex, spikeItem, currentIdx, true, options);
         }
     }
 
     private static computeAllIntervals(
-        playerPos: Point, gameObject: GameObject,
-        spikeItem: ListItem, trapItem: ListItem,
-        ctx: FinderComputeContext, isOurPlayer: boolean, options: Readonly<FinderOptions>
+        playerPos: Point,
+        gameObject: GameObject,
+        spikeItem: ListItem,
+        trapItem: ListItem,
+        ctx: FinderComputeContext,
+        isOurPlayer: boolean,
+        options: Readonly<FinderOptions>
     ) {
         if (gameObject.willBreak && options.preplace) {
-            if (!options.trap) ctx.spike.openIndex = this.computeInterval(playerPos, gameObject, spikeItem, ctx.spike.open, ctx.spike.openIndex, isOurPlayer, true);
-            if (!options.spike) ctx.trap.openIndex = this.computeInterval(playerPos, gameObject, trapItem, ctx.trap.open, ctx.trap.openIndex, isOurPlayer, true);
+            if (!options.trap)
+                ctx.spike.openIndex = this.computeInterval(
+                    playerPos,
+                    gameObject,
+                    spikeItem,
+                    ctx.spike.open,
+                    ctx.spike.openIndex,
+                    isOurPlayer,
+                    true
+                );
+            if (!options.spike)
+                ctx.trap.openIndex = this.computeInterval(
+                    playerPos,
+                    gameObject,
+                    trapItem,
+                    ctx.trap.open,
+                    ctx.trap.openIndex,
+                    isOurPlayer,
+                    true
+                );
             return;
         }
 
-        if (!options.trap) ctx.spike.rawIndex = this.computeInterval(playerPos, gameObject, spikeItem, ctx.spike.raw, ctx.spike.rawIndex, isOurPlayer);
-        if (!options.spike) ctx.trap.rawIndex = this.computeInterval(playerPos, gameObject, trapItem, ctx.trap.raw, ctx.trap.rawIndex, isOurPlayer);
+        if (!options.trap)
+            ctx.spike.rawIndex = this.computeInterval(playerPos, gameObject, spikeItem, ctx.spike.raw, ctx.spike.rawIndex, isOurPlayer);
+        if (!options.spike)
+            ctx.trap.rawIndex = this.computeInterval(playerPos, gameObject, trapItem, ctx.trap.raw, ctx.trap.rawIndex, isOurPlayer);
     }
 
     private static shrinkInterval(
         ctx: AngleItemContext,
-        shrinkenInterval: AngleItemContextIntervals, shrinkenIntervalIndex: AngleItemContextIndexs,
-        shrinkerInterval: AngleItemContextIntervals, shrinkerIntervalIndex: AngleItemContextIndexs
+        shrinkenInterval: AngleItemContextIntervals,
+        shrinkenIntervalIndex: AngleItemContextIndexs,
+        shrinkerInterval: AngleItemContextIntervals,
+        shrinkerIntervalIndex: AngleItemContextIndexs
     ) {
         let count = ctx[shrinkenIntervalIndex];
         const tmpBuffer = this.tmpBuffer;
@@ -749,7 +775,15 @@ export default class AngleFinder {
 
                 const requireNextPosition = options.replace || (options.preplace && gameObject.willBreak);
                 if (saveForReuse && gameObject.willBreak) cache.willBreak.push(gameObject);
-                this.computeAllIntervals(requireNextPosition ? playerNextPos : playerPos, gameObject, spikeItem, trapItem, ctx, isOurPlayer, options);
+                this.computeAllIntervals(
+                    requireNextPosition ? playerNextPos : playerPos,
+                    gameObject,
+                    spikeItem,
+                    trapItem,
+                    ctx,
+                    isOurPlayer,
+                    options
+                );
             }
 
             if (saveForReuse && !stoppedEarly) {
@@ -767,8 +801,10 @@ export default class AngleFinder {
             }
         }
 
-        if (!options.trap) ctx.spike.rawIndex = this.computeRiverInterval(playerPos, spikeItem, ctx.spike.raw, ctx.spike.rawIndex, isOurPlayer);
-        if (!options.spike) ctx.trap.rawIndex = this.computeRiverInterval(playerPos, trapItem, ctx.trap.raw, ctx.trap.rawIndex, isOurPlayer);
+        if (!options.trap)
+            ctx.spike.rawIndex = this.computeRiverInterval(playerPos, spikeItem, ctx.spike.raw, ctx.spike.rawIndex, isOurPlayer);
+        if (!options.spike)
+            ctx.trap.rawIndex = this.computeRiverInterval(playerPos, trapItem, ctx.trap.raw, ctx.trap.rawIndex, isOurPlayer);
 
         if (options.preplace) {
             if (!options.trap) this.mergeRawInterval(ctx.spike, "open", "openIndex", "open", "openIndex");
@@ -783,11 +819,9 @@ export default class AngleFinder {
             if (!options.spike) this.shrinkInterval(ctx.trap, "open", "openIndex", "invalid", "invalidIndex");
         }
 
-        if (!options.trap)
-            ctx.spike.validIndex = this.invertInterval(ctx.spike.invalid, ctx.spike.invalidIndex, ctx.spike.valid);
+        if (!options.trap) ctx.spike.validIndex = this.invertInterval(ctx.spike.invalid, ctx.spike.invalidIndex, ctx.spike.valid);
 
-        if (!options.spike)
-            ctx.trap.validIndex = this.invertInterval(ctx.trap.invalid, ctx.trap.invalidIndex, ctx.trap.valid);
+        if (!options.spike) ctx.trap.validIndex = this.invertInterval(ctx.trap.invalid, ctx.trap.invalidIndex, ctx.trap.valid);
 
         if (options.preplace) {
             if (!options.trap) this.shrinkInterval(ctx.spike, "valid", "validIndex", "open", "openIndex");
@@ -799,33 +833,35 @@ export default class AngleFinder {
 
         this.resetSampleResponse();
 
-        if (!options.trap) this.getSamples(
-            ctx.samples.spikeSamples,
-            ctx.spike[intervalTag],
-            ctx.spike[intervalIndexTag],
-            budget,
-            options.preplace ? ctx.samples.spikePreplaceSamples : undefined,
-            options.preplace ? ctx.spike.open : undefined,
-            options.preplace ? ctx.spike.openIndex : undefined
-        );
+        if (!options.trap)
+            this.getSamples(
+                ctx.samples.spikeSamples,
+                ctx.spike[intervalTag],
+                ctx.spike[intervalIndexTag],
+                budget,
+                options.preplace ? ctx.samples.spikePreplaceSamples : undefined,
+                options.preplace ? ctx.spike.open : undefined,
+                options.preplace ? ctx.spike.openIndex : undefined
+            );
 
         const spikeSamplesIndex = this.getSampleResponse[0] ?? NaN;
-        const spikePreplaceSamplesIndex = ctx.samples.spikePreplaceSamplesIndex = this.getSampleResponse[1] ?? NaN;
+        const spikePreplaceSamplesIndex = (ctx.samples.spikePreplaceSamplesIndex = this.getSampleResponse[1] ?? NaN);
 
         this.resetSampleResponse();
 
-        if (!options.spike) this.getSamples(
-            ctx.samples.trapSamples,
-            ctx.trap[intervalTag],
-            ctx.trap[intervalIndexTag],
-            budget,
-            options.preplace ? ctx.samples.trapPreplaceSamples : undefined,
-            options.preplace ? ctx.trap.open : undefined,
-            options.preplace ? ctx.trap.openIndex : undefined
-        );
+        if (!options.spike)
+            this.getSamples(
+                ctx.samples.trapSamples,
+                ctx.trap[intervalTag],
+                ctx.trap[intervalIndexTag],
+                budget,
+                options.preplace ? ctx.samples.trapPreplaceSamples : undefined,
+                options.preplace ? ctx.trap.open : undefined,
+                options.preplace ? ctx.trap.openIndex : undefined
+            );
 
         const trapSamplesIndex = this.getSampleResponse[0] ?? NaN;
-        const trapPreplaceSamplesIndex = ctx.samples.trapPreplaceSamplesIndex = this.getSampleResponse[1] ?? NaN;
+        const trapPreplaceSamplesIndex = (ctx.samples.trapPreplaceSamplesIndex = this.getSampleResponse[1] ?? NaN);
 
         const gradeStart = __DEV__ ? profileStart() : 0;
         this.gradeAll(playerPos, spikeItem, ctx.samples, spikeSamplesIndex, trapSamplesIndex, options);

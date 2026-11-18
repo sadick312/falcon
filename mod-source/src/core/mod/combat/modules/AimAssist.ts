@@ -16,7 +16,7 @@ export const MAX_FOV_DEG = 60;
 /** 1.8.2 spawns a projectile this far in front of the shooter. */
 const PROJECTILE_START = 70;
 
-type AimPick =0 | 1 | 2; // nearest, lowest health, closest to the mouse
+type AimPick = 0 | 1 | 2; // nearest, lowest health, closest to the mouse
 
 interface Point {
     x: number;
@@ -35,7 +35,7 @@ export interface AimCandidate {
 /** Half the cone in radians for a full cone of `fovDeg` degrees, never wider than MAX_FOV_DEG. */
 export function halfCone(fovDeg: number) {
     const fov = Math.max(0, Math.min(MAX_FOV_DEG, fovDeg));
-    return (fov / 2) * Math.PI / 180;
+    return ((fov / 2) * Math.PI) / 180;
 }
 
 /**
@@ -194,9 +194,13 @@ export default class AimAssist {
 
         if (this.switchRequested && candidates.length > 0) {
             // The next target in the cone, going round by angle from the current one.
-            const sorted = candidates.slice().sort((a, b) =>
-                Math.atan2(a.real_position.y - from.y, a.real_position.x - from.x) -
-                Math.atan2(b.real_position.y - from.y, b.real_position.x - from.x));
+            const sorted = candidates
+                .slice()
+                .sort(
+                    (a, b) =>
+                        Math.atan2(a.real_position.y - from.y, a.real_position.x - from.x) -
+                        Math.atan2(b.real_position.y - from.y, b.real_position.x - from.x)
+                );
             const at = previous ? sorted.indexOf(previous) : -1;
             this.target = sorted[(at + 1) % sorted.length] ?? null;
             // Without this the next tick's normal pick went straight back (J only worked while locked).

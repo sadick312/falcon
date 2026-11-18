@@ -12,7 +12,12 @@ import CombatModule from "@core/mod/combat/utils/CombatModule";
 import CombatUtils from "@core/mod/combat/utils/CombatUtils";
 import HatSystem from "@core/mod/defense/defense-modules/HatSystem";
 import AutoBreaker from "@core/mod/defense/modules/AutoBreaker";
-import MovementPhysicsSimulator, { DamageSimAction, KnockbackSimAction, SimulationOptions, SimulationResult } from "@core/mod/simulation/MovementPhysicsSimulator";
+import MovementPhysicsSimulator, {
+    DamageSimAction,
+    KnockbackSimAction,
+    SimulationOptions,
+    SimulationResult
+} from "@core/mod/simulation/MovementPhysicsSimulator";
 import { tickState } from "@core/TickState";
 import Menu from "@menu/Menu";
 import lineInRect from "@utils/geometry/lineInRect";
@@ -59,55 +64,66 @@ export default class AutoInstakiller extends CombatModule {
         if (AttackManager.placeIntent.retrap) return false;
         if (!Menu.getValue("attackFactoringKB:insta")) return false;
         if (!Menu.getValue("attackFactoringKB:insta:allowInTrap") && Client.player.trap) return false;
-        if (Menu.getValue("attackFactoringKB:insta:allowInTrap") && Client.player.trap && AutoBreaker.allSpikesBuffer.length)
-            return false;
+        if (Menu.getValue("attackFactoringKB:insta:allowInTrap") && Client.player.trap && AutoBreaker.allSpikesBuffer.length) return false;
 
         return true;
     }
 
     private simulationActions: AutoInstakillerSimActions = [
-        [{
-            type: "damage",
-            damage: 0
-        }, {
-            type: "damage",
-            dontUse: true,
-            damage: 0
-        }, {
-            type: "knockback",
-            dontUse: true,
-            pos: { x: 0, y: 0 },
-            knockPower: 99
-        }],
-        [{
-            type: "damage",
-            damage: 0
-        }, {
-            type: "damage",
-            dontUse: true,
-            damage: 0
-        }, {
-            type: "knockback",
-            dontUse: true,
-            pos: { x: 0, y: 0 },
-            knockPower: 99
-        }, {
-            type: "knockback",
-            dontUse: true,
-            pos: { x: 0, y: 0 },
-            knockPower: 99
-        }],
-        [{
-            type: "knockback",
-            dontUse: true,
-            pos: { x: 0, y: 0 },
-            knockPower: 99
-        }, {
-            type: "knockback",
-            dontUse: true,
-            pos: { x: 0, y: 0 },
-            knockPower: 99
-        }]
+        [
+            {
+                type: "damage",
+                damage: 0
+            },
+            {
+                type: "damage",
+                dontUse: true,
+                damage: 0
+            },
+            {
+                type: "knockback",
+                dontUse: true,
+                pos: { x: 0, y: 0 },
+                knockPower: 99
+            }
+        ],
+        [
+            {
+                type: "damage",
+                damage: 0
+            },
+            {
+                type: "damage",
+                dontUse: true,
+                damage: 0
+            },
+            {
+                type: "knockback",
+                dontUse: true,
+                pos: { x: 0, y: 0 },
+                knockPower: 99
+            },
+            {
+                type: "knockback",
+                dontUse: true,
+                pos: { x: 0, y: 0 },
+                knockPower: 99
+            }
+        ],
+        [
+            {
+                type: "knockback",
+                dontUse: true,
+                pos: { x: 0, y: 0 },
+                knockPower: 99
+            },
+            {
+                type: "knockback",
+                dontUse: true,
+                pos: { x: 0, y: 0 },
+                knockPower: 99
+            }
+        ]
     ];
 
     private resetAllActions() {
@@ -128,7 +144,15 @@ export default class AutoInstakiller extends CombatModule {
         }
     }
 
-    private modifySimulationActions(player: Player, isFasterExecution: boolean, shouldReverseInsta: boolean, hasProjectile: boolean, primary: WeaponFetchData, secondary: WeaponFetchData, turretDamage: number) {
+    private modifySimulationActions(
+        player: Player,
+        isFasterExecution: boolean,
+        shouldReverseInsta: boolean,
+        hasProjectile: boolean,
+        primary: WeaponFetchData,
+        secondary: WeaponFetchData,
+        turretDamage: number
+    ) {
         this.resetAllActions();
 
         const actions = this.simulationActions;
@@ -161,7 +185,7 @@ export default class AutoInstakiller extends CombatModule {
             hammerKbAction.dontUse = false;
 
             turretKbAction.pos = hammerKbAction.pos = player.real_position;
-            turretKbAction.knockPower = .3;
+            turretKbAction.knockPower = 0.3;
             hammerKbAction.knockPower = secondary.totalKnock;
 
             // second tick
@@ -196,7 +220,7 @@ export default class AutoInstakiller extends CombatModule {
             secondaryKbAction.dontUse = false;
 
             turretKbAction.pos = secondaryKbAction.pos = player.next_position;
-            turretKbAction.knockPower = .3;
+            turretKbAction.knockPower = 0.3;
             secondaryKbAction.knockPower = secondary.totalKnock;
         }
     }
@@ -224,7 +248,7 @@ export default class AutoInstakiller extends CombatModule {
             const gameObject = closeObjects[i];
             if (gameObject === undefined) continue;
 
-            const tmpScale = gameObject.getScale(.6);
+            const tmpScale = gameObject.getScale(0.6);
             const isSpike = gameObject.dmg && !Client.isTeam(nearestEnemy, gameObject.ownerSID ?? -1);
             const isCactus = isCactusObject(gameObject);
             if (gameObject.health <= goldHammerDamage) continue;
@@ -235,16 +259,18 @@ export default class AutoInstakiller extends CombatModule {
 
             if (!withinDist(playerPos, gameObject, maxRange)) continue;
             if (gameObject.ignoreCollision && !(gameObject.boostSpeed || gameObject.teleport)) continue;
-            if (lineInRect(
-                gameObject.x - tmpScale,
-                gameObject.y - tmpScale,
-                gameObject.x + tmpScale,
-                gameObject.y + tmpScale,
-                playerPos.x,
-                playerPos.y,
-                simTrap.x,
-                simTrap.y
-            )) {
+            if (
+                lineInRect(
+                    gameObject.x - tmpScale,
+                    gameObject.y - tmpScale,
+                    gameObject.x + tmpScale,
+                    gameObject.y + tmpScale,
+                    playerPos.x,
+                    playerPos.y,
+                    simTrap.x,
+                    simTrap.y
+                )
+            ) {
                 return false;
             }
         }
@@ -280,7 +306,8 @@ export default class AutoInstakiller extends CombatModule {
         if (isFasterExecution === null) return;
 
         // "EMP-Aware Instas": an EMP Helmet makes the turret bullet do nothing in 1.8.2 (antiTurret).
-        const turretDamage = Menu.getValue("empAwareInstas") && nearestEnemy.skinIndex === STORE_HAT_MAP.EMP_HELMET ? 0 : TURRET_BULLET_DAMAGE;
+        const turretDamage =
+            Menu.getValue("empAwareInstas") && nearestEnemy.skinIndex === STORE_HAT_MAP.EMP_HELMET ? 0 : TURRET_BULLET_DAMAGE;
         this.modifySimulationActions(player, isFasterExecution, shouldReverseInsta, hasProjectile, primary, secondary, turretDamage);
 
         const simActions = AttackManager.autoInstaToggle ? SimulationOptions.get().toggleGatherRawDamage() : undefined;
@@ -290,14 +317,21 @@ export default class AutoInstakiller extends CombatModule {
         // "Insta Uses Enemy Health": the simulation starts every tick at full health, so the two hits never added up and
         // an already hurt enemy's health was ignored. Its total (soldier helmet assumed for the second hit) against their
         // health now counts too. Not with the R-key toggle on, whose total is raw damage.
-        const killsAtHealth = Menu.getValue("instaUsesEnemyHealth") === true && !AttackManager.autoInstaToggle &&
+        const killsAtHealth =
+            Menu.getValue("instaUsesEnemyHealth") === true &&
+            !AttackManager.autoInstaToggle &&
             simResult.totalDamage >= nearestEnemy.health;
-        const normalInsta = isATOSOn || killsAtHealth || simResult.spikesHit > requiredSpikeHits || simResult.oneTicked || simResult.pitTrapped;
+        const normalInsta =
+            isATOSOn || killsAtHealth || simResult.spikesHit > requiredSpikeHits || simResult.oneTicked || simResult.pitTrapped;
         const validPushInsta = hasGreatHammer && this.isTrapPush(player, nearestEnemy, simResult);
         if (!normalInsta && !validPushInsta) return;
 
         const attackAction = shouldReverseInsta ? this.reverseAttackAction : this.normalAttackAction;
-        attackAction.sequence[0].reason = attackAction.sequence[1].reason = AttackManager.autoInstaToggle ? "ATOS" : validPushInsta && !normalInsta ? "pushInstaKill" : "autoInstaKill";
+        attackAction.sequence[0].reason = attackAction.sequence[1].reason = AttackManager.autoInstaToggle
+            ? "ATOS"
+            : validPushInsta && !normalInsta
+              ? "pushInstaKill"
+              : "autoInstaKill";
         attackAction.sequence[0].wpnId = shouldReverseInsta ? secondary.id : primary.id;
         attackAction.sequence[1].wpnId = shouldReverseInsta ? primary.id : secondary.id;
         attackAction.grade = 0;

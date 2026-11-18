@@ -56,7 +56,7 @@ export default class SpikeTicker extends CombatModule {
 
         if (DefenseSystem.canPlaceOnMe) angle.grade -= 1.5;
         angle.spikeTick = true;
-        angle.grade -= .5;
+        angle.grade -= 0.5;
     }
 
     private commit() {

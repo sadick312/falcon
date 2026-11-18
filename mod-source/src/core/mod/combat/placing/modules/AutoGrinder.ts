@@ -45,7 +45,7 @@ export default class AutoGrinder {
         }
 
         const tpId = PlacerUtils.placeSevenSlot(player);
-        const offset = Math.PI * .45;
+        const offset = Math.PI * 0.45;
 
         const primaryLimit = parseInt(Menu.getValue("grindPrimaryLimit"));
         const secondaryLimit = parseInt(Menu.getValue("grindSecondaryLimit"));
@@ -81,7 +81,11 @@ export default class AutoGrinder {
 
         const rawAimDir = Input.getAttackDir();
         const aimDir = Math.round(rawAimDir / HALF_PI) * HALF_PI;
-        const shouldUseSecondaryAssist = tpId === LIST_ID_MAP.TURRET && CombatUtils.isAttackPrimary(primaryId) && targetId === primaryId && secondaryId === WEAPON_ID_MAP.GREAT_HAMMER;
+        const shouldUseSecondaryAssist =
+            tpId === LIST_ID_MAP.TURRET &&
+            CombatUtils.isAttackPrimary(primaryId) &&
+            targetId === primaryId &&
+            secondaryId === WEAPON_ID_MAP.GREAT_HAMMER;
         this.aimDir = aimDir;
 
         if (shouldUseSecondaryAssist) targetId = secondaryId;
@@ -111,7 +115,7 @@ export default class AutoGrinder {
         if (tpId === LIST_ID_MAP.TURRET) {
             if (!hasTurrets) spots.push(aimDir, aimDir + offset, aimDir - offset);
         } else {
-            const Q_PI = Math.PI * .25;
+            const Q_PI = Math.PI * 0.25;
             spots.push(aimDir + Q_PI, aimDir - Q_PI);
         }
 

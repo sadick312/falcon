@@ -30,10 +30,7 @@ export default class AutoReplacer extends Placer {
     private replacementFinderOptions: FinderOptions = { grade: true, replace: true };
     private replacementHead = 0;
 
-    replacements: Replacement[] = [
-        new Replacement(), new Replacement(),
-        new Replacement(), new Replacement()
-    ];
+    replacements: Replacement[] = [new Replacement(), new Replacement(), new Replacement(), new Replacement()];
 
     private appendReplacement(item: Angle | Replacement) {
         const replacement = at(this.replacements, this.replacementHead);
@@ -74,8 +71,7 @@ export default class AutoReplacer extends Placer {
             this.appendReplacement(item);
         }
 
-        if (isSpikeTick && CombatUtils.isAttackPrimary(player.weapons[0] ?? NaN))
-            AttackManager.spikeTicker.consider = true;
+        if (isSpikeTick && CombatUtils.isAttackPrimary(player.weapons[0] ?? NaN)) AttackManager.spikeTicker.consider = true;
 
         tickState.activityList.push("autoReplace");
         const took = performance.now() - now;

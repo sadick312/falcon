@@ -84,7 +84,7 @@ export default class AutoBreaker {
         this.targetObject.health = health;
     }
 
-    private static angleFinderOptions: FinderOptions = { replace: true, trap: true, budgetMlt: .75 };
+    private static angleFinderOptions: FinderOptions = { replace: true, trap: true, budgetMlt: 0.75 };
     private static midPoint = { x: 0, y: 0 };
     private static shouldUseTankLate = false;
 
@@ -190,13 +190,7 @@ export default class AutoBreaker {
         if (totalDamage * SOLDIER_DAMAGE_TAKEN < 100) return;
         this.useKatana = true;
 
-        this.setTarget(
-            targetSpike.x,
-            targetSpike.y,
-            targetSpike.id,
-            targetSpike.scale,
-            targetSpike.health
-        );
+        this.setTarget(targetSpike.x, targetSpike.y, targetSpike.id, targetSpike.scale, targetSpike.health);
     }
 
     private static processSpikes(player: Player, trap: GameObject, originalBestId: number, canEnemyReplaceTrap: boolean) {
@@ -254,13 +248,7 @@ export default class AutoBreaker {
             }
         }
 
-        this.setTarget(
-            targetSpike.x,
-            targetSpike.y,
-            targetSpike.id,
-            targetSpike.scale,
-            targetSpike.health
-        );
+        this.setTarget(targetSpike.x, targetSpike.y, targetSpike.id, targetSpike.scale, targetSpike.health);
     }
 
     private static shouldUseTank(peek = false) {
@@ -442,7 +430,8 @@ export default class AutoBreaker {
             }
 
             this.shouldUseTankLate = true;
-            CombatController.skinIndex = this.useKatana || id === originalBestId || twoHitRequireTank ? STORE_HAT_MAP.TANK_GEAR : STORE_HAT_MAP.SOLDIER_HELMET;
+            CombatController.skinIndex =
+                this.useKatana || id === originalBestId || twoHitRequireTank ? STORE_HAT_MAP.TANK_GEAR : STORE_HAT_MAP.SOLDIER_HELMET;
             CombatController.mustBeSoldier = false;
             CombatController.hitOnce();
             this.setStatus("breaking");

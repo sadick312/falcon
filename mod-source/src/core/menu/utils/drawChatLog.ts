@@ -31,7 +31,9 @@ function createRow(log: ChatLog) {
 }
 
 function scrollToBottom(chatLogger: HTMLElement) {
-    window.requestAnimationFrame(() => { chatLogger.scrollTop = chatLogger.scrollHeight; });
+    window.requestAnimationFrame(() => {
+        chatLogger.scrollTop = chatLogger.scrollHeight;
+    });
 }
 
 /** Rebuilds the whole log. Used when the console tab is opened. */

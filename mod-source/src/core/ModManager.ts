@@ -53,12 +53,24 @@ const activityListDisplay = getElem("activity-list-display");
 
 export default class ModManager {
     // These four live in TickState (see there); the accessors keep `ModManager.tick` etc. working.
-    static get tick() { return tickState.tick; }
-    static set tick(value: number) { tickState.tick = value; }
-    static get activityList() { return tickState.activityList; }
-    static get enemyData() { return tickState.enemyData; }
-    static get brainState() { return tickState.brainState; }
-    static set brainState(value: ModBrainState) { tickState.brainState = value; }
+    static get tick() {
+        return tickState.tick;
+    }
+    static set tick(value: number) {
+        tickState.tick = value;
+    }
+    static get activityList() {
+        return tickState.activityList;
+    }
+    static get enemyData() {
+        return tickState.enemyData;
+    }
+    static get brainState() {
+        return tickState.brainState;
+    }
+    static set brainState(value: ModBrainState) {
+        tickState.brainState = value;
+    }
 
     static willBreakObjects: GameObject[] = [];
 
@@ -141,7 +153,12 @@ export default class ModManager {
      * range, and the object damage if the weapon will be reloaded (0 if not, or for a secondary that isn't a great hammer).
      */
     private static activePlayerIndices: number[] = [];
-    private static breakPotential = { primaryRange: [] as number[], primaryDamage: [] as number[], secondaryRange: [] as number[], secondaryDamage: [] as number[] };
+    private static breakPotential = {
+        primaryRange: [] as number[],
+        primaryDamage: [] as number[],
+        secondaryRange: [] as number[],
+        secondaryDamage: [] as number[]
+    };
 
     private static updateBreakPotential(players: Player[]) {
         const { primaryRange, primaryDamage, secondaryRange, secondaryDamage } = this.breakPotential;
@@ -220,8 +237,10 @@ export default class ModManager {
 
                 const primaryJ = primaryDamage[j] ?? 0;
                 const secondaryJ = secondaryDamage[j] ?? 0;
-                const primaryHitDamage = primaryJ && BreakerUtils.getObjectAttackDistance(player, gameObject, primaryRange[j] ?? NaN) ? primaryJ : 0;
-                const secondaryHitDamage = secondaryJ && BreakerUtils.getObjectAttackDistance(player, gameObject, secondaryRange[j] ?? NaN) ? secondaryJ : 0;
+                const primaryHitDamage =
+                    primaryJ && BreakerUtils.getObjectAttackDistance(player, gameObject, primaryRange[j] ?? NaN) ? primaryJ : 0;
+                const secondaryHitDamage =
+                    secondaryJ && BreakerUtils.getObjectAttackDistance(player, gameObject, secondaryRange[j] ?? NaN) ? secondaryJ : 0;
                 const weaponDamage = Math.max(primaryHitDamage, secondaryHitDamage);
 
                 if (isMe) {
@@ -229,7 +248,11 @@ export default class ModManager {
                 } else {
                     // Another player only matters if they can damage it, so check that before the team lookups.
                     if (weaponDamage <= 0) continue;
-                    if (gameObject.isFakeObject && (Client.isFriendly(gameObject.ownerSID ?? -1) || !Client.isTeam(player, gameObject.ownerSID ?? -1))) continue;
+                    if (
+                        gameObject.isFakeObject &&
+                        (Client.isFriendly(gameObject.ownerSID ?? -1) || !Client.isTeam(player, gameObject.ownerSID ?? -1))
+                    )
+                        continue;
                 }
 
                 if (weaponDamage <= 0) continue;
@@ -267,7 +290,11 @@ export default class ModManager {
         const queue = tickState.tickQueue;
         // Each action catches its own error so the queue is always cleared; otherwise the ones that ran would run again next tick.
         for (let i = 0, len = queue.length; i < len; i++) {
-            try { queue[i]?.(); } catch (err) { this.reportTickError("queued action", err); }
+            try {
+                queue[i]?.();
+            } catch (err) {
+                this.reportTickError("queued action", err);
+            }
         }
         queue.length = 0;
     }
@@ -283,7 +310,7 @@ export default class ModManager {
     }
 
     private static applyKnockbackOnState(tmpDir: number, kb: number) {
-        kb += .3;
+        kb += 0.3;
 
         const player = Client.player;
         player.next_state.velX += Math.cos(tmpDir) * kb;
@@ -400,8 +427,7 @@ export default class ModManager {
     }
 
     private static postTick() {
-        if (Keybinds.isDown("override"))
-            this.activityList.push("overrideOn");
+        if (Keybinds.isDown("override")) this.activityList.push("overrideOn");
 
         Client.player.hadProjDamages = Client.player.projDamages.length !== 0;
         Client.player.projDamages.length = 0;
@@ -427,9 +453,11 @@ export default class ModManager {
         if (!Menu.getValue("autoPlay")) return;
 
         const followTo = parseInt(Menu.getValue("followTo"));
-        const nearest = isNaN(followTo) ? undefined : followTo > 0 ?
-            PlayerManager.players.visible.all.find(e => e.sid === followTo) :
-            this.enemyData.nearest;
+        const nearest = isNaN(followTo)
+            ? undefined
+            : followTo > 0
+              ? PlayerManager.players.visible.all.find((e) => e.sid === followTo)
+              : this.enemyData.nearest;
 
         const playerPos = Client.player.real_position;
 
@@ -505,57 +533,133 @@ export default class ModManager {
             if (__DEV__) lap = profileLap("tick.prepare", lap);
 
             // not important but "player" inputs go first
-            try { this.autoPlayMovement(); } catch (err) { this.reportTickError("autoPlayMovement", err); }
+            try {
+                this.autoPlayMovement();
+            } catch (err) {
+                this.reportTickError("autoPlayMovement", err);
+            }
             if (__DEV__) lap = profileLap("tick.autoPlayMovement", lap);
 
             // important stuff
-            try { AutoBreaker.preTick(); } catch (err) { this.reportTickError("AutoBreaker.preTick", err); }
+            try {
+                AutoBreaker.preTick();
+            } catch (err) {
+                this.reportTickError("AutoBreaker.preTick", err);
+            }
             if (__DEV__) lap = profileLap("tick.AutoBreaker.preTick", lap);
-            try { DefenseSystem.start(); } catch (err) { this.reportTickError("DefenseSystem.start", err); }
+            try {
+                DefenseSystem.start();
+            } catch (err) {
+                this.reportTickError("DefenseSystem.start", err);
+            }
             if (__DEV__) lap = profileLap("tick.DefenseSystem.start", lap);
 
             // important preprocessing
-            try { this.updateObjects(); } catch (err) { this.reportTickError("updateObjects", err); }
+            try {
+                this.updateObjects();
+            } catch (err) {
+                this.reportTickError("updateObjects", err);
+            }
             if (__DEV__) lap = profileLap("tick.updateObjects", lap);
-            try { PlacementSystem.AutoPlacer.preStart(Client.player); } catch (err) { this.reportTickError("AutoPlacer.preStart", err); }
+            try {
+                PlacementSystem.AutoPlacer.preStart(Client.player);
+            } catch (err) {
+                this.reportTickError("AutoPlacer.preStart", err);
+            }
             if (__DEV__) lap = profileLap("tick.AutoPlacer.preStart", lap);
             // After preStart (emergency spikes use this tick's graded spots), before anything that reads its flags or queue.
-            try { DefenceController.update(); } catch (err) { this.reportTickError("DefenceController", err); }
+            try {
+                DefenceController.update();
+            } catch (err) {
+                this.reportTickError("DefenceController", err);
+            }
             if (__DEV__) lap = profileLap("tick.DefenceController", lap);
 
             // less important stuff
-            try { AutoPusher.main(); } catch (err) { this.reportTickError("AutoPusher", err); }
+            try {
+                AutoPusher.main();
+            } catch (err) {
+                this.reportTickError("AutoPusher", err);
+            }
             if (__DEV__) lap = profileLap("tick.AutoPusher", lap);
-            try { AttackManager.main(); } catch (err) { this.reportTickError("AttackManager", err); }
+            try {
+                AttackManager.main();
+            } catch (err) {
+                this.reportTickError("AttackManager", err);
+            }
             if (__DEV__) lap = profileLap("tick.AttackManager", lap);
-            try { CombatController.main(); } catch (err) { this.reportTickError("CombatController", err); }
+            try {
+                CombatController.main();
+            } catch (err) {
+                this.reportTickError("CombatController", err);
+            }
             if (__DEV__) lap = profileLap("tick.CombatController", lap);
 
             if (this.lastWeaponIndex === Client.weaponIndex) PacketTracker.free("WEAPON_SELECT", "ALL");
             this.lastWeaponIndex = Client.weaponIndex;
 
             // respond to the threats while factoring in what the other modules are trying to do
-            try { DefenseSystem.respond(); } catch (err) { this.reportTickError("DefenseSystem.respond", err); }
+            try {
+                DefenseSystem.respond();
+            } catch (err) {
+                this.reportTickError("DefenseSystem.respond", err);
+            }
             if (__DEV__) lap = profileLap("tick.DefenseSystem.respond", lap);
 
             // resolve all the important modules
-            try { DefenseSystem.resolve(); } catch (err) { this.reportTickError("DefenseSystem.resolve", err); }
+            try {
+                DefenseSystem.resolve();
+            } catch (err) {
+                this.reportTickError("DefenseSystem.resolve", err);
+            }
             if (__DEV__) lap = profileLap("tick.DefenseSystem.resolve", lap);
-            try { PlacementSystem.main(); } catch (err) { this.reportTickError("PlacementSystem", err); }
+            try {
+                PlacementSystem.main();
+            } catch (err) {
+                this.reportTickError("PlacementSystem", err);
+            }
             if (__DEV__) lap = profileLap("tick.PlacementSystem", lap);
 
             // do final actions and clean up
-            try { DefenseSystem.conclude(); } catch (err) { this.reportTickError("DefenseSystem.conclude", err); }
+            try {
+                DefenseSystem.conclude();
+            } catch (err) {
+                this.reportTickError("DefenseSystem.conclude", err);
+            }
             if (__DEV__) lap = profileLap("tick.DefenseSystem.conclude", lap);
-            try { CombatController.postTick(); } catch (err) { this.reportTickError("CombatController.postTick", err); }
-            try { this.updateDirection(); } catch (err) { this.reportTickError("updateDirection", err); }
-            try { this.resolveAttackState(); } catch (err) { this.reportTickError("resolveAttackState", err); }
+            try {
+                CombatController.postTick();
+            } catch (err) {
+                this.reportTickError("CombatController.postTick", err);
+            }
+            try {
+                this.updateDirection();
+            } catch (err) {
+                this.reportTickError("updateDirection", err);
+            }
+            try {
+                this.resolveAttackState();
+            } catch (err) {
+                this.reportTickError("resolveAttackState", err);
+            }
         } finally {
-            try { this.postTick(); } catch (err) { this.reportTickError("postTick", err); }
+            try {
+                this.postTick();
+            } catch (err) {
+                this.reportTickError("postTick", err);
+            }
 
             // prep the next tick
-            try { PacketTracker.allocate(); } catch (err) { this.reportTickError("PacketTracker.allocate", err); }
-            try { GameEventTracker.clean(); } catch (err) { this.reportTickError("GameEventTracker.clean", err); }
+            try {
+                PacketTracker.allocate();
+            } catch (err) {
+                this.reportTickError("PacketTracker.allocate", err);
+            }
+            try {
+                GameEventTracker.clean();
+            } catch (err) {
+                this.reportTickError("GameEventTracker.clean", err);
+            }
             if (__DEV__) {
                 profileLap("tick.finish", lap);
                 profileEnd("tick", tickStart);

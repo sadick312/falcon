@@ -14,7 +14,19 @@ export interface IMenuItem {
     label: string;
     description?: string;
     id: string;
-    type: "toggle" | "select" | "number" | "slider" | "paragraph" | "group" | "chat-log" | "saved-configs" | "config-ui" | "keybind" | "keybind-reset" | "category";
+    type:
+        | "toggle"
+        | "select"
+        | "number"
+        | "slider"
+        | "paragraph"
+        | "group"
+        | "chat-log"
+        | "saved-configs"
+        | "config-ui"
+        | "keybind"
+        | "keybind-reset"
+        | "category";
     settings?: IMenuItem[];
     icon?: string;
     options?: IMenuOptions[];

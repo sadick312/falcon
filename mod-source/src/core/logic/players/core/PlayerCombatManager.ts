@@ -29,7 +29,8 @@ export default class PlayerCombatManager {
         // A seen bow or crossbow could still be upgraded to a musket, so by default it is replaced by a loaded musket
         // whenever the primary is held: worst case, but it forgets the real weapon and its reload (a crossbow that just
         // fired looks like a musket ready to insta). "Trust Seen Weapons" keeps it until a different one is seen.
-        const isNotPermanentRange = !Menu.getValue("trustSeenWeapons") &&
+        const isNotPermanentRange =
+            !Menu.getValue("trustSeenWeapons") &&
             (weaponData.secondary === WEAPON_ID_MAP.HUNTING_BOW || weaponData.secondary === WEAPON_ID_MAP.CROSSBOW);
 
         if (!weaponData.secondaryConfirmed || isNotPermanentRange || id === WEAPON_ID_MAP.TOOL_HAMMER) {
@@ -67,11 +68,17 @@ export default class PlayerCombatManager {
         // An unconfirmed katana only comes from the short-sword guess below; keep it instead of re-guessing a polearm.
         const keptKatanaGuess = trustSeen && !weaponData.primaryConfirmed && weaponData.primary === WEAPON_ID_MAP.KATANA;
 
-        if (!keptKatanaGuess && (!weaponData.primaryConfirmed || weaponData.primary === WEAPON_ID_MAP.TOOL_HAMMER || (weaponData.primary === WEAPON_ID_MAP.SHORT_SWORD && !(isPermanentRange || isPermanentSecondary)))) {
+        if (
+            !keptKatanaGuess &&
+            (!weaponData.primaryConfirmed ||
+                weaponData.primary === WEAPON_ID_MAP.TOOL_HAMMER ||
+                (weaponData.primary === WEAPON_ID_MAP.SHORT_SWORD && !(isPermanentRange || isPermanentSecondary)))
+        ) {
             // A seen short sword can only become a katana (its upgrade); the default guess is a polearm.
-            const guess = weaponData.primary === WEAPON_ID_MAP.SHORT_SWORD && weaponData.primaryConfirmed && trustSeen
-                ? WEAPON_ID_MAP.KATANA
-                : WEAPON_ID_MAP.POLEARM;
+            const guess =
+                weaponData.primary === WEAPON_ID_MAP.SHORT_SWORD && weaponData.primaryConfirmed && trustSeen
+                    ? WEAPON_ID_MAP.KATANA
+                    : WEAPON_ID_MAP.POLEARM;
             player.reloads[guess] = 1;
             weaponData.primary = guess;
             weaponData.primaryConfirmed = false;
@@ -187,10 +194,7 @@ export default class PlayerCombatManager {
             const reload = player.reloads[weaponIndex] ?? NaN;
             const wasReloaded = reload === 1;
 
-            player.reloads[weaponIndex] = Math.min(
-                1,
-                reload + (delta / (player.reloadTimes[weaponIndex] ?? wpn.speed))
-            );
+            player.reloads[weaponIndex] = Math.min(1, reload + delta / (player.reloadTimes[weaponIndex] ?? wpn.speed));
 
             if (player.reloads[weaponIndex] === 1 && !wasReloaded) {
                 if (weaponIndex < 9) weaponData.lastTickSincePrimaryReloaded = tick;
@@ -199,20 +203,33 @@ export default class PlayerCombatManager {
             }
         }
 
-        if (tick - weaponData.lastTurretTickHit > 1) player.reloads[53] = Math.min(
-            1,
-            (player.reloads[53] ?? NaN) + (delta / ScriptConfig.TURRET_GEAR_RELOAD)
-        );
+        if (tick - weaponData.lastTurretTickHit > 1)
+            player.reloads[53] = Math.min(1, (player.reloads[53] ?? NaN) + delta / ScriptConfig.TURRET_GEAR_RELOAD);
     }
 
     // holy 20 data objects should be enough, if somehow a module uses it all, then holy shit coding wtf these are suppose to be short-lived
     private static dataBufferHead = 0;
     private static weaponFetchDataBuffer: WeaponFetchData[] = [
-        this.createFetchData(), this.createFetchData(), this.createFetchData(), this.createFetchData(),
-        this.createFetchData(), this.createFetchData(), this.createFetchData(), this.createFetchData(),
-        this.createFetchData(), this.createFetchData(), this.createFetchData(), this.createFetchData(),
-        this.createFetchData(), this.createFetchData(), this.createFetchData(), this.createFetchData(),
-        this.createFetchData(), this.createFetchData(), this.createFetchData(), this.createFetchData()
+        this.createFetchData(),
+        this.createFetchData(),
+        this.createFetchData(),
+        this.createFetchData(),
+        this.createFetchData(),
+        this.createFetchData(),
+        this.createFetchData(),
+        this.createFetchData(),
+        this.createFetchData(),
+        this.createFetchData(),
+        this.createFetchData(),
+        this.createFetchData(),
+        this.createFetchData(),
+        this.createFetchData(),
+        this.createFetchData(),
+        this.createFetchData(),
+        this.createFetchData(),
+        this.createFetchData(),
+        this.createFetchData(),
+        this.createFetchData()
     ];
 
     private static createFetchData(): WeaponFetchData {
@@ -233,13 +250,13 @@ export default class PlayerCombatManager {
         const reload = player.getReload(group);
         const hasProjectile = weapon.projectile !== undefined;
 
-        const lastHitTick = group === 2 ? weaponData.lastTurretTickHit :
-            group === 0 ? weaponData.lastPrimaryTickHit : weaponData.lastSecondaryTickHit;
+        const lastHitTick =
+            group === 2 ? weaponData.lastTurretTickHit : group === 0 ? weaponData.lastPrimaryTickHit : weaponData.lastSecondaryTickHit;
         const recentlyHit = tick - lastHitTick <= 2;
 
         const dmg = weapon.dmg * (hasProjectile ? 1 : at(ScriptConfig.WEAPON_VARIANTS, variant).val);
         const knock = weapon.knock ?? 0;
-        const totalKnock = knock + .3;
+        const totalKnock = knock + 0.3;
 
         data.dmg = dmg;
         data.id = group === 2 ? 53 : id;

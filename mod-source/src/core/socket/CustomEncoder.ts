@@ -41,7 +41,7 @@ export default class CustomEncoder {
                     this.stringByteCache[encryptType] = bytes;
                 }
 
-                buf[offset++] = 0xA0 | bytes.length;
+                buf[offset++] = 0xa0 | bytes.length;
                 buf.set(bytes, offset);
                 offset += bytes.length;
             }
@@ -50,34 +50,34 @@ export default class CustomEncoder {
             buf[offset++] = 0x90 | this.packetDataLength[type as keyof typeof CustomEncoder.packetDataLength];
 
             if (type === PacketMap.CLIENT_TO_SERVER.STORE) {
-                buf[offset++] = data[0] ? 0xC3 : 0xC2; // isbuy
+                buf[offset++] = data[0] ? 0xc3 : 0xc2; // isbuy
                 buf[offset++] = data[1]; // id
-                buf[offset++] = data[2] ? 0xC3 : 0xC2; // is acc
+                buf[offset++] = data[2] ? 0xc3 : 0xc2; // is acc
             } else if (type === PacketMap.CLIENT_TO_SERVER.SELECT_TO_BUILD) {
                 buf[offset++] = data[0]; // id
-                buf[offset++] = data[1] ? 0xC3 : 0xC2; // weapon or not
+                buf[offset++] = data[1] ? 0xc3 : 0xc2; // weapon or not
             } else if (type === PacketMap.CLIENT_TO_SERVER.SEND_HIT) {
                 buf[offset++] = data[0]; // either 1 or 0
 
-                buf[offset++] = 0xCA; // hit direction float
+                buf[offset++] = 0xca; // hit direction float
                 view.setFloat32(offset, data[1], false);
                 offset += 4;
             } else if (type === PacketMap.CLIENT_TO_SERVER.SEND_AIM) {
-                buf[offset++] = 0xCA;
+                buf[offset++] = 0xca;
                 view.setFloat32(offset, data[0], false);
                 offset += 4;
             } else if (type === PacketMap.CLIENT_TO_SERVER.MOVE) {
                 if (typeof data[0] === "number") {
-                    buf[offset++] = 0xCA; // moveDir
+                    buf[offset++] = 0xca; // moveDir
                     view.setFloat32(offset, data[0], false);
                     offset += 4;
                 } else {
-                    buf[offset++] = 0xC0;
+                    buf[offset++] = 0xc0;
                 }
             }
 
             if (isSeqDefined) {
-                buf[offset++] = 0xCE;
+                buf[offset++] = 0xce;
                 view.setUint32(offset, seq, false);
                 offset += 4;
             }

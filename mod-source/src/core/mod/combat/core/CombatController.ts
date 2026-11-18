@@ -15,14 +15,32 @@ import PacketMap from "@root/utils/socket/PacketMap";
 import ScriptConfig from "@utils/config/ScriptConfig";
 import { SOLDIER_DAMAGE_TAKEN, TURRET_BULLET_DAMAGE } from "@constants/hatNumbers";
 
-type CombatControllerMode = "autobreak" | "tankspam" | "autobreakspike" | "bullspam" | "autogrind" | "object breaking" | "pit object breaking" | "none";
+type CombatControllerMode =
+    "autobreak" | "tankspam" | "autobreakspike" | "bullspam" | "autogrind" | "object breaking" | "pit object breaking" | "none";
 
 /** Why selectWeapon was called (diagnostics and the loop guard). */
-type WeaponSwitchReason = "attack" | "autoBreak" | "tank" | "grind" | "bull" | "objectBreaker" | "reload" |
-    "restoreBreak" | "restoreShot" | "best" | "placement" | "manual";
+type WeaponSwitchReason =
+    | "attack"
+    | "autoBreak"
+    | "tank"
+    | "grind"
+    | "bull"
+    | "objectBreaker"
+    | "reload"
+    | "restoreBreak"
+    | "restoreShot"
+    | "best"
+    | "placement"
+    | "manual";
 
 /** Switches the loop guard may hold back; attack, Auto Break, manual and the rest always go out. */
-const LOOP_SUPPRESSIBLE: ReadonlySet<WeaponSwitchReason> = new Set<WeaponSwitchReason>(["best", "reload", "restoreBreak", "restoreShot", "objectBreaker"]);
+const LOOP_SUPPRESSIBLE: ReadonlySet<WeaponSwitchReason> = new Set<WeaponSwitchReason>([
+    "best",
+    "reload",
+    "restoreBreak",
+    "restoreShot",
+    "objectBreaker"
+]);
 /**
  * Weapon switch priority within one tick: once a switch went out this tick, a later one with a lower number is
  * blocked (switchStats.blockedSwitches). A higher one later in the tick still goes out, as before, and counts as a
@@ -43,8 +61,18 @@ const LOOP_SUPPRESSIBLE: ReadonlySet<WeaponSwitchReason> = new Set<WeaponSwitchR
  * | best                      | 0    | Always Pick Best Weapon                                                   |
  */
 const SWITCH_PRIORITY: Readonly<Record<WeaponSwitchReason, number>> = {
-    manual: 6, autoBreak: 6, attack: 5, tank: 4, bull: 4, grind: 4,
-    restoreBreak: 3, restoreShot: 3, placement: 3, objectBreaker: 2, reload: 1, best: 0
+    manual: 6,
+    autoBreak: 6,
+    attack: 5,
+    tank: 4,
+    bull: 4,
+    grind: 4,
+    restoreBreak: 3,
+    restoreShot: 3,
+    placement: 3,
+    objectBreaker: 2,
+    reload: 1,
+    best: 0
 };
 /** A-B-A-B within this many ticks, with no attack in between, is a loop. */
 const LOOP_WINDOW_TICKS = 6;
@@ -96,10 +124,11 @@ export default class CombatController {
         const seconds = Number(Menu.getValue("manualOverride:seconds"));
         this.manualOverride.active = true;
         this.manualOverride.weapon = weapon;
-        this.manualOverride.slot = (Client.player?.weapons.indexOf(weapon)) ?? -1;
-        this.manualOverride.untilTick = Menu.getValue("manualOverride:resume") === "seconds"
-            ? tickState.tick + Math.ceil(seconds * 1000 / ScriptConfig.SERVER_UPDATE_SPEED)
-            : Infinity;
+        this.manualOverride.slot = Client.player?.weapons.indexOf(weapon) ?? -1;
+        this.manualOverride.untilTick =
+            Menu.getValue("manualOverride:resume") === "seconds"
+                ? tickState.tick + Math.ceil((seconds * 1000) / ScriptConfig.SERVER_UPDATE_SPEED)
+                : Infinity;
         // The hand pick replaces the weapon Auto Break meant to go back to (Hook.ts clears weaponBeforeShot).
         this.weaponBeforeBreak = null;
         this.restoreOverridePending = false;
@@ -143,10 +172,9 @@ export default class CombatController {
         const weapons = Client.player.weapons;
         const hasHammer = weapons[1] === WEAPON_ID_MAP.GREAT_HAMMER;
 
-        if (mode === "id")
-            return hasHammer ? WEAPON_ID_MAP.GREAT_HAMMER : (weapons[0] ?? NaN);
+        if (mode === "id") return hasHammer ? WEAPON_ID_MAP.GREAT_HAMMER : (weapons[0] ?? NaN);
 
-        return (hasHammer ? 1 : 0) as (0 | 1 | 2);
+        return (hasHammer ? 1 : 0) as 0 | 1 | 2;
     }
 
     /**
@@ -239,7 +267,12 @@ export default class CombatController {
         this.switchStats.lastTick = tick;
         if (reason === "manual") return;
         // A combo (polearm then musket) must return to the weapon held before it, so only a switch that follows a "best"/"manual"/no switch records.
-        if (reason !== "best" && reason !== "placement" && (previousReason === null || previousReason === "best" || previousReason === "manual")) this.weaponBeforeAutoSwitch = previous;
+        if (
+            reason !== "best" &&
+            reason !== "placement" &&
+            (previousReason === null || previousReason === "best" || previousReason === "manual")
+        )
+            this.weaponBeforeAutoSwitch = previous;
         this.recordSwitch(id, tick);
     }
 
@@ -248,7 +281,8 @@ export default class CombatController {
 
     /** Loop guard: automation going A-B-A-B within LOOP_WINDOW_TICKS with no attack holds back suppressible switches. */
     private static recordSwitch(id: number, tick: number) {
-        const ids = this.loopIds, ticks = this.loopTicks;
+        const ids = this.loopIds,
+            ticks = this.loopTicks;
         const slot = this.loopNext;
         ids[slot] = id;
         ticks[slot] = tick;
@@ -257,10 +291,16 @@ export default class CombatController {
         if (this.loopCount < 4) return;
 
         const oldest = this.loopNext; // after the write, the oldest of the 4
-        const a = ids[oldest]!, b = ids[(oldest + 1) & 3]!;
+        const a = ids[oldest]!,
+            b = ids[(oldest + 1) & 3]!;
         const firstTick = ticks[oldest]!;
-        if (a !== b && ids[(oldest + 2) & 3] === a && id === b &&
-            tick - firstTick <= LOOP_WINDOW_TICKS && this.lastAttackTick < firstTick) {
+        if (
+            a !== b &&
+            ids[(oldest + 2) & 3] === a &&
+            id === b &&
+            tick - firstTick <= LOOP_WINDOW_TICKS &&
+            this.lastAttackTick < firstTick
+        ) {
             this.loopSuppressUntil = tick + 1 + LOOP_SUPPRESS_TICKS;
             this.loopCount = 0;
         }
@@ -318,7 +358,7 @@ export default class CombatController {
                 if (dmg === undefined) continue;
                 const dmgAfterSoldier = dmg / SOLDIER_DAMAGE_TAKEN;
 
-                if (Math.abs(dmgAfterSoldier - TURRET_BULLET_DAMAGE) <= .001 || dmg === TURRET_BULLET_DAMAGE) {
+                if (Math.abs(dmgAfterSoldier - TURRET_BULLET_DAMAGE) <= 0.001 || dmg === TURRET_BULLET_DAMAGE) {
                     // one tick failed (turret damage should register after all actions end lol)
                     this.dropAttackAction();
                     return false;
@@ -326,17 +366,20 @@ export default class CombatController {
             }
         }
 
-        if (currentKillAction.reason !== "don't do 1234")
-            tickState.activityList.push(currentKillAction.reason);
+        if (currentKillAction.reason !== "don't do 1234") tickState.activityList.push(currentKillAction.reason);
 
         const wpnId = currentKillAction.wpnId;
-        if (this.weaponBeforeShot === null && !currentKillAction.noAttack && this.heldBeforeAttack !== wpnId &&
-            getWeapon(wpnId).projectile !== undefined && !Menu.getValue("selectBestWeapon"))
+        if (
+            this.weaponBeforeShot === null &&
+            !currentKillAction.noAttack &&
+            this.heldBeforeAttack !== wpnId &&
+            getWeapon(wpnId).projectile !== undefined &&
+            !Menu.getValue("selectBestWeapon")
+        )
             this.weaponBeforeShot = this.heldBeforeAttack;
 
         this.selectWeapon(wpnId, false, "attack");
-        if (!currentKillAction.noAttack)
-            this.hitOnce();
+        if (!currentKillAction.noAttack) this.hitOnce();
 
         return true;
     }
@@ -363,7 +406,7 @@ export default class CombatController {
         }
 
         return false;
-    };
+    }
 
     /** The weapon we held when Auto Break started, for "Restore Weapon After Break"; null when not breaking. */
     static weaponBeforeBreak: number | null = null;
@@ -500,7 +543,10 @@ export default class CombatController {
                 this.selectWeapon(weapons[1], true, "best");
             } else if (switchBack === "last" && last !== null && weapons.includes(last)) {
                 this.selectWeapon(last, true, "best");
-            } else if (weapons[1] === WEAPON_ID_MAP.GREAT_HAMMER && (weapons[0] === WEAPON_ID_MAP.POLEARM || weapons[0] === WEAPON_ID_MAP.KATANA)) {
+            } else if (
+                weapons[1] === WEAPON_ID_MAP.GREAT_HAMMER &&
+                (weapons[0] === WEAPON_ID_MAP.POLEARM || weapons[0] === WEAPON_ID_MAP.KATANA)
+            ) {
                 // "classic" (and the fallback when the chosen weapon is missing)
                 this.selectWeapon(weapons[1], true, "best");
             } else {

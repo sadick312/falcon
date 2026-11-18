@@ -16,10 +16,9 @@ import { PLAYER_SCALE, RIVER_HALF_WIDTH } from "@constants/world";
 
 const gameObjects = new EntityHandler<GameObject>();
 
-
 export default class ObjectManager {
-    private static readonly riverMinY = (ScriptConfig.MAP_SIZE / 2) - RIVER_HALF_WIDTH;
-    private static readonly riverMaxY = (ScriptConfig.MAP_SIZE / 2) + RIVER_HALF_WIDTH;
+    private static readonly riverMinY = ScriptConfig.MAP_SIZE / 2 - RIVER_HALF_WIDTH;
+    private static readonly riverMaxY = ScriptConfig.MAP_SIZE / 2 + RIVER_HALF_WIDTH;
 
     static pool = new ObjectPool();
     static allTurrets = new EntityHandler<GameObject>(1);
@@ -75,7 +74,7 @@ export default class ObjectManager {
         const cx = (x / this.chunkSize) | 0;
         const cy = (y / this.chunkSize) | 0;
 
-        return (cx << 16) | (cy & 0xFFFF);
+        return (cx << 16) | (cy & 0xffff);
     }
 
     static getObjectsByBounds(minX: number, minY: number, maxX: number, maxY: number, targetArray: GameObject[] = []): GameObject[] {
@@ -86,7 +85,7 @@ export default class ObjectManager {
 
         for (let cx = minChunkX; cx <= maxChunkX; cx++) {
             for (let cy = minChunkY; cy <= maxChunkY; cy++) {
-                const searchKey = (cx << 16) | (cy & 0xFFFF);
+                const searchKey = (cx << 16) | (cy & 0xffff);
                 const objects = this.gridMap.get(searchKey);
 
                 if (objects && objects.length) {
@@ -107,7 +106,7 @@ export default class ObjectManager {
 
         for (let dx = chunkStart; dx <= chunkEnd; dx++) {
             for (let dy = chunkStart; dy <= chunkEnd; dy++) {
-                const searchKey = ((chunkX + dx) << 16) | ((chunkY + dy) & 0xFFFF);
+                const searchKey = ((chunkX + dx) << 16) | ((chunkY + dy) & 0xffff);
                 const objects = this.gridMap.get(searchKey);
 
                 if (objects && objects.length) {
@@ -146,7 +145,7 @@ export default class ObjectManager {
         for (const gameObject of gameObjects) {
             if (!gameObject || !gameObject.active) continue;
 
-            const blockS = gameObject.blocker ? gameObject.blocker : gameObject.getScale(.6, gameObject.isItem);
+            const blockS = gameObject.blocker ? gameObject.blocker : gameObject.getScale(0.6, gameObject.isItem);
             const combinedScale = scale + blockS;
 
             if (withinDist(pos, gameObject, combinedScale)) {
@@ -169,10 +168,14 @@ export default class ObjectManager {
             gameObject.active = false;
             gameObjects.remove(sid);
 
-            if (gameObject.id === LIST_ID_MAP.TURRET)
-                this.allTurrets.remove(sid);
+            if (gameObject.id === LIST_ID_MAP.TURRET) this.allTurrets.remove(sid);
 
-            if (playerTrap && gameObject.dmg && !Client.isFriendly(gameObject.ownerSID ?? -1) && withinDist(gameObject, playerTrap, 75 + gameObject.scale)) {
+            if (
+                playerTrap &&
+                gameObject.dmg &&
+                !Client.isFriendly(gameObject.ownerSID ?? -1) &&
+                withinDist(gameObject, playerTrap, 75 + gameObject.scale)
+            ) {
                 DefenseSystem.trapHitState = 0;
                 DefenseSystem.preHitChances = 0;
             }
@@ -197,7 +200,11 @@ export default class ObjectManager {
                 const playerPos = player.real_position;
                 const enemyPos = nearestEnemy.real_position;
 
-                if (withinDist(gameObject, playerPos, 200) && withinDist(enemyPos, playerPos, placementRange) && player.items[4] === LIST_ID_MAP.PIT_TRAP) {
+                if (
+                    withinDist(gameObject, playerPos, 200) &&
+                    withinDist(enemyPos, playerPos, placementRange) &&
+                    player.items[4] === LIST_ID_MAP.PIT_TRAP
+                ) {
                     PlacementSystem.AutoReplacer.execute(player, gameObject);
                 }
             }
@@ -226,8 +233,7 @@ export default class ObjectManager {
                 this.removeObjectFromChunks(obj);
                 gameObjects.remove(obj.sid);
 
-                if (obj.id === LIST_ID_MAP.TURRET)
-                    allTurrets.remove(obj.sid);
+                if (obj.id === LIST_ID_MAP.TURRET) allTurrets.remove(obj.sid);
             }
         }
     }

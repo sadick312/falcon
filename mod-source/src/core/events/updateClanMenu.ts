@@ -7,10 +7,7 @@ export const allianceHolder = getElem<"div">("alliance-holder");
 const allianceActionHolder = getElem<"div">("alliance-action-holder");
 
 function kickFromClan(sid: number) {
-    Client.socket.sendMsg(
-        PacketMap.CLIENT_TO_SERVER.KICK_FROM_CLAN,
-        sid
-    );
+    Client.socket.sendMsg(PacketMap.CLIENT_TO_SERVER.KICK_FROM_CLAN, sid);
 }
 
 export default function updateClanMenu() {
@@ -47,10 +44,7 @@ export default function updateClanMenu() {
                 const joinAlBtn = document.createElement("div");
                 joinAlBtn.className = "join-alliance-btn";
                 joinAlBtn.innerText = "Join";
-                joinAlBtn.onclick = () => Client.socket.sendMsg(
-                    PacketMap.CLIENT_TO_SERVER.JOIN_CLAN,
-                    team.sid
-                );
+                joinAlBtn.onclick = () => Client.socket.sendMsg(PacketMap.CLIENT_TO_SERVER.JOIN_CLAN, team.sid);
                 allianceItem.appendChild(joinAlBtn);
             }
         } else {
@@ -67,9 +61,7 @@ export default function updateClanMenu() {
         const allianceActionBtn = document.createElement("div");
         allianceActionBtn.classList.add("alliance-leave-action-btn");
         allianceActionBtn.innerText = Client.player.isOwner ? "Delete Tribe" : "Leave Tribe";
-        allianceActionBtn.onclick = () => Client.socket.sendMsg(
-            PacketMap.CLIENT_TO_SERVER.LEAVE_CLAN
-        );
+        allianceActionBtn.onclick = () => Client.socket.sendMsg(PacketMap.CLIENT_TO_SERVER.LEAVE_CLAN);
         allianceActionHolder.append(allianceActionBtn);
     } else {
         const allianceInput = document.createElement("input");
@@ -82,10 +74,7 @@ export default function updateClanMenu() {
         const allianceButtonM = document.createElement("div");
         allianceButtonM.className = "alliance-btn-confirm";
         allianceButtonM.innerText = "Create";
-        allianceButtonM.onclick = () => Client.socket.sendMsg(
-            PacketMap.CLIENT_TO_SERVER.CREATE_CLAN,
-            allianceInput.value.slice(0, 7)
-        );
+        allianceButtonM.onclick = () => Client.socket.sendMsg(PacketMap.CLIENT_TO_SERVER.CREATE_CLAN, allianceInput.value.slice(0, 7));
         allianceActionHolder.appendChild(allianceButtonM);
     }
 }

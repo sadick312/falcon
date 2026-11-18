@@ -41,14 +41,20 @@ export default function drawMenuKeybind(item: IMenuItem, contentElement: HTMLEle
         button.textContent = keyLabel(code);
         // Like the original: a key used by another action too shows in red, with who else uses it. Replay-only
         // keybinds never conflict.
-        const others = code && !CONTEXT_ONLY.has(ownId) ? (Object.keys(KEYBIND_DEFAULTS) as KeybindId[])
-            .filter(id => !CONTEXT_ONLY.has(id))
-            .map(id => menu.itemMap[KEYBIND_SETTING_PREFIX + id])
-            .filter(other => other && other !== item && other.status === code)
-            .map(other => other!.label) : [];
+        const others =
+            code && !CONTEXT_ONLY.has(ownId)
+                ? (Object.keys(KEYBIND_DEFAULTS) as KeybindId[])
+                      .filter((id) => !CONTEXT_ONLY.has(id))
+                      .map((id) => menu.itemMap[KEYBIND_SETTING_PREFIX + id])
+                      .filter((other) => other && other !== item && other.status === code)
+                      .map((other) => other!.label)
+                : [];
         button.classList.toggle("keybindConflict", others.length > 0);
         button.title = others.length ? "Also used by: " + others.join(", ") : "";
-        button.setAttribute("aria-label", `${item.label}: ${button.textContent}.${others.length ? ` ${button.title}.` : ""} Click to change.`);
+        button.setAttribute(
+            "aria-label",
+            `${item.label}: ${button.textContent}.${others.length ? ` ${button.title}.` : ""} Click to change.`
+        );
     };
     show();
 

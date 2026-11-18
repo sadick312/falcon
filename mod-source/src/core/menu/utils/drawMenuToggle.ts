@@ -88,7 +88,7 @@ export default function drawMenuToggle(item: IMenuItem, contentElement: HTMLElem
         settingButton.classList.add("menuItemSettings");
         settingIcon.classList.add("material-icons", "menuSettingsIcon");
         settingIcon.style.fontSize = `${useDropdown ? 22 : 16}px`;
-        settingIcon.innerHTML = useDropdown ? item.isDropdownToggled ? "keyboard_arrow_up" : "keyboard_arrow_down" : "settings";
+        settingIcon.innerHTML = useDropdown ? (item.isDropdownToggled ? "keyboard_arrow_up" : "keyboard_arrow_down") : "settings";
         dropdownContent.style.display = item.isDropdownToggled ? "block" : "none";
         if (item.isDropdownToggled) menu.renderItems(item.settings!, dropdownContent, undefined, true);
 
@@ -115,13 +115,13 @@ export default function drawMenuToggle(item: IMenuItem, contentElement: HTMLElem
             menu.updateUtilsBar(`${item.label} Settings`);
         };
 
-        if (useDropdown)
-            body.appendChild(dropdownContent);
+        if (useDropdown) body.appendChild(dropdownContent);
     }
 
     item.update = () => {
         toggle.setAttribute("aria-checked", String(!!item.status));
-        if (item.icon) iconHolderElem.innerHTML = `
+        if (item.icon)
+            iconHolderElem.innerHTML = `
             ${item.icon.replace(/REPLACE_WITH_COLOR/g, `var(${item.status ? "--theme-primary" : "--generic-white-2"})`)}
         `;
 

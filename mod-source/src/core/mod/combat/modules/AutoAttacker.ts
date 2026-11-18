@@ -13,10 +13,7 @@ import Menu from "@menu/Menu";
 import MovementPhysicsSimulator, { DamageSimAction, KnockbackSimAction } from "@simulation/MovementPhysicsSimulator";
 import { BULL_DAMAGE_MULT } from "@constants/world";
 
-type AutoAttackerSimActions = [
-    [DamageSimAction, KnockbackSimAction],
-    [KnockbackSimAction]
-];
+type AutoAttackerSimActions = [[DamageSimAction, KnockbackSimAction], [KnockbackSimAction]];
 
 export default class AutoAttacker extends CombatModule {
     private attackAction!: AttackQueue;
@@ -37,21 +34,26 @@ export default class AutoAttacker extends CombatModule {
     }
 
     private simulationActions: AutoAttackerSimActions = [
-        [{
-            type: "damage",
-            damage: -1
-        }, {
-            type: "knockback",
-            dontUse: true,
-            pos: { x: 0, y: 0 },
-            knockPower: 9999
-        }],
-        [{
-            type: "knockback",
-            dontUse: true,
-            pos: { x: 0, y: 0 },
-            knockPower: 9999
-        }]
+        [
+            {
+                type: "damage",
+                damage: -1
+            },
+            {
+                type: "knockback",
+                dontUse: true,
+                pos: { x: 0, y: 0 },
+                knockPower: 9999
+            }
+        ],
+        [
+            {
+                type: "knockback",
+                dontUse: true,
+                pos: { x: 0, y: 0 },
+                knockPower: 9999
+            }
+        ]
     ];
 
     private modifyActions(player: Player, primary: WeaponFetchData, weUpdateFirst: boolean) {
@@ -83,7 +85,7 @@ export default class AutoAttacker extends CombatModule {
         const primary = PlayerCombatManager.fetch(player, 0);
         if (primary.reload !== 1) return;
 
-        const primaryRange = getWeapon(primary.id).range
+        const primaryRange = getWeapon(primary.id).range;
         if (!CombatUtils.getCombatDistance(player, nearestEnemy, primaryRange)) return;
         if (nearestEnemy.trap) return;
 

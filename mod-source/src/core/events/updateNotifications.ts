@@ -6,11 +6,7 @@ import getElem from "@utils/dom/getElem";
 const notificationDisplay = getElem<"div">("notification-display");
 
 function sendRequestResponse(tmp: AllianceNotifi, accepted: boolean) {
-    Client.socket.sendMsg(
-        PacketMap.CLIENT_TO_SERVER.JOIN_REQUEST,
-        tmp.sid,
-        accepted
-    );
+    Client.socket.sendMsg(PacketMap.CLIENT_TO_SERVER.JOIN_REQUEST, tmp.sid, accepted);
 
     Client.allianceNotifications.splice(0, 1);
     updateNotifications();

@@ -25,10 +25,7 @@ export default class AnimateAiEvent extends MessageHandler<AnimateAiPacket> {
                     obj.health -= 232;
                     if (obj.health <= 0) obj.health = obj.maxHealth - 232;
 
-                    logPacket(
-                        PacketMap.CUSTOM_PACKETS.SERVER_TO_CLIENT.UPDATE_OBJECT_HEALTH,
-                        [obj.sid, obj.health]
-                    );
+                    logPacket(PacketMap.CUSTOM_PACKETS.SERVER_TO_CLIENT.UPDATE_OBJECT_HEALTH, [obj.sid, obj.health]);
                 }
             });
         }

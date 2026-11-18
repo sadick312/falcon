@@ -36,10 +36,7 @@ function findProtocolPath(): string | null {
 
 function isProtocol(mod: unknown): mod is MooMooProtocol {
     const m = mod as Record<string, unknown> | null | undefined;
-    return !!m
-        && typeof m.BUILD_ID === "string"
-        && typeof m.BUILD_SALT === "number"
-        && typeof m.mixKey === "function";
+    return !!m && typeof m.BUILD_ID === "string" && typeof m.BUILD_SALT === "number" && typeof m.mixKey === "function";
 }
 
 let cached: MooMooProtocol | undefined;
@@ -55,7 +52,7 @@ export default class ProtocolLoader {
             throw new NetworkError(
                 "protocol",
                 `Could not find the '${PROTOCOL_IMPORT_NAME}' entry in the official page's import map. ` +
-                `The page layout may have changed; set 'protocolUrl' in the falcon-endpoint-overrides setting.`
+                    `The page layout may have changed; set 'protocolUrl' in the falcon-endpoint-overrides setting.`
             );
         }
 

@@ -13,10 +13,7 @@ import { tickState } from "@core/TickState";
 import Menu from "@menu/Menu";
 import MovementPhysicsSimulator, { KnockbackSimAction } from "@simulation/MovementPhysicsSimulator";
 
-type BarbarianKnockbackerSimActions = [
-    [],
-    [KnockbackSimAction]
-]
+type BarbarianKnockbackerSimActions = [[], [KnockbackSimAction]];
 
 export default class BarbarianKnockbacker extends CombatModule {
     private attackAction!: AttackQueue;
@@ -34,16 +31,18 @@ export default class BarbarianKnockbacker extends CombatModule {
         firstAction.noAttack = true;
 
         attackAction.grade = Infinity;
-        attackAction.cost = .5;
+        attackAction.cost = 0.5;
     }
 
     private simActions: BarbarianKnockbackerSimActions = [
         [],
-        [{
-            type: "knockback",
-            pos: { x: 0, y: 0 },
-            knockPower: .6
-        }]
+        [
+            {
+                type: "knockback",
+                pos: { x: 0, y: 0 },
+                knockPower: 0.6
+            }
+        ]
     ];
 
     protected canExecute() {

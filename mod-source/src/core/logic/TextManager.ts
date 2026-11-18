@@ -1,4 +1,3 @@
-
 class Text {
     life: number = TextManager.LIFE;
     alpha: number = 1;
@@ -71,8 +70,8 @@ class Text {
 }
 
 export default class TextManager {
-    static UPSCALE_SPEED = .07;
-    static TEXT_SPEED = .13;
+    static UPSCALE_SPEED = 0.07;
+    static TEXT_SPEED = 0.13;
     static LIFE = 1250;
     static SIZE = 50;
 

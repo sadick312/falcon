@@ -52,7 +52,7 @@ export default class ChatCommands {
         shame: {
             desc: "show shame count",
             run: () => `Shame ${Client.player?.shameCount ?? 0}/8`
-        },
+        }
     };
 
     /** moomodding.io server commands (typed with a backslash), offered as suggestions only. */
@@ -63,7 +63,7 @@ export default class ChatCommands {
         c: "clear (server)",
         v: "variant (server)",
         help: "server help",
-        ip: "show your IP (server)",
+        ip: "show your IP (server)"
     };
 
     /** Commands matching what has been typed so far, as `[command, description]`. Empty for normal chat. */
@@ -72,9 +72,10 @@ export default class ChatCommands {
         if (prefix !== "!" && prefix !== "\\") return [];
 
         const typed = (input.slice(1).split(" ")[0] ?? "").toLowerCase();
-        const source = prefix === "!" ?
-            Object.entries(this.commands).map(([name, cmd]) => [name, cmd.desc] as const) :
-            Object.entries(this.serverCommands);
+        const source =
+            prefix === "!"
+                ? Object.entries(this.commands).map(([name, cmd]) => [name, cmd.desc] as const)
+                : Object.entries(this.serverCommands);
 
         const matches: [string, string][] = [];
         for (const [name, desc] of source) {

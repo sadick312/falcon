@@ -8,7 +8,7 @@ export type { KeybindId } from "./content/keybinds";
 
 // "keybind:<id>" built once, not on every isDown call (it runs every tick).
 const settingIds = Object.fromEntries(
-    (Object.keys(KEYBIND_DEFAULTS) as KeybindId[]).map(id => [id, KEYBIND_SETTING_PREFIX + id])
+    (Object.keys(KEYBIND_DEFAULTS) as KeybindId[]).map((id) => [id, KEYBIND_SETTING_PREFIX + id])
 ) as Record<KeybindId, string>;
 
 export default class Keybinds {

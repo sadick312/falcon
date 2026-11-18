@@ -29,7 +29,7 @@ export default class ObjectUtils {
             return 0;
         }
 
-        const num = (placementRadius * placementRadius) + (dist * dist) - (hitBoxScale * hitBoxScale);
+        const num = placementRadius * placementRadius + dist * dist - hitBoxScale * hitBoxScale;
         const den = 2 * dist * placementRadius;
 
         let cosVal = num / den;

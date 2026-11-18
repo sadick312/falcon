@@ -60,7 +60,17 @@ export default class ProjectileManager {
      * inactive. EntityHandler.add ignores a sid it already has, so re-init the existing entry instead of adding;
      * otherwise the new projectile would be dropped and the old one tracked in its place.
      */
-    private static setSimulationProjectile(sid: number, indx: number, x: number, y: number, dir: number, speed: number, range: number, layer: number, ownerSID: number) {
+    private static setSimulationProjectile(
+        sid: number,
+        indx: number,
+        x: number,
+        y: number,
+        dir: number,
+        speed: number,
+        range: number,
+        layer: number,
+        ownerSID: number
+    ) {
         const simProj = this.simulationProjectiles.get(sid);
 
         if (simProj) {
@@ -131,12 +141,19 @@ export default class ProjectileManager {
                 const weaponID = this.weaponFromSpeed(speed);
 
                 if (!Client.isFriendly(source.sid)) {
-                    const isDiaPolearm = source.weaponData.primary === WEAPON_ID_MAP.POLEARM && source.weaponData.primaryVariant >= WEAPON_VARIANT_MAP.DIAMOND;
+                    const isDiaPolearm =
+                        source.weaponData.primary === WEAPON_ID_MAP.POLEARM &&
+                        source.weaponData.primaryVariant >= WEAPON_VARIANT_MAP.DIAMOND;
                     const isUsingOneTickSecondary = weaponID === WEAPON_ID_MAP.CROSSBOW || weaponID === WEAPON_ID_MAP.REPEATER_CROSSBOW;
                     const distanceSq = getDistSq(source.real_position, Client.player.real_position);
                     const rangedThreats = tickState.enemyData.rangedInstaThreats > 0;
 
-                    if (isDiaPolearm && inRange(distanceSq, BOOST_TICK_MIN_DIST_SQ, BOOST_TICK_MAX_DIST_SQ) && rangedThreats && isUsingOneTickSecondary) {
+                    if (
+                        isDiaPolearm &&
+                        inRange(distanceSq, BOOST_TICK_MIN_DIST_SQ, BOOST_TICK_MAX_DIST_SQ) &&
+                        rangedThreats &&
+                        isUsingOneTickSecondary
+                    ) {
                         DefenseSystem.isBeingBowInstaed = true;
                         DefenseSystem.forceSoldierTicks += 3;
                         source.ignoreDamageConsideration = true;

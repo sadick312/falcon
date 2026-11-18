@@ -30,18 +30,18 @@ interface OneTickStep {
     weaponIndex: number;
 }
 
-type OneTickerSimActions = [
-    [KnockbackSimAction]
-];
+type OneTickerSimActions = [[KnockbackSimAction]];
 
 export default class OneTicker extends CombatModule {
     private attackAction!: AttackQueue;
     private simActions: OneTickerSimActions = [
-        [{
-            type: "knockback",
-            pos: { x: 0, y: 0 },
-            knockPower: .5
-        }]
+        [
+            {
+                type: "knockback",
+                pos: { x: 0, y: 0 },
+                knockPower: 0.5
+            }
+        ]
     ];
 
     protected initialize() {
@@ -164,8 +164,7 @@ export default class OneTicker extends CombatModule {
         const dist = getDist(nearestEnemy.real_position, player.real_position);
         const goToDistance = this.minDist + 10;
 
-        if (Math.abs(dist - goToDistance) <= 4)
-            return null;
+        if (Math.abs(dist - goToDistance) <= 4) return null;
 
         if (dist < goToDistance) {
             return enemyAngle + Math.PI;
@@ -207,9 +206,10 @@ export default class OneTicker extends CombatModule {
         const minDistSq = minDist * minDist;
         const distanceSq = getDistSq(nearestEnemy.real_position, player.real_position);
 
-        const isInCorrectDistance = reachShift === 0
-            ? inRange(distanceSq, OneTicker.MIN_DIST_SQ, OneTicker.MAX_DIST_SQ)
-            : inRange(distanceSq, (OneTicker.MIN_DIST - reachShift) ** 2, (OneTicker.MAX_DIST - reachShift) ** 2);
+        const isInCorrectDistance =
+            reachShift === 0
+                ? inRange(distanceSq, OneTicker.MIN_DIST_SQ, OneTicker.MAX_DIST_SQ)
+                : inRange(distanceSq, (OneTicker.MIN_DIST - reachShift) ** 2, (OneTicker.MAX_DIST - reachShift) ** 2);
         const fullyReloaded = primary.reload === 1 && turretReloaded;
         const isInLineOfSight = CombatUtils.canTurretHit(nearestEnemy);
 
@@ -234,8 +234,10 @@ export default class OneTicker extends CombatModule {
         const possibleMovements = this.possibleMovements;
         const ignoreHats = Menu.getValue("oneTickIgnoreHats");
 
-        const enemyMoveDir = getDistSq(nearestEnemy.real_position, nearestEnemy.next_position) <= 3 ?
-            null : getDir(nearestEnemy.next_position, nearestEnemy.real_position);
+        const enemyMoveDir =
+            getDistSq(nearestEnemy.real_position, nearestEnemy.next_position) <= 3
+                ? null
+                : getDir(nearestEnemy.next_position, nearestEnemy.real_position);
 
         let enemyState = MovementPhysicsSimulator.simTick(nearestEnemy.getSimulationState(), enemyMoveDir);
         let firstStep: OneTickStep | null = null;
@@ -292,8 +294,12 @@ export default class OneTicker extends CombatModule {
         knockbackAction.dontUse = !isFasterExecution;
 
         const simResult = MovementPhysicsSimulator.simulate(enemyState, this.simActions, 1);
-        const isTankAfterSoldier = nearestEnemy.lastSkinIndex === STORE_HAT_MAP.SOLDIER_HELMET && nearestEnemy.skinIndex === STORE_HAT_MAP.TANK_GEAR;
-        const isTankOrSoldier = (nearestEnemy.clowned && nearestEnemy.lastSkinIndex === STORE_HAT_MAP.SOLDIER_HELMET) || isTankAfterSoldier || nearestEnemy.skinIndex === STORE_HAT_MAP.SOLDIER_HELMET;
+        const isTankAfterSoldier =
+            nearestEnemy.lastSkinIndex === STORE_HAT_MAP.SOLDIER_HELMET && nearestEnemy.skinIndex === STORE_HAT_MAP.TANK_GEAR;
+        const isTankOrSoldier =
+            (nearestEnemy.clowned && nearestEnemy.lastSkinIndex === STORE_HAT_MAP.SOLDIER_HELMET) ||
+            isTankAfterSoldier ||
+            nearestEnemy.skinIndex === STORE_HAT_MAP.SOLDIER_HELMET;
 
         if (bTickOffset % 9 === 8) totalDmg += 5;
         if (!nearestEnemy.trap || nearestEnemy.damages.length) totalDmg += simResult.spikesHit * 35;

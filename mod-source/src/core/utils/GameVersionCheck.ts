@@ -2,7 +2,10 @@ import Endpoints, { HostMode } from "@constants/Endpoints";
 import { GAME_V182, SUPPORTED_GAME_VERSION } from "@constants/gameVersion";
 
 /** `<script src="/assets/bundle.js?v=...">`: the site's current page (see GAME_V182.pageScript). */
-const CURRENT_PAGE_SCRIPT = new RegExp(`<script[^>]+src=["']${GAME_V182.pageScript.replace(/[.*+?^${}()|[\]\\/]/g, "\\$&")}(\\?[^"']*)?["']`, "i");
+const CURRENT_PAGE_SCRIPT = new RegExp(
+    `<script[^>]+src=["']${GAME_V182.pageScript.replace(/[.*+?^${}()|[\]\\/]/g, "\\$&")}(\\?[^"']*)?["']`,
+    "i"
+);
 
 /**
  * The game version the original page was built for, from its `<base href="/x.y.z/">` or `app_version = 'x.y.z'`.
@@ -29,9 +32,13 @@ export function checkGameVersion(pageHtml: string | undefined = window.oldHTML, 
     const version = typeof pageHtml === "string" ? readGameVersion(pageHtml) : null;
 
     if (version === null) {
-        console.warn(`[Falcon] Could not read the game version from the page (expected ${GAME_V182.pageBasePath}). Falcon supports MooMoo.io v${SUPPORTED_GAME_VERSION}.`);
+        console.warn(
+            `[Falcon] Could not read the game version from the page (expected ${GAME_V182.pageBasePath}). Falcon supports MooMoo.io v${SUPPORTED_GAME_VERSION}.`
+        );
     } else if (version !== SUPPORTED_GAME_VERSION) {
-        console.warn(`[Falcon] This page runs MooMoo.io v${version}, but Falcon supports v${SUPPORTED_GAME_VERSION}. Packets or items may have changed, so expect errors. Version-specific values are in mod-source/src/utils/constants/gameVersion.ts.`);
+        console.warn(
+            `[Falcon] This page runs MooMoo.io v${version}, but Falcon supports v${SUPPORTED_GAME_VERSION}. Packets or items may have changed, so expect errors. Version-specific values are in mod-source/src/utils/constants/gameVersion.ts.`
+        );
     } else {
         console.info(`[Falcon] Game version v${version} (supported).`);
     }

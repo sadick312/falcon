@@ -50,7 +50,8 @@ export default class TurretAPAssister extends CombatModule {
 
         const minDist = OneTicker.MIN_DIST - 45;
         const maxDist = OneTicker.MAX_DIST + 45;
-        const canOneTick = OneTicker.canOneTick() && inRange(getDistSq(enemy.real_position, player.real_position), minDist * minDist, maxDist * maxDist);
+        const canOneTick =
+            OneTicker.canOneTick() && inRange(getDistSq(enemy.real_position, player.real_position), minDist * minDist, maxDist * maxDist);
 
         if (!canOneTick) return;
         if (!withinDist(enemy.real_position, player.real_position, 300)) return;

@@ -67,8 +67,11 @@ export default class HealthUpdateEvent extends MessageHandler<HealthUpdatePacket
         // helmet would miss our own drain (keeping the helmet on up to 9 more ticks) and lose enemies' bull timing.
         // Nothing else in 1.8.2 deals exactly 5. The 2 with Angel Wings is too common a number to count without the
         // helmet visibly on.
-        const isBullDrain = delta === -BULL_HEALTH_DRAIN ||
-            (delta === ANGEL_WINGS_REGEN - BULL_HEALTH_DRAIN && player.skinIndex === STORE_HAT_MAP.BULL_HELMET && player.tailIndex === STORE_ACCESSORY_MAP.ANGEL_WINGS);
+        const isBullDrain =
+            delta === -BULL_HEALTH_DRAIN ||
+            (delta === ANGEL_WINGS_REGEN - BULL_HEALTH_DRAIN &&
+                player.skinIndex === STORE_HAT_MAP.BULL_HELMET &&
+                player.tailIndex === STORE_ACCESSORY_MAP.ANGEL_WINGS);
 
         if (isBullDrain) {
             player.bullTick = tick - 1;

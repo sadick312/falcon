@@ -50,15 +50,19 @@ export default class CaptchaManager {
     }
 
     private static async join(wsAddress: string, captchaToken: string): Promise<ServerJoinRequest> {
-        const data = await fetchJson<Partial<ServerJoinRequest>>(Endpoints.joinUrl(), {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-                captcha: captchaToken,
-                did: localStorage.getItem("moo_did") ?? undefined,
-                host: wsAddress
-            })
-        }, { step: "join", timeoutMs: REQUEST_TIMEOUT_MS });
+        const data = await fetchJson<Partial<ServerJoinRequest>>(
+            Endpoints.joinUrl(),
+            {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                    captcha: captchaToken,
+                    did: localStorage.getItem("moo_did") ?? undefined,
+                    host: wsAddress
+                })
+            },
+            { step: "join", timeoutMs: REQUEST_TIMEOUT_MS }
+        );
 
         if (typeof data?.ticket !== "string" || typeof data?.did !== "string") {
             throw new NetworkError("join", "Join response is missing 'ticket' or 'did'. The join API may have changed.");
@@ -91,7 +95,7 @@ export default class CaptchaManager {
             Client.socket = new Socket(Endpoints.socketUrl(wsAddress, joined.ticket, protocol.BUILD_ID), protocol);
             SocketListener.hookEvents(Client.socket);
         } catch (err) {
-            const failedStep = err instanceof NetworkError ? err.step as typeof step : step;
+            const failedStep = err instanceof NetworkError ? (err.step as typeof step) : step;
             showConnectionError(failedStep, err instanceof Error ? err.message : String(err));
         }
     }

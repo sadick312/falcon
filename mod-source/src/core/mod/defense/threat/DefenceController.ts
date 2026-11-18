@@ -24,13 +24,28 @@ import DefenseSystem, { MELEE_HITBOX_OFFSET } from "@core/mod/defense/DefenseSys
 import MovementManager from "@core/mod/defense/defense-modules/MovementManager";
 import AutoBreaker from "@core/mod/defense/modules/AutoBreaker";
 import BreakerUtils from "@core/mod/defense/utils/BreakerUtils";
-import DefenceStateMachine, { DEFENCE_DEFENDING, DEFENCE_EMERGENCY, DEFENCE_ESCAPING, DEFENCE_STATE_NAMES, DefenceState } from "@core/mod/defense/threat/DefenceStateMachine";
+import DefenceStateMachine, {
+    DEFENCE_DEFENDING,
+    DEFENCE_EMERGENCY,
+    DEFENCE_ESCAPING,
+    DEFENCE_STATE_NAMES,
+    DefenceState
+} from "@core/mod/defense/threat/DefenceStateMachine";
 import { chooseEscapeDir } from "@core/mod/defense/threat/EscapePlanner";
 import { requestPriorityPlacement } from "@core/mod/defense/threat/PlacementAdapter";
 import PlacementAdapters from "@placing/utils/PlacementAdapters";
 import {
-    AttackLabel, attackLabel, classifyEnemy, EnemyThreatInput, isAttackPredicted, RankedThreat, sortThreats, survivalLevel,
-    THREAT_NONE, ThreatLevel, timeToReach
+    AttackLabel,
+    attackLabel,
+    classifyEnemy,
+    EnemyThreatInput,
+    isAttackPredicted,
+    RankedThreat,
+    sortThreats,
+    survivalLevel,
+    THREAT_NONE,
+    ThreatLevel,
+    timeToReach
 } from "@core/mod/defense/threat/ThreatClassifier";
 import ThreatTracker, { clampHorizon, MAX_TRACKED, PredictedPosition } from "@core/mod/defense/threat/ThreatTracker";
 import { tickState } from "@core/TickState";
@@ -62,8 +77,18 @@ const BREAK_SOON_TICKS = 2;
 
 function newEntry(): ThreatEntry {
     return {
-        sid: -1, level: THREAT_NONE, timeToReach: Infinity, expectedDamage: 0, player: null, distance: 0, closingSpeed: 0,
-        predictedX: 0, predictedY: 0, uncertainty: 0, directionChanged: false, attack: "none"
+        sid: -1,
+        level: THREAT_NONE,
+        timeToReach: Infinity,
+        expectedDamage: 0,
+        player: null,
+        distance: 0,
+        closingSpeed: 0,
+        predictedX: 0,
+        predictedY: 0,
+        uncertainty: 0,
+        directionChanged: false,
+        attack: "none"
     };
 }
 
@@ -93,7 +118,15 @@ export default class DefenceController {
     private static placementTick = -1;
     private static registeredThreatSource = false;
     private static readonly input: EnemyThreatInput = {
-        distance: 0, closingSpeed: 0, closingTicks: 0, reach: 0, inWeaponRange: false, detectionRange: 0, horizon: 0, trapped: false, spikeThreats: 0
+        distance: 0,
+        closingSpeed: 0,
+        closingTicks: 0,
+        reach: 0,
+        inWeaponRange: false,
+        detectionRange: 0,
+        horizon: 0,
+        trapped: false,
+        spikeThreats: 0
     };
     private static readonly predicted: PredictedPosition = { x: 0, y: 0, radius: 0 };
 
@@ -163,9 +196,7 @@ export default class DefenceController {
         const healthLow = health <= numberSetting(Menu.getValue("defenceHealthThreshold"), 40);
         const movement = Menu.getValue("defenceMovement") === true;
         const priority = Menu.getValue("defencePriority");
-        let escapeNeeded = player.trap
-            ? Menu.getValue("defenceTrapEscape") === true && !this.canBreakFreeSoon(player)
-            : movement;
+        let escapeNeeded = player.trap ? Menu.getValue("defenceTrapEscape") === true && !this.canBreakFreeSoon(player) : movement;
         // Survival First: don't run while eating can still save us (stay and heal instead).
         if (priority === "survival" && this.healingCanSave(player)) escapeNeeded = false;
 
@@ -182,7 +213,8 @@ export default class DefenceController {
         } else if (priority === "placement") {
             // Placement First: block (spike, then wall, toward the top threat) already from DEFENDING; move only when
             // no block was accepted this tick. Heal priority only at or below the health threshold.
-            const placed = emergency || state === DEFENCE_DEFENDING ? this.requestEmergencyPlacement(player, tick, range, "placement") : false;
+            const placed =
+                emergency || state === DEFENCE_DEFENDING ? this.requestEmergencyPlacement(player, tick, range, "placement") : false;
             this.soldierPriority = emergency;
             this.healPriority = healthLow;
             this.escapeDir = escaping && !placed ? this.chooseEscape(player) : null;
@@ -194,7 +226,9 @@ export default class DefenceController {
         }
 
         if (Menu.getValue("defenceDebug") === true && state !== before) {
-            tickState.activityList.push(`defence:${DEFENCE_STATE_NAMES[before]}->${DEFENCE_STATE_NAMES[state]} level ${this.level} attack ${this.lastAttack}`);
+            tickState.activityList.push(
+                `defence:${DEFENCE_STATE_NAMES[before]}->${DEFENCE_STATE_NAMES[state]} level ${this.level} attack ${this.lastAttack}`
+            );
         }
     }
 
@@ -206,7 +240,8 @@ export default class DefenceController {
         let anyPredicted = false;
 
         if (Menu.getValue("defenceThreatDetection") === true) {
-            const horizon = Menu.getValue("defencePrediction") === true ? clampHorizon(numberSetting(Menu.getValue("defenceHorizon"), 2)) : 0;
+            const horizon =
+                Menu.getValue("defencePrediction") === true ? clampHorizon(numberSetting(Menu.getValue("defenceHorizon"), 2)) : 0;
             const attackPrediction = Menu.getValue("defenceAttackPrediction") === true;
             const myPos = player.real_position;
             const input = this.input;
@@ -260,7 +295,8 @@ export default class DefenceController {
                     entry.uncertainty = 0;
                 }
 
-                const predictedAttack = attackPrediction &&
+                const predictedAttack =
+                    attackPrediction &&
                     isAttackPredicted(inWeaponRange, primaryReady || secondary.reload === 1, getAngleDist(enemy.dir, getDir(myPos, pos)));
                 entry.attack = predictedAttack ? "predicted" : "none";
                 if (predictedAttack) anyPredicted = true;
@@ -279,9 +315,10 @@ export default class DefenceController {
         sortThreats(ranked, count);
 
         const highest = count > 0 ? ranked[0]!.level : THREAT_NONE;
-        this.level = Menu.getValue("defenceThreatDetection") === true
-            ? survivalLevel(highest, DefenseSystem.state.totalDamage, player.health, tickState.enemyData.rangedInstaThreats)
-            : THREAT_NONE;
+        this.level =
+            Menu.getValue("defenceThreatDetection") === true
+                ? survivalLevel(highest, DefenseSystem.state.totalDamage, player.health, tickState.enemyData.rangedInstaThreats)
+                : THREAT_NONE;
         this.lastAttack = attackLabel(player.damages.length > 0, anyPredicted);
         return anyInRange;
     }

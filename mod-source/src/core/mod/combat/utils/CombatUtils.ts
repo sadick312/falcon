@@ -45,12 +45,18 @@ export default class CombatUtils {
             if (gameObject.ignoreCollision) continue;
             if (1 > gameObject.layer) continue;
 
-            if (lineInRect(
-                gameObject.x - tmpScale, gameObject.y - tmpScale,
-                gameObject.x + tmpScale, gameObject.y + tmpScale,
-                player.real_position.x, player.real_position.y,
-                victim.real_position.x, victim.real_position.y
-            )) {
+            if (
+                lineInRect(
+                    gameObject.x - tmpScale,
+                    gameObject.y - tmpScale,
+                    gameObject.x + tmpScale,
+                    gameObject.y + tmpScale,
+                    player.real_position.x,
+                    player.real_position.y,
+                    victim.real_position.x,
+                    victim.real_position.y
+                )
+            ) {
                 return false;
             }
         }
@@ -58,17 +64,22 @@ export default class CombatUtils {
         return true;
     }
 
-    static getCombatDistance(a: Player | PlayerSimulationState, b: Player | PlayerSimulationState, range: number, useNextPosition?: boolean) {
+    static getCombatDistance(
+        a: Player | PlayerSimulationState,
+        b: Player | PlayerSimulationState,
+        range: number,
+        useNextPosition?: boolean
+    ) {
         const HITBOX_OFFSET = 63;
         const totalRange = range + HITBOX_OFFSET;
 
-        const posA = a instanceof Player ? useNextPosition ? a.next_position : a.real_position : a;
-        const posB = b instanceof Player ? useNextPosition ? b.next_position : b.real_position : b;
+        const posA = a instanceof Player ? (useNextPosition ? a.next_position : a.real_position) : a;
+        const posB = b instanceof Player ? (useNextPosition ? b.next_position : b.real_position) : b;
 
         const dx = posA.x - posB.x;
         const dy = posA.y - posB.y;
 
-        return (dx * dx + dy * dy) <= (totalRange * totalRange);
+        return dx * dx + dy * dy <= totalRange * totalRange;
     }
 
     static canAttack(victim: Player, attacker: Player, weaponId: number) {

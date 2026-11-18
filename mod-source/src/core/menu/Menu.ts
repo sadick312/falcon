@@ -15,7 +15,15 @@ import drawMenuKeybind, { drawKeybindCategory, drawKeybindReset } from "./utils/
 import drawSavedConfigs from "./utils/drawSavedConfigs";
 import { makeKeyboardClickable } from "./utils/keyboard";
 import { IMenuItem } from "./types";
-import { SETTINGS_VERSION, SETTINGS_VERSION_KEY, migrateSettings, isValidSettingValue, clampSettingValue, newImportReport, formatImportNotice } from "./settingsVersion";
+import {
+    SETTINGS_VERSION,
+    SETTINGS_VERSION_KEY,
+    migrateSettings,
+    isValidSettingValue,
+    clampSettingValue,
+    newImportReport,
+    formatImportNotice
+} from "./settingsVersion";
 import { ChatLog } from "./ChatLog";
 import { readAlwaysSavedSettings, saveAlwaysSavedSettings } from "./persistentSettings";
 import { menuTabs } from "./content/tabs";
@@ -179,7 +187,9 @@ export default class Menu {
     static isHidden(item: IMenuItem): boolean {
         try {
             if (item.visibleIf && !item.visibleIf(Menu)) return true;
-        } catch { /* a throwing visibleIf must not blank the menu: show the item */ }
+        } catch {
+            /* a throwing visibleIf must not blank the menu: show the item */
+        }
         if (item.hidden) return item.status === this.defaults[item.id];
         if (item.type === "group" && item.settings?.length) return item.settings.every((s) => this.isHidden(s));
         return false;
@@ -196,7 +206,7 @@ export default class Menu {
     }
 
     static async init() {
-        const menuElement = this.menuElement = document.createElement("div");
+        const menuElement = (this.menuElement = document.createElement("div"));
         menuElement.id = "scriptMenu";
         document.body.appendChild(menuElement);
 
@@ -220,7 +230,7 @@ export default class Menu {
         const closeMenuButton = document.createElement("div");
         closeMenuButton.id = "closeMenuButton";
         closeMenuButton.innerHTML = `<i class="material-icons" style="color: var(--theme-secondary); font-size: 20px;">close</i>`;
-        closeMenuButton.onclick = () => menuElement.style.display = "none";
+        closeMenuButton.onclick = () => (menuElement.style.display = "none");
         makeKeyboardClickable(closeMenuButton, "Close menu");
         headerElement.appendChild(closeMenuButton);
 
@@ -292,8 +302,7 @@ export default class Menu {
 
         document.addEventListener("keydown", (event) => {
             if (event.key === "Escape") {
-                menuElement.style.display =
-                    menuElement.style.display === "none" ? "block" : "none";
+                menuElement.style.display = menuElement.style.display === "none" ? "block" : "none";
                 if (this.selectedTab === 5) drawChatLog(Menu);
             }
         });
@@ -338,7 +347,8 @@ export default class Menu {
             }
 
             if (item.settings) {
-                if (this.goToItem(stackItem, item.settings, item.type === "group" ? item.label : `${item.label} Settings`, tabIndex)) return true;
+                if (this.goToItem(stackItem, item.settings, item.type === "group" ? item.label : `${item.label} Settings`, tabIndex))
+                    return true;
             }
         }
 
@@ -399,7 +409,10 @@ export default class Menu {
         } else {
             const noItemsElem = document.createElement("div");
             noItemsElem.classList.add("noTabTtems");
-            noItemsElem.innerHTML = tabIndex === 0 ? "You haven't favorited any toggles just yet." : "There are no items in this tab yet.<br>Please check back in a future update.";
+            noItemsElem.innerHTML =
+                tabIndex === 0
+                    ? "You haven't favorited any toggles just yet."
+                    : "There are no items in this tab yet.<br>Please check back in a future update.";
             contentElement.appendChild(noItemsElem);
         }
 
@@ -413,7 +426,6 @@ export default class Menu {
         const tabHolder = this.tabHolder;
 
         for (const [i, tab] of menuTabs.entries()) {
-
             const tabElem = document.createElement("div");
             tabElem.id = `menuTab:${i}`;
             tabElem.classList.add("menuTab");
@@ -433,7 +445,8 @@ export default class Menu {
                     const oldTab = menuTabs[this.selectedTab];
 
                     oldElem.classList.remove("activeTab");
-                    if (oldTab) oldElem.innerHTML = `
+                    if (oldTab)
+                        oldElem.innerHTML = `
                         ${oldTab.icon.replace(/REPLACE_WITH_COLOR/g, "var(--generic-white)")}
                         ${oldTab.label}
                     `;

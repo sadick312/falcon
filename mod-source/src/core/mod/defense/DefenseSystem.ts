@@ -1,7 +1,15 @@
 import { at } from "@utils/array/at";
 import { getItem, getWeapon, LIST_ID_MAP, WEAPON_ID_MAP, WEAPON_VARIANT_MAP } from "@constants/items";
 import Player from "@entities/Player";
-import { accessories, CORRUPT_X_WINGS_INDEX, hats, SPIKE_GEAR_INDEX, STORE_ACCESSORY_MAP, STORE_HAT_ID, STORE_HAT_MAP } from "@constants/store";
+import {
+    accessories,
+    CORRUPT_X_WINGS_INDEX,
+    hats,
+    SPIKE_GEAR_INDEX,
+    STORE_ACCESSORY_MAP,
+    STORE_HAT_ID,
+    STORE_HAT_MAP
+} from "@constants/store";
 import Client from "@core/Client";
 import ObjectManager from "@core/logic/ObjectManager";
 import PlayerCombatManager, { WeaponFetchData } from "@core/logic/players/core/PlayerCombatManager";
@@ -42,9 +50,7 @@ interface EnemyProcessResult {
     ignored?: boolean;
 }
 
-type KnockbackSimActions = [
-    [KnockbackSimAction]
-];
+type KnockbackSimActions = [[KnockbackSimAction]];
 
 export interface DefenseContext {
     canEMP: boolean;
@@ -126,10 +132,7 @@ export default class DefenseSystem {
     static knockbackVectors: KnockbackVector[] = [];
 
     static delayedKnockbackVectorHead = 0;
-    static delayedKnockbackVectorBuffers: KnockbackVector[][] = [
-        [], [],
-        [], []
-    ];
+    static delayedKnockbackVectorBuffers: KnockbackVector[][] = [[], [], [], []];
 
     static delayedKnockbackVectors: KnockbackVector[] = at(this.delayedKnockbackVectorBuffers, 0);
 
@@ -181,7 +184,12 @@ export default class DefenseSystem {
         return true;
     }
 
-    private static handleSpikePlacement(hasEnemyUseHammer: boolean, highestPrimaryDamage: number, highestSpikeDamage: number, isPlacingOnMe: boolean) {
+    private static handleSpikePlacement(
+        hasEnemyUseHammer: boolean,
+        highestPrimaryDamage: number,
+        highestSpikeDamage: number,
+        isPlacingOnMe: boolean
+    ) {
         const player = Client.player;
         const state = this.state;
         const activityList = tickState.activityList;
@@ -196,8 +204,7 @@ export default class DefenseSystem {
             if (justGotOutOfTrap || justCanPlaceOnMe) {
                 const spikeTickThreat = (isPlacingOnMe && isLethalSpikeCombo) || justCanPlaceOnMe;
 
-                if (isLethalSpikeCombo && (justGotOutOfTrap || justCanPlaceOnMe))
-                    this.skinIndex = STORE_HAT_MAP.SOLDIER_HELMET;
+                if (isLethalSpikeCombo && (justGotOutOfTrap || justCanPlaceOnMe)) this.skinIndex = STORE_HAT_MAP.SOLDIER_HELMET;
 
                 if (spikeTickThreat && this.processSpikeTickPotential(!hasEnemyUseHammer)) {
                     state.totalDamage += highestSpikeDamage;
@@ -228,12 +235,18 @@ export default class DefenseSystem {
         if (typeof wpnData.projectile !== "undefined") return true;
         const doesNotHaveProjectiles = !player.hadProjDamages && !player.projDamages.length;
 
-        if (enemy.weaponData.primary !== WEAPON_ID_MAP.POLEARM || enemy.weaponData.primaryVariant < WEAPON_VARIANT_MAP.DIAMOND || doesNotHaveProjectiles) {
+        if (
+            enemy.weaponData.primary !== WEAPON_ID_MAP.POLEARM ||
+            enemy.weaponData.primaryVariant < WEAPON_VARIANT_MAP.DIAMOND ||
+            doesNotHaveProjectiles
+        ) {
             // not elegant but works :)
-            return withinDist(player.real_position, enemy.next_position, wpnData.range + HITBOX_OFFSET) ||
+            return (
+                withinDist(player.real_position, enemy.next_position, wpnData.range + HITBOX_OFFSET) ||
                 withinDist(player.next_position, enemy.real_position, wpnData.range + HITBOX_OFFSET) ||
                 withinDist(player.next_position, enemy.next_position, wpnData.range + HITBOX_OFFSET) ||
-                withinDist(player.real_position, enemy.real_position, wpnData.range + HITBOX_OFFSET);
+                withinDist(player.real_position, enemy.real_position, wpnData.range + HITBOX_OFFSET)
+            );
         }
 
         const playerPos = player.real_position;
@@ -255,7 +268,7 @@ export default class DefenseSystem {
         const playerDt = fastestPlayerWeapon * boostMonkeyTailSpdBoost * dtSq * ScriptConfig.PLAYER_SPEED;
         const totalRange = wpnData.range + HITBOX_OFFSET + playerDt + enemyDt + 2;
 
-        return distSqBetween <= (totalRange * totalRange);
+        return distSqBetween <= totalRange * totalRange;
     }
 
     private static processEnemy(
@@ -281,7 +294,8 @@ export default class DefenseSystem {
 
         const exactReload = Menu.getValue("exactThreatReload") === true;
         const pingAware = Menu.getValue("pingAwareDefense") === true && Timing.roundTripTicks() >= 2;
-        const ready = (wpn: WeaponFetchData, reloadMs: number) => HealerUtils.isThreatReadyForPing(wpn.reload, exactReload, reloadMs, pingAware);
+        const ready = (wpn: WeaponFetchData, reloadMs: number) =>
+            HealerUtils.isThreatReadyForPing(wpn.reload, exactReload, reloadMs, pingAware);
         const turretReady = ready(turret, ScriptConfig.TURRET_GEAR_RELOAD);
         if (!turretReady) {
             state.canEMP = false;
@@ -294,8 +308,18 @@ export default class DefenseSystem {
         const hasMonkeyTailOn = enemy.skinIndex !== STORE_HAT_MAP.BULL_HELMET && enemy.tailIndex === STORE_ACCESSORY_MAP.MONKEY_TAIL;
         const canThisEnemyPlaceOnMe = enemy.placePotential.onMeBufferIndex > 0;
 
-        let primaryDamage = ready(primary, getWeapon(primary.id).speed) && this.isInRange(player, enemy, primary) ? (hasMonkeyTailOn ? primary.dmg : primary.dmg * BULL_DAMAGE_MULT) : 0;
-        let secondaryDamage = ready(secondary, getWeapon(secondary.id).speed) && this.isInRange(player, enemy, secondary) && DefenseUtils.isInLineOfSight(enemy, secondary) ? secondary.dmg : 0;
+        let primaryDamage =
+            ready(primary, getWeapon(primary.id).speed) && this.isInRange(player, enemy, primary)
+                ? hasMonkeyTailOn
+                    ? primary.dmg
+                    : primary.dmg * BULL_DAMAGE_MULT
+                : 0;
+        let secondaryDamage =
+            ready(secondary, getWeapon(secondary.id).speed) &&
+            this.isInRange(player, enemy, secondary) &&
+            DefenseUtils.isInLineOfSight(enemy, secondary)
+                ? secondary.dmg
+                : 0;
         const turretDamage = turretReady && DefenseUtils.isInLineOfSight(enemy, turret) ? TURRET_BULLET_DAMAGE : 0;
 
         if (primaryDamage > 0 && turretDamage > 0) {
@@ -323,30 +347,56 @@ export default class DefenseSystem {
         const correctAttackState = (enemy.profilingData.preHitAttacks === 0 && this.preHitChances > 1) || !isGoingToAutoBreakHit;
         const isEnemyNotHittingRandomly = enemy.profilingData.randomHitAttacks < 1 && enemy.profilingData.latePreHitAttacks < 1;
         const wasReloaded = enemy.getLastReload(0) !== 1 && primary.reload === 1;
-        const confirmationHits = enemy.profilingData.preHitAttacks < 2 && enemy.profilingData.randomHitAttacks === 0 && wasReloaded && primary.dmg + highestSpikeDamage >= 100;
+        const confirmationHits =
+            enemy.profilingData.preHitAttacks < 2 &&
+            enemy.profilingData.randomHitAttacks === 0 &&
+            wasReloaded &&
+            primary.dmg + highestSpikeDamage >= 100;
 
         tickState.brainState.randomHitStates.push(this.randomHitState(enemy.sid, enemy.profilingData.randomHitAttacks));
 
         if (
-            hasDamage && player.trap && correctHitState && AutoBreaker.allSpikesBuffer.length &&
-            correctAttackState && isEnemyNotHittingRandomly && !confirmationHits &&
+            hasDamage &&
+            player.trap &&
+            correctHitState &&
+            AutoBreaker.allSpikesBuffer.length &&
+            correctAttackState &&
+            isEnemyNotHittingRandomly &&
+            !confirmationHits &&
             !enemy.profilingData.checkLateHit
         ) {
             sources.push(this.ignoredEnemySource(enemy.sid));
             return { primaryDamage: 0, hasRuby: false, hasSecondaryHitRecently: false, ignored: true };
         }
 
-        const longestTickSinceHit = Math.max(enemy.weaponData.lastPrimaryTickHit, enemy.weaponData.lastSecondaryTickHit, enemy.weaponData.lastTurretTickHit);
-        const hasNotEvenAttacked = tickState.enemyData.nearest!.sid !== enemy.sid && multipleNearbyEnemies && !primary.recentlyHit && !secondary.recentlyHit && !turret.recentlyHit;
+        const longestTickSinceHit = Math.max(
+            enemy.weaponData.lastPrimaryTickHit,
+            enemy.weaponData.lastSecondaryTickHit,
+            enemy.weaponData.lastTurretTickHit
+        );
+        const hasNotEvenAttacked =
+            tickState.enemyData.nearest!.sid !== enemy.sid &&
+            multipleNearbyEnemies &&
+            !primary.recentlyHit &&
+            !secondary.recentlyHit &&
+            !turret.recentlyHit;
         const hasRuby = primary.variant === 3 || (secondary.id === WEAPON_ID_MAP.GREAT_HAMMER && secondary.variant === 3);
 
         if (hasDamage) {
             if (effectivePrimary >= effectiveSecondary) {
-                state.totalDamage += primaryDamage * (hasNotEvenAttacked ? longestTickSinceHit > 18 ? .05 : .5 : 1);
-                sources.push(hasNotEvenAttacked ? longestTickSinceHit > 18 ? "superReducedPrimaryDamage" : "reducedPrimaryDamage" : "primaryDamage");
+                state.totalDamage += primaryDamage * (hasNotEvenAttacked ? (longestTickSinceHit > 18 ? 0.05 : 0.5) : 1);
+                sources.push(
+                    hasNotEvenAttacked ? (longestTickSinceHit > 18 ? "superReducedPrimaryDamage" : "reducedPrimaryDamage") : "primaryDamage"
+                );
             } else {
-                state.totalDamage += secondaryDamage * (hasNotEvenAttacked ? longestTickSinceHit > 18 ? .05 : .5 : 1);
-                sources.push(hasNotEvenAttacked ? longestTickSinceHit > 18 ? "superReducedSecondaryDamage" : "reducedSecondaryDamage" : "secondaryDamage");
+                state.totalDamage += secondaryDamage * (hasNotEvenAttacked ? (longestTickSinceHit > 18 ? 0.05 : 0.5) : 1);
+                sources.push(
+                    hasNotEvenAttacked
+                        ? longestTickSinceHit > 18
+                            ? "superReducedSecondaryDamage"
+                            : "reducedSecondaryDamage"
+                        : "secondaryDamage"
+                );
 
                 if (turretDamage > 0) {
                     state.totalDamage += TURRET_BULLET_DAMAGE;
@@ -358,7 +408,7 @@ export default class DefenseSystem {
 
         const primaryKB = primaryDamage > 0 || primary.recentlyHit ? primary.totalKnock : 0;
         const secondaryKB = secondaryDamage > 0 || secondary.recentlyHit ? secondary.totalKnock : 0;
-        const turretKB = turret.recentlyHit || turretDamage > 0 ? .3 : 0;
+        const turretKB = turret.recentlyHit || turretDamage > 0 ? 0.3 : 0;
 
         const kb = Math.max(primaryKB + turretKB, secondaryKB + turretKB);
         const enemyPositionalSpot = PlayerStateManager.placementMap.get(enemy.sid)!;
@@ -375,7 +425,8 @@ export default class DefenseSystem {
         }
 
         return {
-            primaryDamage, hasRuby,
+            primaryDamage,
+            hasRuby,
             hasSecondaryHitRecently: !primary.recentlyHit && (secondary.recentlyHit || turret.recentlyHit)
         };
     }
@@ -420,9 +471,7 @@ export default class DefenseSystem {
     private static normalSpikeSoldiers = 0;
     private static tmpPoint = { x: 0, y: 0 };
     private static kbEnds: number[] = [];
-    private static simActions: KnockbackSimActions = [
-        [{ type: "knockback", pos: { x: 0, y: 0 }, knockPower: .2 }]
-    ];
+    private static simActions: KnockbackSimActions = [[{ type: "knockback", pos: { x: 0, y: 0 }, knockPower: 0.2 }]];
 
     private static scanEnvironment() {
         const player = Client.player;
@@ -591,7 +640,12 @@ export default class DefenseSystem {
                     this.skinIndex = STORE_HAT_MAP.SOLDIER_HELMET;
                 }
 
-                if (isSecondaryHitRecently && player.damages.length > 1 && this.secondaryRHitTicks < 2 && highestPrimaryDamage + objectDmg >= 100) {
+                if (
+                    isSecondaryHitRecently &&
+                    player.damages.length > 1 &&
+                    this.secondaryRHitTicks < 2 &&
+                    highestPrimaryDamage + objectDmg >= 100
+                ) {
                     this.skinIndex = STORE_HAT_MAP.SOLDIER_HELMET;
                     this.secondaryRHitTicks++;
                     sources.push(`spikeDamageF`);
@@ -655,12 +709,7 @@ export default class DefenseSystem {
         if (!player.trap) {
             simOptions.clearVelocity = true;
 
-            const res = MovementPhysicsSimulator.simulate(
-                player.getSimulationState(),
-                [],
-                1,
-                simOptions
-            );
+            const res = MovementPhysicsSimulator.simulate(player.getSimulationState(), [], 1, simOptions);
 
             if (res.spikesHit > 0 && res.totalDamage > 0) {
                 const resDmg = res.totalDamage - (hasSpikeDamage ? highestSpikeDamage : 0);
@@ -701,14 +750,26 @@ export default class DefenseSystem {
                         enemy.profilingData.checkLateHit = false;
                     }
 
-                    if (((enemy.profilingData.preHitAttacks < 2 && player.shameCount <= 3) || enemy.profilingData.preHitAttacks >= 2) && enemy.profilingData.latePreHitAttacks < 2 && this.oldConsiderAutoBreakHit && considerAutoBreakHit) {
+                    if (
+                        ((enemy.profilingData.preHitAttacks < 2 && player.shameCount <= 3) || enemy.profilingData.preHitAttacks >= 2) &&
+                        enemy.profilingData.latePreHitAttacks < 2 &&
+                        this.oldConsiderAutoBreakHit &&
+                        considerAutoBreakHit
+                    ) {
                         enemy.profilingData.checkLateHit = true;
                         sources.push(`checkLateHit:${enemy.sid}`);
 
                         // Count the enemy now only if the first pass left it out; otherwise its damage and knockback
                         // were already added, and processing it again counted them twice.
                         if (ignoredEnemies.has(enemy.sid)) {
-                            const res = this.processEnemy(enemy, isGoingToAutoBreakHit, myPositionalSpot, knockbackVectors, len > 1, highestSpikeDamage);
+                            const res = this.processEnemy(
+                                enemy,
+                                isGoingToAutoBreakHit,
+                                myPositionalSpot,
+                                knockbackVectors,
+                                len > 1,
+                                highestSpikeDamage
+                            );
 
                             if (res.primaryDamage > highestPrimaryDamage) {
                                 highestPrimaryDamage = res.primaryDamage;
@@ -784,8 +845,7 @@ export default class DefenseSystem {
             }
         }
 
-        if (totalProjDamage > 0)
-            state.sources.push("projectileDamage");
+        if (totalProjDamage > 0) state.sources.push("projectileDamage");
 
         if (this.isBeingBowInstaed) {
             state.sources.push("preProjectileDamage");
@@ -793,8 +853,7 @@ export default class DefenseSystem {
             totalProjDamage = 135;
         }
 
-        if (totalProjDamage >= 100 || oneTickThreat)
-            this.skinIndex = STORE_HAT_MAP.SOLDIER_HELMET;
+        if (totalProjDamage >= 100 || oneTickThreat) this.skinIndex = STORE_HAT_MAP.SOLDIER_HELMET;
     }
 
     private static processReflectionDamage() {

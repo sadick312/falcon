@@ -60,7 +60,7 @@ export default class LoadAiEvent extends MessageHandler<LoadAiPacket> {
                     const d = ai.health - ai.lastHealth;
 
                     if (d < 0) {
-                        TextManager.add(ai.real_position.x, ai.real_position.y, -(~~d), 0);
+                        TextManager.add(ai.real_position.x, ai.real_position.y, -~~d, 0);
                     }
 
                     // > 0: an animal coming back into view with unchanged health showed a "0".
@@ -77,8 +77,7 @@ export default class LoadAiEvent extends MessageHandler<LoadAiPacket> {
                 ai.lastHealth = health;
                 ai.health = health;
 
-                if (!type.name)
-                    ai.name = RendererUtils.cowNames[at(data, i + 6)];
+                if (!type.name) ai.name = RendererUtils.cowNames[at(data, i + 6)];
 
                 ai.forcePos = true;
                 ai.sid = sid;

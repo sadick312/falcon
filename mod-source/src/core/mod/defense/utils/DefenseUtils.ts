@@ -28,13 +28,14 @@ export default class DefenseUtils {
         for (let i = 0, len = playersLength + ais.all.length; i < len; i++) {
             const entity = playersVisible[i] || ais.all[i - playersLength];
             if (!entity) continue;
-            const isInvalidPlayer = entity.isPlayer && (
-                entity.sid === enemy.sid || entity.sid === player.sid ||
-                (entity as Player).skinIndex === STORE_HAT_MAP.EMP_HELMET ||
-                // The turret won't shoot the enemy's teammates. This was `isTeam(entity, entity.sid)`, true for every
-                // player, so only animals were ever considered.
-                Client.isTeam(entity as Player, enemy.sid)
-            );
+            const isInvalidPlayer =
+                entity.isPlayer &&
+                (entity.sid === enemy.sid ||
+                    entity.sid === player.sid ||
+                    (entity as Player).skinIndex === STORE_HAT_MAP.EMP_HELMET ||
+                    // The turret won't shoot the enemy's teammates. This was `isTeam(entity, entity.sid)`, true for every
+                    // player, so only animals were ever considered.
+                    Client.isTeam(entity as Player, enemy.sid));
 
             if (isInvalidPlayer) continue;
 
@@ -46,12 +47,19 @@ export default class DefenseUtils {
             }
         }
 
-        if (closest && lineInRect(
-            realPlayerPos.x - 35, realPlayerPos.y - 35,
-            realPlayerPos.x + PLAYER_SCALE, realPlayerPos.y + PLAYER_SCALE,
-            realEnemyPos.x, realEnemyPos.y,
-            closest.real_position.x, closest.real_position.y
-        )) {
+        if (
+            closest &&
+            lineInRect(
+                realPlayerPos.x - 35,
+                realPlayerPos.y - 35,
+                realPlayerPos.x + PLAYER_SCALE,
+                realPlayerPos.y + PLAYER_SCALE,
+                realEnemyPos.x,
+                realEnemyPos.y,
+                closest.real_position.x,
+                closest.real_position.y
+            )
+        ) {
             return false;
         }
 
@@ -90,14 +98,17 @@ export default class DefenseUtils {
             if (projData.layer > gameObject.layer) continue;
             if (playerDistSq <= getDistSq(gameObject, enemyPos)) continue;
 
-            const tmpScale = gameObject.getScale() - .05;
+            const tmpScale = gameObject.getScale() - 0.05;
             const minX = gameObject.x - tmpScale;
             const minY = gameObject.y - tmpScale;
             const maxX = gameObject.x + tmpScale;
             const maxY = gameObject.y + tmpScale;
 
             const currentRaycast = lineInRect(minX, minY, maxX, maxY, enemyPos.x, enemyPos.y, enemyPos.x + rayX, enemyPos.y + rayY);
-            if (currentRaycast && lineInRect(minX, minY, maxX, maxY, enemyNextPos.x, enemyNextPos.y, enemyNextPos.x + rayX, enemyNextPos.y + rayY)) {
+            if (
+                currentRaycast &&
+                lineInRect(minX, minY, maxX, maxY, enemyNextPos.x, enemyNextPos.y, enemyNextPos.x + rayX, enemyNextPos.y + rayY)
+            ) {
                 return false;
             }
         }
