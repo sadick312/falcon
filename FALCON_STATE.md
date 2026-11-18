@@ -35,7 +35,14 @@ Known limits found in review (not changed):
 - The heal does not check the budget; a full heal on top of a nearly full second can pass the 110 soft cap (the
   server's limit is 120/s).
 
-Next: Package 4 (settings, live checklist). Per-combo priorities and
+Package 4 (tag v5-p4): no new settings were added in packages 1-3, so no combo menu or settings migration was needed.
+Live check on sandbox s1 (`scripts/live/results/2026-11-19`): Actions gateway live (0 blocked), at most 1 weapon
+packet per tick without placements, tick 1-4 ms, `musketInstaPair` readout, and the userscript booting at
+document-start (emulated with Playwright, not Tampermonkey itself). Stopped early: another player stood next to the
+spawn.
+
+Still open: real Tampermonkey install, a planned two-player fight (escape, instas, Advanced Defence), the digit key
+showing as `manual` in `recentActions` (log too short during placements), public MooMoo.io. Per-combo priorities and
 switch-back stay in the plan's "later optional" list.
 
 Earlier history: branch `claude/v4` based on falcon-v2 @066f169 (tag v3-rc4).

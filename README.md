@@ -94,9 +94,11 @@ Pasting the file a second time on the same page does nothing; reload the page to
 **Disconnected?** Click **Reconnect**. It connects to the same server again without reloading the page, so it
 also works after pasting into the console (a page reload would remove Falcon until you paste it again).
 
-## Tampermonkey userscript (not verified live)
+## Tampermonkey userscript (not verified in Tampermonkey)
 
-> **Not verified live.** Built and unit-tested, but not yet tried in Tampermonkey on the real site. If it fails,
+> **Not verified in Tampermonkey.** On 19 Nov 2026 it booted on sandbox.moomodding.io when loaded at document-start the
+> way Tampermonkey does it (Playwright `addInitScript`; see `scripts/live/results/2026-11-19`), but nobody has
+> installed it in Tampermonkey itself yet. If it fails,
 > use Quick Inject above or the extension.
 
 `npm run inject:build` also writes `mod-source\dist\falcon.user.js`. It is the Quick Inject file with a userscript
