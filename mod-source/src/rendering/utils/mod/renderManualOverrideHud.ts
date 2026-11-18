@@ -5,7 +5,7 @@ import RenderingConfig from "@rendering/RenderingConfig";
 
 /** Visual → "Manual Override Indicator": a small "MANUAL" under the top edge while a hand-picked weapon pauses automation. */
 export default function renderManualOverrideHud() {
-    if (!Menu.getValue("manualOverrideIndicator") || !CombatController.isManualOverride()) return;
+    if (!Menu.getValue("manualOverrideIndicator") || !CombatController.peekManualOverride()) return;
 
     const ctx = mainContext;
     ctx.save();

@@ -80,6 +80,12 @@ export default class CombatController {
         return this.isManualOverride() && !this.DEFENSIVE_ATTACK_REASONS.has(action.reason);
     }
 
+    /** Same answer as isManualOverride() without clearing an expired override: safe to call from rendering. */
+    static peekManualOverride() {
+        const override = this.manualOverride;
+        return override.active && tickState.tick < override.untilTick;
+    }
+
     static isManualOverride() {
         const override = this.manualOverride;
         if (override.active && tickState.tick >= override.untilTick) this.clearManualOverride();
