@@ -191,7 +191,8 @@ export const defenseSettings: IMenuItem[] = [{
             label: "After N seconds",
             value: "seconds"
         }],
-        status: "reenable"
+        status: "reenable",
+        onChange: (menu) => menu.rerender()
     }, {
         label: "Manual Override Seconds",
         id: "manualOverride:seconds",
@@ -200,7 +201,8 @@ export const defenseSettings: IMenuItem[] = [{
         min: 1,
         max: 30,
         step: 1,
-        status: 3
+        status: 3,
+        visibleIf: (menu) => menu.getValue("manualOverride:resume") === "seconds"
     }],
     status: true
 }, {

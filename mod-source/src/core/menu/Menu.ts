@@ -176,6 +176,7 @@ export default class Menu {
      * turn it back off; it hides again on the next draw once it is back at the default.
      */
     static isHidden(item: IMenuItem): boolean {
+        if (item.visibleIf && !item.visibleIf(Menu)) return true;
         if (item.hidden) return item.status === this.defaults[item.id];
         if (item.type === "group" && item.settings?.length) return item.settings.every((s) => this.isHidden(s));
         return false;

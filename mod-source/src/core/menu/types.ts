@@ -29,6 +29,8 @@ export interface IMenuItem {
     neverSave?: boolean;
     /** Left out of every menu list (tabs, groups, dropdowns, Favorites); the setting itself still loads, saves and works. */
     hidden?: boolean;
+    /** Drawn only while this returns true (checked on every draw, e.g. a slider that only matters for one select option). */
+    visibleIf?: (menu: typeof Menu) => boolean;
     update?: () => void;
     /** Selects only: runs after the user picks an option in the menu, before it saves. Never on load. */
     onChange?: (menu: typeof Menu) => void;
