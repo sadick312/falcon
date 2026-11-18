@@ -67,5 +67,51 @@
                 "shame": 3
             }
         }
+    },
+    "real-2p-attack-run3": {
+        "packets": "3d71b8d19d07d330",
+        "angles": "974e2269a730c10f",
+        "state": "6ee49c80fe2643f4",
+        "sentPackets": 5,
+        "angleComputes": 44,
+        "finalState": {
+            "players": 2,
+            "objects": 18,
+            "projectiles": 0,
+            "animals": 0,
+            "me": {
+                "sid": 1,
+                "x": 480,
+                "y": 3600,
+                "health": 100,
+                "alive": true,
+                "weapon": 0,
+                "hat": 6,
+                "shame": 0
+            }
+        }
+    },
+    "real-2p-defence-run3": {
+        "packets": "ef6cafb5170787bd",
+        "angles": "e3b0c44298fc1c14",
+        "state": "f0ffda5f3075bbd3",
+        "sentPackets": 135,
+        "angleComputes": 0,
+        "finalState": {
+            "players": 2,
+            "objects": 12,
+            "projectiles": 0,
+            "animals": 0,
+            "me": {
+                "sid": 1,
+                "x": 8151.122714003645,
+                "y": 11449.313491085139,
+                "health": 100,
+                "alive": true,
+                "weapon": 0,
+                "hat": -1,
+                "shame": 0
+            }
+        }
     }
 }
