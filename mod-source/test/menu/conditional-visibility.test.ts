@@ -21,6 +21,19 @@ beforeAll(async () => {
     await Menu.init();
 });
 
+describe("visibleIf errors", () => {
+    it("treats a throwing visibleIf as visible and still draws the rest", () => {
+        const item = Menu.itemMap[SECONDS]!;
+        const orig = item.visibleIf;
+        item.visibleIf = () => { throw new Error("boom"); };
+        try {
+            expect(secondsShown()).toBe(true);
+        } finally {
+            item.visibleIf = orig;
+        }
+    });
+});
+
 describe("Manual Override Seconds visibility", () => {
     it("is hidden for reenable and attack, shown for seconds, and keeps its value", () => {
         Menu.itemMap[SECONDS]!.status = 12;
