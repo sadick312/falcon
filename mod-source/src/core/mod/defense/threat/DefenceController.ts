@@ -324,7 +324,8 @@ export default class DefenceController {
         if (top === undefined || top.player === null) return null;
         const pos = player.real_position;
         const threat = top.player.real_position;
-        return chooseEscapeDir(pos.x, pos.y, threat.x, threat.y, this.isEscapeBlocked);
+        // escapeDir still holds last tick's direction here (null when we weren't escaping): the hysteresis anchor.
+        return chooseEscapeDir(pos.x, pos.y, threat.x, threat.y, this.isEscapeBlocked, this.ranked, this.escapeDir);
     }
 
     /**

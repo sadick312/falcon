@@ -200,7 +200,7 @@ describe("Trapped in an enemy trap", () => {
 });
 
 describe("Two threats from opposite sides", () => {
-    it("escapes away from the top-ranked threat only (EscapePlanner's documented intent)", async () => {
+    it("never escapes toward the top-ranked threat (EscapePlanner's documented intent)", async () => {
         const { game, DefenceController } = await start({ ...DETECTION, defenceMovement: true });
         game.spawn({ sid: ME, x: 1000, y: 1000, weaponIndex: 5 });
         game.spawn({ sid: 2, x: 1150, y: 1000, weaponIndex: 5 }); // east
