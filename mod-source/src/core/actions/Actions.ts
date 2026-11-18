@@ -54,8 +54,6 @@ export default class Actions {
         /** Lower-priority different values held back for an exclusive kind. */
         blocked: 0,
         lastBlocked: null as string | null,
-        /** Identical exclusive packets in one tick that were not re-sent. */
-        deduplicated: 0,
         /** A higher priority replaced a lower one's value in the same tick (both went out). */
         inversions: 0
     };
@@ -85,28 +83,24 @@ export default class Actions {
     /**
      * Sends a gameplay packet. Returns false only when it was held back (a higher priority already chose a different
      * value for this exclusive kind this tick); the caller must then leave its own state unchanged. An identical repeat
-     * returns true without re-sending, since that value is already on its way.
+     * is sent on: only the socket layer (PacketManager) knows the wire state, e.g. a hit's angle changed the aim since.
      */
     static send<K extends keyof C2S>(owner: ActionOwner, priority: ActionPriorityValue, reason: string, type: K, ...args: C2S[K]): boolean {
         const kind = this.exclusiveKind(type, args);
         if (kind !== NONE) {
             const tick = tickState.tick;
             const value = kind === HAT || kind === ACC ? args[1] : args[0];
-            if (this.claimTick[kind] === tick) {
-                const claimed = this.claimPriority[kind]!;
-                if (this.claimValue[kind] === value) {
-                    this.stats.deduplicated++;
-                    return true;
-                }
-                if (priority > claimed) {
-                    this.stats.blocked++;
-                    this.stats.lastBlocked = `${owner}: ${reason}`;
-                    return false;
-                }
-                if (priority < claimed) this.stats.inversions++;
+            if (this.claimTick[kind] !== tick) {
+                this.claimTick[kind] = tick;
+                this.claimPriority[kind] = priority;
+            } else if (this.claimValue[kind] !== value && priority > this.claimPriority[kind]!) {
+                this.stats.blocked++;
+                this.stats.lastBlocked = `${owner}: ${reason}`;
+                return false;
+            } else if (priority < this.claimPriority[kind]!) {
+                this.stats.inversions++;
+                this.claimPriority[kind] = priority;
             }
-            this.claimTick[kind] = tick;
-            this.claimPriority[kind] = priority;
             this.claimValue[kind] = value;
         }
 
@@ -137,7 +131,7 @@ export default class Actions {
         this.claimTick.fill(-1);
         this.logNext = 0;
         this.logCount = 0;
-        this.stats.sent = this.stats.blocked = this.stats.deduplicated = this.stats.inversions = 0;
+        this.stats.sent = this.stats.blocked = this.stats.inversions = 0;
         this.stats.lastBlocked = null;
     }
 }

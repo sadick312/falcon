@@ -55,13 +55,15 @@ describe("Actions gateway", () => {
         expect(Actions.stats.inversions).toBe(1);
     });
 
-    it("drops an identical exclusive packet in the same tick and reports it as done", async () => {
+    it("sends an identical exclusive repeat on, since only the socket layer knows the wire state", async () => {
         const { g, Actions, ActionPriority, C2S } = await setup();
         const start = g.sent.length;
-        Actions.send("aim", ActionPriority.combat, "aim", C2S.SEND_AIM, 0.25);
-        expect(Actions.send("aim", ActionPriority.combat, "aim", C2S.SEND_AIM, 0.25)).toBe(true);
-        expect(g.sent.length - start).toBe(1);
-        expect(Actions.stats.deduplicated).toBe(1);
+        Actions.send("aim", ActionPriority.emergency, "aim", C2S.SEND_AIM, 0.25);
+        // A hit's angle may have changed the server's aim in between; PacketManager decides whether this goes out.
+        expect(Actions.send("aim", ActionPriority.background, "aim", C2S.SEND_AIM, 0.25)).toBe(true);
+        expect(g.sent.length - start).toBe(2);
+        // The lower-priority repeat did not lower the claim: a different background value is still held back.
+        expect(Actions.send("aim", ActionPriority.background, "other", C2S.SEND_AIM, 1)).toBe(false);
     });
 
     it("keeps hat and accessory apart, and buying is never exclusive", async () => {
@@ -104,9 +106,11 @@ describe("gameplay packets only leave through Actions", () => {
         "core/events/updateUpgrades.ts",
         "ui/Hook.ts"
     ]);
-    const GAMEPLAY_IN_HOOK = /sendMsg\(PacketMap\.CLIENT_TO_SERVER\.(SELECT_TO_BUILD|AUTO_GATHER|MOVE|SEND_AIM|SEND_HIT|STORE)\b/;
+    // Any call spelling (socket?.sendMsg, this.sendMsg), and arguments wrapped onto the next line.
+    const SEND_CALL = /\bsendMsg\s*\(/;
+    const GAMEPLAY_SEND = /\bsendMsg\s*\(\s*PacketMap\.CLIENT_TO_SERVER\.(SELECT_TO_BUILD|AUTO_GATHER|MOVE|SEND_AIM|SEND_HIT|STORE)\b/;
 
-    it("no other file calls socket.sendMsg, and Hook sends no gameplay packet directly", () => {
+    it("no other file calls sendMsg, and no allowed file sends a gameplay packet directly", () => {
         const root = path.resolve(__dirname, "../../src");
         const offenders: string[] = [];
         const walk = (dir: string) => {
@@ -116,9 +120,9 @@ describe("gameplay packets only leave through Actions", () => {
                 else if (entry.name.endsWith(".ts")) {
                     const rel = path.relative(root, full).replace(/\\/g, "/");
                     const text = fs.readFileSync(full, "utf8");
-                    if (!/socket\.sendMsg\(/.test(text)) continue;
+                    if (!SEND_CALL.test(text)) continue;
                     if (!ALLOWED.has(rel)) offenders.push(rel);
-                    else if (rel === "ui/Hook.ts" && GAMEPLAY_IN_HOOK.test(text)) offenders.push(`${rel} (gameplay packet)`);
+                    else if (rel !== "core/actions/Actions.ts" && GAMEPLAY_SEND.test(text)) offenders.push(`${rel} (gameplay packet)`);
                 }
             }
         };

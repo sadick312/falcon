@@ -29,11 +29,13 @@ export default class MovementManager {
         this.lastMoveDir = null;
     }
 
+    /** Returns whether a packet went out (false: same direction as last time, or held back by Actions). */
     private static move(moveDir: number | null) {
-        if (moveDir === this.lastMoveDir) return;
-        if (!Actions.send("movement", ActionPriority.escape, "move", PacketMap.CLIENT_TO_SERVER.MOVE, moveDir)) return;
+        if (moveDir === this.lastMoveDir) return false;
+        if (!Actions.send("movement", ActionPriority.escape, "move", PacketMap.CLIENT_TO_SERVER.MOVE, moveDir)) return false;
         this.lastMoveDir = moveDir;
         this.sentMovePacket = true;
+        return true;
     }
 
     /** 1.8.2's ground multiplier for a hat where the player stands: snow (unless cold-immune) and water (unless water-immune). */
@@ -222,8 +224,7 @@ export default class MovementManager {
         if (moveDir === this.lastMoveDir) return false;
         if (PacketTracker.request("MOVE", 1) < 1) return false;
 
-        this.move(moveDir);
-        return true;
+        return this.move(moveDir);
     }
 
     static main() {
