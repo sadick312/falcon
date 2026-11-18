@@ -33,11 +33,18 @@ import { type LoadStatus, STATUS_REQUEST, type StatusReply } from "./status";
             response = await fetch(chrome.runtime.getURL(`mod/${path}`), { signal: AbortSignal.timeout(ASSET_TIMEOUT_MS) });
         } catch (err) {
             const timedOut = err instanceof DOMException && err.name === "TimeoutError";
-            throw new Error(timedOut ? `Reading mod/${path} took longer than ${ASSET_TIMEOUT_MS / 1000}s.` : `Could not read mod/${path}: ${String(err)}`, { cause: err });
+            throw new Error(
+                timedOut
+                    ? `Reading mod/${path} took longer than ${ASSET_TIMEOUT_MS / 1000}s.`
+                    : `Could not read mod/${path}: ${String(err)}`,
+                { cause: err }
+            );
         }
 
         if (!response.ok)
-            throw new Error(`mod/${path} is missing from the extension (HTTP ${response.status}). Run "npm run build" and reload the extension.`);
+            throw new Error(
+                `mod/${path} is missing from the extension (HTTP ${response.status}). Run "npm run build" and reload the extension.`
+            );
 
         return response.text();
     }
@@ -66,9 +73,10 @@ import { type LoadStatus, STATUS_REQUEST, type StatusReply } from "./status";
         console.error(`[Falcon] ${message}`);
         lastLoad = { host: hostOf(url), time: Date.now(), ok: false, error: message };
 
-        chrome.scripting.executeScript({ target, world: "MAIN", func: showLoadError, args: [message] })
+        chrome.scripting
+            .executeScript({ target, world: "MAIN", func: showLoadError, args: [message] })
             // The tab may have closed or navigated away; nothing more to do then.
-            .catch(() => { });
+            .catch(() => {});
     }
 
     chrome.runtime.onInstalled.addListener((details) => {
@@ -97,38 +105,37 @@ import { type LoadStatus, STATUS_REQUEST, type StatusReply } from "./status";
         // Each step is named, so an error says which one failed.
         let step = "Reading the page files";
 
-        Promise.all([
-            fetchAsset("index.html"),
-            fetchAsset("style.css")
-        ]).then(async ([htmlContent, cssContent]) => {
-            // Same order as before: replace the page, wait for Turnstile, then run the bundle and start it.
-            step = "Replacing the game page";
-            await chrome.scripting.executeScript({
-                target,
-                injectImmediately: true,
-                world: "MAIN",
-                func: prepareGamePage,
-                args: [htmlContent, cssContent, true]
-            });
+        Promise.all([fetchAsset("index.html"), fetchAsset("style.css")])
+            .then(async ([htmlContent, cssContent]) => {
+                // Same order as before: replace the page, wait for Turnstile, then run the bundle and start it.
+                step = "Replacing the game page";
+                await chrome.scripting.executeScript({
+                    target,
+                    injectImmediately: true,
+                    world: "MAIN",
+                    func: prepareGamePage,
+                    args: [htmlContent, cssContent, true]
+                });
 
-            step = "Running the mod bundle";
-            await chrome.scripting.executeScript({
-                target,
-                injectImmediately: true,
-                world: "MAIN",
-                files: ["mod/bundle.js"]
-            });
+                step = "Running the mod bundle";
+                await chrome.scripting.executeScript({
+                    target,
+                    injectImmediately: true,
+                    world: "MAIN",
+                    files: ["mod/bundle.js"]
+                });
 
-            step = "Starting the client";
-            const [started] = await chrome.scripting.executeScript({
-                target,
-                injectImmediately: true,
-                world: "MAIN",
-                func: startFalconClient
-            });
+                step = "Starting the client";
+                const [started] = await chrome.scripting.executeScript({
+                    target,
+                    injectImmediately: true,
+                    world: "MAIN",
+                    func: startFalconClient
+                });
 
-            if (started?.result) throw new Error(started.result);
-            lastLoad = { host: hostOf(details.url), time: Date.now(), ok: true };
-        }).catch((err) => reportLoadError(target, details.url, step, err));
+                if (started?.result) throw new Error(started.result);
+                lastLoad = { host: hostOf(details.url), time: Date.now(), ok: true };
+            })
+            .catch((err) => reportLoadError(target, details.url, step, err));
     });
 })();

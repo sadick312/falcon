@@ -38,7 +38,7 @@ async function missingModFiles() {
 
 async function askBackground(): Promise<StatusReply | null> {
     try {
-        return await chrome.runtime.sendMessage({ type: STATUS_REQUEST }) as StatusReply;
+        return (await chrome.runtime.sendMessage({ type: STATUS_REQUEST })) as StatusReply;
     } catch {
         return null;
     }
@@ -76,8 +76,11 @@ function showLastLoad(lastLoad: LoadStatus | null) {
 async function refreshStatus() {
     const missing = await missingModFiles();
     if (missing.length) {
-        setStatus("error", "Files missing",
-            `The extension is missing ${missing.join(", ")}. Run "npm run build", then reload Falcon in chrome://extensions.`);
+        setStatus(
+            "error",
+            "Files missing",
+            `The extension is missing ${missing.join(", ")}. Run "npm run build", then reload Falcon in chrome://extensions.`
+        );
         return;
     }
 
@@ -98,14 +101,18 @@ function setUpGuide() {
     // Page storage can be unavailable (e.g. blocked site data); the guide then just stays open.
     try {
         hidden = localStorage.getItem(GUIDE_HIDDEN_KEY) === "1";
-    } catch { /* keep it open */ }
+    } catch {
+        /* keep it open */
+    }
     guide.open = !hidden;
 
     element("hide-guide").addEventListener("click", () => {
         guide.open = false;
         try {
             localStorage.setItem(GUIDE_HIDDEN_KEY, "1");
-        } catch { /* nothing to remember it in */ }
+        } catch {
+            /* nothing to remember it in */
+        }
     });
 }
 
@@ -114,5 +121,5 @@ setUpGuide();
 refreshStatus().catch((err) => setStatus("error", "Error", `Could not check the status: ${String(err)}`));
 // Coming back to the tab (e.g. after trying a game page) shows the latest result.
 document.addEventListener("visibilitychange", () => {
-    if (document.visibilityState === "visible") refreshStatus().catch(() => { });
+    if (document.visibilityState === "visible") refreshStatus().catch(() => {});
 });

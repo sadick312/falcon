@@ -20,16 +20,14 @@ function copyModAssets(): Plugin {
         },
         generateBundle() {
             for (const [fileName, source] of Object.entries(modAssets)) {
-                if (!existsSync(source))
-                    this.error(`Missing ${source}. Run "npm run mod:build" before "npm run ext:build".`);
+                if (!existsSync(source)) this.error(`Missing ${source}. Run "npm run mod:build" before "npm run ext:build".`);
 
                 this.emitFile({ type: "asset", fileName, source: readFileSync(source) });
             }
 
             // bundle.js ends with a sourceMappingURL comment; ship the map next to it so DevTools can use it.
             const sourceMap = `${modAssets["mod/bundle.js"]}.map`;
-            if (existsSync(sourceMap))
-                this.emitFile({ type: "asset", fileName: "mod/bundle.js.map", source: readFileSync(sourceMap) });
+            if (existsSync(sourceMap)) this.emitFile({ type: "asset", fileName: "mod/bundle.js.map", source: readFileSync(sourceMap) });
         }
     };
 }
@@ -46,11 +44,11 @@ export default defineConfig({
         strictPort: true,
         cors: {
             // Extension IDs are 32 characters from a-p.
-            origin: /^chrome-extension:\/\/[a-p]{32}$/,
+            origin: /^chrome-extension:\/\/[a-p]{32}$/
         },
         hmr: {
-            port: 5173,
-        },
+            port: 5173
+        }
     },
     build: {
         rollupOptions: {
@@ -58,5 +56,5 @@ export default defineConfig({
                 dashboard: resolve(import.meta.dirname, "index.html")
             }
         }
-    },
-})
+    }
+});

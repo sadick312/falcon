@@ -67,7 +67,8 @@ export function startFalconClient(): string | null {
 export function showLoadError(message: string) {
     const box = document.createElement("div");
     box.setAttribute("role", "alert");
-    box.style.cssText = "position:fixed;inset:auto 16px 16px 16px;z-index:2147483647;padding:14px 16px;" +
+    box.style.cssText =
+        "position:fixed;inset:auto 16px 16px 16px;z-index:2147483647;padding:14px 16px;" +
         "border-radius:8px;background:#2b1d1d;color:#ffe9e9;border:1px solid #ff6b6b;" +
         "font:14px/1.45 system-ui,sans-serif;white-space:pre-wrap;box-shadow:0 4px 18px rgba(0,0,0,.4)";
 
@@ -75,7 +76,8 @@ export function showLoadError(message: string) {
     title.textContent = "Falcon could not start";
 
     const text = document.createElement("div");
-    text.textContent = `${message}\n\nReload the page to try again. If it keeps happening, rebuild with ` +
+    text.textContent =
+        `${message}\n\nReload the page to try again. If it keeps happening, rebuild with ` +
         `"npm run build" and reload the extension in chrome://extensions.`;
 
     box.append(title, text);

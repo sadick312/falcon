@@ -7,13 +7,13 @@
     --text-muted: #b0b0b0;
     --accent: #f97316;
     --accent-text: #fb923c;
-    --code-bg: rgba(255, 255, 255, .08);
+    --code-bg: rgba(255, 255, 255, 0.08);
 
-    --ok-bg: rgba(34, 197, 94, .16);
+    --ok-bg: rgba(34, 197, 94, 0.16);
     --ok-text: #4ade80;
-    --warn-bg: rgba(250, 204, 21, .16);
+    --warn-bg: rgba(250, 204, 21, 0.16);
     --warn-text: #facc15;
-    --error-bg: rgba(248, 113, 113, .16);
+    --error-bg: rgba(248, 113, 113, 0.16);
     --error-text: #fca5a5;
 }
 
@@ -26,7 +26,7 @@
         --text-muted: #52525b;
         --accent: #c2410c;
         --accent-text: #c2410c;
-        --code-bg: rgba(0, 0, 0, .06);
+        --code-bg: rgba(0, 0, 0, 0.06);
 
         --ok-bg: #dcfce7;
         --ok-text: #166534;
@@ -75,7 +75,7 @@ body {
 
 .version {
     color: var(--accent-text);
-    font-size: .9rem;
+    font-size: 0.9rem;
 }
 
 .card {
@@ -107,7 +107,7 @@ summary.card-title {
 
 .card-text {
     margin: 0;
-    font-size: .9rem;
+    font-size: 0.9rem;
     line-height: 1.45;
 }
 
@@ -118,7 +118,7 @@ summary.card-title {
 .badge {
     padding: 4px 10px;
     border-radius: 999px;
-    font-size: .8rem;
+    font-size: 0.8rem;
     font-weight: 600;
     white-space: nowrap;
 }
@@ -150,7 +150,7 @@ summary.card-title {
     background-color: var(--error-bg);
     color: var(--error-text);
     font-family: ui-monospace, Consolas, monospace;
-    font-size: .8rem;
+    font-size: 0.8rem;
     white-space: pre-wrap;
     user-select: text;
 }
@@ -161,7 +161,7 @@ summary.card-title {
     display: flex;
     flex-direction: column;
     gap: 10px;
-    font-size: .9rem;
+    font-size: 0.9rem;
     line-height: 1.45;
 }
 
@@ -182,7 +182,7 @@ kbd {
     border-radius: 4px;
     background-color: var(--code-bg);
     font-family: ui-monospace, Consolas, monospace;
-    font-size: .85em;
+    font-size: 0.85em;
 }
 
 .link-button {
@@ -191,7 +191,7 @@ kbd {
     border: none;
     background: none;
     color: var(--accent-text);
-    font-size: .85rem;
+    font-size: 0.85rem;
     text-decoration: underline;
     cursor: pointer;
 }

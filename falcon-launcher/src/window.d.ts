@@ -1,5 +1,5 @@
 // Globals the loader and the mod bundle share on the game page's window.
-export { };
+export {};
 
 declare global {
     interface Window {
