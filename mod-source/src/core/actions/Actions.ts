@@ -24,9 +24,9 @@ export const ActionPriority = {
     placement: 7,
     background: 8
 } as const;
-export type ActionPriorityValue = (typeof ActionPriority)[keyof typeof ActionPriority];
+type ActionPriorityValue = (typeof ActionPriority)[keyof typeof ActionPriority];
 
-export type ActionOwner = "weapon" | "placement" | "hat" | "movement" | "aim" | "gather" | "manual";
+type ActionOwner = "weapon" | "placement" | "hat" | "movement" | "aim" | "gather" | "manual";
 
 type C2S = MOOMOO_CLIENT_TO_SERVER_MAP;
 
