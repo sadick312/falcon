@@ -159,6 +159,7 @@ export default class PlacementSystem {
         if (limit !== undefined && (itemCount ?? player.itemCounts[item.group.id] ?? 0) + 1 > limit) return "full";
 
         Client.socket.sendMsg(PacketMap.CLIENT_TO_SERVER.SELECT_TO_BUILD, id, false);
+        CombatController.onItemSelected();
         Client.socket.sendMsg(PacketMap.CLIENT_TO_SERVER.SEND_HIT, 1, angle);
         if (item.group.id === FOOD_GROUP_ID) Client.lastAteTick = tickState.tick;
         // Keep this after every placement, also when placing several in a row (Auto Mill, Auto Heal). After a successful

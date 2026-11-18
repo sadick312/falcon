@@ -157,8 +157,23 @@ export default class CombatController {
         blockedSwitches: 0,
         lastBlockedReason: null as WeaponSwitchReason | null,
         /** A higher-priority switch sent after a lower one in the same tick (both went out). */
-        priorityInversions: 0
+        priorityInversions: 0,
+        /** Weapon packets not sent: the same weapon already went out this tick with no item select since. */
+        duplicatesSuppressed: 0
     };
+
+    /**
+     * The tick and weapon of the last weapon packet, to drop an identical one in the same tick (Bull Spam then its hit).
+     * PlacementSystem.place resets it after an item select: the re-select after a food/building must go out, since a
+     * server-refused one stays selected (d0ed492, reverted in e73a2e6).
+     */
+    private static weaponSentTick = -1;
+    private static weaponSentId = -1;
+
+    /** An item or building was selected: the next weapon packet must go out even if it repeats this tick's. */
+    static onItemSelected() {
+        this.weaponSentTick = -1;
+    }
 
     /** The tick and highest priority of the switches sent in it, for SWITCH_PRIORITY. */
     private static priorityTick = -1;
@@ -178,6 +193,11 @@ export default class CombatController {
         if (requiredSwitchCheck && this.isHolding(id)) return;
         const previous = Client.weaponIndex;
         const tick = tickState.tick;
+        // shortcut: a digit-key item pick (Hook.ts) doesn't call onItemSelected; it runs between ticks, outside main().
+        if (id === previous && id === this.weaponSentId && tick === this.weaponSentTick) {
+            this.switchStats.duplicatesSuppressed++;
+            return;
+        }
         if (tick < this.loopSuppressUntil && LOOP_SUPPRESSIBLE.has(reason)) {
             // Holding it already: nothing was held back.
             if (id !== previous) this.switchStats.loopSuppressed++;
@@ -201,6 +221,8 @@ export default class CombatController {
         const previousReason = this.switchStats.lastReason;
         Client.socket.sendMsg(PacketMap.CLIENT_TO_SERVER.SELECT_TO_BUILD, id, true);
         Client.weaponIndex = id;
+        this.weaponSentTick = tick;
+        this.weaponSentId = id;
         // A re-send of the held weapon changed nothing, so it must not overwrite lastReason (Switch Back "last" reads it).
         if (id === previous) return;
         this.switchStats.lastReason = reason;
@@ -241,6 +263,7 @@ export default class CombatController {
         this.lastAttackTick = -1;
         this.weaponBeforeAutoSwitch = null;
         this.priorityTick = -1;
+        this.weaponSentTick = -1;
     }
 
     /** True when we already hold weapon `id` (it was named needsWeaponSwitch, the opposite of what it returns). */

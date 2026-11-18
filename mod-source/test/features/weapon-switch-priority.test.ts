@@ -78,6 +78,8 @@ describe("weapon switch priority", () => {
         const start = weaponPackets().length, blocked = stats.blockedSwitches;
         tickState.tick = 850;
         CombatController.selectWeapon(MUSKET, false, "autoBreak"); // e.g. an Auto Grind turret placement re-select
+        CombatController.selectWeapon(MUSKET, false, "grind"); // the same weapon again this tick: dropped as a duplicate
+        CombatController.onItemSelected(); // a placement in between: the re-send goes out
         CombatController.selectWeapon(MUSKET, false, "grind");
         expect(weaponPackets().slice(start)).toEqual([MUSKET, MUSKET]);
         expect(stats.blockedSwitches - blocked).toBe(0);
@@ -89,6 +91,7 @@ describe("weapon switch priority", () => {
         tickState.tick = 900;
         CombatController.selectWeapon(KATANA, false, "placement");
         CombatController.selectWeapon(MUSKET, false, "best");
+        CombatController.onItemSelected();
         CombatController.selectWeapon(MUSKET, false, "placement");
         expect(weaponPackets().slice(start)).toEqual([KATANA, MUSKET, MUSKET]);
         expect(stats.blockedSwitches - blocked).toBe(0);
@@ -128,6 +131,63 @@ describe("weapon switch priority", () => {
         const start = weaponPackets().length;
         expect(PlacementSystem.place(3)).toBe("placed");
         expect(weaponPackets().slice(start)).toEqual([KATANA]);
+    });
+
+    describe("duplicate weapon packets in one tick", () => {
+        const FOOD = 0;
+
+        it("the same weapon twice in one tick with nothing selected between goes out once, and is counted", async () => {
+            const { CombatController, tickState, weaponPackets, stats } = await setup();
+            const start = weaponPackets().length, dropped = stats.duplicatesSuppressed;
+            tickState.tick = 1200;
+            CombatController.selectWeapon(MUSKET, true, "bull");
+            CombatController.selectWeapon(MUSKET, false, "attack");
+            expect(weaponPackets().slice(start)).toEqual([MUSKET]);
+            expect(stats.duplicatesSuppressed - dropped).toBe(1);
+            tickState.tick = 1201; // a new tick: the re-send goes out
+            CombatController.selectWeapon(MUSKET, false, "attack");
+            expect(weaponPackets().slice(start)).toEqual([MUSKET, MUSKET]);
+        });
+
+        it("Bull Spam then its hit in the same tick sends one weapon packet", async () => {
+            const { g, weaponPackets } = await setup();
+            g.Client.weaponIndex = MUSKET;
+            g.update([{ sid: ME, weaponIndex: MUSKET }]);
+            const { Input } = await import("@ui/Input");
+            const start = g.sent.length;
+            Input.keys.Space = true;
+            try {
+                g.update([{ sid: ME, weaponIndex: MUSKET }]);
+            } finally {
+                delete Input.keys.Space;
+            }
+            const sent = g.sent.slice(start);
+            expect(sent.filter(p => p.type === "z" && p.args[1] === true).map(p => p.args[0])).toEqual([KATANA]);
+            expect(sent.some(p => p.type === "K")).toBe(true); // the hit still goes out
+            expect(weaponPackets().at(-1)).toBe(KATANA);
+        });
+
+        it("a food then the weapon re-select: the re-select still goes out", async () => {
+            const { CombatController, tickState, weaponPackets } = await setup();
+            const { default: PlacementSystem } = await import("@core/mod/combat/core/PlacementSystem");
+            const start = weaponPackets().length;
+            tickState.tick = 1300;
+            CombatController.selectWeapon(MUSKET, false, "attack");
+            expect(PlacementSystem.place(FOOD)).toBe("placed");
+            expect(weaponPackets().slice(start)).toEqual([MUSKET, MUSKET]);
+        });
+
+        it("two foods in one tick keep both re-selects", async () => {
+            const { g, tickState, weaponPackets } = await setup();
+            const { default: PlacementSystem } = await import("@core/mod/combat/core/PlacementSystem");
+            const start = g.sent.length;
+            tickState.tick = 1400;
+            expect(PlacementSystem.place(FOOD)).toBe("placed");
+            expect(PlacementSystem.place(FOOD)).toBe("placed");
+            const z = g.sent.slice(start).filter(p => p.type === "z").map(p => [p.args[0], p.args[1]]);
+            expect(z).toEqual([[FOOD, false], [KATANA, true], [FOOD, false], [KATANA, true]]);
+            expect(weaponPackets().at(-1)).toBe(KATANA);
+        });
     });
 
     it("a placement re-send of the held weapon does not overwrite the last switch reason or tick", async () => {
