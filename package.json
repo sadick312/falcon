@@ -32,6 +32,7 @@
         "bench": "vitest run --config vitest.bench.config.mts",
         "stats": "node scripts/dev-stats.mjs",
         "stats:report": "node scripts/lib/report.mjs",
+        "size:report": "node scripts/bundle-report.mjs",
         "postinstall": "npm ci --prefix tools/lint --no-workspaces --no-audit --no-fund",
         "typecheck:indexed": "node scripts/check-indexed-access.mjs",
         "check:dead": "npm run mod:build && node scripts/check-dead.mjs"
