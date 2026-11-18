@@ -11,8 +11,15 @@ Plan: `Downloads\opmod\FALCON_REBUILD_AUDIT.md` (approach A, evolve falcon-v2). 
 - `dist/falcon.user.js` Tampermonkey build (sandbox.moomodding.io only), **not verified live**.
 - Verified: typecheck, lint, format, check:dead, build, smoke, 194 files 1623 passed 1 skipped, six fingerprints identical.
 
-Next: Package 2 (weapon registry v2 + Combo Engine), Package 3 (defence/placement priorities), Package 4 (combo menu,
-settings v4, live checklist).
+Package 2 (tag v5-p2): the audit's "combo engine" turned out unnecessary. Musket Insta already picks its pair from the
+weapon table (`meleeAllowed`/`secondaryAllowed` + `weaponCaps`), so no rewrite; instead `test/features/combo-pairs.test.ts`
+runs the real combo for every planned pair (Katana + Musket/Crossbow/Bow, Sword + Musket, Axe + Bow, Great Axe + Musket,
+Dagger + Bow, Polearm + Repeater) and checks age 8/9 weapons from the table. Hammer + Musket cannot exist (same slot).
+One Tick (polearm/katana tap mode) and Apple Insta (great hammer building damage) stay weapon-specific on purpose:
+changing them changes gameplay and needs a live 2-player test. `__falconDebug.musketInstaPair` added.
+
+Next: Package 3 (defence/placement priorities), Package 4 (settings, live checklist). Per-combo priorities and
+switch-back stay in the plan's "later optional" list.
 
 Earlier history: branch `claude/v4` based on falcon-v2 @066f169 (tag v3-rc4).
 
