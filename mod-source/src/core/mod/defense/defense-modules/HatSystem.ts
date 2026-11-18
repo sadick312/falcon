@@ -388,7 +388,18 @@ export default class HatSystem {
 
         if ((id === 0 || pool[id]) && curr !== id) {
             if (this.onItsWay(pending, id)) return;
-            if (!Actions.send("hat", ActionPriority.defence, isAccessory ? "accessory" : "hat", PacketMap.CLIENT_TO_SERVER.STORE, false, id, isAccessory)) return;
+            if (
+                !Actions.send(
+                    "hat",
+                    ActionPriority.defence,
+                    isAccessory ? "accessory" : "hat",
+                    PacketMap.CLIENT_TO_SERVER.STORE,
+                    false,
+                    id,
+                    isAccessory
+                )
+            )
+                return;
             pending.id = id;
             pending.tick = tickState.tick;
             this.sentHatPacket = true;

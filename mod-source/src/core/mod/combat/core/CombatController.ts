@@ -258,7 +258,8 @@ export default class CombatController {
             }
         }
         const previousReason = this.switchStats.lastReason;
-        const priority = reason === "manual" ? ActionPriority.manual : reason === "placement" ? ActionPriority.placement : ActionPriority.combat;
+        const priority =
+            reason === "manual" ? ActionPriority.manual : reason === "placement" ? ActionPriority.placement : ActionPriority.combat;
         Actions.send("weapon", priority, reason, PacketMap.CLIENT_TO_SERVER.SELECT_TO_BUILD, id, true);
         Client.weaponIndex = id;
         this.weaponSentTick = tick;

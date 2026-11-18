@@ -26,7 +26,13 @@ describe("Actions gateway", () => {
         expect(Actions.send("placement", ActionPriority.placement, "auto place", C2S.SEND_HIT, 1, 0.5)).toBe(true);
         expect(g.sent.slice(start).map((p) => [p.type, p.args])).toEqual([[C2S.SEND_HIT, [1, 0.5]]]);
         const last = Actions.recent()[0]!;
-        expect(last).toMatchObject({ tick: 1000, owner: "placement", priority: ActionPriority.placement, reason: "auto place", type: C2S.SEND_HIT });
+        expect(last).toMatchObject({
+            tick: 1000,
+            owner: "placement",
+            priority: ActionPriority.placement,
+            reason: "auto place",
+            type: C2S.SEND_HIT
+        });
         expect(Actions.stats.sent).toBe(1);
     });
 
