@@ -44,7 +44,8 @@ const MOVE = 0,
     HAT = 2,
     ACC = 3,
     NONE = -1;
-const LOG_SIZE = 32;
+const LOG_SIZE = 128;
+const SKIP_LOG_SIZE = 32;
 
 const C = PacketMap.CLIENT_TO_SERVER;
 
@@ -55,8 +56,16 @@ export default class Actions {
         blocked: 0,
         lastBlocked: null as string | null,
         /** A higher priority replaced a lower one's value in the same tick (both went out). */
-        inversions: 0
+        inversions: 0,
+        /** Packets sent per owner since the last reset. */
+        byOwner: {} as Record<string, number>,
+        /** Log entries overwritten (more than 128 packets were sent since). */
+        overwritten: 0,
+        /** How often each skip reason was recorded (development builds only; see skip). */
+        skips: {} as Record<string, number>
     };
+
+    private static readonly skipLog: { tick: number; reason: string }[] = [];
 
     private static readonly claimTick = [-1, -1, -1, -1];
     private static readonly claimPriority = [0, 0, 0, 0];
@@ -96,6 +105,7 @@ export default class Actions {
             } else if (this.claimValue[kind] !== value && priority > this.claimPriority[kind]!) {
                 this.stats.blocked++;
                 this.stats.lastBlocked = `${owner}: ${reason}`;
+                if (__DEV__) this.skip(`${owner} (${reason}): a higher priority chose another value this tick`);
                 return false;
             } else if (priority < this.claimPriority[kind]!) {
                 this.stats.inversions++;
@@ -106,6 +116,8 @@ export default class Actions {
 
         Client.socket.sendMsg(type, ...args);
         this.stats.sent++;
+        this.stats.byOwner[owner] = (this.stats.byOwner[owner] ?? 0) + 1;
+        if (this.logCount === LOG_SIZE) this.stats.overwritten++;
         const record = this.log[this.logNext]!;
         record.tick = tickState.tick;
         record.owner = owner;
@@ -126,12 +138,36 @@ export default class Actions {
         return out;
     }
 
+    /**
+     * Records why an action did not happen ("musketInsta: enemy would survive"), for __falconDebug. Call it only
+     * behind `if (__DEV__)`, so production builds drop the call and its string.
+     */
+    static skip(reason: string) {
+        this.stats.skips[reason] = (this.stats.skips[reason] ?? 0) + 1;
+        const last = this.skipLog[this.skipLog.length - 1];
+        // The same reason every tick is one entry with its latest tick, so a busy reason doesn't flush the others.
+        if (last && last.reason === reason) {
+            last.tick = tickState.tick;
+            return;
+        }
+        this.skipLog.push({ tick: tickState.tick, reason });
+        if (this.skipLog.length > SKIP_LOG_SIZE) this.skipLog.shift();
+    }
+
+    /** The last skip reasons, newest first (copies). */
+    static recentSkips() {
+        return this.skipLog.map((s) => ({ ...s })).reverse();
+    }
+
     /** New game: forget this tick's claims, the log and the counters. */
     static reset() {
         this.claimTick.fill(-1);
         this.logNext = 0;
         this.logCount = 0;
-        this.stats.sent = this.stats.blocked = this.stats.inversions = 0;
+        this.stats.sent = this.stats.blocked = this.stats.inversions = this.stats.overwritten = 0;
+        this.stats.byOwner = {};
+        this.stats.skips = {};
+        this.skipLog.length = 0;
         this.stats.lastBlocked = null;
     }
 }

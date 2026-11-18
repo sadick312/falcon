@@ -1,3 +1,4 @@
+import Actions from "@core/actions/Actions";
 import { at } from "@utils/array/at";
 import Player from "@entities/Player";
 import Client from "@core/Client";
@@ -157,6 +158,7 @@ export default class AutoPlacer extends Placer {
         }
 
         const totalActions = PacketTracker.request("PLACE", bestAngles.length - offset, requirePadding);
+        if (__DEV__ && totalActions < bestAngles.length - offset) Actions.skip("autoPlace: packet budget");
         for (let i = 0, len = Math.min(bestAngles.length, totalActions); i < len; i++) {
             const item = bestAngles[i];
             if (item === undefined) continue;

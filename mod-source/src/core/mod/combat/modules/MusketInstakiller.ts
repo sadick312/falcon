@@ -1,3 +1,4 @@
+import Actions from "@core/actions/Actions";
 import { getWeapon, WEAPON_ID_MAP } from "@constants/items";
 import { isRanged, isToolHammer, meleeRange, projectileDamage, projectileSpeed, slot } from "@constants/weaponCaps";
 import { STORE_HAT_MAP } from "@constants/store";
@@ -110,8 +111,10 @@ export default class MusketInstakiller extends CombatModule {
             if (((player as unknown as Record<string, number>)[resource] ?? 0) < cost) return;
         }
         const shotDmg = projectileDamage(shot);
-        if (MusketInstakiller.comboDamage(primary.dmg, enemy.skinIndex, Menu.getValue("empAwareInstas") === true, shotDmg) < enemy.health)
+        if (MusketInstakiller.comboDamage(primary.dmg, enemy.skinIndex, Menu.getValue("empAwareInstas") === true, shotDmg) < enemy.health) {
+            if (__DEV__) Actions.skip("musketInsta: enemy would survive");
             return;
+        }
 
         const attackAction = this.attackAction;
         attackAction.sequence[0].wpnId = melee;

@@ -1,3 +1,4 @@
+import Actions from "@core/actions/Actions";
 import { at } from "@utils/array/at";
 import { getItem, LIST_ID_MAP } from "@constants/items";
 import Player from "@entities/Player";
@@ -88,7 +89,10 @@ export default class EmergencyPlacer extends Placer {
 
         const pending = this.count + 1;
         if (PlacementSystem.totalPlacements + pending > MAX_PLACEMENTS_PER_TICK) return false;
-        if (PacketTracker.request("PLACE", pending) < pending) return false;
+        if (PacketTracker.request("PLACE", pending) < pending) {
+            if (__DEV__) Actions.skip("emergencyPlace: packet budget");
+            return false;
+        }
 
         const req = at(this.queue, this.count);
         if (!this.findSpot(player, id, angle, req.spot)) return false;

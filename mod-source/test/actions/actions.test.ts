@@ -93,6 +93,36 @@ describe("Actions gateway", () => {
     });
 });
 
+describe("Actions diagnostics", () => {
+    it("keeps the last 128 packets, counts per owner and counts overwritten entries", async () => {
+        const { Actions, ActionPriority, C2S } = await setup();
+        for (let i = 0; i < 130; i++) Actions.send("aim", ActionPriority.combat, "aim", C2S.SEND_AIM, i);
+        Actions.send("placement", ActionPriority.placement, "place", C2S.SEND_HIT, 1, 0);
+        expect(Actions.recent()).toHaveLength(128);
+        expect(Actions.recent()[0]).toMatchObject({ owner: "placement" });
+        expect(Actions.stats.byOwner).toEqual({ aim: 130, placement: 1 });
+        expect(Actions.stats.overwritten).toBe(3);
+    });
+
+    it("records skip reasons, merges a repeat into one entry, keeps 32 and counts each", async () => {
+        const { Actions, tickState } = await setup();
+        Actions.skip("autoPlace: packet budget");
+        tickState.tick++;
+        Actions.skip("autoPlace: packet budget");
+        Actions.skip("musketInsta: enemy would survive");
+        expect(Actions.recentSkips()).toEqual([
+            { tick: 1001, reason: "musketInsta: enemy would survive" },
+            { tick: 1001, reason: "autoPlace: packet budget" }
+        ]);
+        expect(Actions.stats.skips).toEqual({ "autoPlace: packet budget": 2, "musketInsta: enemy would survive": 1 });
+        for (let i = 0; i < 40; i++) Actions.skip(`r${i}`);
+        expect(Actions.recentSkips()).toHaveLength(32);
+        Actions.reset();
+        expect(Actions.recentSkips()).toEqual([]);
+        expect(Actions.stats.skips).toEqual({});
+    });
+});
+
 describe("gameplay packets only leave through Actions", () => {
     // Files allowed to call socket.sendMsg directly: the gateway itself, the socket layer, and user-only UI actions
     // (chat, clan, join requests, upgrades, joining a game) that are not part of the mod tick.

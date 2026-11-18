@@ -239,7 +239,10 @@ export default class CombatController {
         }
         if (tick < this.loopSuppressUntil && LOOP_SUPPRESSIBLE.has(reason)) {
             // Holding it already: nothing was held back.
-            if (id !== previous) this.switchStats.loopSuppressed++;
+            if (id !== previous) {
+                this.switchStats.loopSuppressed++;
+                if (__DEV__) Actions.skip(`weapon switch (${reason}): A-B-A-B loop held back`);
+            }
             return;
         }
         // Only weapon-changing switches take part: a re-send of the selected weapon decides nothing.
@@ -250,6 +253,7 @@ export default class CombatController {
                 this.tickPriority = priority;
             } else if (priority < this.tickPriority) {
                 this.switchStats.blockedSwitches++;
+                if (__DEV__) Actions.skip(`weapon switch (${reason}): a higher-priority switch went out this tick`);
                 this.switchStats.lastBlockedReason = reason;
                 return;
             } else if (priority > this.tickPriority) {
@@ -341,6 +345,7 @@ export default class CombatController {
 
     private static dropAttackAction() {
         this.switchStats.droppedActions++;
+        if (__DEV__) Actions.skip("attack: dropped (manual override, hat switch not allowed or failed one tick)");
         AttackManager.stopAttackAction();
     }
 

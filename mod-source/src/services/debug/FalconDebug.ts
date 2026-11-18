@@ -57,7 +57,11 @@ export function installFalconDebug() {
         },
         /** The Actions gateway counters (sent, blocked, deduplicated, inversions, lastBlocked). */
         get actions() {
-            return { ...Actions.stats };
+            return structuredClone(Actions.stats);
+        },
+        /** Why actions did not happen ("musketInsta: enemy would survive"), newest first, with the tick last seen. */
+        get recentSkips() {
+            return Actions.recentSkips();
         },
         /** The last gameplay packets with owner, priority and reason, newest first. */
         get recentActions() {

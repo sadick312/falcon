@@ -1,3 +1,4 @@
+import Actions from "@core/actions/Actions";
 import { STORE_ACCESSORY_MAP, STORE_HAT_MAP } from "@constants/store";
 import Client from "@core/Client";
 import PlacementSystem from "@core/mod/combat/core/PlacementSystem";
@@ -38,6 +39,7 @@ export default class AutoHealer {
         // Shame-Safe Healing: eating now would lock eating for 30 s without healing; the next tick it works.
         if (Menu.getValue("shameSafeHealing") && this.wouldShameLock(Client.player)) {
             tickState.activityList.push("shameSafeWait");
+            if (__DEV__) Actions.skip("heal: waits a tick (eating now would lock eating)");
             return;
         }
 
