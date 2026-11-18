@@ -13,8 +13,7 @@ const mod = join(root, "mod-source");
 const src = join(mod, "src");
 
 /** Exports kept on purpose although only their own file uses them: "file:name" -> why. */
-const KEEP = new Map([
-]);
+const KEEP = new Map([]);
 
 function walk(dir, out = []) {
     if (!existsSync(dir)) return out;
@@ -29,9 +28,15 @@ function walk(dir, out = []) {
 
 const srcFiles = walk(src);
 // Everything that may use src code: the mod itself, its tests and bench, the scripts, and the launcher.
-const users = [...srcFiles, ...walk(join(mod, "test")), ...walk(join(mod, "bench")), ...walk(join(root, "scripts")), ...walk(join(root, "falcon-launcher", "src"))];
-const text = new Map(users.map(f => [f, readFileSync(f, "utf8")]));
-const rel = f => relative(root, f).split(sep).join("/");
+const users = [
+    ...srcFiles,
+    ...walk(join(mod, "test")),
+    ...walk(join(mod, "bench")),
+    ...walk(join(root, "scripts")),
+    ...walk(join(root, "falcon-launcher", "src"))
+];
+const text = new Map(users.map((f) => [f, readFileSync(f, "utf8")]));
+const rel = (f) => relative(root, f).split(sep).join("/");
 const problems = [];
 
 // 1. Source files that never reach the bundle and that no file imports (type-only files are imported but erased).
@@ -40,23 +45,24 @@ if (!existsSync(metaPath)) {
     console.error("mod-source/dist/meta.json is missing: run `npm run mod:build` first (npm run check:dead does).");
     process.exit(1);
 }
-const bundled = new Set(Object.keys(JSON.parse(readFileSync(metaPath, "utf8")).inputs).map(p => join(mod, p)));
-const importLines = [...text.values()].flatMap(t => t.match(/(?:from|import)\s*\(?\s*["'][^"']+["']/g) ?? []);
+const bundled = new Set(Object.keys(JSON.parse(readFileSync(metaPath, "utf8")).inputs).map((p) => join(mod, p)));
+const importLines = [...text.values()].flatMap((t) => t.match(/(?:from|import)\s*\(?\s*["'][^"']+["']/g) ?? []);
 for (const f of srcFiles) {
     if (bundled.has(f) || f.endsWith(".d.ts")) continue;
     const name = basename(f, extname(f));
-    const imported = importLines.some(line => new RegExp(`[/"']${name}["']`).test(line));
+    const imported = importLines.some((line) => new RegExp(`[/"']${name}["']`).test(line));
     if (!imported) problems.push(`unused file: ${rel(f)}`);
 }
 
 // 2. Exports no other file mentions.
-const exportRe = /^export\s+(?:declare\s+)?(?:abstract\s+)?(?:async\s+)?(?:const|let|var|function\*?|class|interface|type|enum)\s+([A-Za-z_$][\w$]*)/gm;
+const exportRe =
+    /^export\s+(?:declare\s+)?(?:abstract\s+)?(?:async\s+)?(?:const|let|var|function\*?|class|interface|type|enum)\s+([A-Za-z_$][\w$]*)/gm;
 for (const f of srcFiles) {
     for (const m of text.get(f).matchAll(exportRe)) {
         const name = m[1];
         if (KEEP.has(`${rel(f)}:${name}`)) continue;
         const word = new RegExp(`\\b${name.replace(/\$/g, "\\$")}\\b`);
-        const usedElsewhere = users.some(other => other !== f && word.test(text.get(other)));
+        const usedElsewhere = users.some((other) => other !== f && word.test(text.get(other)));
         if (!usedElsewhere) problems.push(`export only its own file uses: ${rel(f)}: ${name}`);
     }
 }
@@ -64,8 +70,11 @@ for (const f of srcFiles) {
 // 3. Menu settings that no code reads (any quoted mention of the id outside the menu content counts as a read).
 const contentDir = join(src, "core", "menu", "content");
 const settingTypes = /type:\s*"(toggle|select|slider|number)"/;
-const outsideMenu = srcFiles.filter(f => !f.startsWith(contentDir)).map(f => text.get(f)).join("\n");
-for (const f of srcFiles.filter(f => f.startsWith(contentDir))) {
+const outsideMenu = srcFiles
+    .filter((f) => !f.startsWith(contentDir))
+    .map((f) => text.get(f))
+    .join("\n");
+for (const f of srcFiles.filter((f) => f.startsWith(contentDir))) {
     const t = text.get(f);
     for (const m of t.matchAll(/id:\s*"([^"]+)"/g)) {
         // The setting's own object: from the id to the next "}, {" or end of item.

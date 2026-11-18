@@ -36,7 +36,10 @@ const OPTED_IN = [
 
 const root = resolve(import.meta.dirname, "..");
 const tsc = resolve(root, "node_modules/typescript/bin/tsc");
-const result = spawnSync(process.execPath, [tsc, "--noEmit", "-p", "mod-source", "--noUncheckedIndexedAccess"], { cwd: root, encoding: "utf8" });
+const result = spawnSync(process.execPath, [tsc, "--noEmit", "-p", "mod-source", "--noUncheckedIndexedAccess"], {
+    cwd: root,
+    encoding: "utf8"
+});
 
 const errors = result.stdout.split("\n").filter((line) => /error TS\d+/.test(line));
 const ours = errors.filter((line) => {

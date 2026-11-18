@@ -6,12 +6,12 @@ async (page) => {
     const WANT = [5, 9, 12, 15];
     const log = [];
     for (let i = 0; i < 10; i++) {
-        const ids = await page.evaluate(() => [...document.querySelectorAll("[id^=upgrade-item-]")].map(e => +e.id.slice(13)));
+        const ids = await page.evaluate(() => [...document.querySelectorAll("[id^=upgrade-item-]")].map((e) => +e.id.slice(13)));
         if (!ids.length) break;
-        const pick = ids.find(x => WANT.includes(x)) ?? ids.find(x => x >= 16) ?? ids[0];
+        const pick = ids.find((x) => WANT.includes(x)) ?? ids.find((x) => x >= 16) ?? ids[0];
         log.push(ids.join(",") + " -> " + pick);
-        await page.evaluate(id => document.getElementById("upgrade-item-" + id).click(), pick);
+        await page.evaluate((id) => document.getElementById("upgrade-item-" + id).click(), pick);
         await page.waitForTimeout(700);
     }
     return { log, weapon: await page.evaluate(() => window.__falconDebug?.serverWeapon) };
-}
+};

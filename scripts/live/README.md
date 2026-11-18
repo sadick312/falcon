@@ -6,12 +6,12 @@ A repeatable way to check Falcon in the real game, not in unit tests. You build 
 
 Files here:
 
-| File | What it is |
-|---|---|
-| `scenarios.js` | Paste-into-console helper (`window.falconLive`). No dependencies. |
-| `join.playwright.js` | Playwright snippet: fresh page, socket tap, inject the dev bundle, join a server. |
+| File                    | What it is                                                                        |
+| ----------------------- | --------------------------------------------------------------------------------- |
+| `scenarios.js`          | Paste-into-console helper (`window.falconLive`). No dependencies.                 |
+| `join.playwright.js`    | Playwright snippet: fresh page, socket tap, inject the dev bundle, join a server. |
 | `upgrade.playwright.js` | Playwright snippet: spends the free upgrade points (polearm + musket by default). |
-| `results/<date>/` | Screenshots and `results.md` of one run. |
+| `results/<date>/`       | Screenshots and `results.md` of one run.                                          |
 
 ## 1. Build the development bundle
 
@@ -64,7 +64,7 @@ Commands: \f (fight), \a (arena), \b (bot), \c (clear), \v (variant). Admin: \ki
 The Falcon menu works, but the quickest repeatable way is the test helper:
 
 ```js
-falconLive.seedSettings({ defenceSystem: true, defenceThreatDetection: true })   // example
+falconLive.seedSettings({ defenceSystem: true, defenceThreatDetection: true }); // example
 ```
 
 It merges the values into `localStorage["falcon-settings"]` and turns on Auto Save Configs so they load. It only
@@ -84,15 +84,15 @@ Weapon ids: 0 tool hammer, 5 polearm, 9 hunting bow, 12 crossbow, 13 repeater cr
 Default keys: digits pick weapons (and start a manual override), left mouse = Toggle Attacking (Tank Gear),
 Space = Bull Spam (hold), Left Shift = Override Automation (hold), E = auto gather.
 
-| Scenario | Settings | Do during the window | Record |
-|---|---|---|---|
-| a `a_manualOverride` | defaults (Always Pick Best on, Resume = reenable) | press `2`, wait 3 s, press `1` | weapon stays the secondary while active; override clears on `1`. Don't click the mouse: Tank attacking is a documented exemption and switches |
-| b hats | Classic Hats on (default) | `falconLive.setSkin(59)` / `setSkin(53)` every frame (see results.md), screenshot | Megalodon drawn; Turret Gear top turns between frames |
-| c `c_defenceFight` | `seedSettings({defenceSystem:true, defenceThreatDetection:true, defencePrediction:true, defenceAttackPrediction:true, defenceTrapEscape:true, defenceMovement:true, defenceDebug:true})` | `\b`, fight it 15 s | console errors, tick time |
-| d `d_switchBack` | `seedSettings({musketInsta:true, selectBestWeapon:false})`, polearm + musket | `\b`; the insta fires by itself next to the bot | `stats.perTick`: polearm, musket, then back to polearm |
-| e (custom `observe`) | as d plus `"musketInsta:anyRanged": true`, polearm + repeater (`upgrade.playwright.js` with 13) | `\b` | a tick with 13 sent by `attack` |
-| f `f_duplicateWeaponPackets` | any | fight / Bull Spam / heal | ticks with more than one weapon packet, and `stats.callers` |
-| g `g_bullSpamOverride` | defaults | press `2`, hold Space 1.5 s, release, wait 2 s | weapon held after release vs the manual pick |
+| Scenario                     | Settings                                                                                                                                                                                 | Do during the window                                                              | Record                                                                                                                                        |
+| ---------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| a `a_manualOverride`         | defaults (Always Pick Best on, Resume = reenable)                                                                                                                                        | press `2`, wait 3 s, press `1`                                                    | weapon stays the secondary while active; override clears on `1`. Don't click the mouse: Tank attacking is a documented exemption and switches |
+| b hats                       | Classic Hats on (default)                                                                                                                                                                | `falconLive.setSkin(59)` / `setSkin(53)` every frame (see results.md), screenshot | Megalodon drawn; Turret Gear top turns between frames                                                                                         |
+| c `c_defenceFight`           | `seedSettings({defenceSystem:true, defenceThreatDetection:true, defencePrediction:true, defenceAttackPrediction:true, defenceTrapEscape:true, defenceMovement:true, defenceDebug:true})` | `\b`, fight it 15 s                                                               | console errors, tick time                                                                                                                     |
+| d `d_switchBack`             | `seedSettings({musketInsta:true, selectBestWeapon:false})`, polearm + musket                                                                                                             | `\b`; the insta fires by itself next to the bot                                   | `stats.perTick`: polearm, musket, then back to polearm                                                                                        |
+| e (custom `observe`)         | as d plus `"musketInsta:anyRanged": true`, polearm + repeater (`upgrade.playwright.js` with 13)                                                                                          | `\b`                                                                              | a tick with 13 sent by `attack`                                                                                                               |
+| f `f_duplicateWeaponPackets` | any                                                                                                                                                                                      | fight / Bull Spam / heal                                                          | ticks with more than one weapon packet, and `stats.callers`                                                                                   |
+| g `g_bullSpamOverride`       | defaults                                                                                                                                                                                 | press `2`, hold Space 1.5 s, release, wait 2 s                                    | weapon held after release vs the manual pick                                                                                                  |
 
 Take a screenshot for every scenario and save it under `results/<date>/` (keep each file under 300 KB: JPEG, or
 crop). Write the JSON lines and a PASS / FAIL / BLOCKED verdict per scenario into `results/<date>/results.md`.

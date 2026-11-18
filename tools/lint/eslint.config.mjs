@@ -42,7 +42,14 @@ export default tseslint.config(
     },
     {
         basePath: "../..",
-        files: ["**/*.{mjs,cjs,mts}", "scripts/**", "mod-source/packaging/**", "**/vite.config.ts", "mod-source/bench/**", "mod-source/test/**"],
+        files: [
+            "**/*.{mjs,cjs,mts}",
+            "scripts/**",
+            "mod-source/packaging/**",
+            "**/vite.config.ts",
+            "mod-source/bench/**",
+            "mod-source/test/**"
+        ],
         languageOptions: { globals: globals.node }
     }
 );

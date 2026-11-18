@@ -32,7 +32,11 @@ async function loadMenuContent() {
 
 /** Descriptions may hold HTML and template-string indentation; keep plain text on one line. */
 function plain(text = "") {
-    return text.replace(/<br\s*\/?>/gi, " ").replace(/<[^>]*>/g, "").replace(/\s+/g, " ").trim();
+    return text
+        .replace(/<br\s*\/?>/gi, " ")
+        .replace(/<[^>]*>/g, "")
+        .replace(/\s+/g, " ")
+        .trim();
 }
 
 function keyName(code) {
@@ -79,7 +83,8 @@ function renderItems(items, depth, lines) {
         if (item.unchangable) facts.push("locked");
         let line = `${indent}- **${plain(item.label)}** (${facts.join(", ")})`;
         if (item.description) line += ` — ${plain(item.description)}`;
-        if (item.type === "select" && item.options?.length) line += ` Options: ${item.options.map((option) => plain(option.label)).join(" / ")}.`;
+        if (item.type === "select" && item.options?.length)
+            line += ` Options: ${item.options.map((option) => plain(option.label)).join(" / ")}.`;
         lines.push(line);
 
         if (item.settings?.length) renderItems(item.settings, depth + 1, lines);
@@ -125,9 +130,11 @@ if (check) {
     let current = "";
     try {
         current = readFileSync(outFile, "utf8").replace(/\r\n/g, "\n");
-    } catch { /* missing counts as out of date */ }
+    } catch {
+        /* missing counts as out of date */
+    }
     if (current !== markdown) {
-        console.error("docs/SETTINGS.md is out of date. Run \"npm run docs:settings\" and commit the result.");
+        console.error('docs/SETTINGS.md is out of date. Run "npm run docs:settings" and commit the result.');
         process.exit(1);
     }
     console.log("docs/SETTINGS.md is up to date.");

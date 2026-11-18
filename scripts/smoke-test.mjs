@@ -45,7 +45,8 @@ console.log("\nChecking build outputs:");
 
 check("mod bundle exists", () => fileProblem(bundlePath, 100_000));
 check("mod bundle defines initFalconClient", () =>
-    readFileSync(bundlePath, "utf8").includes("initFalconClient") ? undefined : "initFalconClient not found");
+    readFileSync(bundlePath, "utf8").includes("initFalconClient") ? undefined : "initFalconClient not found"
+);
 check("mod source map exists", () => fileProblem(`${bundlePath}.map`));
 
 check("Quick Inject file exists", () => fileProblem(injectPath, 100_000));
@@ -65,10 +66,9 @@ check("extension manifest is valid MV3 JSON", () => {
 
 check("every file the manifest points to exists", () => {
     if (!manifest) return "no manifest";
-    const files = [
-        manifest.background?.service_worker,
-        ...(manifest.content_scripts ?? []).flatMap((script) => script.js ?? [])
-    ].filter(Boolean);
+    const files = [manifest.background?.service_worker, ...(manifest.content_scripts ?? []).flatMap((script) => script.js ?? [])].filter(
+        Boolean
+    );
     const missing = files.filter((file) => !existsSync(join(extDist, file)));
     return missing.length ? `missing ${missing.join(", ")}` : undefined;
 });

@@ -11,15 +11,15 @@
 
 ## Results
 
-| # | Scenario | Verdict | Evidence |
-|---|---|---|---|
-| a | Manual override (digit key) | **PASS** | `a-override-on.jpg`, `a-override-off.jpg`, JSON a.2 |
-| b | Classic Hats spin, Megalodon (59) | **PASS** | `b-hat0.png`, `b-megalodon59.png`, `b-turret53-0/1/2.png` |
-| c | Advanced Defence in a bot fight | **PASS** (no errors) / escape **BLOCKED** | `c-*.jpg`, JSON c |
-| d | Switch back after a musket shot (Always Pick Best off) | **PASS**; switchBack options **BLOCKED** | `d-musket-insta.jpg`, packets d |
-| e | Musket Insta "Any Ranged Weapon" | repeater **PASS**, crossbow **BLOCKED** | `e-repeater.jpg`, JSON e |
-| f | Duplicate weapon packets per tick | **FAIL** (2 to 4 per tick seen) | JSON f, a.1, g; `f-bullspam.jpg` |
-| g | Bull Spam during manual override | **FAIL** (bug confirmed: stays on primary) | `g-bull-held.jpg`, `g-after-release.jpg`, JSON g |
+| #   | Scenario                                               | Verdict                                    | Evidence                                                  |
+| --- | ------------------------------------------------------ | ------------------------------------------ | --------------------------------------------------------- |
+| a   | Manual override (digit key)                            | **PASS**                                   | `a-override-on.jpg`, `a-override-off.jpg`, JSON a.2       |
+| b   | Classic Hats spin, Megalodon (59)                      | **PASS**                                   | `b-hat0.png`, `b-megalodon59.png`, `b-turret53-0/1/2.png` |
+| c   | Advanced Defence in a bot fight                        | **PASS** (no errors) / escape **BLOCKED**  | `c-*.jpg`, JSON c                                         |
+| d   | Switch back after a musket shot (Always Pick Best off) | **PASS**; switchBack options **BLOCKED**   | `d-musket-insta.jpg`, packets d                           |
+| e   | Musket Insta "Any Ranged Weapon"                       | repeater **PASS**, crossbow **BLOCKED**    | `e-repeater.jpg`, JSON e                                  |
+| f   | Duplicate weapon packets per tick                      | **FAIL** (2 to 4 per tick seen)            | JSON f, a.1, g; `f-bullspam.jpg`                          |
+| g   | Bull Spam during manual override                       | **FAIL** (bug confirmed: stays on primary) | `g-bull-held.jpg`, `g-after-release.jpg`, JSON g          |
 
 Console errors: none from Falcon in any window. The only page error was
 `Failed to load resource: 404 ... /img/animals/pig_1.png` (the site's own asset).
@@ -41,6 +41,7 @@ Console errors: none from Falcon in any window. The only page error was
 `setSkin` only draws locally and the next server update resets it, so the test called
 `falconLive.setSkin(id)` on every animation frame and copied the game canvas 3.6x into an overlay for the
 screenshot.
+
 - `b-hat0.png`: no hat. `b-megalodon59.png`: the Megalodon Hat is drawn on the player. PASS.
 - `b-turret53-0/1/2.png`, 700 ms apart: the Turret Gear barrel points left, then up-left, then up-right. It turns
   (Classic Hats on, the default). PASS. Classic Hats off was not compared.
@@ -72,6 +73,7 @@ Crossbow BLOCKED: this upgrade path offers only repeater or musket at that tier.
 ### f. Duplicate weapon packets per tick
 
 Counted from the page WebSocket (client packets whose data is `[id, true]`), bucketed by the server's `a` packet.
+
 - Bull Spam starting on another weapon (g): tick 1129 sent `[5, 5]`. `CombatController.main` selects the primary
   with reason `bull` (requiredSwitchCheck), then `manageHitAction` runs the bull hit and calls
   `selectWeapon(wpnId, false, "attack")`, which re-sends the same weapon in the same tick.
@@ -79,7 +81,7 @@ Counted from the page WebSocket (client packets whose data is `[id, true]`), buc
   from `PlacementSystem.place < AutoHealer.heal` (each food placement re-selects the weapon).
 - Bull Spam with the polearm already held, 8 s: 5 packets in 73 ticks, 0 duplicate ticks; `blockedSwitches` and
   `priorityInversions` stayed 0 in every window.
-FAIL against "at most 1 per tick". They are re-sends of the weapon already held (no wrong weapon was seen).
+  FAIL against "at most 1 per tick". They are re-sends of the weapon already held (no wrong weapon was seen).
 
 ### g. Bull Spam during a manual override
 

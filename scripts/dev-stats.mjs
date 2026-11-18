@@ -26,7 +26,7 @@ const BUNDLE_PATH = path.join(MOD_DIR, "dist", "bundle.js");
 const METAFILE_PATH = path.join(MOD_DIR, "dist", "meta.json");
 
 const args = process.argv.slice(2);
-const label = args.includes("--label") ? args[args.indexOf("--label") + 1] ?? "" : "";
+const label = args.includes("--label") ? (args[args.indexOf("--label") + 1] ?? "") : "";
 const skipDeps = args.includes("--skip-deps");
 
 const kb = (bytes) => bytes / 1024;
@@ -68,7 +68,10 @@ function collectBuild() {
     const ext = run("npm run build --workspace=falcon-launcher");
     console.log(`falcon-launcher  ${ext.ok ? "ok" : "FAILED"}  ${(ext.ms / 1000).toFixed(1)} s`);
 
-    for (const [name, r] of [["mod-source", mod], ["falcon-launcher", ext]]) {
+    for (const [name, r] of [
+        ["mod-source", mod],
+        ["falcon-launcher", ext]
+    ]) {
         if (!r.ok) console.log(`--- ${name} build output (tail)\n${r.out.split("\n").slice(-15).join("\n")}`);
     }
 
@@ -120,8 +123,10 @@ function collectBundle(meta) {
     }
 
     const sum = [...totals.values()].reduce((a, b) => a + b, 0);
-    const top = [...totals.entries()].sort((a, b) => b[1] - a[1]).slice(0, 15)
-        .map(([name, size]) => ({ name, bytes: size, pct: +(size / sum * 100).toFixed(1) }));
+    const top = [...totals.entries()]
+        .sort((a, b) => b[1] - a[1])
+        .slice(0, 15)
+        .map(([name, size]) => ({ name, bytes: size, pct: +((size / sum) * 100).toFixed(1) }));
 
     console.log(`Top 15 contributors (minified bytes in output, from ${rel(METAFILE_PATH)}):`);
     for (const t of top) console.log(`  ${fmtKb(t.bytes).padStart(10)}  ${String(t.pct).padStart(5)}%  ${t.name}`);
@@ -139,7 +144,9 @@ function collectTypecheck() {
         const count = (r.out.match(/error TS\d+/g) ?? []).length;
         // A non-zero exit with no "error TS" lines means tsc itself failed to run.
         errors[ws.name] = !r.ok && count === 0 ? -1 : count;
-        console.log(`${ws.name.padEnd(16)} ${errors[ws.name] === -1 ? "tsc failed to run" : `${count} errors`}  (${(r.ms / 1000).toFixed(1)} s)`);
+        console.log(
+            `${ws.name.padEnd(16)} ${errors[ws.name] === -1 ? "tsc failed to run" : `${count} errors`}  (${(r.ms / 1000).toFixed(1)} s)`
+        );
     }
 
     let anyCount = 0;
@@ -213,22 +220,35 @@ function buildGraph(meta) {
 /** Tarjan's algorithm: strongly connected components with more than one file are import cycles. */
 function findCycleGroups(graph) {
     let index = 0;
-    const indices = new Map(), low = new Map(), onStack = new Set(), stack = [], groups = [];
+    const indices = new Map(),
+        low = new Map(),
+        onStack = new Set(),
+        stack = [],
+        groups = [];
 
     const strongConnect = (v) => {
-        indices.set(v, index); low.set(v, index); index++;
-        stack.push(v); onStack.add(v);
+        indices.set(v, index);
+        low.set(v, index);
+        index++;
+        stack.push(v);
+        onStack.add(v);
 
         for (const w of graph.get(v) ?? []) {
             if (!graph.has(w)) continue;
-            if (!indices.has(w)) { strongConnect(w); low.set(v, Math.min(low.get(v), low.get(w))); }
-            else if (onStack.has(w)) low.set(v, Math.min(low.get(v), indices.get(w)));
+            if (!indices.has(w)) {
+                strongConnect(w);
+                low.set(v, Math.min(low.get(v), low.get(w)));
+            } else if (onStack.has(w)) low.set(v, Math.min(low.get(v), indices.get(w)));
         }
 
         if (low.get(v) === indices.get(v)) {
             const group = [];
             let w;
-            do { w = stack.pop(); onStack.delete(w); group.push(w); } while (w !== v);
+            do {
+                w = stack.pop();
+                onStack.delete(w);
+                group.push(w);
+            } while (w !== v);
             if (group.length > 1) groups.push(group);
         }
     };
@@ -252,7 +272,10 @@ function shortestCycle(graph, start, group) {
                 for (let p = prev.get(v); p !== null; p = prev.get(p)) cycle.unshift(p);
                 return [...cycle, start];
             }
-            if (!prev.has(w)) { prev.set(w, v); queue.push(w); }
+            if (!prev.has(w)) {
+                prev.set(w, v);
+                queue.push(w);
+            }
         }
     }
     return null;
@@ -270,7 +293,10 @@ function collectImports(meta) {
     const importedBy = new Map();
     for (const deps of graph.values()) for (const d of deps) importedBy.set(d, (importedBy.get(d) ?? 0) + 1);
 
-    const topModules = [...importedBy.entries()].sort((a, b) => b[1] - a[1]).slice(0, 15).map(([module, count]) => ({ module, count }));
+    const topModules = [...importedBy.entries()]
+        .sort((a, b) => b[1] - a[1])
+        .slice(0, 15)
+        .map(([module, count]) => ({ module, count }));
     console.log("Most-imported local modules (files that import each):");
     for (const m of topModules) console.log(`  ${String(m.count).padStart(4)}  ${m.module}`);
 
@@ -282,10 +308,13 @@ function collectImports(meta) {
     for (const [v, deps] of graph) for (const w of deps) if (v < w && graph.get(w)?.has(v)) mutualPairs++;
 
     const filesInCycles = groups.reduce((n, g) => n + g.length, 0);
-    const examples = groups.sort((a, b) => b.length - a.length).slice(0, 10).map((g) => {
-        const start = [...g].sort()[0];
-        return { size: g.length, cycle: shortestCycle(graph, start, g) };
-    });
+    const examples = groups
+        .sort((a, b) => b.length - a.length)
+        .slice(0, 10)
+        .map((g) => {
+            const start = [...g].sort()[0];
+            return { size: g.length, cycle: shortestCycle(graph, start, g) };
+        });
 
     section("Circular imports (runtime imports only)");
     console.log(`${groups.length} cycle groups, ${filesInCycles} files involved, ${mutualPairs} direct A<->B pairs`);
@@ -302,7 +331,11 @@ function collectImports(meta) {
 // ---------------------------------------------------------------- dependencies
 
 function parseJson(text) {
-    try { return JSON.parse(text); } catch { return null; }
+    try {
+        return JSON.parse(text);
+    } catch {
+        return null;
+    }
 }
 
 function collectDeps() {
@@ -334,7 +367,9 @@ function collectDeps() {
         }
         console.log(`${outdated.length} outdated (${outdated.filter((o) => o.majorBehind).length} a major version behind)`);
         for (const o of outdated) {
-            console.log(`  ${o.name.padEnd(34)} ${String(o.current).padEnd(16)} wanted ${String(o.wanted).padEnd(16)} latest ${o.latest}  [${o.dependent}]`);
+            console.log(
+                `  ${o.name.padEnd(34)} ${String(o.current).padEnd(16)} wanted ${String(o.wanted).padEnd(16)} latest ${o.latest}  [${o.dependent}]`
+            );
         }
     } else {
         console.log(`npm outdated failed:\n${outdatedRun.out.split("\n").slice(-5).join("\n")}`);
@@ -346,7 +381,9 @@ function collectDeps() {
 
     if (auditJson?.metadata?.vulnerabilities) {
         audit = auditJson.metadata.vulnerabilities;
-        console.log(`npm audit: ${audit.total} findings (critical ${audit.critical}, high ${audit.high}, moderate ${audit.moderate}, low ${audit.low}, info ${audit.info})`);
+        console.log(
+            `npm audit: ${audit.total} findings (critical ${audit.critical}, high ${audit.high}, moderate ${audit.moderate}, low ${audit.low}, info ${audit.info})`
+        );
         for (const [name, v] of Object.entries(auditJson.vulnerabilities ?? {})) {
             console.log(`  ${v.severity.padEnd(9)} ${name}${v.fixAvailable ? "" : " (no fix available)"}`);
         }
@@ -369,27 +406,31 @@ function gitInfo() {
 function metrics(entry) {
     const errorSum = entry.typecheck ? Object.values(entry.typecheck.errors).reduce((a, b) => a + Math.max(0, b), 0) : null;
     return {
-        "bundle": { value: entry.bundle?.raw, unit: "KB", scale: 1 / 1024 },
+        bundle: { value: entry.bundle?.raw, unit: "KB", scale: 1 / 1024 },
         "bundle gzip": { value: entry.bundle?.gzip, unit: "KB", scale: 1 / 1024 },
         "mod build": { value: entry.build?.modMs, unit: "s", scale: 1 / 1000 },
         "ext build": { value: entry.build?.extMs, unit: "s", scale: 1 / 1000 },
         "ts errors": { value: errorSum },
-        "any": { value: entry.typecheck?.any },
+        any: { value: entry.typecheck?.any },
         "ts-ignore": { value: entry.typecheck?.tsIgnore },
-        "lines": { value: entry.code ? Object.values(entry.code.workspaces).reduce((a, w) => a + w.lines, 0) : null },
+        lines: { value: entry.code ? Object.values(entry.code.workspaces).reduce((a, w) => a + w.lines, 0) : null },
         "cycle files": { value: entry.circular?.files },
-        "outdated": { value: entry.deps?.outdated?.length },
-        "audit": { value: entry.deps?.audit?.total }
+        outdated: { value: entry.deps?.outdated?.length },
+        audit: { value: entry.deps?.audit?.total }
     };
 }
 
 function printDiff(prev, curr) {
-    section(`Change since previous run (${prev.date.slice(0, 16)} ${prev.commit}${prev.dirty ? "+dirty" : ""}${prev.label ? `, "${prev.label}"` : ""})`);
-    const a = metrics(prev), b = metrics(curr);
+    section(
+        `Change since previous run (${prev.date.slice(0, 16)} ${prev.commit}${prev.dirty ? "+dirty" : ""}${prev.label ? `, "${prev.label}"` : ""})`
+    );
+    const a = metrics(prev),
+        b = metrics(curr);
     const parts = [];
 
     for (const key of Object.keys(b)) {
-        const before = a[key]?.value, after = b[key].value;
+        const before = a[key]?.value,
+            after = b[key].value;
         if (before == null || after == null) continue;
 
         const scale = b[key].scale ?? 1;
@@ -405,7 +446,9 @@ function printDiff(prev, curr) {
     console.log(parts.length ? parts.join(", ") : "no change");
 
     if (prev.methods?.imports !== curr.methods?.imports) {
-        console.log(`Note: imports were measured with ${prev.methods?.imports ?? "?"} before and ${curr.methods?.imports} now, so the cycle change is partly the method.`);
+        console.log(
+            `Note: imports were measured with ${prev.methods?.imports ?? "?"} before and ${curr.methods?.imports} now, so the cycle change is partly the method.`
+        );
     }
 }
 
@@ -413,7 +456,9 @@ async function main() {
     const started = performance.now();
     const { commit, dirty } = gitInfo();
 
-    console.log(`Falcon dev stats  ${new Date().toISOString()}  ${commit}${dirty ? " (uncommitted changes)" : ""}${label ? `  "${label}"` : ""}`);
+    console.log(
+        `Falcon dev stats  ${new Date().toISOString()}  ${commit}${dirty ? " (uncommitted changes)" : ""}${label ? `  "${label}"` : ""}`
+    );
 
     const build = collectBuild();
     const meta = readMetafile();
@@ -425,10 +470,23 @@ async function main() {
 
     // How "any" and the import graph were measured; numbers from different methods aren't directly comparable.
     const methods = { any: "scanner", imports: "esbuild-metafile" };
-    const entry = { date: new Date().toISOString(), commit, dirty, label, methods, build, bundle, typecheck, code, imports, circular, deps };
+    const entry = {
+        date: new Date().toISOString(),
+        commit,
+        dirty,
+        label,
+        methods,
+        build,
+        bundle,
+        typecheck,
+        code,
+        imports,
+        circular,
+        deps
+    };
 
     fs.mkdirSync(STATS_DIR, { recursive: true });
-    const history = fs.existsSync(HISTORY_PATH) ? parseJson(fs.readFileSync(HISTORY_PATH, "utf8")) ?? [] : [];
+    const history = fs.existsSync(HISTORY_PATH) ? (parseJson(fs.readFileSync(HISTORY_PATH, "utf8")) ?? []) : [];
     const prev = history[history.length - 1];
     history.push(entry);
     fs.writeFileSync(HISTORY_PATH, JSON.stringify(history, null, 2) + "\n");

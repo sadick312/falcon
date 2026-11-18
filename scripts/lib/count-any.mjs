@@ -27,11 +27,11 @@ export function stripNonCode(text) {
             continue;
         }
 
-        if (c === "\"" || c === "'") {
+        if (c === '"' || c === "'") {
             i++;
             while (i < n && text[i] !== c && text[i] !== "\n") i += text[i] === "\\" ? 2 : 1;
             i++;
-            out += "\"\"";
+            out += '""';
             continue;
         }
 
@@ -41,18 +41,30 @@ export function stripNonCode(text) {
             let depth = 0;
             while (i < n) {
                 const t = text[i];
-                if (t === "\\") { i += 2; continue; }
+                if (t === "\\") {
+                    i += 2;
+                    continue;
+                }
                 if (depth === 0 && t === "`") break;
-                if (depth === 0 && t === "$" && text[i + 1] === "{") { depth = 1; i += 2; out += " "; continue; }
+                if (depth === 0 && t === "$" && text[i + 1] === "{") {
+                    depth = 1;
+                    i += 2;
+                    out += " ";
+                    continue;
+                }
                 if (depth > 0) {
                     if (t === "{") depth++;
-                    else if (t === "}" && --depth === 0) { i++; out += " "; continue; }
+                    else if (t === "}" && --depth === 0) {
+                        i++;
+                        out += " ";
+                        continue;
+                    }
                     out += t;
                 }
                 i++;
             }
             i++;
-            out += "\"\"";
+            out += '""';
             continue;
         }
 
@@ -65,7 +77,10 @@ export function stripNonCode(text) {
                 let inClass = false;
                 while (i < n && text[i] !== "\n") {
                     const t = text[i];
-                    if (t === "\\") { i += 2; continue; }
+                    if (t === "\\") {
+                        i += 2;
+                        continue;
+                    }
                     if (t === "[") inClass = true;
                     else if (t === "]") inClass = false;
                     else if (t === "/" && !inClass) break;

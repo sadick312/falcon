@@ -18,10 +18,10 @@ async (page) => {
     const joinBtn = page.locator("#connection-server-btn");
     if (await joinBtn.isVisible()) await joinBtn.click(); // some list states join on the server click itself
     await page.waitForTimeout(2500);
-    const name = page.locator("input[placeholder=\"Enter Username\"]");
+    const name = page.locator('input[placeholder="Enter Username"]');
     if (await name.isVisible()) await name.fill("livetest");
     const join = page.getByText("Join", { exact: true });
     if (await join.isVisible()) await join.click();
     await page.waitForTimeout(3000);
     return await page.evaluate(() => ({ debug: !!window.__falconDebug, snap: window.falconLive.snap() }));
-}
+};
