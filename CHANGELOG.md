@@ -5,6 +5,7 @@ What changed in Falcon, newest first. Each entry names the commit(s) for the det
 ## Unreleased (branch claude/combat-defense-perf)
 
 ### Added
+
 - **Classic Hats** (Visual, on by default): hats and accessories spin, as in the original Falcon. Off = they stay still.
   (7813f67, 6d8be26)
 - **Megalodon Hat** (id 59). (7813f67)
@@ -14,6 +15,7 @@ What changed in Falcon, newest first. Each entry names the commit(s) for the det
   (fe49b14, 88ecd15, b6be077)
 
 ### Changed
+
 - "Lead Falcon's Ranged Shots" now waits the round-trip time in ticks (1 to 4; 1 when ping is unknown). The setting is
   still off by default. (b090f1b)
 - A hidden setting that a Combat Profile turns on now shows in the menu, because it is off its shipped default. This is
@@ -22,6 +24,7 @@ What changed in Falcon, newest first. Each entry names the commit(s) for the det
 - Internal speed tweaks in the combat and defence tick paths. Replays are identical; no measurable gain. (fc2bc72)
 
 ### Fixed
+
 - Emergency defence spikes use this tick's graded spot (DefenceController runs after AutoPlacer.preStart). (bd58542)
 - Placement counting: a predictive placement is counted once, Auto Grind obeys the 4-per-tick cap, Auto Mill checks the
   packet budget. (7e994dc) Note: Auto Grind may now place fewer turrets when other placements used the per-tick cap.
@@ -31,6 +34,7 @@ What changed in Falcon, newest first. Each entry names the commit(s) for the det
 - Clear message for WebSocket close code 4001 (IP connection limit). (536f6d9, 8dc70fc)
 
 ### Notes
+
 - d0ed492 (one weapon re-select per heal tick) was reverted in e73a2e6: if the server refuses a middle food, the next
   use would swing the weapon.
 - This section was merged into falcon-v2 (fast-forward to b6be077).
@@ -38,6 +42,7 @@ What changed in Falcon, newest first. Each entry names the commit(s) for the det
 ## Unreleased (branch classic-age-weapons)
 
 ### Added
+
 - **Primary Weapon / Secondary Weapon** (Utility > Auto Upgrade): pick the weapons you want to end with; Auto Upgrade
   plans every age from the weapon table (katana: short sword at 2, katana at 8; musket: bow at 6, crossbow at 8, musket
   at 9). Pairs that need two weapons at one age (katana + musket, great axe + musket) use Classic Upgrades, which skips
@@ -48,6 +53,7 @@ What changed in Falcon, newest first. Each entry names the commit(s) for the det
   weapon's damage and reach.
 
 ### Changed
+
 - Age 2 / 6 / 8 / 9 Pick lists are built from the weapon and item tables (same values and choices as before).
 - Classic Upgrades' "Favourite Combo" and "Auto Pick Favourite" are replaced by Primary / Secondary Weapon (one combo
   system). Saved settings version 2 converts an auto-picked Favourite into the matching weapons (checked live).
@@ -64,6 +70,7 @@ rebindable placement keys, MooModding boot and `mod.json`, packet-budget fixes).
 Checked with unit tests and offline builds; not yet checked in a real game.
 
 ### Changed
+
 - **Menu look**: centred on screen (was 25 px to the right), header and content columns line up, cards get an
   outline on hover instead of growing (they stuck out past their neighbours), switch track and knob animate together,
   select and number boxes line up with switches and use the menu font and colours, buttons and inputs share one
@@ -73,6 +80,7 @@ Checked with unit tests and offline builds; not yet checked in a real game.
 ## Unreleased (branch combat-defense-ping, Step 3: defense)
 
 ### Added (off by default, under Defense > Auto Healing)
+
 - **Ping-Aware Defense**: at a round trip over one tick, enemy weapons count as a threat one tick earlier, so the
   hat or food reaches the server in time.
 - **Don't Top Up Small Losses**: when nothing can hit you, doesn't eat for less than one food's worth of health.
@@ -80,17 +88,20 @@ Checked with unit tests and offline builds; not yet checked in a real game.
 ## Unreleased (branch combat-defense-ping, Step 2: ping)
 
 ### Added (off by default)
+
 - **Smoothed Tick Clock** (Utility > Packet Management): times preplacements from a smoothed estimate of the server's
   tick, so one late tick doesn't make the next preplacement late too.
 - **Ping Details** (Visual > Debugging Visuals): the ping line also shows the stable ping, jitter and tick jitter.
 
 ### Changed (no effect on play)
+
 - One shared `Timing` helper now works out every ping-based timing (preplacement, packet budget, sent equips, own
   shame) with the same formulas as before (`cd6bdff`). Replays unchanged.
 
 ## Unreleased (branch review/stability, Phase 3B part 3: aim)
 
 ### Added (off by default)
+
 - **Aim Assist** (Combat): when you hit by hand (mouse tank spam, or E auto-gather with "Aim With Mouse While
   Gathering"), the swing turns to an enemy inside a cone around your mouse: never wider than 60°, never behind you,
   never teammates or dead players. Pick Nearest, Lowest Health or Closest To Mouse; Max Distance slider. L locks on,
@@ -101,23 +112,25 @@ Checked with unit tests and offline builds; not yet checked in a real game.
 ## Unreleased (branch review/stability, panic-eat fix)
 
 ### Added (off by default)
+
 - **Resync Predicted Speed** (Defense): Falcon's guess of where you'll be next tick now starts from where you really
   are, with your real speed, every tick. Before, it was only put back on your real position on ticks that also
   carried your hat/weapon details, and its speed never: after one predicted spike bounce it stayed stuck "hitting"
   that spike, so Auto Heal ate right after hits (+1 shame each time) for damage that never came.
 - Measured on the sample replays (`heal-report.bench-run.ts`), off → on:
 
-  | Replay | Ticks predicting a spike hit | Ticks Auto Heal ate | Food used |
-  |---|---|---|---|
-  | sample-base | 540 → 204 | 42 → 29 | 126 → 87 |
-  | sample-busy | 1075 → 4 | 70 → 59 | 210 → 177 |
-  | sample-synthetic | 129 → 0 | 11 → 5 | 33 → 15 |
+    | Replay           | Ticks predicting a spike hit | Ticks Auto Heal ate | Food used |
+    | ---------------- | ---------------------------- | ------------------- | --------- |
+    | sample-base      | 540 → 204                    | 42 → 29             | 126 → 87  |
+    | sample-busy      | 1075 → 4                     | 70 → 59             | 210 → 177 |
+    | sample-synthetic | 129 → 0                      | 11 → 5              | 33 → 15   |
 
-  With it off, every replay fingerprint is unchanged.
+    With it off, every replay fingerprint is unchanged.
 
 ## Unreleased (branch review/stability, Phase 3B part 2: breaker)
 
 ### Added to Auto Object Breaker (all off / 0 by default, so it breaks exactly as before)
+
 - **Closest First**: with several enemy buildings in reach, spikes first, then the closest, then the lowest health.
 - **Detection Range** (0–300): looks that much farther than your weapon's reach. It still only swings at buildings
   in real reach (weapon range + building size).
@@ -132,6 +145,7 @@ Checked with unit tests and offline builds; not yet checked in a real game.
 ## Unreleased (branch review/stability, Phase 3B part 1: reload)
 
 ### Added (off by default)
+
 - **Reload HUD** (under Visual → Reload Bars): a panel on the left of the screen with your primary and secondary
   reload and the nearest enemy's, plus the server ticks left until each is ready. A "?" after an enemy weapon means
   Falcon is only guessing it.
@@ -139,12 +153,14 @@ Checked with unit tests and offline builds; not yet checked in a real game.
   took to the browser console (F12). For testing only.
 
 ### Checked, not changed
+
 - Gold, diamond and ruby weapons reload exactly like plain ones (in 1.8.2 they only add damage); a new test proves it.
   Reload already starts from the server's swing packets and counts Samurai Armor, so nothing there needed fixing.
 
 ## Unreleased (branch review/stability, Anti Bull, shame and the original look)
 
 ### Changed
+
 - The menu and the ping line look like the original Falcon again: no settings search box in the menu header, no
   reset buttons next to changed settings, no keyboard-focus outline, and the ping line is back to
   `Ping | FPS | BWin` (the stable ping, jitter and tick jitter are still measured, just not shown).
@@ -154,6 +170,7 @@ Checked with unit tests and offline builds; not yet checked in a real game.
   choices. (c24f5ad)
 
 ### Measured, not changed
+
 - Why we get shamed so much: in the replays every eat happened in the same tick as a hit (+1 shame), because our
   predicted next position runs into a spike almost every tick. The predicted speed carries over from the last
   prediction instead of being reset to our real movement (76 units a tick predicted, about 1 real). Not fixed yet.
@@ -164,6 +181,7 @@ Every new behaviour is a menu setting that is off (or "Manual") by default, so F
 you turn it on. Replay fingerprints are unchanged by every commit here.
 
 ### Added
+
 - **Shame-Safe Healing** (Defense > Auto Healing): at 7 shame, Auto Heal doesn't eat within 120 ms of a hit (in
   1.8.2 that food reaches 8 shame, locks eating for 30 s and doesn't heal); it eats the next tick. (2645aa9)
 - **Accurate Enemy Shame** (Combat): an enemy's heal counts toward their shame only when it looks like food (20+,
@@ -181,6 +199,7 @@ you turn it on. Replay fingerprints are unchanged by every commit here.
 - `bench/angle-finder-calls.bench-run.ts`: Angle Finder calls per tick by who they're for. (b9e61b9)
 
 ### Measured, not changed
+
 - Instas' damage numbers match 1.8.2; coverage of AttackManager, AutoInstakiller and PredictiveMethod was already
   above 80% of branches.
 - Angle Finder: about 20% of tick CPU, 3.7-7.6 calls per tick; skipping far enemies (~2% of a tick) or reusing last
@@ -193,11 +212,13 @@ you turn it on. Replay fingerprints are unchanged by every commit here.
 Nothing a player does in a fight changes: replay fingerprints are unchanged by every commit here.
 
 ### Fixed
+
 - Menu on/off switches were invisible with a Windows contrast theme (Chrome's forced colors painted the switch
   and its knob the same grey); they keep their own colours now. (9473852)
 - The Packet Replayer printed the whole brain state to the console on every tick, flooding it. (50ac6b4)
 
 ### Changed
+
 - One helper, `reloadedByNextTick`, for "reloaded after one more server tick", used by One Tick and the
   object-break check instead of the sum written out by hand (One Tick's soldier check keeps its own form: it
   differs for a weapon with no reload data yet). (40fe050, 6f77cc0, e8d4492)
@@ -206,6 +227,7 @@ Nothing a player does in a fight changes: replay fingerprints are unchanged by e
   (5e212ee, 760c9bf, 4140049)
 
 ### Added
+
 - `npm run check:dead`: builds the mod and reports files nothing uses, exports nothing else uses and menu settings
   nothing reads (knip can't run on this PC). (8470751)
 - Tests for low-coverage combat code: the packet budget's frees and caps (68% -> 87% branches), each spike-grading
@@ -214,6 +236,7 @@ Nothing a player does in a fight changes: replay fingerprints are unchanged by e
 - The TaskScheduler timing test no longer fails on a busy PC (still checks a task never runs early). (ad0d7e6)
 
 ### Measured, not changed
+
 - Dead code: no unused files, npm packages, settings or features (e.g. no empty webhook sender) were found;
   the bundle shrank by 83 bytes from the removals.
 - Speed: a one-distance-per-object version of the object-break check behaved identically but showed no clear
@@ -225,6 +248,7 @@ Every new behaviour is a menu toggle that is off by default, so Falcon plays exa
 on. Replay fingerprints are unchanged by every commit here.
 
 ### Added
+
 - **Trust Seen Weapons** (Combat > Combat Modules, off): keeps an enemy's seen hunting bow or crossbow, and its
   reload, instead of assuming a loaded musket whenever they hold their primary; guesses a katana, not a polearm,
   for a seen short sword. (a005a54)
@@ -236,13 +260,14 @@ on. Replay fingerprints are unchanged by every commit here.
 - The ping display shows the current ping, the stable ping and the ping jitter; the old "Jitter" is now "Tick
   jitter" (how unevenly server ticks arrive). (bcbfa6d)
 - Measuring tools: `bench/aim-report.bench-run.ts` (would each melee attack hit, and why not), `bench/long-ticks
-  .bench-run.ts` (slowest ticks, cold and warm), `bench/analysis/instant-move-latency.mjs`. (8b56b3e, 1471dda,
+.bench-run.ts` (slowest ticks, cold and warm), `bench/analysis/instant-move-latency.mjs`. (8b56b3e, 1471dda,
   d95f956)
 - Tests: reload timing for every weapon with and without Samurai Armor (Falcon acts on the exact tick a weapon is
   ready), socket and server-browser gaps, PacketBatcher's fake ticks and jitter, the artificial ping setting.
   (a005a54, 3f64bb5, 24ca846, 568bff3)
 
 ### Fixed
+
 - sandbox.moomodding.io's new game page (/assets/bundle.js since early November) printed "Could not read the game
   version" on every start; it is now recognised as 1.8.2 (checked: same packets, items, hats and timings). (d12a520)
 - With Falcon pasted into the F12 console on the new page, the vanilla game kept its own connection open; it is
@@ -252,6 +277,7 @@ on. Replay fingerprints are unchanged by every commit here.
   for ~3 s. (bcbfa6d)
 
 ### Measured, not changed
+
 - 1.8.2 timings (reloads, Bull Helmet, Turret Gear, Samurai Armor, damage) all match Falcon's values.
 - Aim: the server hits within 69 deg either side of the aim, so aim error almost never causes a miss; leading
   the target gains nothing measurable. No angle wraparound bug exists.
@@ -265,6 +291,7 @@ Everything after the "groups A-D" entry below. Replay fingerprints (sent packets
 by every commit here except where an entry says otherwise.
 
 ### Added
+
 - **Musket Insta: "Katana + musket"** sub-toggle (off by default): the combo also runs with the katana as the
   first hit, with the katana's own damage (40) and reach (118). (1dca09e)
 - Tests for the Hat System: one per rule of the classic hat/accessory priority table plus overlaps, the store
@@ -282,6 +309,7 @@ by every commit here except where an entry says otherwise.
   (9c0ecae)
 
 ### Changed
+
 - Spike grading measures our own next step at snow and water speed, not always plain-ground speed. (97e2a14)
 - Code structure: about a dozen import cycles are gone (renderer, socket handlers, menu drawers, attack modules,
   Client and the UI, PacketReplayer, Player and the physics), the per-tick state lives in `core/TickState.ts`,
@@ -296,12 +324,14 @@ by every commit here except where an entry says otherwise.
 - README: which branch to download, and the Quick Inject file size.
 
 ### Fixed
+
 - The katana-spike check (Auto Breaker) ignored buildings in the way: the blocked angles were worked out but
   never used. (2726e06, 5ee645c)
 - The Hat System's "bull ticks owed" and "standing still" counters were never reset, so after a respawn or
   reconnect the bull helmet could go on with no shame. (e5d1836)
 
 ### Performance (Part 3, Group A)
+
 - Angle Finder: an enemy's second call (spots that touch us) reuses the first call's pass over the nearby
   objects (80b487a), and is skipped when the enemy is too far for any spot to touch us: enemy placement
   prediction 13-19% faster. The angle trace in the replay test was re-recorded because fewer calls are traced;
@@ -312,6 +342,7 @@ by every commit here except where an entry says otherwise.
   per tick (106 -> 60 KB in the busy replay). (172c5ca)
 
 ### Measured, not changed (Part 3)
+
 - Pathfinder worker: a request costs 2-3 us of main-thread time and already transfers its grid both ways, and
   requests are rare (one per Auto Push route). Incremental grid updates would cost more than they save. Its heap
   sorts a new node from the wrong position, but on 561 test maps every path was exactly as short as with the
@@ -327,6 +358,7 @@ by every commit here except where an entry says otherwise.
 ## Unreleased (branch review/stability, groups A-D)
 
 ### Added
+
 - **Shame Grind** works (it was greyed out and never built). While the enemy is trapped it fakes Apple Insta with
   bull hits so they eat too fast and gain shame, then lets Apple Insta finish once they're shamed, stop eating
   right after hits, or after 12 fakes. Off by default. (fe8cbb7)
@@ -337,6 +369,7 @@ by every commit here except where an entry says otherwise.
 - `mod-source/bench/analysis/`: the smoothing and batch-wait measurements behind Group C. (a7c71a2)
 
 ### Changed
+
 - **Reconnect** connects to the same server again in the page instead of reloading it, so it also works when
   Falcon was pasted into the console. (55bd182)
 - Defense System: two decisions that used a coin flip now follow fixed rules. Pattern Recognition leaves out 1
@@ -347,6 +380,7 @@ by every commit here except where an entry says otherwise.
 - Auto Grind asks the packet budget before placing; with room it places exactly as before. (f72da0d)
 
 ### Fixed
+
 - Connecting again without a page reload kept the old server's players, buildings, projectiles, animals,
   alliances and queued actions, and the new socket got no packet handlers at all. Everything is reset now and the
   old socket is retired quietly. (1c58924)
@@ -365,6 +399,7 @@ by every commit here except where an entry says otherwise.
   the logs are (Downloads) and clear the in-memory log.
 
 ### Tests
+
 - About 195 new tests (477 -> 673): the socket's disconnect, handshake, reconnect and odd-packet paths, every
   SocketListener handler, the server browser, the page loader, the menu's select / slider / number controls and the
   config screen (with a save-and-reload round trip of every control), a stricter setting-id check, and branch
@@ -373,6 +408,7 @@ by every commit here except where an entry says otherwise.
   adf4e13)
 
 ### Measured, not changed (Group C)
+
 - On-screen smoothing: no rubber-banding for straight movement; 0.7 units in total when a player stops during a
   lag spike. Matching the tick interval would cut ~7 units of lag but make motion ~50% less even on jittery Wi-Fi.
 - Angle Finder: about 2 ungraded calls per visible enemy per tick plus our own graded one; a merged, grid-based
@@ -382,6 +418,7 @@ by every commit here except where an entry says otherwise.
 ## Earlier unreleased work (branch improve/phased)
 
 ### Fixed
+
 - The mod no longer runs on the death screen. While you were dead, PacketBatcher kept faking a server tick
   about 9 times a second and every module ran for the dead player. (536fbd8)
 - A projectile whose id the server reused while the old one still looked active was dropped, so defense could
@@ -395,6 +432,7 @@ by every commit here except where an entry says otherwise.
 - `Menu.setValue` warns instead of crashing on an unknown setting. (8e3f9ef)
 
 ### Added
+
 - Menu: a settings search, a reset-to-default button on changed settings, Export and Import of settings
   files, and full keyboard use (Tab, Enter, Space, visible focus). (f462da9)
 - Extension dashboard: a status badge (ready, files missing, last load failed with the reason), a first-time
@@ -406,6 +444,7 @@ by every commit here except where an entry says otherwise.
   [docs/SETTINGS.md](docs/SETTINGS.md) (`npm run docs:settings`).
 
 ### Changed
+
 - `Menu.ts` (139 KB) split into the menu code (23 KB), one settings file per tab, icons and types. (bb8887a)
 - All attack modules share one documented interface: init, update, run, reset. (c76edd2)
 - No `any` types left; ESLint now rejects new ones. Shared magic numbers have names in
@@ -416,6 +455,7 @@ by every commit here except where an entry says otherwise.
   docs/SETTINGS.md is up to date.
 
 ### Performance
+
 - Per-tick work roughly halved by the replay-benchmark work (profiler, `npm run bench`, fewer allocations,
   cheaper graders); the bundle is written as UTF-8 (28 KB smaller). The replay test proves combat decisions
   are identical. (95bf4b1 to aa12068)
