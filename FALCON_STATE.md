@@ -21,8 +21,19 @@ changing them changes gameplay and needs a live 2-player test. `__falconDebug.mu
 Package 3 (tag v5-p3): no priority gap found. Survival already runs first (DefenseSystem.respond heals before
 PlacementSystem.main; the budget reserves food; emergency placements go before Auto Place). New
 `test/features/survival-priority.test.ts` proves it in a real tick: a full heal goes out before any pit trap, Auto Place
-still places afterwards, and a nearly spent budget stops Auto Place but not the heal. Hat and movement conflicts were
-already covered (hat-contract, hat-callers-branches, p2-defence-scenarios-v2).
+still places afterwards, and a spent budget stops Auto Place but not the heal (the heal never asks the budget; it has
+its own food reservation). Hat and movement conflicts were already covered (hat-contract, hat-callers-branches,
+p2-defence-scenarios-v2).
+
+Known limits found in review (not changed):
+
+- The non-lethal heal waits a tick after being hit (shame avoidance, `AutoHealer.healIfNoShame`); lethal damage is
+  handled by the separate lethal path, so "survival first" holds for lethal ticks.
+- With Artificial Ping on (a testing toggle, off by default, never saved), sends are delayed, so the heal's packets
+  reach the packet history after Auto Place has asked for budget; Auto Place can then place a little more than the
+  budget would allow. The test harness stubs `sendMsg`, so this is not covered by tests.
+- The heal does not check the budget; a full heal on top of a nearly full second can pass the 110 soft cap (the
+  server's limit is 120/s).
 
 Next: Package 4 (settings, live checklist). Per-combo priorities and
 switch-back stay in the plan's "later optional" list.
