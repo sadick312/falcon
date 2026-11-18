@@ -40,6 +40,10 @@ describe("hidden settings", () => {
         expect(flagged).toEqual([...HIDDEN].sort());
     });
 
+    it("have primitive defaults, so Menu.isHidden can compare them with ===", () => {
+        for (const id of HIDDEN) expect(["boolean", "number", "string"], id).toContain(typeof defaults[id]);
+    });
+
     it("are not drawn in any tab, group or dropdown", () => {
         const labels = new Set<string>();
         const walk = (items: IMenuItem[]) => {

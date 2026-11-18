@@ -190,6 +190,7 @@ export default class Menu {
         } catch {
             /* a throwing visibleIf must not blank the menu: show the item */
         }
+        // Hidden items all hold primitives (hidden-settings.test.ts checks it), so === is a value compare.
         if (item.hidden) return item.status === this.defaults[item.id];
         if (item.type === "group" && item.settings?.length) return item.settings.every((s) => this.isHidden(s));
         return false;
