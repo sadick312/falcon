@@ -28,7 +28,9 @@ const resultsDir = path.join(benchDir, "results");
 /** Live objects per constructor name in a .heapsnapshot file (the snapshot's own node list, nothing sampled). */
 function countByName(file: string) {
     const { snapshot, nodes, strings } = JSON.parse(fs.readFileSync(file, "utf8")) as {
-        snapshot: { meta: { node_fields: string[]; node_types: [string[]] } }; nodes: number[]; strings: string[];
+        snapshot: { meta: { node_fields: string[]; node_types: [string[]] } };
+        nodes: number[];
+        strings: string[];
     };
     const fields = snapshot.meta.node_fields;
     const width = fields.length;
@@ -51,7 +53,7 @@ function snapshot(file: string) {
 }
 
 function loop(packets: Packet[], copies: number): Packet[] {
-    const length = Math.max(...packets.map(p => p.time)) + 111;
+    const length = Math.max(...packets.map((p) => p.time)) + 111;
     const out: Packet[] = [];
     for (let c = 0; c < copies; c++) {
         for (const p of packets) {
@@ -62,7 +64,15 @@ function loop(packets: Packet[], copies: number): Packet[] {
     return out;
 }
 
-interface Sample { minute: number; heapMB: number; players: number; objects: number; projectiles: number; animals: number; texts: number }
+interface Sample {
+    minute: number;
+    heapMB: number;
+    players: number;
+    objects: number;
+    projectiles: number;
+    animals: number;
+    texts: number;
+}
 
 describe.skipIf(process.env.BENCH_SOAK !== "1")("soak", () => {
     const cases = [
@@ -83,8 +93,13 @@ describe.skipIf(process.env.BENCH_SOAK !== "1")("soak", () => {
                 gc();
                 const state = mod ? summarizeState(mod) : { players: 0, objects: 0, projectiles: 0, animals: 0 };
                 samples.push({
-                    minute, heapMB: +(process.memoryUsage().heapUsed / 1048576).toFixed(2),
-                    players: state.players, objects: state.objects, projectiles: state.projectiles, animals: state.animals, texts: 0
+                    minute,
+                    heapMB: +(process.memoryUsage().heapUsed / 1048576).toFixed(2),
+                    players: state.players,
+                    objects: state.objects,
+                    projectiles: state.projectiles,
+                    animals: state.animals,
+                    texts: 0
                 });
             };
 
@@ -103,12 +118,22 @@ describe.skipIf(process.env.BENCH_SOAK !== "1")("soak", () => {
 
             const before = countByName(startFile);
             const after = countByName(endFile);
-            const grown = [...after].map(([type, count]) => ({ type, before: before.get(type) ?? 0, after: count }))
-                .filter(g => g.after > g.before).sort((a, b) => (b.after - b.before) - (a.after - a.before)).slice(0, 10);
+            const grown = [...after]
+                .map(([type, count]) => ({ type, before: before.get(type) ?? 0, after: count }))
+                .filter((g) => g.after > g.before)
+                .sort((a, b) => b.after - b.before - (a.after - a.before))
+                .slice(0, 10);
 
             const first = samples[1] ?? samples[0]!;
             const last = samples[samples.length - 1]!;
-            results[name] = { ticks: result.ticks, minutes: +(result.ticks / TICKS_PER_MINUTE).toFixed(1), errors: result.errors.length, growthMBFromMinute2: +(last.heapMB - first.heapMB).toFixed(2), grownObjectTypes: grown, samples };
+            results[name] = {
+                ticks: result.ticks,
+                minutes: +(result.ticks / TICKS_PER_MINUTE).toFixed(1),
+                errors: result.errors.length,
+                growthMBFromMinute2: +(last.heapMB - first.heapMB).toFixed(2),
+                grownObjectTypes: grown,
+                samples
+            };
             fs.mkdirSync(path.join(benchDir, "results"), { recursive: true });
             fs.writeFileSync(path.join(benchDir, "results", "soak.json"), JSON.stringify(results, null, 2));
             expect(result.ticks).toBeGreaterThan(TICKS_PER_MINUTE * 9);

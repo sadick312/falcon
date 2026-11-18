@@ -7,12 +7,16 @@ import { performance } from "perf_hooks";
 import { it, vi } from "vitest";
 import { benchDir } from "./replay";
 
-const posted = vi.hoisted(() => ({ last: null as null | { grid: Uint8Array; xCells: number; yCells: number; start: unknown; goal: unknown } }));
+const posted = vi.hoisted(() => ({
+    last: null as null | { grid: Uint8Array; xCells: number; yCells: number; start: unknown; goal: unknown }
+}));
 vi.mock("@services/pathfinding/Pathfinder.worker.js", () => ({
     default: class {
-        postMessage(message: typeof posted.last) { posted.last = message; }
-        addEventListener() { }
-        terminate() { }
+        postMessage(message: typeof posted.last) {
+            posted.last = message;
+        }
+        addEventListener() {}
+        terminate() {}
     }
 }));
 
@@ -30,10 +34,17 @@ function time(name: string, calls: number, fn: () => void) {
 /** Loads the worker script with a stand-in `self` and returns a function that runs one search on it. */
 function loadWorker() {
     const source = fs.readFileSync(path.join(benchDir, "..", "src", "services", "pathfinding", "Pathfinder.worker.js"), "utf8");
-    const self: { onmessage?: (ev: { data: unknown }) => void; postMessage: (msg: { path: unknown[] }) => void } = { postMessage: (msg) => { lastPath = msg.path; } };
+    const self: { onmessage?: (ev: { data: unknown }) => void; postMessage: (msg: { path: unknown[] }) => void } = {
+        postMessage: (msg) => {
+            lastPath = msg.path;
+        }
+    };
     let lastPath: unknown[] = [];
     new Function("self", source)(self);
-    return (data: unknown) => { self.onmessage!({ data }); return lastPath; };
+    return (data: unknown) => {
+        self.onmessage!({ data });
+        return lastPath;
+    };
 }
 
 it("pathfinder", async () => {
@@ -49,7 +60,17 @@ it("pathfinder", async () => {
     const none = null as unknown as number;
     for (let i = 0; i < 40; i++) {
         const isTree = i % 5 === 0;
-        ObjectManager.add(1000 + i, 1250 + (i % 10) * 150, 1260 + Math.floor(i / 10) * 130, 0, isTree ? 140 : 50, isTree ? 0 : none, isTree ? none : 3, true, isTree ? none : 2);
+        ObjectManager.add(
+            1000 + i,
+            1250 + (i % 10) * 150,
+            1260 + Math.floor(i / 10) * 130,
+            0,
+            isTree ? 140 : 50,
+            isTree ? 0 : none,
+            isTree ? none : 3,
+            true,
+            isTree ? none : 2
+        );
     }
 
     // find() reads the per-tick list of nearby objects, which a real tick fills from the chunks around us.
@@ -59,7 +80,9 @@ it("pathfinder", async () => {
     const goal = { x: 2900, y: 1500 };
     const runSearch = loadWorker();
 
-    const buildGrid = () => { void Pathfinder.find(start, goal); };
+    const buildGrid = () => {
+        void Pathfinder.find(start, goal);
+    };
     buildGrid();
     const request = posted.last!;
     const grid = request.grid.slice();
@@ -68,8 +91,14 @@ it("pathfinder", async () => {
     if (blocked === 0 || pathLength === 0) throw new Error(`benchmark scene is wrong: ${blocked} blocked cells, path of ${pathLength}`);
 
     const rows = [
-        time(`Pathfinder.find: build the ${request.xCells}×${request.yCells} grid (40 objects, ${blocked} blocked cells)`, 2_000, buildGrid),
-        time(`worker A*: ${request.xCells}×${request.yCells} grid, path of ${pathLength} cells`, 2_000, () => { runSearch({ ...request, grid: grid.slice() }); })
+        time(
+            `Pathfinder.find: build the ${request.xCells}×${request.yCells} grid (40 objects, ${blocked} blocked cells)`,
+            2_000,
+            buildGrid
+        ),
+        time(`worker A*: ${request.xCells}×${request.yCells} grid, path of ${pathLength} cells`, 2_000, () => {
+            runSearch({ ...request, grid: grid.slice() });
+        })
     ];
 
     fs.mkdirSync(path.join(benchDir, "results"), { recursive: true });

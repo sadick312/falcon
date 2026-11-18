@@ -49,19 +49,33 @@ export interface HatResult {
     hatMain: { calls: number; meanUs: number; p95Us: number } | null;
 }
 
-const bump = (o: Record<string, number>, k: string) => { o[k] = (o[k] ?? 0) + 1; };
+const bump = (o: Record<string, number>, k: string) => {
+    o[k] = (o[k] ?? 0) + 1;
+};
 
 /** Our player's skinIndex / tailIndex as a server would report them: the last equip we sent, from the next tick on. */
-interface Slot { server: number; worn: number; pending: { id: number; tick: number }[] }
+interface Slot {
+    server: number;
+    worn: number;
+    pending: { id: number; tick: number }[];
+}
 
 function confirmEquips(player: object, hat: Slot, acc: Slot) {
-    for (const [key, slot] of [["skinIndex", hat], ["tailIndex", acc]] as const) {
+    for (const [key, slot] of [
+        ["skinIndex", hat],
+        ["tailIndex", acc]
+    ] as const) {
         slot.server = slot.worn = (player as Record<string, number>)[key] ?? 0;
         Object.defineProperty(player, key, {
             configurable: true,
             get: () => slot.worn,
             // The recording reports a change itself (a real server, a death, shame): take it.
-            set: (value: number) => { if (value !== slot.server) { slot.server = value; slot.worn = value; } }
+            set: (value: number) => {
+                if (value !== slot.server) {
+                    slot.server = value;
+                    slot.worn = value;
+                }
+            }
         });
     }
 }
@@ -73,8 +87,22 @@ export async function hatReport(
     settings = (process.env.HAT_SETTINGS ?? "").split(",").filter(Boolean)
 ): Promise<HatResult> {
     const r: HatResult = {
-        ticks: 0, hatEquips: 0, accEquips: 0, duplicateEquips: 0, lateHat: {}, lateAcc: {}, noOpEquips: 0, flicker: 0, flickerKinds: {},
-        conflicts: 0, conflictKinds: {}, wrongHatDamage: 0, totalDamage: 0, hatRules: {}, accRules: {}, hatMain: null
+        ticks: 0,
+        hatEquips: 0,
+        accEquips: 0,
+        duplicateEquips: 0,
+        lateHat: {},
+        lateAcc: {},
+        noOpEquips: 0,
+        flicker: 0,
+        flickerKinds: {},
+        conflicts: 0,
+        conflictKinds: {},
+        wrongHatDamage: 0,
+        totalDamage: 0,
+        hatRules: {},
+        accRules: {},
+        hatMain: null
     };
 
     let wrapped = false;
@@ -83,10 +111,13 @@ export async function hatReport(
     const acc: Slot = { server: 0, worn: 0, pending: [] };
     let currentTick = 0;
     let settingsApplied = false;
-    let sentHat: number | null = null, sentAcc: number | null = null;
+    let sentHat: number | null = null,
+        sentAcc: number | null = null;
     // What was worn on the last two ticks (before their equips): for flicker.
-    const hatHistory: number[] = [], accHistory: number[] = [];
-    let wornHatBefore = 0, wornAccBefore = 0;
+    const hatHistory: number[] = [],
+        accHistory: number[] = [];
+    let wornHatBefore = 0,
+        wornAccBefore = 0;
     let prevPick = -1;
     let prevHealth: number | null = null;
 
@@ -100,7 +131,7 @@ export async function hatReport(
                 for (const id of settings) if (items[id]) items[id].status = true;
             }
             const { Client, AttackManager, CombatController, HatSystem, DefenseSystem } = mod;
-            if (!HatSystem || !DefenseSystem) throw new Error("hat report needs replay mode \"modules\"");
+            if (!HatSystem || !DefenseSystem) throw new Error('hat report needs replay mode "modules"');
             const me = Client.player;
 
             if (!wrapped) {
@@ -112,19 +143,29 @@ export async function hatReport(
                     if (type !== "c" || args[0] !== false) return;
                     const id = args[1] as number;
                     const slot = args[2] ? acc : hat;
-                    if (slot.pending.some(p => p.id === id)) r.duplicateEquips++;
+                    if (slot.pending.some((p) => p.id === id)) r.duplicateEquips++;
                     slot.pending.push({ id, tick: currentTick + 1 }); // sent while handling the tick after the last onTick
-                    if (args[2]) sentAcc = id; else sentHat = id;
+                    if (args[2]) sentAcc = id;
+                    else sentHat = id;
                 };
 
                 // Equips sent during this first tick went out before the wrapper above: take them from the brain state.
                 const brain = (mod.ModManager as unknown as { brainState: { hatUsed: number; accUsed: number } }).brainState;
-                if (brain.hatUsed !== -1) { hat.pending.push({ id: brain.hatUsed, tick: t }); sentHat = brain.hatUsed; }
-                if (brain.accUsed !== -1) { acc.pending.push({ id: brain.accUsed, tick: t }); sentAcc = brain.accUsed; }
+                if (brain.hatUsed !== -1) {
+                    hat.pending.push({ id: brain.hatUsed, tick: t });
+                    sentHat = brain.hatUsed;
+                }
+                if (brain.accUsed !== -1) {
+                    acc.pending.push({ id: brain.accUsed, tick: t });
+                    sentAcc = brain.accUsed;
+                }
             }
 
             const readyForNext = () => {
-                if (me && confirm && !patched.has(me)) { patched.add(me); confirmEquips(me, hat, acc); }
+                if (me && confirm && !patched.has(me)) {
+                    patched.add(me);
+                    confirmEquips(me, hat, acc);
+                }
                 // This tick's equips have reached the server by the next update (not every update lists us).
                 // With HAT_CONFIRM_DELAY > 1 (a ping over one tick), only that many ticks after it was sent.
                 for (const slot of [hat, acc]) {
@@ -139,7 +180,11 @@ export async function hatReport(
                 sentHat = sentAcc = null;
             };
 
-            if (!me || !Client.isAlive) { prevHealth = null; readyForNext(); return; }
+            if (!me || !Client.isAlive) {
+                prevHealth = null;
+                readyForNext();
+                return;
+            }
             r.ticks++;
 
             // With confirm on, the getter already shows this tick's equip only from the next update; wornHatBefore
@@ -154,8 +199,12 @@ export async function hatReport(
             }
             prevHealth = me.health;
 
-            const hatPick = HatSystem.hatPick, accPick = HatSystem.accPick;
-            if (process.env.HAT_TRACE) process.stdout.write(`t${t} pick ${hatPick}/${accPick} worn ${wornHat}/${wornAcc} sent ${sentHat}/${sentAcc} hp ${me.health}\n`);
+            const hatPick = HatSystem.hatPick,
+                accPick = HatSystem.accPick;
+            if (process.env.HAT_TRACE)
+                process.stdout.write(
+                    `t${t} pick ${hatPick}/${accPick} worn ${wornHat}/${wornAcc} sent ${sentHat}/${sentAcc} hp ${me.health}\n`
+                );
             bump(r.hatRules, HatSystem.hatRule);
             bump(r.accRules, HatSystem.accRule);
 
@@ -163,8 +212,11 @@ export async function hatReport(
                 r.hatEquips++;
                 if (sentHat === wornHat) r.noOpEquips++;
                 const twoAgo = hatHistory[hatHistory.length - 2];
-                if (twoAgo === sentHat && wornHat !== sentHat) { r.flicker++; bump(r.flickerKinds, `hat ${sentHat}->${wornHat}->${sentHat}`); }
-            } else if (hatPick !== -1 && hatPick !== wornHat && !hat.pending.some(p => p.id === hatPick)) {
+                if (twoAgo === sentHat && wornHat !== sentHat) {
+                    r.flicker++;
+                    bump(r.flickerKinds, `hat ${sentHat}->${wornHat}->${sentHat}`);
+                }
+            } else if (hatPick !== -1 && hatPick !== wornHat && !hat.pending.some((p) => p.id === hatPick)) {
                 // (An equip already on its way isn't late: sending it again wouldn't make it arrive sooner.)
                 bump(r.lateHat, HatSystem.hatRule + (me.skins[hatPick] || hatPick === 0 ? "" : " (not owned)"));
             }
@@ -173,9 +225,17 @@ export async function hatReport(
                 r.accEquips++;
                 if (sentAcc === wornAcc) r.noOpEquips++;
                 const twoAgo = accHistory[accHistory.length - 2];
-                if (twoAgo === sentAcc && wornAcc !== sentAcc) { r.flicker++; bump(r.flickerKinds, `acc ${sentAcc}->${wornAcc}->${sentAcc}`); }
-            } else if (accPick !== -1 && accPick !== wornAcc && !acc.pending.some(p => p.id === accPick)) {
-                bump(r.lateAcc, HatSystem.accRule + (me.tails[accPick] || accPick === 0 ? "" : " (not owned)") + (sentHat !== null ? " (hat sent this tick)" : ""));
+                if (twoAgo === sentAcc && wornAcc !== sentAcc) {
+                    r.flicker++;
+                    bump(r.flickerKinds, `acc ${sentAcc}->${wornAcc}->${sentAcc}`);
+                }
+            } else if (accPick !== -1 && accPick !== wornAcc && !acc.pending.some((p) => p.id === accPick)) {
+                bump(
+                    r.lateAcc,
+                    HatSystem.accRule +
+                        (me.tails[accPick] || accPick === 0 ? "" : " (not owned)") +
+                        (sentHat !== null ? " (hat sent this tick)" : "")
+                );
             }
 
             const asks: [string, number][] = [];
@@ -183,12 +243,13 @@ export async function hatReport(
             const action = AttackManager.currentAttackAction;
             if (action && !action.skinData[1] && action.skinData[0] !== -1) asks.push([`attack:${action.reason}`, action.skinData[0]]);
             if (CombatController.skinIndex !== -1) asks.push([`controller:${CombatController.currentMode}`, CombatController.skinIndex]);
-            if (asks.length > 1 && new Set(asks.map(a => a[1])).size > 1) {
+            if (asks.length > 1 && new Set(asks.map((a) => a[1])).size > 1) {
                 r.conflicts++;
-                bump(r.conflictKinds, asks.map(a => `${a[0]}=${a[1]}`).join(" vs ") + ` -> ${hatPick}`);
+                bump(r.conflictKinds, asks.map((a) => `${a[0]}=${a[1]}`).join(" vs ") + ` -> ${hatPick}`);
             }
 
-            hatHistory.push(wornHat); accHistory.push(wornAcc);
+            hatHistory.push(wornHat);
+            accHistory.push(wornAcc);
             if (hatHistory.length > 2) hatHistory.shift();
             if (accHistory.length > 2) accHistory.shift();
             prevPick = hatPick;
@@ -203,15 +264,23 @@ export async function hatReport(
 
 const source = process.env.HAT_RECORDINGS ?? recordingsDir;
 const files = fs.statSync(source).isDirectory()
-    ? fs.readdirSync(source).filter(f => f.endsWith(".fpl")).sort().map(f => path.join(source, f))
+    ? fs
+          .readdirSync(source)
+          .filter((f) => f.endsWith(".fpl"))
+          .sort()
+          .map((f) => path.join(source, f))
     : [source];
 
 describe("hat report", () => {
     for (const file of files) {
-        it(path.basename(file), async () => {
-            const r = await hatReport(file);
-            // replay() silences console.log, so write straight to stdout.
-            process.stdout.write(`${path.basename(file)}\n${JSON.stringify(r, null, 2)}\n`);
-        }, 120_000);
+        it(
+            path.basename(file),
+            async () => {
+                const r = await hatReport(file);
+                // replay() silences console.log, so write straight to stdout.
+                process.stdout.write(`${path.basename(file)}\n${JSON.stringify(r, null, 2)}\n`);
+            },
+            120_000
+        );
     }
 });

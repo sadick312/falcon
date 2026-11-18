@@ -12,7 +12,12 @@ const PRESSES = 200_000;
 const PINGS = [20, 50, 80, 110, 150, 200];
 const JITTER = 10; // ± ms on each one-way trip
 
-function rng(seed) { return () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 2 ** 32; }; }
+function rng(seed) {
+    return () => {
+        seed = (seed * 1664525 + 1013904223) >>> 0;
+        return seed / 2 ** 32;
+    };
+}
 
 function simulate(ping, instant) {
     const r = rng(42);
@@ -44,5 +49,7 @@ console.log("ping (ms) | off: press -> applied | on: press -> applied | sooner |
 for (const ping of PINGS) {
     const off = simulate(ping, false);
     const on = simulate(ping, true);
-    console.log(`${String(ping).padStart(9)} | ${off.delay.toFixed(1).padStart(18)} ms | ${on.delay.toFixed(1).padStart(17)} ms | ${(off.delay - on.delay).toFixed(1).padStart(5)} ms | ${off.stale.toFixed(2)} -> ${on.stale.toFixed(2)}`);
+    console.log(
+        `${String(ping).padStart(9)} | ${off.delay.toFixed(1).padStart(18)} ms | ${on.delay.toFixed(1).padStart(17)} ms | ${(off.delay - on.delay).toFixed(1).padStart(5)} ms | ${off.stale.toFixed(2)} -> ${on.stale.toFixed(2)}`
+    );
 }

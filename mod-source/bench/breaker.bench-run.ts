@@ -26,10 +26,23 @@ describe("breaker cost per tick", () => {
             const a = (i / 120) * Math.PI * 2;
             const r = 150 + (i % 6) * 120;
             objects.push({ sid: 2000 + i, x: 3000 + r * Math.cos(a), y: 3000 + r * Math.sin(a), itemId: LIST_ID_MAP.PIT_TRAP, owner: 2 });
-            objects.push({ sid: 3000 + i, x: 3000 + (r + 60) * Math.cos(a + 0.03), y: 3000 + (r + 60) * Math.sin(a + 0.03), itemId: LIST_ID_MAP.SPIKES, owner: 2 });
+            objects.push({
+                sid: 3000 + i,
+                x: 3000 + (r + 60) * Math.cos(a + 0.03),
+                y: 3000 + (r + 60) * Math.sin(a + 0.03),
+                itemId: LIST_ID_MAP.SPIKES,
+                owner: 2
+            });
         }
         // Far away (another part of the map): never looked at.
-        for (let i = 0; i < 300; i++) objects.push({ sid: 5000 + i, x: 9000 + (i % 20) * 60, y: 9000 + Math.floor(i / 20) * 60, itemId: LIST_ID_MAP.SPIKES, owner: 2 });
+        for (let i = 0; i < 300; i++)
+            objects.push({
+                sid: 5000 + i,
+                x: 9000 + (i % 20) * 60,
+                y: 9000 + Math.floor(i / 20) * 60,
+                itemId: LIST_ID_MAP.SPIKES,
+                owner: 2
+            });
         game.addObjects(objects);
         game.update();
 
@@ -51,7 +64,8 @@ describe("breaker cost per tick", () => {
         }
         const close = ObjectManager.pool.closeObjects.length;
         const all = ObjectManager.allObjects.length;
-        process.stdout.write(`[breaker bench] objects looked at ${close} of ${all}; per tick: trap detection ${(detectMs / TICKS * 1000).toFixed(1)} µs, AutoBreaker.preTick ${(preTickMs / TICKS * 1000).toFixed(1)} µs (tick budget 111 ms)
+        process.stdout
+            .write(`[breaker bench] objects looked at ${close} of ${all}; per tick: trap detection ${((detectMs / TICKS) * 1000).toFixed(1)} µs, AutoBreaker.preTick ${((preTickMs / TICKS) * 1000).toFixed(1)} µs (tick budget 111 ms)
 `);
         game.done();
     });

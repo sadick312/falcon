@@ -8,7 +8,11 @@
 //  - freeze: longest time the drawn player stood still, ms
 //  - jump: biggest single-frame move (catching up), units
 //  - camLag: biggest distance between the camera and the drawn player, units
-const TICK = 111, SPEED = 0.2, FRAME = 1000 / 60, DURATION = 8000, SPIKE_AT = 30;
+const TICK = 111,
+    SPEED = 0.2,
+    FRAME = 1000 / 60,
+    DURATION = 8000,
+    SPIKE_AT = 30;
 
 /** Position the server had at time `t` (ms): moving right, or walking back from tick `turnAt`. */
 function serverX(t, turnAt) {
@@ -28,7 +32,14 @@ function arrivals(stuck, turnAt) {
 function run(stuck, turnAt, cap) {
     const ups = arrivals(stuck, turnAt);
     const e = { real: 0, lastRender: 0, render: 0, dt: 0, still: false };
-    let cam = 0, u = 0, prev = 0, ahead = 0, freeze = 0, maxFreeze = 0, jump = 0, camLag = 0;
+    let cam = 0,
+        u = 0,
+        prev = 0,
+        ahead = 0,
+        freeze = 0,
+        maxFreeze = 0,
+        jump = 0,
+        camLag = 0;
     for (let t = 0; t < DURATION; t += FRAME) {
         while (u < ups.length && ups[u].arrive <= t) {
             const up = ups[u++];
@@ -47,7 +58,7 @@ function run(stuck, turnAt, cap) {
             const truePos = serverX(t - 40, turnAt); // what the server had 40 ms ago (the normal network delay)
             ahead = Math.max(ahead, e.render - truePos);
             const step = e.render - prev;
-            if (Math.abs(step) < 1e-9) maxFreeze = Math.max(maxFreeze, freeze += FRAME);
+            if (Math.abs(step) < 1e-9) maxFreeze = Math.max(maxFreeze, (freeze += FRAME));
             else freeze = 0;
             jump = Math.max(jump, Math.abs(step));
             camLag = Math.max(camLag, Math.abs(e.render - cam));
@@ -71,6 +82,12 @@ for (const [label, stuck, turnAt] of cases) {
     console.log("cap".padEnd(12), "ahead", "freeze ms", "jump", "camLag");
     for (const [name, cap] of Object.entries(caps)) {
         const r = run(stuck, turnAt, cap);
-        console.log(name.padEnd(12), r.ahead.toFixed(1).padStart(5), r.maxFreeze.toFixed(0).padStart(9), r.jump.toFixed(2).padStart(5), r.camLag.toFixed(1).padStart(6));
+        console.log(
+            name.padEnd(12),
+            r.ahead.toFixed(1).padStart(5),
+            r.maxFreeze.toFixed(0).padStart(9),
+            r.jump.toFixed(2).padStart(5),
+            r.camLag.toFixed(1).padStart(6)
+        );
     }
 }

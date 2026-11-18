@@ -56,20 +56,30 @@ async function run(file: string, resync: boolean): Promise<HealResult> {
 
 const source = process.env.HEAL_RECORDINGS ?? recordingsDir;
 const files = fs.statSync(source).isDirectory()
-    ? fs.readdirSync(source).filter(f => f.endsWith(".fpl")).map(f => path.join(source, f))
+    ? fs
+          .readdirSync(source)
+          .filter((f) => f.endsWith(".fpl"))
+          .map((f) => path.join(source, f))
     : [source];
 
 describe("heal report", () => {
     for (const file of files) {
-        it(path.basename(file), async () => {
-            for (const resync of [false, true]) {
-                const r = await run(file, resync);
-                const heals = Object.entries(r.heals).map(([k, v]) => `${k} ${v}`).join(", ") || "none";
-                process.stdout.write(
-                    `${path.basename(file)} resync=${resync ? "on " : "off"}: ticks ${r.ticks}, spike ticks ${r.spikeTicks}, ` +
-                    `heal ticks ${Object.values(r.heals).reduce((a, b) => a + b, 0)} (${heals}), food ${r.foodSent}, fp ${r.fingerprint.slice(0, 12)}\n`
-                );
-            }
-        }, 600_000);
+        it(
+            path.basename(file),
+            async () => {
+                for (const resync of [false, true]) {
+                    const r = await run(file, resync);
+                    const heals =
+                        Object.entries(r.heals)
+                            .map(([k, v]) => `${k} ${v}`)
+                            .join(", ") || "none";
+                    process.stdout.write(
+                        `${path.basename(file)} resync=${resync ? "on " : "off"}: ticks ${r.ticks}, spike ticks ${r.spikeTicks}, ` +
+                            `heal ticks ${Object.values(r.heals).reduce((a, b) => a + b, 0)} (${heals}), food ${r.foodSent}, fp ${r.fingerprint.slice(0, 12)}\n`
+                    );
+                }
+            },
+            600_000
+        );
     }
 });

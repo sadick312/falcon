@@ -8,7 +8,9 @@ import { performance } from "node:perf_hooks";
 const WINDOW = 0.5;
 const BATCHES = 2000;
 const ch = new MessageChannel();
-let polls = 0, last = 0, done;
+let polls = 0,
+    last = 0,
+    done;
 
 ch.port1.onmessage = () => {
     polls++;
@@ -22,15 +24,20 @@ for (let i = 0; i < BATCHES; i++) {
     polls = 0;
     const start = performance.now();
     last = start;
-    await new Promise(res => { done = res; ch.port2.postMessage(null); });
+    await new Promise((res) => {
+        done = res;
+        ch.port2.postMessage(null);
+    });
     busy.push(performance.now() - start);
     pollCounts.push(polls);
 }
 ch.port1.close();
 
-const avg = a => a.reduce((x, y) => x + y, 0) / a.length;
-const med = a => [...a].sort((x, y) => x - y)[Math.floor(a.length / 2)];
+const avg = (a) => a.reduce((x, y) => x + y, 0) / a.length;
+const med = (a) => [...a].sort((x, y) => x - y)[Math.floor(a.length / 2)];
 const perSecond = 12; // ~9 ticks plus a few extra bursts (ping, leaderboard)
 console.log(`polls per batch: avg ${avg(pollCounts).toFixed(1)}, median ${med(pollCounts)}`);
 console.log(`busy per batch: avg ${avg(busy).toFixed(3)} ms, median ${med(busy).toFixed(3)} ms`);
-console.log(`at ${perSecond} batches/s: ${(avg(busy) * perSecond).toFixed(2)} ms of every 1000 ms = ${(avg(busy) * perSecond / 10).toFixed(2)}% of one core`);
+console.log(
+    `at ${perSecond} batches/s: ${(avg(busy) * perSecond).toFixed(2)} ms of every 1000 ms = ${((avg(busy) * perSecond) / 10).toFixed(2)}% of one core`
+);

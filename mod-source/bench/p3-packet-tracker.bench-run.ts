@@ -6,7 +6,12 @@ import path from "path";
 import { it } from "vitest";
 import { benchDir } from "./replay";
 
-interface Row { name: string; usPerCall: number; spreadUs: [number, number]; callsPerRound: number }
+interface Row {
+    name: string;
+    usPerCall: number;
+    spreadUs: [number, number];
+    callsPerRound: number;
+}
 
 /** Wall clock in ms that the fixed performance.now below does not touch. */
 const clock = () => Number(process.hrtime.bigint()) / 1e6;
@@ -52,12 +57,23 @@ it("PacketTracker window counting", async () => {
         }
         t.head = 0;
         t.count = 500;
-        rows.push(time(`request("PLACE", 4), ${inWindow} in window`, 200_000, () => { sink += PacketTracker.request("PLACE", 4); }));
-        rows.push(time(`getCurrent(), ${inWindow} in window`, 200_000, () => { sink += PacketTracker.getCurrent(); }));
+        rows.push(
+            time(`request("PLACE", 4), ${inWindow} in window`, 200_000, () => {
+                sink += PacketTracker.request("PLACE", 4);
+            })
+        );
+        rows.push(
+            time(`getCurrent(), ${inWindow} in window`, 200_000, () => {
+                sink += PacketTracker.getCurrent();
+            })
+        );
     }
     performance.now = realNow;
 
     fs.mkdirSync(path.join(benchDir, "results"), { recursive: true });
-    fs.writeFileSync(path.join(benchDir, "results", "p3-packet-tracker.json"), JSON.stringify({ date: new Date().toISOString(), sink, rows }, null, 2));
-    console.log(rows.map(r => `${r.name.padEnd(40)} ${r.usPerCall.toFixed(3).padStart(8)} us`).join("\n"));
+    fs.writeFileSync(
+        path.join(benchDir, "results", "p3-packet-tracker.json"),
+        JSON.stringify({ date: new Date().toISOString(), sink, rows }, null, 2)
+    );
+    console.log(rows.map((r) => `${r.name.padEnd(40)} ${r.usPerCall.toFixed(3).padStart(8)} us`).join("\n"));
 }, 120_000);

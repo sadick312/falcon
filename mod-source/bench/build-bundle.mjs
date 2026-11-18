@@ -20,15 +20,18 @@ export default async function buildBenchBundle() {
         define: { __DEV__: "true" },
         loader: { ".css": "text" },
         // jsdom has no Worker; same stub as the Vitest config.
-        plugins: [{
-            name: "stub-workers",
-            setup(build) {
-                build.onLoad({ filter: /\.worker\.js$/ }, () => ({
-                    contents: "export default class StubWorker { postMessage() {} terminate() {} addEventListener() {} onmessage = null; }",
-                    loader: "js"
-                }));
+        plugins: [
+            {
+                name: "stub-workers",
+                setup(build) {
+                    build.onLoad({ filter: /\.worker\.js$/ }, () => ({
+                        contents:
+                            "export default class StubWorker { postMessage() {} terminate() {} addEventListener() {} onmessage = null; }",
+                        loader: "js"
+                    }));
+                }
             }
-        }],
+        ],
         outfile: path.join(benchDir, ".build", "bench-bundle.mjs"),
         logLevel: "error"
     });

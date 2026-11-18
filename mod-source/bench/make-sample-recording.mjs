@@ -10,7 +10,14 @@ import fs from "fs";
 import path from "path";
 import { fileURLToPath } from "url";
 
-const args = Object.fromEntries(process.argv.slice(2).join(" ").split("--").filter(Boolean).map(a => a.trim().split(/\s+/)));
+const args = Object.fromEntries(
+    process.argv
+        .slice(2)
+        .join(" ")
+        .split("--")
+        .filter(Boolean)
+        .map((a) => a.trim().split(/\s+/))
+);
 const outDir = path.join(path.dirname(fileURLToPath(import.meta.url)), "recordings");
 const outPath = path.join(outDir, `${args.name ?? "sample-synthetic"}.fpl`);
 
@@ -28,10 +35,10 @@ const CENTER = { x: 5000, y: 5000 };
 function prng(seed) {
     return () => {
         seed |= 0;
-        seed = seed + 1831565813 | 0;
-        let t = Math.imul(seed ^ seed >>> 15, 1 | seed);
-        t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
-        return ((t ^ t >>> 14) >>> 0) / 4294967296;
+        seed = (seed + 1831565813) | 0;
+        let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+        t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
     };
 }
 const random = prng(42);
@@ -42,12 +49,45 @@ const add = (time, type, data) => packets.push({ time, type, data });
 // [id, sid, name, x, y, dir, health, maxHealth, scale, skinColor]
 const players = [
     { sid: ME, id: "me000000000000000001", name: "falcon", x: CENTER.x, y: CENTER.y, weapon: 5, hat: 6, tail: 0 },
-    { sid: 2, id: "en000000000000000002", name: "enemy 1", x: CENTER.x + 220, y: CENTER.y, weapon: 5, hat: 7, tail: 0, orbit: 220, speed: 0.9 },
-    { sid: 3, id: "en000000000000000003", name: "enemy 2", x: CENTER.x - 300, y: CENTER.y + 80, weapon: 15, hat: 7, tail: 0, orbit: 310, speed: -0.6 }
+    {
+        sid: 2,
+        id: "en000000000000000002",
+        name: "enemy 1",
+        x: CENTER.x + 220,
+        y: CENTER.y,
+        weapon: 5,
+        hat: 7,
+        tail: 0,
+        orbit: 220,
+        speed: 0.9
+    },
+    {
+        sid: 3,
+        id: "en000000000000000003",
+        name: "enemy 2",
+        x: CENTER.x - 300,
+        y: CENTER.y + 80,
+        weapon: 15,
+        hat: 7,
+        tail: 0,
+        orbit: 310,
+        speed: -0.6
+    }
 ].slice(0, 1 + ENEMIES);
 for (let sid = players.length + 1; sid <= 1 + ENEMIES; sid++) {
-    const orbit = 180 + (sid * 70) % 400;
-    players.push({ sid, id: `en${String(sid).padStart(18, "0")}`, name: `enemy ${sid - 1}`, x: CENTER.x + orbit, y: CENTER.y, weapon: sid % 2 ? 5 : 15, hat: 7, tail: 0, orbit, speed: (sid % 2 ? 1 : -1) * (0.4 + (sid % 4) * 0.15) });
+    const orbit = 180 + ((sid * 70) % 400);
+    players.push({
+        sid,
+        id: `en${String(sid).padStart(18, "0")}`,
+        name: `enemy ${sid - 1}`,
+        x: CENTER.x + orbit,
+        y: CENTER.y,
+        weapon: sid % 2 ? 5 : 15,
+        hat: 7,
+        tail: 0,
+        orbit,
+        speed: (sid % 2 ? 1 : -1) * (0.4 + (sid % 4) * 0.15)
+    });
 }
 
 add(0, "C", [ME]);
@@ -62,18 +102,45 @@ let objectSid = 1000;
 for (let i = 0; i < OBJECTS; i++) {
     const angle = random() * Math.PI * 2;
     const dist = 250 + random() * 900;
-    objects.push(objectSid++, Math.round(CENTER.x + Math.cos(angle) * dist), Math.round(CENTER.y + Math.sin(angle) * dist), 0, 140 + Math.round(random() * 60), i % 3, null, null);
+    objects.push(
+        objectSid++,
+        Math.round(CENTER.x + Math.cos(angle) * dist),
+        Math.round(CENTER.y + Math.sin(angle) * dist),
+        0,
+        140 + Math.round(random() * 60),
+        i % 3,
+        null,
+        null
+    );
 }
 for (let i = 0; i < 8; i++) {
     const angle = (i / 8) * Math.PI * 2;
-    objects.push(objectSid++, Math.round(CENTER.x + Math.cos(angle) * 130), Math.round(CENTER.y + Math.sin(angle) * 130), angle, 45, null, 6, 2);
+    objects.push(
+        objectSid++,
+        Math.round(CENTER.x + Math.cos(angle) * 130),
+        Math.round(CENTER.y + Math.sin(angle) * 130),
+        angle,
+        45,
+        null,
+        6,
+        2
+    );
 }
 objects.push(objectSid++, CENTER.x + 60, CENTER.y - 40, 0, 50, null, 15, Math.min(3, players.length));
 for (let i = 0; i < SPIKES + TRAPS; i++) {
     const angle = random() * Math.PI * 2;
     const dist = 90 + random() * 450;
     const isTrap = i >= SPIKES;
-    objects.push(objectSid++, Math.round(CENTER.x + Math.cos(angle) * dist), Math.round(CENTER.y + Math.sin(angle) * dist), angle, isTrap ? 50 : 45, null, isTrap ? 15 : 6, 2 + (i % (players.length - 1)));
+    objects.push(
+        objectSid++,
+        Math.round(CENTER.x + Math.cos(angle) * dist),
+        Math.round(CENTER.y + Math.sin(angle) * dist),
+        angle,
+        isTrap ? 50 : 45,
+        null,
+        isTrap ? 15 : 6,
+        2 + (i % (players.length - 1))
+    );
 }
 add(0, "H", [objects]);
 
@@ -127,4 +194,6 @@ for (const { time, type, data } of packets.sort((a, b) => a.time - b.time)) {
 
 fs.mkdirSync(outDir, { recursive: true });
 fs.writeFileSync(outPath, Buffer.concat(chunks));
-console.log(`Wrote ${path.relative(process.cwd(), outPath)} (${packets.length} packets, ${DURATION_MS / 1000} s, ${ENEMIES} enemies, ${OBJECTS} resources, ${SPIKES} spikes, ${TRAPS} traps).`);
+console.log(
+    `Wrote ${path.relative(process.cwd(), outPath)} (${packets.length} packets, ${DURATION_MS / 1000} s, ${ENEMIES} enemies, ${OBJECTS} resources, ${SPIKES} spikes, ${TRAPS} traps).`
+);

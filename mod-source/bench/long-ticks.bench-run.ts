@@ -15,7 +15,10 @@ import { readRecording, recordingsDir, replay } from "./replay";
 
 const MODE = process.env.BENCH_MODE === "modules" ? "modules" : "bundle";
 const LONG = Number(process.env.LONG_TICK_MS ?? 2);
-const files = fs.readdirSync(recordingsDir).filter(f => f.endsWith(".fpl")).sort();
+const files = fs
+    .readdirSync(recordingsDir)
+    .filter((f) => f.endsWith(".fpl"))
+    .sort();
 
 describe("long ticks", () => {
     for (const file of files) {
@@ -34,14 +37,19 @@ describe("long ticks", () => {
                         last = now;
                     }
                 });
-                const list = times.map((ms, tick) => ({ tick, ms })).filter(t => t.ms !== undefined);
+                const list = times.map((ms, tick) => ({ tick, ms })).filter((t) => t.ms !== undefined);
                 const sorted = [...list].sort((a, b) => b.ms - a.ms);
-                const ms = list.map(t => t.ms).sort((a, b) => a - b);
+                const ms = list.map((t) => t.ms).sort((a, b) => a - b);
                 const pct = (p: number) => ms[Math.min(ms.length - 1, Math.floor(p * ms.length))] ?? 0;
-                const long = list.filter(t => t.ms > LONG);
-                console.log(`${file} ${run}: ${list.length} ticks, median ${pct(0.5).toFixed(2)} ms, p99 ${pct(0.99).toFixed(2)} ms, ` +
-                    `${long.length} over ${LONG} ms, ${list.filter(t => t.ms > 16.7).length} over 16.7 ms | slowest: ` +
-                    sorted.slice(0, 6).map(t => `#${t.tick} ${t.ms.toFixed(1)}`).join(", "));
+                const long = list.filter((t) => t.ms > LONG);
+                console.log(
+                    `${file} ${run}: ${list.length} ticks, median ${pct(0.5).toFixed(2)} ms, p99 ${pct(0.99).toFixed(2)} ms, ` +
+                        `${long.length} over ${LONG} ms, ${list.filter((t) => t.ms > 16.7).length} over 16.7 ms | slowest: ` +
+                        sorted
+                            .slice(0, 6)
+                            .map((t) => `#${t.tick} ${t.ms.toFixed(1)}`)
+                            .join(", ")
+                );
             }
         });
     }

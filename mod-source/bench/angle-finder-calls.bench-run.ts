@@ -11,7 +11,10 @@ import { describe, it } from "vitest";
 import { readRecording, recordingsDir, replay, type ModApi } from "./replay";
 
 const BANDS = [300, 500, 700, 1000, Infinity];
-const files = fs.readdirSync(recordingsDir).filter(f => f.endsWith(".fpl")).sort();
+const files = fs
+    .readdirSync(recordingsDir)
+    .filter((f) => f.endsWith(".fpl"))
+    .sort();
 
 describe("Angle Finder calls", () => {
     for (const file of files) {
@@ -44,7 +47,7 @@ describe("Angle Finder calls", () => {
                         if (!me || player.sid === Client.mySID) ours++;
                         else {
                             const d = Math.hypot(player.real_position.x - me.real_position.x, player.real_position.y - me.real_position.y);
-                            const band = BANDS.findIndex(b => d <= b);
+                            const band = BANDS.findIndex((b) => d <= b);
                             byBand[band] = (byBand[band] ?? 0) + 1;
                         }
                         return original(player as never, options as never);
@@ -53,9 +56,11 @@ describe("Angle Finder calls", () => {
             });
             const per = (n: number) => (n / ticks).toFixed(2);
             const enemyTotal = byBand.reduce((s, n) => s + n, 0);
-            console.log(`${file}: ${ticks} ticks, ${per(ours + enemyTotal)} calls/tick | ours ${per(ours)} | enemies ` +
-                BANDS.map((b, i) => `${i ? `${BANDS[i - 1]}-` : "<="}${b === Infinity ? "+" : b}: ${per(byBand[i] ?? 0)}`).join(", ") +
-                ` | same player, options and position as last tick: ${(100 * samePlace / (total || 1)).toFixed(1)}%`);
+            console.log(
+                `${file}: ${ticks} ticks, ${per(ours + enemyTotal)} calls/tick | ours ${per(ours)} | enemies ` +
+                    BANDS.map((b, i) => `${i ? `${BANDS[i - 1]}-` : "<="}${b === Infinity ? "+" : b}: ${per(byBand[i] ?? 0)}`).join(", ") +
+                    ` | same player, options and position as last tick: ${((100 * samePlace) / (total || 1)).toFixed(1)}%`
+            );
         });
     }
 });

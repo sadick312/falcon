@@ -12,7 +12,12 @@ const SPEED = 0.2; // units per ms (about 22 per tick)
 const FRAME = 1000 / 60;
 const DURATION = 10_000;
 
-function rng(seed) { return () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 2 ** 32; }; }
+function rng(seed) {
+    return () => {
+        seed = (seed * 1664525 + 1013904223) >>> 0;
+        return seed / 2 ** 32;
+    };
+}
 
 /** Arrival time of each server tick's update. */
 function arrivals(kind) {
@@ -38,7 +43,12 @@ function arrivals(kind) {
 function run(kind, variant) {
     const ups = arrivals(kind);
     const e = { real: 0, lastRender: 0, render: 0, last: 0, dt: 0, still: false, avgInterval: TICK, lastArrive: 0 };
-    let u = 0, lagSum = 0, n = 0, back = 0, maxBack = 0, prev = 0;
+    let u = 0,
+        lagSum = 0,
+        n = 0,
+        back = 0,
+        maxBack = 0,
+        prev = 0;
     const speeds = [];
     for (let t = 0; t < DURATION; t += FRAME) {
         while (u < ups.length && ups[u].arrive <= t) {
@@ -58,10 +68,14 @@ function run(kind, variant) {
         let truePos = serverT * SPEED;
         if (kind.startsWith("stop") && serverT >= 40 * TICK) truePos = 40 * TICK * SPEED;
         if (kind === "turn" && serverT >= 40 * TICK) truePos = (80 * TICK - serverT) * SPEED;
-        lagSum += Math.abs(truePos - e.render); n++;
+        lagSum += Math.abs(truePos - e.render);
+        n++;
         const step = e.render - prev;
         const forward = kind === "turn" && t - 40 >= 40 * TICK + 300 ? -step : step; // after the turn, "back" means east again
-        if (forward < 0 && !(kind === "turn" && Math.abs(t - 40 - 40 * TICK) < 300)) { back -= forward; maxBack = Math.max(maxBack, -forward); }
+        if (forward < 0 && !(kind === "turn" && Math.abs(t - 40 - 40 * TICK) < 300)) {
+            back -= forward;
+            maxBack = Math.max(maxBack, -forward);
+        }
         if (t > 500) speeds.push(step);
         prev = e.render;
     }
@@ -71,13 +85,13 @@ function run(kind, variant) {
 }
 
 const variants = {
-    "now: 170 ms, x1.7": e => Math.min(e.still ? 1 : 1.7, e.dt / 170),
-    "170 ms, x1.2": e => Math.min(e.still ? 1 : 1.2, e.dt / 170),
-    "170 ms, x1.0": e => Math.min(1, e.dt / 170),
-    "measured interval +20%, x1.7": e => Math.min(e.still ? 1 : 1.7, e.dt / (e.avgInterval * 1.2)),
-    "measured interval +20%, x1.2": e => Math.min(e.still ? 1 : 1.2, e.dt / (e.avgInterval * 1.2)),
-    "measured interval +35%, x1.2": e => Math.min(e.still ? 1 : 1.2, e.dt / (e.avgInterval * 1.35)),
-    "measured interval +50%, x1.2": e => Math.min(e.still ? 1 : 1.2, e.dt / (e.avgInterval * 1.5))
+    "now: 170 ms, x1.7": (e) => Math.min(e.still ? 1 : 1.7, e.dt / 170),
+    "170 ms, x1.2": (e) => Math.min(e.still ? 1 : 1.2, e.dt / 170),
+    "170 ms, x1.0": (e) => Math.min(1, e.dt / 170),
+    "measured interval +20%, x1.7": (e) => Math.min(e.still ? 1 : 1.7, e.dt / (e.avgInterval * 1.2)),
+    "measured interval +20%, x1.2": (e) => Math.min(e.still ? 1 : 1.2, e.dt / (e.avgInterval * 1.2)),
+    "measured interval +35%, x1.2": (e) => Math.min(e.still ? 1 : 1.2, e.dt / (e.avgInterval * 1.35)),
+    "measured interval +50%, x1.2": (e) => Math.min(e.still ? 1 : 1.2, e.dt / (e.avgInterval * 1.5))
 };
 
 for (const kind of ["steady", "jitter", "spike", "stop", "stopJitter", "turn"]) {
@@ -85,6 +99,12 @@ for (const kind of ["steady", "jitter", "spike", "stop", "stopJitter", "turn"]) 
     console.log("variant".padEnd(34), "lag", "  back", " maxBack", " spdVar");
     for (const [name, v] of Object.entries(variants)) {
         const r = run(kind, v);
-        console.log(name.padEnd(34), r.lag.toFixed(1).padStart(5), r.back.toFixed(1).padStart(6), r.maxBack.toFixed(2).padStart(7), r.spdVar.toFixed(3).padStart(7));
+        console.log(
+            name.padEnd(34),
+            r.lag.toFixed(1).padStart(5),
+            r.back.toFixed(1).padStart(6),
+            r.maxBack.toFixed(2).padStart(7),
+            r.spdVar.toFixed(3).padStart(7)
+        );
     }
 }

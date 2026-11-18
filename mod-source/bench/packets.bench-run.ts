@@ -9,7 +9,11 @@ import { performance } from "perf_hooks";
 import { it } from "vitest";
 import { benchDir } from "./replay";
 
-interface Row { name: string; usPerCall: number; callsPerRound: number }
+interface Row {
+    name: string;
+    usPerCall: number;
+    callsPerRound: number;
+}
 
 function time(name: string, calls: number, fn: () => void): Row {
     for (let i = 0; i < calls / 10; i++) fn();
@@ -50,7 +54,7 @@ it("per-packet hot paths", async () => {
     // MessageChannel round trip is started, and flush() is private.
     type BatcherInternals = { isPolling: boolean; flush(): void; init(socket: unknown): void };
     const batcher = PacketBatcher as unknown as BatcherInternals;
-    batcher.init({ processPacket() { }, readyState: 3 });
+    batcher.init({ processPacket() {}, readyState: 3 });
     batcher.isPolling = true;
     const tickBatch = () => {
         for (let i = 0; i < 19; i++) PacketBatcher.add("O", [i, 100]);
@@ -59,18 +63,34 @@ it("per-packet hot paths", async () => {
     };
 
     const rows = [
-        time("CustomEncoder.encode: move (fast path)", 200_000, () => { CustomEncoder.encode("9", "9", [1.5]); }),
-        time("CustomEncoder.encode: hit + sequence (fast path)", 200_000, () => { CustomEncoder.encode("F", 4, [1, 0.5], 7); }),
-        time("CustomEncoder.encode: chat (msgpack library)", 100_000, () => { CustomEncoder.encode("6", "6", ["hello there"]); }),
-        time("PacketManager.getPacketSignature (HMAC-SHA256)", 20_000, () => { legacy.getPacketSignature(hit); }),
-        time("xorPacket: v1.9.0 mask, 64 bytes", 200_000, () => { xorPacket(bytes, 99); }),
-        time("PacketManager.manage: move de-dup", 200_000, () => { manager.manage("9", [dir++ & 1]); }),
-        time("msgpack decode: 10-player update", 50_000, () => { decoder.decode(playerUpdate); }),
-        time("LegacyPacketAdapter.adapt: 10-player update", 50_000, () => { adapter.adapt("a", [players]); }),
+        time("CustomEncoder.encode: move (fast path)", 200_000, () => {
+            CustomEncoder.encode("9", "9", [1.5]);
+        }),
+        time("CustomEncoder.encode: hit + sequence (fast path)", 200_000, () => {
+            CustomEncoder.encode("F", 4, [1, 0.5], 7);
+        }),
+        time("CustomEncoder.encode: chat (msgpack library)", 100_000, () => {
+            CustomEncoder.encode("6", "6", ["hello there"]);
+        }),
+        time("PacketManager.getPacketSignature (HMAC-SHA256)", 20_000, () => {
+            legacy.getPacketSignature(hit);
+        }),
+        time("xorPacket: v1.9.0 mask, 64 bytes", 200_000, () => {
+            xorPacket(bytes, 99);
+        }),
+        time("PacketManager.manage: move de-dup", 200_000, () => {
+            manager.manage("9", [dir++ & 1]);
+        }),
+        time("msgpack decode: 10-player update", 50_000, () => {
+            decoder.decode(playerUpdate);
+        }),
+        time("LegacyPacketAdapter.adapt: 10-player update", 50_000, () => {
+            adapter.adapt("a", [players]);
+        }),
         time("PacketBatcher: queue + order + hand on a 20-packet tick", 50_000, tickBatch)
     ];
 
     fs.mkdirSync(path.join(benchDir, "results"), { recursive: true });
     fs.writeFileSync(path.join(benchDir, "results", "packets.json"), JSON.stringify({ date: new Date().toISOString(), rows }, null, 2));
-    console.log(rows.map(r => `${r.name.padEnd(52)} ${r.usPerCall.toFixed(3).padStart(8)} us`).join("\n"));
+    console.log(rows.map((r) => `${r.name.padEnd(52)} ${r.usPerCall.toFixed(3).padStart(8)} us`).join("\n"));
 }, 120_000);

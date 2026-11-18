@@ -24,14 +24,29 @@ import { readRecording, recordingsDir, replay, type ModApi } from "./replay";
 const GATHER_ANGLE = 1.208304866765305;
 const HIT_PAD = 35 * 1.8;
 
-interface Pos { x: number; y: number }
-interface Enemy extends Pos { sid: number }
-interface Attack { tick: number }
+interface Pos {
+    x: number;
+    y: number;
+}
+interface Enemy extends Pos {
+    sid: number;
+}
+interface Attack {
+    tick: number;
+}
 /** After each tick: positions, plus the aim Falcon had sent by the end of it and what it would be with leading. */
 interface TickState {
-    me: Pos | null; weapon: number; enemies: Enemy[]; aim: number; enemyAngle: number | null; leadAim: number | null;
+    me: Pos | null;
+    weapon: number;
+    enemies: Enemy[];
+    aim: number;
+    enemyAngle: number | null;
+    leadAim: number | null;
     /** The attack Falcon is running (AttackAction.reason), the nearest enemy, and our and their predicted next positions. */
-    reason: string; nearestSid: number | null; meNext: Pos | null; nearestNext: Pos | null;
+    reason: string;
+    nearestSid: number | null;
+    meNext: Pos | null;
+    nearestNext: Pos | null;
 }
 
 const angleDist = (a: number, b: number) => {
@@ -49,7 +64,16 @@ export interface AimResult {
     /** For attacks the sent aim missed only on angle: tick and how far off (radians). */
     coneMisses: { tick: number; off: number }[];
     /** Attacks that missed because the target was out of reach on the swing tick, with the distances (edge to edge, minus range). */
-    rangeMisses: { tick: number; reason: string; weapon: number; gapAtDecision: number; predictedGap: number | null; gapAtSwing: number; ourStep: number; theirStep: number }[];
+    rangeMisses: {
+        tick: number;
+        reason: string;
+        weapon: number;
+        gapAtDecision: number;
+        predictedGap: number | null;
+        gapAtSwing: number;
+        ourStep: number;
+        theirStep: number;
+    }[];
     /** Smallest spare angle (cone half-width minus error) among sent-aim hits: how close the aim came to missing. */
     tightestHit: number | null;
 }
@@ -94,14 +118,22 @@ export async function aimReport(file: string): Promise<AimResult> {
                 me: me ? { x: me.real_position.x, y: me.real_position.y } : null,
                 weapon: me?.weaponIndex ?? 0,
                 enemies: PlayerManager.players.visible.all
-                    .filter(p => p.sid !== Client.mySID && !Client.isFriendly(p.sid))
-                    .map(p => ({ sid: p.sid, x: p.real_position.x, y: p.real_position.y }))
+                    .filter((p) => p.sid !== Client.mySID && !Client.isFriendly(p.sid))
+                    .map((p) => ({ sid: p.sid, x: p.real_position.x, y: p.real_position.y }))
             };
         }
     });
 
     const { getWeapon } = await import("@constants/items");
-    const result: AimResult = { otherAttacks: 0, attacks: 0, sent: { hit: 0, outOfRange: 0, outOfCone: 0, noTarget: 0 }, lead: { hit: 0, outOfCone: 0 }, coneMisses: [], rangeMisses: [], tightestHit: null };
+    const result: AimResult = {
+        otherAttacks: 0,
+        attacks: 0,
+        sent: { hit: 0, outOfRange: 0, outOfCone: 0, noTarget: 0 },
+        lead: { hit: 0, outOfCone: 0 },
+        coneMisses: [],
+        rangeMisses: [],
+        tightestHit: null
+    };
 
     for (const attack of attacks) {
         // The aim is the one in effect when the server swings (sent by the end of the attack's tick).
@@ -109,32 +141,41 @@ export async function aimReport(file: string): Promise<AimResult> {
         const judged = states[attack.tick + 1];
         if (!sentIn || !judged?.me) continue;
         // Only attacks aimed at the nearest enemy (not at a trap, a building being broken, or a custom aim).
-        if (sentIn.enemyAngle === null || angleDist(sentIn.aim, sentIn.enemyAngle) > 1e-6) { result.otherAttacks++; continue; }
+        if (sentIn.enemyAngle === null || angleDist(sentIn.aim, sentIn.enemyAngle) > 1e-6) {
+            result.otherAttacks++;
+            continue;
+        }
         const sentAim = sentIn.aim;
         const leadAim = sentIn.leadAim;
         const range = getWeapon(judged.weapon).range;
         if (!(range > 0)) continue; // ranged weapon: not a melee swing
         result.attacks++;
 
-        const inRange = judged.enemies.filter(e => Math.hypot(e.x - judged.me!.x, e.y - judged.me!.y) - HIT_PAD <= range);
-        if (!judged.enemies.length) { result.sent.noTarget++; continue; }
+        const inRange = judged.enemies.filter((e) => Math.hypot(e.x - judged.me!.x, e.y - judged.me!.y) - HIT_PAD <= range);
+        if (!judged.enemies.length) {
+            result.sent.noTarget++;
+            continue;
+        }
         if (!inRange.length) {
             result.sent.outOfRange++;
             const gap = (a: Pos, b: Pos) => Math.hypot(a.x - b.x, a.y - b.y) - HIT_PAD - range;
-            const target = sentIn.enemies.find(e => e.sid === sentIn.nearestSid);
-            const targetLater = judged.enemies.find(e => e.sid === sentIn.nearestSid);
-            if (target && targetLater && sentIn.me) result.rangeMisses.push({
-                tick: attack.tick, reason: sentIn.reason, weapon: judged.weapon,
-                gapAtDecision: +gap(target, sentIn.me).toFixed(1),
-                predictedGap: sentIn.meNext && sentIn.nearestNext ? +gap(sentIn.nearestNext, sentIn.meNext).toFixed(1) : null,
-                gapAtSwing: +gap(targetLater, judged.me).toFixed(1),
-                ourStep: +Math.hypot(judged.me.x - sentIn.me.x, judged.me.y - sentIn.me.y).toFixed(1),
-                theirStep: +Math.hypot(targetLater.x - target.x, targetLater.y - target.y).toFixed(1)
-            });
+            const target = sentIn.enemies.find((e) => e.sid === sentIn.nearestSid);
+            const targetLater = judged.enemies.find((e) => e.sid === sentIn.nearestSid);
+            if (target && targetLater && sentIn.me)
+                result.rangeMisses.push({
+                    tick: attack.tick,
+                    reason: sentIn.reason,
+                    weapon: judged.weapon,
+                    gapAtDecision: +gap(target, sentIn.me).toFixed(1),
+                    predictedGap: sentIn.meNext && sentIn.nearestNext ? +gap(sentIn.nearestNext, sentIn.meNext).toFixed(1) : null,
+                    gapAtSwing: +gap(targetLater, judged.me).toFixed(1),
+                    ourStep: +Math.hypot(judged.me.x - sentIn.me.x, judged.me.y - sentIn.me.y).toFixed(1),
+                    theirStep: +Math.hypot(targetLater.x - target.x, targetLater.y - target.y).toFixed(1)
+                });
             continue;
         }
 
-        const bestOff = Math.min(...inRange.map(e => angleDist(dir(e, judged.me!), sentAim)));
+        const bestOff = Math.min(...inRange.map((e) => angleDist(dir(e, judged.me!), sentAim)));
         if (bestOff <= GATHER_ANGLE) {
             result.sent.hit++;
             result.tightestHit = Math.min(result.tightestHit ?? Infinity, GATHER_ANGLE - bestOff);
@@ -144,7 +185,7 @@ export async function aimReport(file: string): Promise<AimResult> {
         }
 
         if (leadAim !== null) {
-            const leadOff = Math.min(...inRange.map(e => angleDist(dir(e, judged.me!), leadAim)));
+            const leadOff = Math.min(...inRange.map((e) => angleDist(dir(e, judged.me!), leadAim)));
             if (leadOff <= GATHER_ANGLE) result.lead.hit++;
             else result.lead.outOfCone++;
         }
@@ -155,19 +196,28 @@ export async function aimReport(file: string): Promise<AimResult> {
 
 const source = process.env.AIM_RECORDINGS ?? recordingsDir;
 const files = fs.statSync(source).isDirectory()
-    ? fs.readdirSync(source).filter(f => f.endsWith(".fpl")).sort().map(f => path.join(source, f))
+    ? fs
+          .readdirSync(source)
+          .filter((f) => f.endsWith(".fpl"))
+          .sort()
+          .map((f) => path.join(source, f))
     : [source];
 
 describe("aim report", () => {
     for (const file of files) {
         it(path.basename(file), async () => {
             const r = await aimReport(file);
-            const pct = (n: number) => r.attacks ? `${(100 * n / r.attacks).toFixed(1)}%` : "-";
-            console.log(`${path.basename(file)}: ${r.attacks} melee attacks at the nearest enemy (${r.otherAttacks} aimed elsewhere, not scored) | sent aim would hit ${r.sent.hit} (${pct(r.sent.hit)}), ` +
-                `out of range ${r.sent.outOfRange}, out of the aim cone ${r.sent.outOfCone}, no enemy ${r.sent.noTarget} | ` +
-                `lead aim would hit ${r.lead.hit} (${pct(r.lead.hit)}) | tightest sent hit had ${r.tightestHit?.toFixed(2) ?? "-"} rad to spare` +
-                (r.coneMisses.length ? ` | cone misses: ${JSON.stringify(r.coneMisses.slice(0, 10))}` : ""));
-            for (const m of r.rangeMisses) console.log(`  range miss tick ${m.tick} (${m.reason}, weapon ${m.weapon}): gap ${m.gapAtDecision} when decided, Falcon predicted ${m.predictedGap}, ${m.gapAtSwing} at the swing; we moved ${m.ourStep}, they moved ${m.theirStep}`);
+            const pct = (n: number) => (r.attacks ? `${((100 * n) / r.attacks).toFixed(1)}%` : "-");
+            console.log(
+                `${path.basename(file)}: ${r.attacks} melee attacks at the nearest enemy (${r.otherAttacks} aimed elsewhere, not scored) | sent aim would hit ${r.sent.hit} (${pct(r.sent.hit)}), ` +
+                    `out of range ${r.sent.outOfRange}, out of the aim cone ${r.sent.outOfCone}, no enemy ${r.sent.noTarget} | ` +
+                    `lead aim would hit ${r.lead.hit} (${pct(r.lead.hit)}) | tightest sent hit had ${r.tightestHit?.toFixed(2) ?? "-"} rad to spare` +
+                    (r.coneMisses.length ? ` | cone misses: ${JSON.stringify(r.coneMisses.slice(0, 10))}` : "")
+            );
+            for (const m of r.rangeMisses)
+                console.log(
+                    `  range miss tick ${m.tick} (${m.reason}, weapon ${m.weapon}): gap ${m.gapAtDecision} when decided, Falcon predicted ${m.predictedGap}, ${m.gapAtSwing} at the swing; we moved ${m.ourStep}, they moved ${m.theirStep}`
+                );
         });
     }
 });

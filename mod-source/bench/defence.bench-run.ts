@@ -21,7 +21,11 @@ const ENEMIES = 4;
 
 function stats(values: number[]) {
     const sorted = [...values].sort((a, b) => a - b);
-    return { med: sorted[Math.floor(sorted.length / 2)]!, p90: sorted[Math.min(sorted.length - 1, Math.ceil(sorted.length * 0.9) - 1)]!, min: sorted[0]! };
+    return {
+        med: sorted[Math.floor(sorted.length / 2)]!,
+        p90: sorted[Math.min(sorted.length - 1, Math.ceil(sorted.length * 0.9) - 1)]!,
+        min: sorted[0]!
+    };
 }
 
 function conditions() {
@@ -31,7 +35,8 @@ function conditions() {
 
 function report(name: string, rounds: number[], budget?: number) {
     const { med, p90, min } = stats(rounds);
-    process.stdout.write(`[defence bench] ${name}: median ${med.toFixed(2)} / p90 ${p90.toFixed(2)} / min ${min.toFixed(2)} µs/tick${budget ? ` (budget ${budget} µs)` : ""} [${conditions()}]
+    process.stdout
+        .write(`[defence bench] ${name}: median ${med.toFixed(2)} / p90 ${p90.toFixed(2)} / min ${min.toFixed(2)} µs/tick${budget ? ` (budget ${budget} µs)` : ""} [${conditions()}]
 `);
     return { med, min };
 }
@@ -46,7 +51,8 @@ async function setup(defenceOn: boolean) {
     game.setLoadout([5, 10], [0, 3, 6, 10, 15]);
     if (defenceOn) {
         const items = game.Menu.itemMap as Record<string, { status: unknown }>;
-        for (const id of ["defenceSystem", "defenceThreatDetection", "defencePrediction", "defenceAttackPrediction"]) items[id] = { status: true };
+        for (const id of ["defenceSystem", "defenceThreatDetection", "defencePrediction", "defenceAttackPrediction"])
+            items[id] = { status: true };
     }
     game.update();
     game.update();
@@ -69,7 +75,7 @@ describe("defence cost per tick (4 enemies)", () => {
                 DefenseSystem.conclude();
                 ms += performance.now() - a;
             }
-            if (r >= 0) rounds.push(ms / TICKS * 1000);
+            if (r >= 0) rounds.push((ms / TICKS) * 1000);
         }
         report("DefenseSystem.start+conclude", rounds);
         game.done();
@@ -98,10 +104,12 @@ describe("defence cost per tick (4 enemies)", () => {
                 DefenceController.update();
                 ms += performance.now() - a;
             }
-            if (r >= 0) rounds.push(ms / TICKS * 1000);
+            if (r >= 0) rounds.push((ms / TICKS) * 1000);
         }
         const { med, min } = report("DefenceController.update", rounds, BUDGET_US);
-        expect(med < BUDGET_US || min < BUDGET_US, `median ${med.toFixed(2)} and best ${min.toFixed(2)} µs both over ${BUDGET_US} µs`).toBe(true);
+        expect(med < BUDGET_US || min < BUDGET_US, `median ${med.toFixed(2)} and best ${min.toFixed(2)} µs both over ${BUDGET_US} µs`).toBe(
+            true
+        );
         game.done();
     });
 });

@@ -25,7 +25,11 @@ export const recordingsDir = path.join(benchDir, "recordings");
 export const bundlePath = path.join(benchDir, ".build", "bench-bundle.mjs");
 const gamePage = fs.readFileSync(path.join(benchDir, "..", "..", "public", "index.html"), "utf8");
 
-export interface Packet { time: number; type: string; data: unknown[] }
+export interface Packet {
+    time: number;
+    type: string;
+    data: unknown[];
+}
 
 /** The PacketRecorder.compileBinaryLog layout: f64 time, i32 length, msgpack [type, data], i32 length + brain state. */
 export function readRecording(file: string): Packet[] {
@@ -45,17 +49,17 @@ export function readRecording(file: string): Packet[] {
     }
 
     // Like PacketReplayer.start: permanent packets (time 0) first, the rest relative to the first real packet.
-    const start = packets.find(p => p.time > 0)?.time ?? 0;
+    const start = packets.find((p) => p.time > 0)?.time ?? 0;
     for (const p of packets) p.time = p.time === 0 ? 0 : p.time - start;
     return packets;
 }
 
 function seededRandom(seed: number) {
     return () => {
-        seed = seed + 1831565813 | 0;
-        let t = Math.imul(seed ^ seed >>> 15, 1 | seed);
-        t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
-        return ((t ^ t >>> 14) >>> 0) / 4294967296;
+        seed = (seed + 1831565813) | 0;
+        let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+        t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
     };
 }
 
@@ -97,7 +101,7 @@ async function loadMod(mode: "modules" | "bundle"): Promise<ModApi> {
     if (mode === "bundle") {
         // Built by build-bundle.mjs, the benchmark's globalSetup.
         if (!fs.existsSync(bundlePath)) throw new Error(`${bundlePath} is missing; run the benchmark with \`npm run bench\`.`);
-        return await import(/* @vite-ignore */ pathToFileURL(bundlePath).href) as ModApi;
+        return (await import(/* @vite-ignore */ pathToFileURL(bundlePath).href)) as ModApi;
     }
 
     const profiler = await import("@services/profiler/Profiler");
@@ -116,7 +120,21 @@ async function loadMod(mode: "modules" | "bundle"): Promise<ModApi> {
     const { ais } = await import("@entities/Ai");
     const { default: HatSystem } = await import("@core/mod/defense/defense-modules/HatSystem");
     const { default: DefenseSystem } = await import("@core/mod/defense/DefenseSystem");
-    return { profiler, Menu, Client, AngleFinder, PlayerManager, ObjectManager, ProjectileManager, ModManager, AttackManager, CombatController, ais, HatSystem, DefenseSystem };
+    return {
+        profiler,
+        Menu,
+        Client,
+        AngleFinder,
+        PlayerManager,
+        ObjectManager,
+        ProjectileManager,
+        ModManager,
+        AttackManager,
+        CombatController,
+        ais,
+        HatSystem,
+        DefenseSystem
+    };
 }
 
 export interface ReplayResult {
@@ -138,15 +156,34 @@ export interface ReplayResult {
 }
 
 export interface StateSummary {
-    players: number; objects: number; projectiles: number; animals: number;
+    players: number;
+    objects: number;
+    projectiles: number;
+    animals: number;
     me: { sid: number; x: number; y: number; health: number; alive: boolean; weapon: number; hat: number; shame: number } | null;
 }
 
 interface TracedAngle {
-    x: number; y: number; angle: number; id: number; grade: number;
-    priority: boolean; dontUse: boolean; spikeTick: boolean; appleInsta: boolean; preplace: boolean; overlap: boolean;
-    alignment: number; breaking: boolean; predict: boolean; replace: boolean; predictBoost: number;
-    spikePush: Set<number>; pitSpike: Set<number>; kill: Set<number>; reasons: string[];
+    x: number;
+    y: number;
+    angle: number;
+    id: number;
+    grade: number;
+    priority: boolean;
+    dontUse: boolean;
+    spikeTick: boolean;
+    appleInsta: boolean;
+    preplace: boolean;
+    overlap: boolean;
+    alignment: number;
+    breaking: boolean;
+    predict: boolean;
+    replace: boolean;
+    predictBoost: number;
+    spikePush: Set<number>;
+    pitSpike: Set<number>;
+    kill: Set<number>;
+    reasons: string[];
 }
 
 /**
@@ -160,8 +197,10 @@ function snapshotState(mod: ModApi, tick: number) {
 
     const players = [...PlayerManager.players.handler.all].sort((a, b) => a.sid - b.sid);
     for (const p of players) {
-        parts.push(`p${p.sid}:${p.real_position.x},${p.real_position.y},${p.health},${p.weaponIndex},${p.weaponVariant},`
-            + `${p.skinIndex},${p.tailIndex},${p.team},${p.shameCount},${+p.visible},${p.trap?.sid ?? -1}`);
+        parts.push(
+            `p${p.sid}:${p.real_position.x},${p.real_position.y},${p.health},${p.weaponIndex},${p.weaponVariant},` +
+                `${p.skinIndex},${p.tailIndex},${p.team},${p.shameCount},${+p.visible},${p.trap?.sid ?? -1}`
+        );
     }
 
     for (const o of ObjectManager.allObjects) parts.push(`o${o.sid}:${o.x},${o.y},${o.health},${+o.active}`);
@@ -181,10 +220,18 @@ export function summarizeState(mod: ModApi): StateSummary {
         objects: ObjectManager.allObjects.length,
         projectiles: ProjectileManager.projectiles.all.length,
         animals: ais.all.length,
-        me: me ? {
-            sid: me.sid, x: me.real_position.x, y: me.real_position.y, health: me.health, alive: Client.isAlive,
-            weapon: me.weaponIndex, hat: me.skinIndex, shame: me.shameCount
-        } : null
+        me: me
+            ? {
+                  sid: me.sid,
+                  x: me.real_position.x,
+                  y: me.real_position.y,
+                  health: me.health,
+                  alive: Client.isAlive,
+                  weapon: me.weaponIndex,
+                  hat: me.skinIndex,
+                  shame: me.shameCount
+              }
+            : null
     };
 }
 
@@ -192,9 +239,10 @@ function hashAngles(hash: Hash, buffer: TracedAngle[], count: number) {
     let text = `${count}|`;
     for (let i = 0; i < count; i++) {
         const a = buffer[i];
-        text += `${a.x},${a.y},${a.angle},${a.id},${a.grade},${a.alignment},${a.predictBoost},`
-            + `${+a.priority}${+a.dontUse}${+a.spikeTick}${+a.appleInsta}${+a.preplace}${+a.overlap}${+a.breaking}${+a.predict}${+a.replace},`
-            + `${[...a.spikePush]}/${[...a.pitSpike]}/${[...a.kill]}/${a.reasons.join(";")};`;
+        text +=
+            `${a.x},${a.y},${a.angle},${a.id},${a.grade},${a.alignment},${a.predictBoost},` +
+            `${+a.priority}${+a.dontUse}${+a.spikeTick}${+a.appleInsta}${+a.preplace}${+a.overlap}${+a.breaking}${+a.predict}${+a.replace},` +
+            `${[...a.spikePush]}/${[...a.pitSpike]}/${[...a.kill]}/${a.reasons.join(";")};`;
     }
     hash.update(text);
 }
@@ -213,12 +261,26 @@ export async function replay(packets: Packet[], options: ReplayOptions = {}): Pr
     localStorage.clear();
     if (options.settings) localStorage.setItem("falcon-settings", options.settings);
 
-    vi.useFakeTimers({ now: 0, toFake: ["performance", "Date", "setTimeout", "clearTimeout", "setInterval", "clearInterval", "requestAnimationFrame", "cancelAnimationFrame"] });
+    vi.useFakeTimers({
+        now: 0,
+        toFake: [
+            "performance",
+            "Date",
+            "setTimeout",
+            "clearTimeout",
+            "setInterval",
+            "clearInterval",
+            "requestAnimationFrame",
+            "cancelAnimationFrame"
+        ]
+    });
     vi.spyOn(Math, "random").mockImplementation(seededRandom(1));
 
     const errors: string[] = [];
-    const consoleError = vi.spyOn(console, "error").mockImplementation((...args) => { errors.push(args.map(String).join(" ")); });
-    vi.spyOn(console, "log").mockImplementation(() => { });
+    const consoleError = vi.spyOn(console, "error").mockImplementation((...args) => {
+        errors.push(args.map(String).join(" "));
+    });
+    vi.spyOn(console, "log").mockImplementation(() => {});
 
     try {
         const mod = await loadMod(options.mode ?? "modules");
@@ -243,7 +305,10 @@ export async function replay(packets: Packet[], options: ReplayOptions = {}): Pr
             };
         }
 
-        const socket = Client.socket as unknown as { handlers: Record<string, (...args: unknown[]) => void>; sendMsg: (...args: unknown[]) => void };
+        const socket = Client.socket as unknown as {
+            handlers: Record<string, (...args: unknown[]) => void>;
+            sendMsg: (...args: unknown[]) => void;
+        };
         // Hashed as they are sent (the same bytes as JSON.stringify of the whole list) instead of kept, so a long
         // replay (the soak test) doesn't hold every packet in memory.
         const sentHash = createHash("sha256");
@@ -283,7 +348,10 @@ export async function replay(packets: Packet[], options: ReplayOptions = {}): Pr
         return {
             profile: options.profile ? profiler.profileSummary() : {},
             ticks: tick,
-            fingerprint: sentHash.update(sentPackets ? "]" : "[]").digest("hex").slice(0, 16),
+            fingerprint: sentHash
+                .update(sentPackets ? "]" : "[]")
+                .digest("hex")
+                .slice(0, 16),
             angleFingerprint: angleHash?.digest("hex").slice(0, 16),
             angleComputes,
             sentPackets,
