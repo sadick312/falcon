@@ -15,6 +15,29 @@ const WEAPON_TYPES: readonly number[] = items.weapons.map(w => w.type);
 export const SETTINGS_VERSION = 3;
 export const SETTINGS_VERSION_KEY = "__version";
 
+/** What a settings load or import actually did, filled in by the migrations and Menu.loadSettings. */
+export interface ImportReport {
+    imported: number;
+    renamed: { from: string; to: string }[];
+    dropped: string[];
+    defaulted: string[];
+}
+
+export const newImportReport = (): ImportReport => ({ imported: 0, renamed: [], dropped: [], defaulted: [] });
+
+/** Up to 5 names, then "...and N more". */
+const listNames = (names: string[]) => names.slice(0, 5).join(", ") + (names.length > 5 ? `, ...and ${names.length - 5} more` : "");
+
+/** A short notice for a load that renamed, dropped or defaulted anything; undefined for a clean one. */
+export function formatImportNotice(r: ImportReport): string | undefined {
+    const parts = [
+        r.renamed.length && `${r.renamed.length} renamed (${listNames(r.renamed.map(x => `${x.from} -> ${x.to}`))})`,
+        r.dropped.length && `${r.dropped.length} dropped (${listNames(r.dropped)})`,
+        r.defaulted.length && `${r.defaulted.length} reset to default (${listNames(r.defaulted)})`
+    ].filter(Boolean);
+    return parts.length ? `Settings: ${r.imported} imported, ${parts.join(", ")}.` : undefined;
+}
+
 /** localStorage key of the original Falcon's keybinds: its action id -> binding. Read, never written or removed. */
 export const ORIGINAL_KEYBINDS_KEY = "falcon-keybinds";
 
@@ -46,18 +69,20 @@ const MOUSE_IMPORTS: ReadonlySet<KeybindId> = new Set(["tankSpam", "override"]);
  * SETTINGS_MIGRATIONS[n] upgrades settings saved at version n to version n + 1, in place. `ownSettings`: they are this
  * browser's own settings, not a saved or imported config.
  */
-const SETTINGS_MIGRATIONS: Record<number, (data: Record<string, unknown>, ownSettings: boolean) => void> = {
+const SETTINGS_MIGRATIONS: Record<number, (data: Record<string, unknown>, ownSettings: boolean, report?: ImportReport) => void> = {
     // Version 0: saved before versioning existed. Same ids and kinds of values as version 1.
     0: () => { },
     // Version 2: Classic Upgrades' "Favourite Combo" + "Auto Pick Favourite" became Auto Upgrade's Primary / Secondary
     // Weapon. The combo value is age 8 weapon id * 100 + age 9 weapon id; each pick sets its slot, the later one wins.
-    1: data => {
+    1: (data, _own, report) => {
         const combo = data.classicAutoPick === true ? comboFromValue(Number(data.classicPreset)) : undefined;
         if (combo) {
             for (const id of combo.picks) {
                 const type = WEAPON_TYPES[id];
-                if (type === 0) data.buildPrimary = id;
-                else if (type === 1) data.buildSecondary = id;
+                const to = type === 0 ? "buildPrimary" : type === 1 ? "buildSecondary" : undefined;
+                if (!to) continue;
+                data[to] = id;
+                report?.renamed.push({ from: "classicPreset", to });
             }
         }
         delete data.classicPreset;
@@ -68,17 +93,21 @@ const SETTINGS_MIGRATIONS: Record<number, (data: Record<string, unknown>, ownSet
     // take this browser's old keys. Its other settings need nothing: classicHats is the same id here; the
     // rest (pingCompensation*, showPingDisplay, weaponBuild, debugMode, debugLogPackets) have no equivalent and are
     // skipped on load like any unknown id.
-    2: (data, ownSettings) => {
+    2: (data, ownSettings, report) => {
         if (!ownSettings || Object.keys(data).some(id => id.startsWith(KEYBIND_SETTING_PREFIX))) return;
         const old = readJson<unknown>(ORIGINAL_KEYBINDS_KEY, null);
         if (!old || typeof old !== "object" || Array.isArray(old)) return;
 
-        for (const [oldId, id] of Object.entries(ORIGINAL_KEYBIND_IDS)) {
-            const binding: unknown = Object.hasOwn(old, oldId) ? (old as Record<string, unknown>)[oldId] : undefined;
+        for (const oldId of Object.keys(old)) {
+            const id = Object.hasOwn(ORIGINAL_KEYBIND_IDS, oldId) ? ORIGINAL_KEYBIND_IDS[oldId] : undefined;
+            const binding: unknown = (old as Record<string, unknown>)[oldId];
             // Plain KeyboardEvent.code values ("" = unbound) only, plus mouse buttons ("Mouse0") for MOUSE_IMPORTS: the
             // original also allowed "Shift+KeyZ", which these keybinds can't hold.
-            if (typeof binding === "string" && !binding.includes("+") && (!binding.startsWith("Mouse") || MOUSE_IMPORTS.has(id))) {
+            if (id && typeof binding === "string" && !binding.includes("+") && (!binding.startsWith("Mouse") || MOUSE_IMPORTS.has(id))) {
                 data[KEYBIND_SETTING_PREFIX + id] = binding;
+                report?.renamed.push({ from: oldId, to: KEYBIND_SETTING_PREFIX + id });
+            } else {
+                report?.dropped.push(oldId);
             }
         }
     }
@@ -86,9 +115,10 @@ const SETTINGS_MIGRATIONS: Record<number, (data: Record<string, unknown>, ownSet
 
 /**
  * A copy of saved settings upgraded to SETTINGS_VERSION, without the version key. Non-objects become {}.
- * `ownSettings`: this browser's own "falcon-settings" (not a saved or imported config).
+ * `ownSettings`: this browser's own "falcon-settings" (not a saved or imported config). `report` collects what the
+ * migrations renamed or dropped.
  */
-export function migrateSettings(saved: unknown, ownSettings = false): Record<string, unknown> {
+export function migrateSettings(saved: unknown, ownSettings = false, report?: ImportReport): Record<string, unknown> {
     if (!saved || typeof saved !== "object" || Array.isArray(saved)) return {};
 
     const data: Record<string, unknown> = { ...saved };
@@ -97,7 +127,7 @@ export function migrateSettings(saved: unknown, ownSettings = false): Record<str
 
     // Settings from a newer Falcon load as they are: unknown ids and misfitting values are skipped anyway.
     let version = typeof savedVersion === "number" ? savedVersion : 0;
-    for (; version < SETTINGS_VERSION; version++) SETTINGS_MIGRATIONS[version]?.(data, ownSettings);
+    for (; version < SETTINGS_VERSION; version++) SETTINGS_MIGRATIONS[version]?.(data, ownSettings, report);
 
     return data;
 }

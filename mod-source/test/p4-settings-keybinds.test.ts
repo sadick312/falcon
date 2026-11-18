@@ -97,7 +97,7 @@ describe("Keybinds", () => {
 
     it("a config with a non-string keybind keeps the default", async () => {
         const result = await Menu.loadSettings({ "keybind:macroFood": 5 });
-        expect(result.skipped).toBe(1);
+        expect(result.defaulted).toEqual(["keybind:macroFood"]);
         expect(Keybinds.get("macroFood")).toBe("KeyQ");
     });
 

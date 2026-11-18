@@ -38,7 +38,8 @@ async function importSettings(file: File, menu: typeof Menu) {
     if (!data || typeof data !== "object" || Array.isArray(data))
         return `"${file.name}" is not a valid settings file (expected an object of settings).`;
 
-    const { applied, skipped } = await menu.applySettings(data as Record<string, unknown>);
+    const { imported: applied, dropped, defaulted } = await menu.applySettings(data as Record<string, unknown>);
+    const skipped = dropped.length + defaulted.length;
     const skippedText = skipped ? `, skipped ${skipped} that don't exist or don't fit anymore` : "";
     return `Imported ${applied} setting${applied === 1 ? "" : "s"}${skippedText}.`;
 }

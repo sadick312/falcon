@@ -35,7 +35,7 @@ describe("import and export", () => {
         Menu.setValue("autoSaveSettings", true);
         const result = await Menu.applySettings({ [TOGGLE]: false, noSuchSetting: 1, [NESTED_SLIDER]: { bad: true } });
 
-        expect(result).toEqual({ applied: 1, skipped: 2 });
+        expect(result).toEqual({ imported: 1, renamed: [], dropped: ["noSuchSetting"], defaulted: [NESTED_SLIDER] });
         expect(Menu.getValue(TOGGLE)).toBe(false);
         expect(JSON.parse(localStorage.getItem("falcon-settings")!)[TOGGLE]).toBe(false);
     });

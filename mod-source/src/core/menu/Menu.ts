@@ -15,7 +15,7 @@ import drawMenuKeybind, { drawKeybindCategory, drawKeybindReset } from "./utils/
 import drawSavedConfigs from "./utils/drawSavedConfigs";
 import { makeKeyboardClickable } from "./utils/keyboard";
 import { IMenuItem } from "./types";
-import { SETTINGS_VERSION, SETTINGS_VERSION_KEY, migrateSettings, isValidSettingValue, clampSettingValue } from "./settingsVersion";
+import { SETTINGS_VERSION, SETTINGS_VERSION_KEY, migrateSettings, isValidSettingValue, clampSettingValue, newImportReport, formatImportNotice } from "./settingsVersion";
 import { ChatLog } from "./ChatLog";
 import { readAlwaysSavedSettings, saveAlwaysSavedSettings } from "./persistentSettings";
 import { menuTabs } from "./content/tabs";
@@ -75,13 +75,12 @@ export default class Menu {
         this.saveSettings();
     }
 
-    /** Applies saved settings (the stored ones by default). Returns how many values were used and skipped. */
+    /** Applies saved settings (the stored ones by default). Returns what was imported, renamed, dropped (unknown) and reset to default (misfit); a notice goes to the chat log. */
     static async loadSettings(customSettings?: Record<string, unknown>) {
         const saved = customSettings ?? readJson<Record<string, unknown>>("falcon-settings", {});
         // Only the stored settings are this browser's own (imports its original Falcon keybinds); not a config.
-        const data = migrateSettings(saved, customSettings === undefined);
-        let applied = 0;
-        let skipped = 0;
+        const report = newImportReport();
+        const data = migrateSettings(saved, customSettings === undefined, report);
 
         for (const id in data) {
             if (id === SETTINGS_VERSION_KEY) continue;
@@ -89,20 +88,22 @@ export default class Menu {
             // Own keys only: `in` would also match inherited names such as "__proto__".
             const item = Object.hasOwn(this.itemMap, id) ? this.itemMap[id] : undefined;
             if (!item) {
-                skipped++;
+                report.dropped.push(id);
                 continue;
             }
 
             // A value that no longer fits its setting (e.g. a toggle that became a slider) keeps the default.
             if (isValidSettingValue(item, data[id])) {
                 item.status = clampSettingValue(item, data[id]);
-                applied++;
+                report.imported++;
             } else {
-                skipped++;
+                report.defaulted.push(id);
             }
         }
 
-        return { applied, skipped };
+        const notice = formatImportNotice(report);
+        if (notice) this.addChatLog(new ChatLog(notice));
+        return report;
     }
 
     /** Loads a saved config or an imported file, saves it as the current settings and redraws the menu. */
