@@ -389,14 +389,20 @@
             if (!/^[\w:.-]{1,64}$/.test(k)) throw new TypeError("seedSettings: bad id " + k);
             if (!["boolean", "number", "string"].includes(typeof v)) throw new TypeError("seedSettings: bad value for " + k);
         }
-        let cur;
-        try {
-            cur = JSON.parse(localStorage.getItem("falcon-settings") || "{}") || {};
-        } catch {
-            cur = {};
+        // "falcon-settings-always" (Advanced Defence ids, keybinds) loads after "falcon-settings" and wins, so seed both.
+        // Falcon reads only its own ids from the always-store, so the other values there are ignored.
+        for (const [key, extra] of [
+            ["falcon-settings", { autoSaveSettings: true }],
+            ["falcon-settings-always", {}]
+        ]) {
+            let cur;
+            try {
+                cur = JSON.parse(localStorage.getItem(key) || "{}") || {};
+            } catch {
+                cur = {};
+            }
+            localStorage.setItem(key, JSON.stringify({ ...cur, __version: 3, ...extra, ...values }));
         }
-        const next = { ...cur, __version: 3, autoSaveSettings: true, ...values };
-        localStorage.setItem("falcon-settings", JSON.stringify(next));
         return "saved; reload the page and inject Falcon again for it to load";
     }
     function setSkin(id) {

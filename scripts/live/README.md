@@ -67,9 +67,10 @@ The Falcon menu works, but the quickest repeatable way is the test helper:
 falconLive.seedSettings({ defenceSystem: true, defenceThreatDetection: true }); // example
 ```
 
-It merges the values into `localStorage["falcon-settings"]` and turns on Auto Save Configs so they load. It only
-takes effect after you reload and inject again (step 2). Setting ids are the `id` fields in
-`mod-source/src/core/menu/content/*.ts`. Advanced Defence ids are also kept in `falcon-settings-always`.
+It merges the values into `localStorage["falcon-settings"]` and turns on Auto Save Configs so they load. It also
+merges them into `localStorage["falcon-settings-always"]`, which keeps the Advanced Defence ids and keybinds and wins
+on load, so an old value there can't override the seed. It only takes effect after you reload and inject again (step
+2). Setting ids are the `id` fields in `mod-source/src/core/menu/content/*.ts`.
 
 ## 5. Running a scenario
 
