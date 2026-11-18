@@ -151,6 +151,7 @@ The **Favorites** tab lists the settings you starred; **Credits** has no setting
   - **Render Placement Times** (`renderPlacementTime`, toggle, default: on) — Shows runtimes for the 6 most recent placements.
   - **Render Real Direction** (`renderRealDir`, toggle, default: on) — Renders the real direction of our player.
   - **Ping Details** (`pingDetails`, toggle, default: off) — Adds to the ping line: the stable ping (median of the last 5), how much the ping jumps (jitter), and how unevenly the server's ticks arrive (tick jitter). For testing at high or jumpy ping.
+  - **Manual Override Indicator** (`manualOverrideIndicator`, toggle, default: off) — Shows a small MANUAL label at the top of the screen while a hand-picked weapon pauses Falcon's automatic weapon switching.
 - **Render Grid** (`renderGrid`, toggle, default: on) — Draws the background grid.
   - **Static Grid** (`staticGrid`, toggle, default: off) — Makes the grid not resize with zoom.
 - **Camera** (group) — How much of the map you see.

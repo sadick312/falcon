@@ -27,6 +27,7 @@ import renderMinimap from "@rendering/utils/mod/renderMinimap";
 import renderOneTickLine from "@rendering/utils/mod/renderOneTickLine";
 import renderReloadHud from "@rendering/utils/mod/renderReloadHud";
 import renderBreakerHud from "@rendering/utils/mod/renderBreakerHud";
+import renderManualOverrideHud from "@rendering/utils/mod/renderManualOverrideHud";
 import renderAimAssist from "@rendering/utils/mod/renderAimAssist";
 import renderBreakerRange from "@rendering/utils/mod/renderBreakerRange";
 import renderPathfindPath from "@rendering/utils/mod/renderPathfindPath";
@@ -169,6 +170,7 @@ export default class RendererSystem {
             renderBreakerRange();
             renderReloadHud();
             renderBreakerHud();
+            renderManualOverrideHud();
             renderAimAssist();
             if (__DEV__) lap = profileLap("draw.overlays+names+text", lap);
 

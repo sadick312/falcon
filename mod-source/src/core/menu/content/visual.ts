@@ -118,6 +118,13 @@ export const visualSettings: IMenuItem[] = [{
         type: "toggle",
         icon: CONSOLE_ICON,
         status: false
+    }, {
+        label: "Manual Override Indicator",
+        id: "manualOverrideIndicator",
+        description: "Shows a small MANUAL label at the top of the screen while a hand-picked weapon pauses Falcon's automatic weapon switching.",
+        type: "toggle",
+        icon: CONSOLE_ICON,
+        status: false
     }]
 }, {
     label: "Render Grid",
