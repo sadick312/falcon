@@ -16,7 +16,7 @@ export const SETTINGS_VERSION = 3;
 export const SETTINGS_VERSION_KEY = "__version";
 
 /** What a settings load or import actually did, filled in by the migrations and Menu.loadSettings. */
-export interface ImportReport {
+interface ImportReport {
     imported: number;
     renamed: { from: string; to: string }[];
     dropped: string[];
