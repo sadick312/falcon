@@ -511,8 +511,11 @@ export default class Menu {
             if (!isDragging) return;
             e.preventDefault();
 
-            menu.style.left = `${e.clientX - offsetX}px`;
-            menu.style.top = `${e.clientY - offsetY}px`;
+            // Keep the header (the drag handle) on screen, so the menu can't be dragged out of reach.
+            const maxLeft = Math.max(0, window.innerWidth - menu.offsetWidth);
+            const maxTop = Math.max(0, window.innerHeight - handle.offsetHeight);
+            menu.style.left = `${Math.min(Math.max(e.clientX - offsetX, 0), maxLeft)}px`;
+            menu.style.top = `${Math.min(Math.max(e.clientY - offsetY, 0), maxTop)}px`;
         });
 
         document.addEventListener("mouseup", () => {
