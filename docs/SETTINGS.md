@@ -54,6 +54,7 @@ The **Favorites** tab lists the settings you starred; **Credits** has no setting
   - **Show Markers** (`aimAssist:markers`, toggle, default: on) — Draws a ring on the current target (yellow, red while locked) and a dot where a ranged shot is aimed.
 - **Dynamic One Tick** (`dynamicOneTick`, toggle, default: on) — Automatically does one ticks whenever possible. This toggle must be turned on for 'Active' oneTick mode to work.
   - **Ignore Hats** (`oneTickIgnoreHats`, toggle, default: off) — Leaves the enemy's Soldier, Tank and EMP Helmet damage reduction out when deciding if a one tick kills.
+  - **Any Melee Primary** (`dynamicOneTick:anyMelee`, toggle, default: off) — Also one ticks with any primary but the tool hammer, at any upgrade, not only a diamond polearm or ruby katana; with that weapon's damage, reach and knockback, only when the damage kills.
 - **Auto Push** (`autoPush`, toggle, default: on) — Automatically pushes enemies into spikes.
   - **Range** (`autoPushRange`, slider 100–300, default: 250) — How close a trapped enemy must be before Auto Push starts pushing them.
   - **Render Pathfinding Line** (`renderAutoPushingPathfindingLine`, toggle, default: on) — Draws the path Auto Push is following.

@@ -1,7 +1,7 @@
 import CombatModule from "@combat-utils/CombatModule";
 import CombatUtils from "@combat-utils/CombatUtils";
 import { getWeapon, WEAPON_ID_MAP, WEAPON_VARIANT_MAP } from "@constants/items";
-import { slot } from "@constants/weaponCaps";
+import { isMelee, isToolHammer, meleeRange, slot } from "@constants/weaponCaps";
 import Player from "@entities/Player";
 import { STORE_ACCESSORY_MAP, STORE_HAT_ID, STORE_HAT_MAP } from "@constants/store";
 import Client from "@core/Client";
@@ -178,6 +178,7 @@ export default class OneTicker extends CombatModule {
     static readonly MAX_DIST = 265;
 
     static readonly MIN_DIST_SQ = this.MIN_DIST * this.MIN_DIST;
+    private static readonly POLEARM_RANGE = meleeRange(WEAPON_ID_MAP.POLEARM);
     static readonly MAX_DIST_SQ = this.MAX_DIST * this.MAX_DIST;
 
     static canOneTick() {
@@ -199,18 +200,30 @@ export default class OneTicker extends CombatModule {
 
         const primary = PlayerCombatManager.fetch(player, 0);
         const turretReloaded = reloadedByNextTick(player.getReload(2), ScriptConfig.TURRET_GEAR_RELOAD);
-        const minDistSq = this.minDist * this.minDist;
+        const anyMelee = !!Menu.getValue("dynamicOneTick:anyMelee");
+        // The distances below are tuned for the polearm's reach; "Any Melee Primary" moves them by the reach difference.
+        const reachShift = anyMelee ? OneTicker.POLEARM_RANGE - meleeRange(primary.id) : 0;
+        const minDist = this.minDist - reachShift;
+        const minDistSq = minDist * minDist;
         const distanceSq = getDistSq(nearestEnemy.real_position, player.real_position);
 
-        const isInCorrectDistance = inRange(distanceSq, OneTicker.MIN_DIST_SQ, OneTicker.MAX_DIST_SQ);
+        const isInCorrectDistance = reachShift === 0
+            ? inRange(distanceSq, OneTicker.MIN_DIST_SQ, OneTicker.MAX_DIST_SQ)
+            : inRange(distanceSq, (OneTicker.MIN_DIST - reachShift) ** 2, (OneTicker.MAX_DIST - reachShift) ** 2);
         const fullyReloaded = primary.reload === 1 && turretReloaded;
         const isInLineOfSight = CombatUtils.canTurretHit(nearestEnemy);
 
         const isDiamondPolearm = primary.id === WEAPON_ID_MAP.POLEARM && primary.variant >= WEAPON_VARIANT_MAP.DIAMOND;
         const isRubyKatana = primary.id === WEAPON_ID_MAP.KATANA && primary.variant >= WEAPON_VARIANT_MAP.RUBY;
-        const isUsingCorrectWeapon = isDiamondPolearm || isRubyKatana;
+        // "Any Melee Primary": any melee primary but the tool hammer; the damage (variant included), reach and
+        // knockback below come from the weapon table, and the totalDmg check decides.
+        const isUsingCorrectWeapon = anyMelee
+            ? isMelee(primary.id) && slot(primary.id) === 0 && !isToolHammer(primary.id)
+            : isDiamondPolearm || isRubyKatana;
+        // Tap mode walks to the polearm's distance (getMoveDir), so it only suits the polearm.
+        const tapModeMismatch = anyMelee ? primary.id !== WEAPON_ID_MAP.POLEARM : primary.id === WEAPON_ID_MAP.KATANA;
 
-        if (!isUsingCorrectWeapon || (this.tapMode && primary.id === WEAPON_ID_MAP.KATANA)) {
+        if (!isUsingCorrectWeapon || (this.tapMode && tapModeMismatch)) {
             this.tapMode = false;
             return;
         }

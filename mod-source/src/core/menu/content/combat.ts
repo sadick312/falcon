@@ -388,6 +388,12 @@ export const combatSettings: IMenuItem[] = [{
         description: "Leaves the enemy's Soldier, Tank and EMP Helmet damage reduction out when deciding if a one tick kills.",
         type: "toggle",
         status: false
+    }, {
+        label: "Any Melee Primary",
+        id: "dynamicOneTick:anyMelee",
+        description: "Also one ticks with any primary but the tool hammer, at any upgrade, not only a diamond polearm or ruby katana; with that weapon's damage, reach and knockback, only when the damage kills.",
+        type: "toggle",
+        status: false
     }],
     status: true,
     type: "toggle"
