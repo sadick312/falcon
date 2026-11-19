@@ -171,7 +171,14 @@ export default class SocketListener {
         const flush = [...this.sessionTimers.values()];
         for (const id of this.sessionTimers.keys()) clearTimeout(id);
         this.sessionTimers.clear();
-        for (const fn of flush) fn?.();
+        // A failing export must not stop endPreviousSession from resetting the session.
+        for (const fn of flush) {
+            try {
+                fn?.();
+            } catch (err) {
+                console.error("[Falcon] A session-end task failed.", err);
+            }
+        }
     }
 
     private static pingTimer: number | undefined;
