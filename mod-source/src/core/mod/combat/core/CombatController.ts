@@ -323,6 +323,15 @@ export default class CombatController {
         this.weaponSentTick = -1;
     }
 
+    /** New life or connection: drops the weapon state the last one left (override, loop guard, Tank Spam, held weapon). */
+    static resetLife(weapon = 0) {
+        this.clearManualOverride();
+        this.resetSwitchGuard();
+        this.tankSpam = false;
+        this.weaponSentId = -1;
+        Client.weaponIndex = weapon;
+    }
+
     /** True when we already hold weapon `id` (it was named needsWeaponSwitch, the opposite of what it returns). */
     static isHolding(id: number) {
         return Client.weaponIndex === id && Client.player.weaponIndex === id;
@@ -387,6 +396,8 @@ export default class CombatController {
             this.weaponBeforeShot = this.heldBeforeAttack;
 
         this.selectWeapon(wpnId, false, "attack");
+        // A defensive action kept under a manual override changed the weapon: go back to the hand pick afterwards.
+        if (this.isManualOverride()) this.restoreOverridePending = true;
         if (!currentKillAction.noAttack) this.hitOnce();
 
         return true;

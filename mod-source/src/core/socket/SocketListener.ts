@@ -152,6 +152,22 @@ export default class SocketListener {
         }
     }
 
+    private static readonly sessionTimers = new Set<number>();
+
+    /** setTimeout that endPreviousSession can cancel, so a kill chat or respawn click never reaches the next connection. */
+    private static later(fn: () => void, ms: number) {
+        const id = window.setTimeout(() => {
+            this.sessionTimers.delete(id);
+            fn();
+        }, ms);
+        this.sessionTimers.add(id);
+    }
+
+    static clearSessionTimers() {
+        for (const id of this.sessionTimers) clearTimeout(id);
+        this.sessionTimers.clear();
+    }
+
     private static pingTimer: number | undefined;
 
     /** Stops the 1s ping loop. Called when the socket closes so the interval doesn't outlive it. */
@@ -327,6 +343,7 @@ export default class SocketListener {
                     Client.lastAteTick = -Infinity;
                     Client.mySID = tmpPlayer.sid;
                     Client.player = tmpPlayer;
+                    CombatController.resetLife(tmpPlayer.weapons[0] ?? 0);
                     CameraManager.camX = tmpPlayer.render_position.x;
                     CameraManager.camY = tmpPlayer.render_position.y;
 
@@ -377,7 +394,7 @@ export default class SocketListener {
                     if (Menu.getValue("killChat") && index === "kills" && value > player.kills) {
                         Client.socket.sendMsg(PacketMap.CLIENT_TO_SERVER.SEND_CHAT, `Dumbasses Down: ${value}`);
 
-                        setTimeout(() => {
+                        SocketListener.later(() => {
                             Client.socket.sendMsg(PacketMap.CLIENT_TO_SERVER.SEND_CHAT, `I'm Super Pro`);
                         }, 750);
                     }
@@ -498,12 +515,12 @@ export default class SocketListener {
                 respawnMainCard.style.display = "none";
                 deathText.style.display = "flex";
 
-                setTimeout(() => {
+                SocketListener.later(() => {
                     if (!document.documentElement.hasAttribute("uhohboring")) this.exportPacketLog();
                 }, 1e3);
 
                 if (Client.mode === "normal")
-                    setTimeout(() => {
+                    SocketListener.later(() => {
                         deathText.style.display = "none";
                         respawnMainCard.style.display = "flex";
 

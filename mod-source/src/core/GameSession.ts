@@ -8,6 +8,7 @@ import PlayerManager from "@core/logic/players/PlayerManager";
 import PotentialObjectManager from "@core/logic/PotentialObjectManager";
 import ProjectileManager from "@core/logic/ProjectileManager";
 import TextManager from "@core/logic/TextManager";
+import AutoPusher from "@core/mod/combat/core/AutoPusher";
 import CombatController from "@core/mod/combat/core/CombatController";
 import HatSystem from "@core/mod/defense/defense-modules/HatSystem";
 import ModManager from "@core/ModManager";
@@ -47,8 +48,8 @@ function resetGameState() {
     CombatController.attackState.confirm = false;
     CombatController.attackState.status = false;
     CombatController.manualGather = false;
-    CombatController.clearManualOverride();
-    CombatController.resetSwitchGuard();
+    CombatController.resetLife();
+    AutoPusher.resetSession();
     Actions.reset();
 
     Client.player = undefined as unknown as Player;
@@ -56,7 +57,6 @@ function resetGameState() {
     Client.isAlive = false;
     Client.lastAteTick = -Infinity;
     Client.lastMoveDir = null;
-    Client.weaponIndex = 0;
     Client.alliancePlayers = [];
     Client.alliances = [];
     Client.allianceNotifications = [];
@@ -78,6 +78,7 @@ export function endPreviousSession() {
 
     if (old instanceof Socket) old.dispose();
     SocketListener.stopPinging();
+    SocketListener.clearSessionTimers();
     resetGameState();
     return true;
 }

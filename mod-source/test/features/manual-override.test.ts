@@ -154,6 +154,49 @@ describe("Manual weapon override", () => {
         expect(weaponPackets(g, start).get(g.tick)).toEqual([POLEARM]);
     });
 
+    it("after a defensive attack action changed the weapon, the hand pick is held again", async () => {
+        const { g, tick } = await setup();
+        const { default: AttackManager } = await import("@core/mod/combat/core/AttackManager");
+        const { default: AttackQueuePool } = await import("@core/mod/combat/core/AttackQueuePool");
+        const queue = AttackQueuePool.createAttackQueue();
+        let fire = false;
+        AttackManager.modules = [
+            {
+                init() {},
+                update() {},
+                run() {
+                    if (!fire) return;
+                    AttackManager.prepareBullHitSequence(queue.sequence, "defKB");
+                    AttackManager.addAttackQueue(queue);
+                    fire = false;
+                }
+            }
+        ] as unknown as typeof AttackManager.modules;
+
+        key("Digit2", 50);
+        tick();
+        fire = true;
+        tick();
+        const start = g.sent.length;
+        tick();
+        tick();
+        expect([...weaponPackets(g, start).values()].flat()).toEqual([MUSKET]);
+    });
+
+    it("a new life drops the last one's Tank Spam, override and held weapon", async () => {
+        const { g } = await setup();
+        const combat = await controller();
+        combat.tankSpam = true;
+        key("Digit2", 50);
+        expect(combat.isManualOverride()).toBe(true);
+        expect(g.Client.weaponIndex).toBe(MUSKET);
+
+        g.spawn({ sid: ME, x: 1000, y: 1000, weaponIndex: POLEARM });
+        expect(combat.tankSpam).toBe(false);
+        expect(combat.isManualOverride()).toBe(false);
+        expect(g.Client.weaponIndex).toBe(g.Client.player.weapons[0] ?? 0);
+    });
+
     it("an attack action dropped by the override doesn't run its onSelect", async () => {
         const { tick } = await setup();
         const { default: AttackManager } = await import("@core/mod/combat/core/AttackManager");

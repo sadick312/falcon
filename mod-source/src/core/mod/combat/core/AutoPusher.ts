@@ -209,6 +209,12 @@ export default class AutoPusher {
     /** A route request is with the pathfinder and hasn't been answered yet. */
     private static pathPending = false;
 
+    /** New connection: a route from the old server, or a request that will never be answered, must not stick. */
+    static resetSession() {
+        this.currentPath = [];
+        this.pathPending = false;
+    }
+
     private static async pathfind(start: Point, goal: Point): Promise<void> {
         const activityList = tickState.activityList;
 
