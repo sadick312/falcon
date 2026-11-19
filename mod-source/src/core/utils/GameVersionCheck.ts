@@ -46,7 +46,9 @@ export function checkGameVersion(
 
     const fromPage = typeof pageHtml === "string" ? readGameVersion(pageHtml) : null;
     // Each removed src on its own: only the exact page script path counts (no markup is built from page data).
-    const fromRemoved = removedScripts.some((src) => src.split("?")[0] === GAME_V182.pageScript) ? GAME_V182.version : null;
+    // Case-insensitive, like the page check's regex.
+    const pageScript = GAME_V182.pageScript.toLowerCase();
+    const fromRemoved = removedScripts.some((src) => src.split("?")[0]?.toLowerCase() === pageScript) ? GAME_V182.version : null;
     const version = fromPage ?? fromRemoved;
 
     if (version === null) {
