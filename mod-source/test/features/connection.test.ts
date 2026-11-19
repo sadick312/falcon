@@ -42,7 +42,8 @@ describe("Connection", () => {
             .spyOn(ProtocolLoader, "load")
             .mockImplementationOnce(() => new Promise((resolve) => (releaseFirst = () => resolve(protocol))))
             .mockResolvedValue(protocol);
-        vi.spyOn(CaptchaManager as never, "join").mockResolvedValue({ ticket: "t", did: "d", name: "n" } as never);
+        const stub = { join: async () => ({ ticket: "t", did: "d", name: "n" }) };
+        Object.assign(CaptchaManager, stub);
         const hooked = vi.spyOn(SocketListener, "hookEvents").mockImplementation(() => {});
 
         const first = CaptchaManager.renderChallenge("localhost:1");
