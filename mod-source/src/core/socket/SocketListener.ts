@@ -152,20 +152,26 @@ export default class SocketListener {
         }
     }
 
-    private static readonly sessionTimers = new Set<number>();
+    /** Pending timers; the value is set for a task that must still run (now) when the session ends. */
+    private static readonly sessionTimers = new Map<number, (() => void) | null>();
 
-    /** setTimeout that endPreviousSession can cancel, so a kill chat or respawn click never reaches the next connection. */
-    private static later(fn: () => void, ms: number) {
+    /**
+     * setTimeout that endPreviousSession cancels, so a kill chat or respawn click never reaches the next connection.
+     * `runOnEnd`: run it at once instead of dropping it (it reads this session's state, which is reset right after).
+     */
+    private static later(fn: () => void, ms: number, runOnEnd = false) {
         const id = window.setTimeout(() => {
             this.sessionTimers.delete(id);
             fn();
         }, ms);
-        this.sessionTimers.add(id);
+        this.sessionTimers.set(id, runOnEnd ? fn : null);
     }
 
     static clearSessionTimers() {
-        for (const id of this.sessionTimers) clearTimeout(id);
+        const flush = [...this.sessionTimers.values()];
+        for (const id of this.sessionTimers.keys()) clearTimeout(id);
         this.sessionTimers.clear();
+        for (const fn of flush) fn?.();
     }
 
     private static pingTimer: number | undefined;
@@ -515,9 +521,13 @@ export default class SocketListener {
                 respawnMainCard.style.display = "none";
                 deathText.style.display = "flex";
 
-                SocketListener.later(() => {
-                    if (!document.documentElement.hasAttribute("uhohboring")) this.exportPacketLog();
-                }, 1e3);
+                SocketListener.later(
+                    () => {
+                        if (!document.documentElement.hasAttribute("uhohboring")) this.exportPacketLog();
+                    },
+                    1e3,
+                    true
+                );
 
                 if (Client.mode === "normal")
                     SocketListener.later(() => {
