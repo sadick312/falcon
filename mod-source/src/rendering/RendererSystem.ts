@@ -1,5 +1,6 @@
 import Client, { pingDisplay } from "@core/Client";
-import { mainContext, pixelDensity } from "@rendering/RenderContext";
+import { gameCanvas, mainContext, pixelDensity } from "@rendering/RenderContext";
+import TextManager from "@core/logic/TextManager";
 import PacketReplayer, { pauseIcon } from "@core/PacketReplayer";
 import { pingDisplayText } from "@ui/pingDisplayText";
 import Menu from "@menu/Menu";
@@ -90,6 +91,24 @@ export default class RendererSystem {
         }
     }
 
+    private static drawn = false;
+    private static drawnPlayer: unknown;
+    private static drawnWidth = 0;
+    private static drawnHeight = 0;
+    private static idle = false;
+
+    // Menu, death card and disconnected page sit over the canvas: once its frame is current, keep it instead of redrawing the world.
+    private static canSkipDraw() {
+        if (Client.mode === "replay" || Client.isAlive) return false;
+        // A resize clears the canvas; a different player (or none, after a session reset) makes the frame stale.
+        return (
+            this.drawn &&
+            this.drawnPlayer === Client.player &&
+            this.drawnWidth === gameCanvas.width &&
+            this.drawnHeight === gameCanvas.height
+        );
+    }
+
     static renderGame() {
         // "View Distance" moved in the menu: show the new view straight away.
         if (applyViewDistanceChange()) WindowResizer.resize();
@@ -108,6 +127,17 @@ export default class RendererSystem {
         let lap = frameStart;
 
         try {
+            if (this.canSkipDraw()) {
+                this.idle = true;
+                return;
+            }
+
+            // Texts made while the world wasn't drawn would otherwise fade in now; they used to expire during the pause.
+            if (this.idle) {
+                this.idle = false;
+                TextManager.texts.clear();
+            }
+
             if (Client.mode === "replay") PacketReplayer.update(delta);
 
             this.updateFPS();
@@ -187,6 +217,11 @@ export default class RendererSystem {
 
             renderMinimap();
             if (__DEV__) profileLap("draw.minimap", lap);
+
+            this.drawn = true;
+            this.drawnPlayer = Client.player;
+            this.drawnWidth = gameCanvas.width;
+            this.drawnHeight = gameCanvas.height;
         } finally {
             if (__DEV__) profileEnd("frame", frameStart);
 
