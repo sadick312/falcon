@@ -47,7 +47,6 @@ check("mod bundle exists", () => fileProblem(bundlePath, 100_000));
 check("mod bundle defines initFalconClient", () =>
     readFileSync(bundlePath, "utf8").includes("initFalconClient") ? undefined : "initFalconClient not found"
 );
-check("mod source map exists", () => fileProblem(`${bundlePath}.map`));
 
 check("Quick Inject file exists", () => fileProblem(injectPath, 100_000));
 check("Quick Inject file is valid JavaScript", () => {

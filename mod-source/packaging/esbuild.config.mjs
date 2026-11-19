@@ -82,7 +82,8 @@ export function createBuildOptions({ dev = false } = {}) {
         // Write non-ASCII characters (the emoji table) as-is instead of \uXXXX escapes. Extension scripts and the
         // quick-inject file are read as UTF-8, so the strings are the same at runtime.
         charset: "utf8",
-        sourcemap: "linked",
+        // Release builds ship without the map (it exposes the source and is several times the bundle's size).
+        sourcemap: dev ? "linked" : false,
         metafile: true,
         define: { __DEV__: String(dev) },
         // CSS is imported as a string and injected by the importing module (see core/menu/menuStyle.ts).
