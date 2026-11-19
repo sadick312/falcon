@@ -44,6 +44,51 @@ describe("Sub-millisecond timers", () => {
         TaskScheduler.setTimeout(() => ran.push("later"), 5);
         await vi.waitFor(() => expect(ran).toEqual(["same batch", "later"]));
     });
+
+    it("sleeps instead of spinning while the next task is far away, and still runs it on time", async () => {
+        vi.resetModules();
+        const { default: TaskScheduler } = await import("@services/event-timer/TaskScheduler");
+        TaskScheduler.init();
+        const poll = vi.spyOn(TaskScheduler as unknown as { poll: () => void }, "poll");
+        const start = performance.now();
+        let firedAt = 0;
+        TaskScheduler.setTimeout(() => (firedAt = performance.now()), 40);
+        await vi.waitFor(() => expect(firedAt).toBeGreaterThan(0), { timeout: 1000 });
+        expect(firedAt - start).toBeGreaterThanOrEqual(39);
+        expect(firedAt - start).toBeLessThan(60);
+        // The old loop polled thousands of times in 40 ms; now: one sleep, then a short spin.
+        expect(poll.mock.calls.length).toBeLessThan(500);
+    });
+
+    it("wakes early for a sooner task added while asleep", async () => {
+        vi.resetModules();
+        const { default: TaskScheduler } = await import("@services/event-timer/TaskScheduler");
+        TaskScheduler.init();
+        const ran: string[] = [];
+        const start = performance.now();
+        let soonAt = 0;
+        TaskScheduler.setTimeout(() => ran.push("far"), 60);
+        await new Promise((r) => setTimeout(r, 5));
+        TaskScheduler.setTimeout(() => {
+            ran.push("soon");
+            soonAt = performance.now();
+        }, 10);
+        await vi.waitFor(() => expect(ran).toEqual(["soon", "far"]), { timeout: 1000 });
+        expect(soonAt - start).toBeLessThan(40);
+    });
+
+    it("keeps spinning in a hidden tab (setTimeout is throttled there)", async () => {
+        vi.resetModules();
+        const { default: TaskScheduler } = await import("@services/event-timer/TaskScheduler");
+        TaskScheduler.init();
+        vi.spyOn(document, "visibilityState", "get").mockReturnValue("hidden");
+        const sleep = vi.spyOn(globalThis, "setTimeout");
+        let fired = false;
+        TaskScheduler.setTimeout(() => (fired = true), 20);
+        await vi.waitFor(() => expect(fired).toBe(true), { timeout: 1000 });
+        // 20 ms task, 4 ms spin: a sleep would be setTimeout(..., 16). vi.waitFor's own timers use other delays.
+        expect(sleep.mock.calls.some((call) => call[1] === 16)).toBe(false);
+    });
 });
 
 describe("Network requests", () => {

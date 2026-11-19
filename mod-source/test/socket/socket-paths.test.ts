@@ -294,6 +294,8 @@ describe("TaskScheduler (runs the artificial ping's delays)", () => {
             }
         };
         TaskScheduler.init();
+        // These tests pin the spin phase's timing; the setTimeout sleep before it is tested in startup-and-services.
+        TaskScheduler.SPIN_MS = Infinity;
         /** Delivers the queued message `ms` later, as the browser would; false when nothing is queued. */
         const deliver = (ms: number) => {
             if (queued === 0) return false;
