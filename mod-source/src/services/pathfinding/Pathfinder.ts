@@ -19,7 +19,7 @@ export default class Pathfinder {
     private static readonly PADDING = 10;
     private static GRID_BOUNDS_BUFFER: GridBounds = [0, 0, 0, 0];
 
-    private static worker: Worker;
+    private static worker: Worker | undefined;
 
     private static calculateGridBounds(start: Point, goal: Point) {
         const cellPadding = this.PADDING * this.DOUBLE_CELL_SIZE;
@@ -96,8 +96,8 @@ export default class Pathfinder {
     private static pending: { minX: number; minY: number; resolve: (path: Point[]) => void }[] = [];
 
     private static initWorker() {
-        this.worker = new PathfindWorker();
-        this.worker.addEventListener("message", (ev) => {
+        const worker = (this.worker = new PathfindWorker());
+        worker.addEventListener("message", (ev) => {
             const request = this.pending.shift();
             if (!request) return;
 
@@ -111,16 +111,20 @@ export default class Pathfinder {
             );
         });
         // A crashed worker never answers: give every waiting caller an empty path so none stays pending forever.
-        this.worker.onerror = () => {
+        // Drop it too: one that failed to load would swallow every later request; the next find() builds a new one.
+        worker.onerror = () => {
+            worker.terminate();
+            if (this.worker === worker) this.worker = undefined;
             for (const request of this.pending.splice(0)) request.resolve([]);
         };
+        return worker;
     }
 
     private static PARSED_START_BUFFER = { x: 0, y: 0 };
     private static PARSED_END_BUFFER = { x: 0, y: 0 };
 
     static async find(start: Point, goal: Point): Promise<Point[]> {
-        if (!this.worker) this.initWorker();
+        const worker = this.worker ?? this.initWorker();
 
         // parse the start/end so that pathfinding becomes consistent regardless of start/end positions
         // basically it acts like the entire map is already "grided"
@@ -200,7 +204,7 @@ export default class Pathfinder {
         return new Promise((resolve) => {
             this.pending.push({ minX, minY, resolve });
 
-            this.worker.postMessage(
+            worker.postMessage(
                 {
                     grid,
                     xCells,
