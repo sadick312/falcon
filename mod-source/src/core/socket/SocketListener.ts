@@ -480,30 +480,36 @@ export default class SocketListener {
             },
 
             [PacketMap.SERVER_TO_CLIENT.UPDATE_LEADERBOARD]: (data) => {
-                leaderboardData.innerHTML = "";
+                // Rows are updated in place (one per entry): this packet comes often and used to rebuild every element.
                 let placementCounter = 1;
 
                 for (let i = 0; i < data.length; i += 3) {
-                    const leaderHolder = document.createElement("div");
-                    leaderHolder.classList.add("leaderboard-item");
+                    let leaderHolder = leaderboardData.children[placementCounter - 1];
+                    if (!leaderHolder) {
+                        leaderHolder = document.createElement("div");
+                        leaderHolder.classList.add("leaderboard-item");
 
-                    const nameDisplay = document.createElement("div");
-                    nameDisplay.classList.add("leaderboard-label");
-                    nameDisplay.innerText = `${placementCounter}. ${data[i + 1] || "unknown"} {${data[i]}}`;
+                        const label = document.createElement("div");
+                        label.classList.add("leaderboard-label");
+                        const score = document.createElement("div");
+                        score.classList.add("leaderboard-score");
 
-                    const leaderScore = document.createElement("div");
-                    leaderScore.classList.add("leaderboard-score");
-                    leaderScore.innerText = `${kFormat(data[i + 2] as number)}`;
-
-                    if (data[i] == Client.mySID) {
-                        nameDisplay.classList.add("is-owner");
-                        leaderScore.classList.add("is-owner");
+                        leaderHolder.append(label, score);
+                        leaderboardData.append(leaderHolder);
                     }
 
-                    leaderHolder.append(nameDisplay, leaderScore);
-                    leaderboardData.append(leaderHolder);
+                    const nameDisplay = leaderHolder.children[0] as HTMLElement;
+                    const leaderScore = leaderHolder.children[1] as HTMLElement;
+                    nameDisplay.innerText = `${placementCounter}. ${data[i + 1] || "unknown"} {${data[i]}}`;
+                    leaderScore.innerText = `${kFormat(data[i + 2] as number)}`;
+
+                    const isOwner = data[i] == Client.mySID;
+                    nameDisplay.classList.toggle("is-owner", isOwner);
+                    leaderScore.classList.toggle("is-owner", isOwner);
                     placementCounter++;
                 }
+
+                while (leaderboardData.children.length >= placementCounter) leaderboardData.lastElementChild!.remove();
             },
 
             [PacketMap.SERVER_TO_CLIENT.KILL_PLAYER]: () => {
