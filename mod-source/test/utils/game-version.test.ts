@@ -68,6 +68,23 @@ describe("checkGameVersion", () => {
         expect(warn).not.toHaveBeenCalled();
     });
 
+    it("reads the removed scripts from the <html> attribute remove.js writes (works across the extension's worlds)", () => {
+        const info = vi.spyOn(console, "info").mockImplementation(() => {});
+        document.documentElement.setAttribute("data-falcon-removed-scripts", JSON.stringify(["/libs/x.js", "/assets/bundle.js?v=1"]));
+        try {
+            expect(checkGameVersion("<body></body>", "moomodding")).toBe("1.8.2");
+            expect(info).toHaveBeenCalledWith(expect.stringContaining("v1.8.2 (supported)"));
+        } finally {
+            document.documentElement.removeAttribute("data-falcon-removed-scripts");
+        }
+    });
+
+    it("never treats a removed src as markup: a quoted fake <base> in it gives no version", () => {
+        const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+        expect(checkGameVersion("<body></body>", "moomodding", ["x'><base href='/9.9.9/'>"])).toBeNull();
+        expect(warn).toHaveBeenCalledWith(expect.stringContaining("Could not read the game version"));
+    });
+
     it("still warns when neither the page nor the removed scripts show a version", () => {
         const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
         expect(checkGameVersion("<body></body>", "moomodding", ["https://cdn.example/other.js"])).toBeNull();

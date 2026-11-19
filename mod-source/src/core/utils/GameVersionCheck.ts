@@ -21,6 +21,16 @@ export function readGameVersion(pageHtml: string): string | null {
     return CURRENT_PAGE_SCRIPT.test(pageHtml) ? GAME_V182.version : null;
 }
 
+/** The src attributes remove.js recorded on <html> (extension and userscript), or none. */
+function readRemovedScripts(): string[] {
+    try {
+        const list: unknown = JSON.parse(document.documentElement.getAttribute("data-falcon-removed-scripts") ?? "[]");
+        return Array.isArray(list) ? list.filter((src): src is string => typeof src === "string") : [];
+    } catch {
+        return [];
+    }
+}
+
 /**
  * Logs whether the game page Falcon replaced runs the version it supports. Only on sandbox.moomodding.io, the site
  * that serves a specific old version; the loaders save the page in window.oldHTML before replacing it. The extension
@@ -30,12 +40,14 @@ export function readGameVersion(pageHtml: string): string | null {
 export function checkGameVersion(
     pageHtml: string | undefined = window.oldHTML,
     mode: HostMode = Endpoints.mode,
-    removedScripts: readonly string[] = window.falconRemovedScripts ?? []
+    removedScripts: readonly string[] = readRemovedScripts()
 ): string | null {
     if (mode !== "moomodding") return null;
 
-    const removed = removedScripts.map((src) => `<script src="${src.replace(/"/g, "")}"></script>`).join("");
-    const version = typeof pageHtml === "string" || removed ? readGameVersion((pageHtml ?? "") + removed) : null;
+    const fromPage = typeof pageHtml === "string" ? readGameVersion(pageHtml) : null;
+    // Each removed src on its own: only the exact page script path counts (no markup is built from page data).
+    const fromRemoved = removedScripts.some((src) => src.split("?")[0] === GAME_V182.pageScript) ? GAME_V182.version : null;
+    const version = fromPage ?? fromRemoved;
 
     if (version === null) {
         console.warn(

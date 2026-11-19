@@ -145,10 +145,10 @@ export default class PacketTracker {
         return amount;
     }
 
-    static add() {
+    /** `now`: when the packet goes out; later than performance.now() for a packet Artificial Ping holds back. */
+    static add(now = performance.now()) {
         if (!this.isInitialized) return;
 
-        const now = performance.now();
         // Full buffer whose oldest entry is still inside the 1 s window: more than 500/s, stop recording. This also
         // fired on the empty slots (time 0), so nothing was counted in the first second after the page loaded.
         if (this.count === this.history.length && now - (this.history[this.head] ?? 0) <= 1e3) return;

@@ -101,7 +101,7 @@ describe("Packet budget", () => {
     ] as const) {
         it(`placements leave room for a full heal with ${name} at every history level`, async () => {
             vi.useFakeTimers({ toFake: ["performance"] });
-            for (let history = 0; history <= 110; history += 5) {
+            for (let history = 0; history <= 110; history++) {
                 vi.resetModules();
                 const { default: PacketTracker } = await import("@core/utils/PacketTracker");
                 PacketTracker.init();
@@ -111,6 +111,8 @@ describe("Packet budget", () => {
 
                 const placements = PacketTracker.request("PLACE", 99);
                 // This tick: the placements (3 packets each), a full heal (3 per food), attack, aim, hat, move, weapon.
+                // The costs mirror PacketAllocationPool in PacketTracker.ts; change both together.
+                expect(PacketTracker.TOTAL_FOOD).toBe(food === 0 ? 5 : 3);
                 const tick = placements * 3 + PacketTracker.TOTAL_FOOD * 3 + 5;
                 if (placements > 0) expect(history + tick, `history ${history}`).toBeLessThanOrEqual(110);
             }

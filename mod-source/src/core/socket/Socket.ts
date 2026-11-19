@@ -348,11 +348,14 @@ export default class Socket extends NativeWebSocket {
         arg2 = this.DATA_BUFFER[1];
         arg3 = this.DATA_BUFFER[2];
 
-        // Count it now, not when the delay ends: modules that ask the budget in between (Auto Place) must see it.
-        PacketTracker.add();
+        // Count it now, not when the delay ends: modules that ask the budget in between (Auto Place) must see it. Stamped
+        // with the time it will go out, so it stays in the 1 s window as long as the server counts it. A packet this
+        // socket can't send (closed, or no encrypt id) isn't counted, as on the path without delay.
+        const counted = !this.disposed && (this.plainPackets || this.manager.tables?.c2s.encrypt[type] !== undefined);
+        if (counted) PacketTracker.add(performance.now() + delay);
         TaskScheduler.setTimeout(() => {
             this.populateBuffer(arg1, arg2, arg3);
-            this.sendActualMsg(type, true);
+            this.sendActualMsg(type, counted);
         }, delay);
     };
 
