@@ -341,6 +341,22 @@ describe("TaskScheduler (runs the artificial ping's delays)", () => {
         expect(ranAt).toBe(10);
     });
 
+    it("runs a task that the last task's callback scheduled (a delayed packet sending another)", async () => {
+        const { TaskScheduler, deliver } = await manualScheduler();
+        const start = performance.now();
+        let secondAt = -1;
+        TaskScheduler.setTimeout(() => {
+            TaskScheduler.setTimeout(() => {
+                secondAt = performance.now() - start;
+            }, 10);
+        }, 5);
+        // Used to stop polling after the first task ran: nothing was left counted, so the second waited for the next
+        // setTimeout from outside.
+        for (let i = 0; i < 20 && secondAt < 0; i++) expect(deliver(1)).toBe(true);
+        // First runs at 4 (one 1 ms poll gap early), so the second is due at 14 and runs at 13, by the same rule.
+        expect(secondAt).toBe(13);
+    });
+
     it("keeps going after a task throws", async () => {
         vi.useRealTimers();
         vi.resetModules();

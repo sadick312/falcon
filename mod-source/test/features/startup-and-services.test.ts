@@ -78,6 +78,20 @@ describe("Sub-millisecond timers", () => {
         expect(soonAt - start).toBeLessThan(40);
     });
 
+    it("counts a task added while asleep from when it was added, not from the last poll", async () => {
+        vi.resetModules();
+        const { default: TaskScheduler } = await import("@services/event-timer/TaskScheduler");
+        TaskScheduler.init();
+        TaskScheduler.setTimeout(() => {}, 60);
+        await new Promise((r) => setTimeout(r, 30));
+        const addedAt = performance.now();
+        let firedAt = 0;
+        TaskScheduler.setTimeout(() => (firedAt = performance.now()), 20);
+        await vi.waitFor(() => expect(firedAt).toBeGreaterThan(0), { timeout: 1000 });
+        // Counted from the last poll it was already 10 ms overdue and ran at once.
+        expect(firedAt - addedAt).toBeGreaterThanOrEqual(19);
+    });
+
     it("keeps spinning in a hidden tab (setTimeout is throttled there)", async () => {
         vi.resetModules();
         const { default: TaskScheduler } = await import("@services/event-timer/TaskScheduler");

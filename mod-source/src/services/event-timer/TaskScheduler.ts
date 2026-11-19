@@ -1,6 +1,9 @@
 interface ITaskAction {
+    /** Time left, counted from lastPolled. */
     dt: number;
     active: boolean;
+    /** Added by a callback during this poll: this poll's dt (time before it existed) must not be taken off it. */
+    fresh: boolean;
     callback: () => void;
 }
 
@@ -29,9 +32,16 @@ export default class TaskScheduler {
     }
 
     private static listening = false;
+    private static polling = false;
 
     static setTimeout(cb: () => void, speed: number) {
         if (speed <= this.minDt && isFinite(this.minDt)) return cb();
+
+        const now = performance.now();
+        const starting = !this.isRunning;
+        if (starting) this.lastPolled = now;
+        // Due time relative to the last poll; a long sleep since then must not make this task fire early.
+        const dt = speed + (now - this.lastPolled);
 
         const timers = this.timers;
         let hasScheduled = false;
@@ -40,21 +50,21 @@ export default class TaskScheduler {
             const timer = timers[i];
 
             if (timer && !timer.active) {
-                timer.dt = speed;
+                timer.dt = dt;
                 timer.callback = cb;
                 timer.active = true;
+                timer.fresh = this.polling;
                 hasScheduled = true;
                 break;
             }
         }
 
-        if (!hasScheduled) this.timers.push({ callback: cb, dt: speed, active: true });
+        if (!hasScheduled) this.timers.push({ callback: cb, dt, active: true, fresh: this.polling });
 
-        if (!this.isRunning) {
+        if (starting) {
             this.isRunning = true;
-            this.lastPolled = performance.now();
             this.channel.port2.postMessage(null);
-        } else if (this.sleepTimer !== undefined && performance.now() + speed - this.SPIN_MS < this.wakeAt) {
+        } else if (this.sleepTimer !== undefined && this.lastPolled + dt - this.SPIN_MS < this.wakeAt) {
             // Asleep past this task's time: wake up now and let poll pick the right wait.
             this.wake();
         }
@@ -76,12 +86,11 @@ export default class TaskScheduler {
 
         const threshold = isFinite(this.minDt) ? this.minDt : 0;
         this.lastPolled = performance.now();
-        let activeTimers = 0;
-        let nextDue = Infinity;
+        this.polling = true;
 
         for (let i = 0, len = timers.length; i < len; i++) {
             const timer = timers[i];
-            if (!timer || !timer.active) continue;
+            if (!timer || !timer.active || timer.fresh) continue;
 
             timer.dt -= dt;
             if (timer.dt <= threshold) {
@@ -93,27 +102,33 @@ export default class TaskScheduler {
                 } catch (err) {
                     console.error("[Falcon] A scheduled task failed.", err);
                 }
-            } else {
-                activeTimers++;
-                if (timer.dt < nextDue) nextDue = timer.dt;
             }
         }
+        this.polling = false;
 
-        if (activeTimers === 0 && this.isRunning) {
+        // Counted after the callbacks, so a task one of them scheduled keeps the loop going (it used to be stranded
+        // until the next setTimeout from outside).
+        let activeTimers = 0;
+        let nextDue = Infinity;
+        for (let i = 0, len = timers.length; i < len; i++) {
+            const timer = timers[i];
+            if (!timer || !timer.active) continue;
+            timer.fresh = false;
+            activeTimers++;
+            if (timer.dt < nextDue) nextDue = timer.dt;
+        }
+
+        if (activeTimers === 0) {
             this.isRunning = false;
             return;
         }
 
-        // A task scheduled by a callback above is active but not in nextDue: re-check the list before sleeping.
-        for (let i = 0, len = timers.length; i < len; i++) {
-            const timer = timers[i];
-            if (timer && timer.active && timer.dt < nextDue) nextDue = timer.dt;
-        }
-
-        const sleep = nextDue - this.SPIN_MS;
+        // The callbacks took time: sleep from now, not from lastPolled.
+        const now = performance.now();
+        const sleep = this.lastPolled + nextDue - now - this.SPIN_MS;
         // Hidden tabs throttle setTimeout to ~1 s, too late for a held heal: keep spinning there.
         if (sleep > 0 && document.visibilityState === "visible") {
-            this.wakeAt = this.lastPolled + sleep;
+            this.wakeAt = now + sleep;
             this.sleepTimer = setTimeout(() => {
                 this.sleepTimer = undefined;
                 this.poll();
