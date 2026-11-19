@@ -4,6 +4,7 @@ import { STORE_HAT_MAP } from "@constants/store";
 import { slot } from "@constants/weaponCaps";
 import Client from "@core/Client";
 import ObjectManager from "@core/logic/ObjectManager";
+import AttackManager from "@core/mod/combat/core/AttackManager";
 import CombatController from "@core/mod/combat/core/CombatController";
 import PlacementSystem from "@core/mod/combat/core/PlacementSystem";
 import PacketTracker from "@core/utils/PacketTracker";
@@ -32,6 +33,8 @@ export default class AutoGrinder {
      */
     static main(): boolean {
         if (tickState.tick === this.lastTick) return this.lastResult;
+        // PlacementSystem calls late; swinging now would go out without the combo's hat (or against Auto Break).
+        if (AttackManager.isAttacking() || CombatController.currentMode === "autobreak") return false;
         this.lastTick = tickState.tick;
         this.lastResult = this.grind();
         return this.lastResult;

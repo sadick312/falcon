@@ -20,6 +20,8 @@ interface Scenario {
     secondaryVariant?: number;
     /** Hold the hammer once before grinding (default true). */
     heldSecondary?: boolean;
+    /** An attack action (a combo) is running this tick. */
+    attacking?: boolean;
 }
 
 /**
@@ -42,6 +44,10 @@ async function grind(s: Scenario = {}) {
     game.Menu.itemMap.autoGrind.status = s.enable !== false;
     const { Input } = await import("@ui/Input");
     vi.spyOn(Input, "getAttackDir").mockReturnValue(0);
+    if (s.attacking) {
+        const { default: AttackManager } = await import("@core/mod/combat/core/AttackManager");
+        vi.spyOn(AttackManager, "isAttacking").mockReturnValue(true);
+    }
     if (s.budget !== undefined) {
         const { default: PacketTracker } = await import("@core/utils/PacketTracker");
         vi.spyOn(PacketTracker, "request").mockReturnValue(s.budget);
@@ -64,6 +70,12 @@ describe("Auto Grind", () => {
         expect(placed).toEqual([TURRET, TURRET, TURRET]);
         expect(held).toContain(GREAT_HAMMER);
         expect(tank).toBe(true);
+    });
+
+    it("does not swing or place while an attack action runs (no hat mid-combo)", async () => {
+        const { placed, tank } = await grind({ attacking: true });
+        expect(placed).toEqual([]);
+        expect(tank).toBe(false);
     });
 
     it("turns itself off once both weapons reached their targets", async () => {
