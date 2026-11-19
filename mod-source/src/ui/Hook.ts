@@ -215,27 +215,28 @@ document.addEventListener("keydown", (event) => {
         Input.keys[event.keyCode] = true;
         Input.keys[event.key] = true;
 
-        // Dead: no weapon/spam/gather/move handling (a key pressed now would otherwise carry into the next life).
-        if (!Client.isAlive) return;
+        // Dead: no move/weapon/spam/gather keys (one pressed now would carry into the next life). Toggles, zoom and
+        // replay pause still work.
+        const alive = Client.isAlive;
 
         // Whether this key press is the one bound to `id` (never for an unbound action).
         const pressed = (id: KeybindId) => event.code !== "" && event.code === Keybinds.get(id);
 
         if (moveKeys[event.keyCode]) {
-            sendMoveDir();
+            if (alive) sendMoveDir();
         } else {
             // Everything below acts once per press; holding a key auto-repeats keydown (held keys are already in Input.keys).
             if (event.repeat) return;
 
-            if (pressed("tankSpam")) CombatController.tankSpam = !CombatController.tankSpam;
-            if (pressed("tankSpam") || pressed("autoGather") || pressed("bullSpam")) CombatController.onUserAttackInput();
+            if (alive && pressed("tankSpam")) CombatController.tankSpam = !CombatController.tankSpam;
+            if (alive && (pressed("tankSpam") || pressed("autoGather") || pressed("bullSpam"))) CombatController.onUserAttackInput();
             if (pressed("resumeAutomation")) CombatController.clearManualOverride();
 
             if (pressed("autoInsta")) {
                 AttackManager.autoInstaToggle = !AttackManager.autoInstaToggle;
             } else if (pressed("resetZoom")) {
                 resetScreenSize();
-            } else if (pressed("autoGather")) {
+            } else if (alive && pressed("autoGather")) {
                 Actions.send("manual", ActionPriority.manual, "gather key", PacketMap.CLIENT_TO_SERVER.AUTO_GATHER, 1);
                 CombatController.manualGather = !CombatController.manualGather;
             } else if (event.shiftKey && event.code === "KeyZ") {
@@ -261,7 +262,7 @@ document.addEventListener("keydown", (event) => {
                 );
             } else if (event.code === "KeyJ" && AimAssist.enabled()) {
                 AimAssist.requestSwitch();
-            } else if (/Digit[0-9]/.test(event.code)) {
+            } else if (alive && /Digit[0-9]/.test(event.code)) {
                 const player = Client.player;
                 const id = parseInt(event.code.split("Digit")[1] ?? "") - 1;
                 const weapon = player.weapons[id];
