@@ -95,9 +95,14 @@ export default class Pathfinder {
      */
     private static pending: { minX: number; minY: number; resolve: (path: Point[]) => void }[] = [];
 
+    // After a worker fails, find() answers [] until the cooldown ends: 1 s, doubling per failure in a row, up to 30 s.
+    private static failures = 0;
+    private static retryAt = 0;
+
     private static initWorker() {
         const worker = (this.worker = new PathfindWorker());
         worker.addEventListener("message", (ev) => {
+            this.failures = 0;
             const request = this.pending.shift();
             if (!request) return;
 
@@ -114,7 +119,11 @@ export default class Pathfinder {
         // Drop it too: one that failed to load would swallow every later request; the next find() builds a new one.
         worker.onerror = () => {
             worker.terminate();
-            if (this.worker === worker) this.worker = undefined;
+            if (this.worker === worker) {
+                this.worker = undefined;
+                this.retryAt = performance.now() + Math.min(1000 * 2 ** this.failures, 30_000);
+                this.failures++;
+            }
             for (const request of this.pending.splice(0)) request.resolve([]);
         };
         return worker;
@@ -124,6 +133,7 @@ export default class Pathfinder {
     private static PARSED_END_BUFFER = { x: 0, y: 0 };
 
     static async find(start: Point, goal: Point): Promise<Point[]> {
+        if (!this.worker && performance.now() < this.retryAt) return [];
         const worker = this.worker ?? this.initWorker();
 
         // parse the start/end so that pathfinding becomes consistent regardless of start/end positions
