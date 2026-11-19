@@ -1,5 +1,5 @@
 import Client, { pingDisplay } from "@core/Client";
-import { gameCanvas, mainContext, pixelDensity } from "@rendering/RenderContext";
+import { mainContext, pixelDensity } from "@rendering/RenderContext";
 import TextManager from "@core/logic/TextManager";
 import PacketReplayer, { pauseIcon } from "@core/PacketReplayer";
 import { pingDisplayText } from "@ui/pingDisplayText";
@@ -93,20 +93,14 @@ export default class RendererSystem {
 
     private static drawn = false;
     private static drawnPlayer: unknown;
-    private static drawnWidth = 0;
-    private static drawnHeight = 0;
+    private static drawnResize = -1;
     private static idle = false;
 
     // Menu, death card and disconnected page sit over the canvas: once its frame is current, keep it instead of redrawing the world.
     private static canSkipDraw() {
         if (Client.mode === "replay" || Client.isAlive) return false;
-        // A resize clears the canvas; a different player (or none, after a session reset) makes the frame stale.
-        return (
-            this.drawn &&
-            this.drawnPlayer === Client.player &&
-            this.drawnWidth === gameCanvas.width &&
-            this.drawnHeight === gameCanvas.height
-        );
+        // A resize (zoom, View Distance) clears the canvas; a different player (or none, after a session reset) makes the frame stale.
+        return this.drawn && this.drawnPlayer === Client.player && this.drawnResize === WindowResizer.count;
     }
 
     static renderGame() {
@@ -129,6 +123,7 @@ export default class RendererSystem {
         try {
             if (this.canSkipDraw()) {
                 this.idle = true;
+                this.updateFPS(); // FPS and ping display keep updating on the death and menu screens
                 return;
             }
 
@@ -220,8 +215,7 @@ export default class RendererSystem {
 
             this.drawn = true;
             this.drawnPlayer = Client.player;
-            this.drawnWidth = gameCanvas.width;
-            this.drawnHeight = gameCanvas.height;
+            this.drawnResize = WindowResizer.count;
         } finally {
             if (__DEV__) profileEnd("frame", frameStart);
 

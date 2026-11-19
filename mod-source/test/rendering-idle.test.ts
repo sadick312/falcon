@@ -18,7 +18,8 @@ async function setUp() {
         RendererSystem.renderGame();
         return draws.mock.calls.length;
     };
-    return { Client: game.Client, gameCanvas, frame };
+    const { default: WindowResizer } = await import("@rendering/core/WindowResizer");
+    return { Client: game.Client, gameCanvas, frame, WindowResizer, RendererSystem };
 }
 
 describe("RendererSystem idle frames", () => {
@@ -39,10 +40,14 @@ describe("RendererSystem idle frames", () => {
     });
 
     it("redraws once after a resize cleared the canvas, and once when the player is gone", async () => {
-        const { Client, gameCanvas, frame } = await setUp();
+        const { Client, gameCanvas, frame, WindowResizer } = await setUp();
         frame();
         Client.isAlive = false;
-        gameCanvas.width += 10;
+        expect(frame()).toBe(0);
+        // Zoom reset or View Distance while dead: same size, but setting it still clears the canvas.
+        const size = [gameCanvas.width, gameCanvas.height];
+        WindowResizer.resize();
+        expect([gameCanvas.width, gameCanvas.height]).toEqual(size);
         expect(frame()).toBeGreaterThan(0);
         expect(frame()).toBe(0);
         Client.player = undefined as never;
@@ -56,6 +61,16 @@ describe("RendererSystem idle frames", () => {
         Client.player = undefined as never;
         expect(frame()).toBeGreaterThan(0);
         expect(frame()).toBe(0);
+    });
+
+    it("keeps counting FPS while idle (the FPS and ping display don't freeze)", async () => {
+        const { Client, frame, RendererSystem } = await setUp();
+        frame();
+        Client.isAlive = false;
+        const counter = RendererSystem as unknown as { fpsCount: number };
+        const before = counter.fpsCount;
+        expect(frame()).toBe(0);
+        expect(counter.fpsCount).toBe(before + 1);
     });
 
     it("always draws in replay mode, dead or not", async () => {

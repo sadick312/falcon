@@ -3,7 +3,11 @@ import { gameCanvas, mainContext, pixelDensity } from "@rendering/RenderContext"
 import RenderingConfig from "../RenderingConfig";
 
 export default class WindowResizer {
+    /** Bumped on every resize: setting the canvas size clears it, even to the same size, so a kept frame is gone. */
+    static count = 0;
+
     static resize() {
+        this.count++;
         // Back to the centred position from menu.css (undoes a drag). Hard-coding it here had drifted 25 px off-centre.
         Menu.menuElement.style.left = "";
         Menu.menuElement.style.top = "";
