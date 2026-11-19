@@ -141,6 +141,12 @@ function reconstructPath(parentIdx, endIdx, xCells) {
 
 self.onmessage = (ev) => {
     const { grid, xCells, yCells, start, goal } = ev.data;
-    const path = findPath(grid, xCells, yCells, start, goal);
+    let path = [];
+    // Always reply, even on an error: the main side matches replies to requests in order.
+    try {
+        path = findPath(grid, xCells, yCells, start, goal);
+    } catch (err) {
+        console.error("[Falcon] findPath failed", err);
+    }
     self.postMessage({ grid, path }, [grid.buffer]);
 };

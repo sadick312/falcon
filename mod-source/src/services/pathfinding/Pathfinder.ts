@@ -110,6 +110,10 @@ export default class Pathfinder {
                 }))
             );
         });
+        // A crashed worker never answers: give every waiting caller an empty path so none stays pending forever.
+        this.worker.onerror = () => {
+            for (const request of this.pending.splice(0)) request.resolve([]);
+        };
     }
 
     private static PARSED_START_BUFFER = { x: 0, y: 0 };
