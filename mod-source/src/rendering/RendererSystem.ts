@@ -215,7 +215,7 @@ export default class RendererSystem {
                 mainContext.restore();
             }
 
-            renderMinimap();
+            renderMinimap(now);
             if (__DEV__) profileLap("draw.minimap", lap);
 
             this.drawn = true;

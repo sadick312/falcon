@@ -10,10 +10,21 @@ const mapContext = mapDisplay.getContext("2d")!;
 mapDisplay.width = 300;
 mapDisplay.height = 300;
 
-export default function renderMinimap() {
+const MIN_REDRAW_MS = 1000 / 20;
+let lastDraw = -Infinity;
+let drawnPlayer: unknown;
+let drawnDeath: unknown;
+
+/** Redraws at most 20 times a second (`now` is the render loop's clock), at once for a new player or a new death mark. Returns whether it drew. */
+export default function renderMinimap(now = performance.now()) {
     const player = Client.player;
 
     if (player) {
+        if (now - lastDraw < MIN_REDRAW_MS && player === drawnPlayer && Client.lastDeath === drawnDeath) return false;
+        lastDraw = now;
+        drawnPlayer = player;
+        drawnDeath = Client.lastDeath;
+
         mapContext.clearRect(0, 0, mapDisplay.width, mapDisplay.height);
 
         mapContext.globalAlpha = 1;
@@ -56,5 +67,8 @@ export default function renderMinimap() {
                 );
             }
         }
+        return true;
     }
+
+    return false;
 }
