@@ -34,7 +34,12 @@ export default class AutoGrinder {
     static main(): boolean {
         if (tickState.tick === this.lastTick) return this.lastResult;
         // PlacementSystem calls late; swinging now would go out without the combo's hat (or against Auto Break).
-        if (AttackManager.isAttacking() || CombatController.currentMode === "autobreak") return false;
+        if (
+            AttackManager.isAttacking() ||
+            CombatController.currentMode === "autobreak" ||
+            CombatController.currentMode === "autobreakspike"
+        )
+            return false;
         this.lastTick = tickState.tick;
         this.lastResult = this.grind();
         return this.lastResult;
