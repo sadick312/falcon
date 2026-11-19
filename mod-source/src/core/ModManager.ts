@@ -84,6 +84,7 @@ export default class ModManager {
         this.willBreakObjects.length = 0;
         this.justAttacked.length = 0;
         this.activityList.length = 0;
+        this.failedTickSteps.clear();
 
         const enemies = this.enemyData;
         enemies.nearby.length = 0;
