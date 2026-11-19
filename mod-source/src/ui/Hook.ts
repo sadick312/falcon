@@ -215,6 +215,9 @@ document.addEventListener("keydown", (event) => {
         Input.keys[event.keyCode] = true;
         Input.keys[event.key] = true;
 
+        // Dead: no weapon/spam/gather/move handling (a key pressed now would otherwise carry into the next life).
+        if (!Client.isAlive) return;
+
         // Whether this key press is the one bound to `id` (never for an unbound action).
         const pressed = (id: KeybindId) => event.code !== "" && event.code === Keybinds.get(id);
 
