@@ -30,7 +30,8 @@ class Text {
     }
 
     render(mainContext: CanvasRenderingContext2D) {
-        mainContext.font = `${this.scale}px Hammersmith One`;
+        // Whole pixels: a new fractional size every frame misses the browser's font cache (measured ~5x slower).
+        mainContext.font = `${Math.round(this.scale)}px Hammersmith One`;
         mainContext.fillStyle = this.color;
         mainContext.lineJoin = "round";
         mainContext.textAlign = "center";
