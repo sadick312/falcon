@@ -208,11 +208,14 @@ export default class AutoPusher {
     private static findingPath = false;
     /** A route request is with the pathfinder and hasn't been answered yet. */
     private static pathPending = false;
+    /** Bumped per connection: an answer to an older connection's request is dropped. */
+    private static session = 0;
 
     /** New connection: a route from the old server, or a request that will never be answered, must not stick. */
     static resetSession() {
         this.currentPath = [];
         this.pathPending = false;
+        this.session++;
     }
 
     private static async pathfind(start: Point, goal: Point): Promise<void> {
@@ -226,13 +229,15 @@ export default class AutoPusher {
             // request (a fresh grid and another worker job) on every tick until the first answer arrived.
             if (this.pathPending) return;
             this.pathPending = true;
+            const session = this.session;
 
             let path: Point[];
             try {
                 path = await Pathfinder.find(start, goal);
             } finally {
-                this.pathPending = false;
+                if (session === this.session) this.pathPending = false;
             }
+            if (session !== this.session) return;
 
             if (path) {
                 this.currentPath = path;
