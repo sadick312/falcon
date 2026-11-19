@@ -2,7 +2,7 @@
 // from the page's hostname (sandbox.moomodding.io → 1.8.2 with a fixed token and plain msgpack; sandbox.moomoo.io →
 // captcha + join ticket + protocol module), builds the socket URL, and only accepts https overrides on the site's own
 // domain. Local dev servers use ws:// and skip the captcha.
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { type Game, startGame } from "../helpers/game";
 
 let game: Game | undefined;
@@ -26,5 +26,31 @@ describe("Connection", () => {
         expect(Endpoints.socketUrl("localhost:1234").startsWith("ws://localhost:1234/?token=")).toBe(true);
         expect(Endpoints.socketUrl("s1.moomodding.io").startsWith("wss://s1.moomodding.io/?token=")).toBe(true);
         expect(Endpoints.socketUrl("localhost.example.com").startsWith("wss://")).toBe(true);
+    });
+
+    it("an overlapping connect() leaves only the newest one to create a socket", async () => {
+        game = await startGame();
+        const { default: Endpoints } = await import("@constants/Endpoints");
+        if (Endpoints.handshake === "static") return; // this profile has no async steps to overlap
+        const { default: CaptchaManager } = await import("@core/utils/CaptchaManager");
+        const { default: ProtocolLoader } = await import("@core/utils/ProtocolLoader");
+        const { default: SocketListener } = await import("@core/socket/SocketListener");
+
+        const protocol = { BUILD_ID: "b", BUILD_SALT: 1, mixKey: () => 0 } as never;
+        let releaseFirst!: () => void;
+        const load = vi
+            .spyOn(ProtocolLoader, "load")
+            .mockImplementationOnce(() => new Promise((resolve) => (releaseFirst = () => resolve(protocol))))
+            .mockResolvedValue(protocol);
+        vi.spyOn(CaptchaManager as never, "join").mockResolvedValue({ ticket: "t", did: "d", name: "n" } as never);
+        const hooked = vi.spyOn(SocketListener, "hookEvents").mockImplementation(() => {});
+
+        const first = CaptchaManager.renderChallenge("localhost:1");
+        await CaptchaManager.renderChallenge("localhost:1");
+        releaseFirst();
+        await first;
+
+        expect(load).toHaveBeenCalledTimes(2);
+        expect(hooked).toHaveBeenCalledTimes(1);
     });
 });

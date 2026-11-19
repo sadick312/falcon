@@ -22,6 +22,8 @@ export interface MooMooProtocol {
     mixKey: MixKeyFunc;
 }
 
+let connectGeneration = 0;
+
 export default class CaptchaManager {
     private static widgetId: string | null | undefined = null;
 
@@ -71,11 +73,20 @@ export default class CaptchaManager {
         return data as ServerJoinRequest;
     }
 
+    /** Retires the previous socket (dispose is idempotent) before a new one takes Client.socket, so two never stay live. */
+    private static attach(socket: Socket) {
+        if (Client.socket instanceof Socket) Client.socket.dispose();
+        Client.socket = socket;
+        SocketListener.hookEvents(socket);
+    }
+
     static async renderChallenge(wsAddress: string) {
+        // A newer connect() supersedes this one: after any await, a stale call must not create a socket.
+        const generation = ++connectGeneration;
+
         // moomodding.io: no captcha, join request or protocol module. Connect with the site's token and send plain msgpack.
         if (Endpoints.handshake === "static") {
-            Client.socket = new Socket(Endpoints.socketUrl(wsAddress), null);
-            SocketListener.hookEvents(Client.socket);
+            this.attach(new Socket(Endpoints.socketUrl(wsAddress), null));
             return;
         }
 
@@ -84,17 +95,20 @@ export default class CaptchaManager {
         try {
             // Resolve the protocol first so we don't spend a captcha / single-use ticket if it can't be found.
             const protocol = await ProtocolLoader.load();
+            if (generation !== connectGeneration) return;
 
             step = "captcha";
             const captchaToken = Endpoints.isLocalHost(wsAddress) ? "lol" : await this.solveChallenge();
+            if (generation !== connectGeneration) return;
 
             step = "join";
             const joined = await this.join(wsAddress, captchaToken);
+            if (generation !== connectGeneration) return;
             localStorage.setItem("moo_did", joined.did);
 
-            Client.socket = new Socket(Endpoints.socketUrl(wsAddress, joined.ticket, protocol.BUILD_ID), protocol);
-            SocketListener.hookEvents(Client.socket);
+            this.attach(new Socket(Endpoints.socketUrl(wsAddress, joined.ticket, protocol.BUILD_ID), protocol));
         } catch (err) {
+            if (generation !== connectGeneration) return;
             const failedStep = err instanceof NetworkError ? (err.step as typeof step) : step;
             showConnectionError(failedStep, err instanceof Error ? err.message : String(err));
         }
