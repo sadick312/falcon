@@ -162,6 +162,8 @@ function toggleChat() {
 gameCanvas.addEventListener("mousedown", (event) => {
     const button = `Mouse${event.button}`;
     Input.keys[button] = true;
+    // Dead: like the keyboard, no spam input that would carry into the next life.
+    if (!Client.isAlive) return;
     if (button === Keybinds.get("tankSpam") || button === Keybinds.get("bullSpam")) CombatController.onUserAttackInput();
 });
 window.addEventListener("mouseup", (event) => {
@@ -169,7 +171,7 @@ window.addEventListener("mouseup", (event) => {
 });
 
 gameCanvas.addEventListener("mouseup", (event) => {
-    if (`Mouse${event.button}` === Keybinds.get("tankSpam")) {
+    if (Client.isAlive && `Mouse${event.button}` === Keybinds.get("tankSpam")) {
         CombatController.tankSpam = !CombatController.tankSpam;
     }
 });
@@ -236,7 +238,8 @@ document.addEventListener("keydown", (event) => {
                 AttackManager.autoInstaToggle = !AttackManager.autoInstaToggle;
             } else if (pressed("resetZoom")) {
                 resetScreenSize();
-            } else if (alive && pressed("autoGather")) {
+            } else if (pressed("autoGather")) {
+                if (!alive) return;
                 Actions.send("manual", ActionPriority.manual, "gather key", PacketMap.CLIENT_TO_SERVER.AUTO_GATHER, 1);
                 CombatController.manualGather = !CombatController.manualGather;
             } else if (event.shiftKey && event.code === "KeyZ") {
@@ -262,7 +265,8 @@ document.addEventListener("keydown", (event) => {
                 );
             } else if (event.code === "KeyJ" && AimAssist.enabled()) {
                 AimAssist.requestSwitch();
-            } else if (alive && /Digit[0-9]/.test(event.code)) {
+            } else if (/Digit[0-9]/.test(event.code)) {
+                if (!alive) return;
                 const player = Client.player;
                 const id = parseInt(event.code.split("Digit")[1] ?? "") - 1;
                 const weapon = player.weapons[id];
