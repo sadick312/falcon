@@ -50,6 +50,9 @@ export default class AutoHealer {
         const amount = HealerUtils.getFoodValue(foodId);
         const times = Math.ceil(remainingHealth / amount);
 
+        // No food (NaN) or nothing missing: eating would send nothing, so don't mark this tick as healed.
+        if (!Number.isFinite(times) || times <= 0) return;
+
         DefenseSystem.alreadyHealed = true;
         for (let i = 0; i < times; i++) PlacementSystem.place(foodId);
         tickState.brainState.healingUsed = times;
