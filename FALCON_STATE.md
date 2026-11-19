@@ -1,4 +1,4 @@
-# Falcon state (falcon-v2, tag v6-rc2)
+# Falcon state (falcon-v2, tag v6-rc3)
 
 This file is the current source of truth. History: `CHANGELOG.md`. Install and setup: `README.md`. Older notes
 (`AUDIT.md`, `PROGRESS.md`, `REVIEW-SUMMARY.md`, `UNDERSTANDING.md`, `COMBAT_DEFENSE.md`) describe earlier rounds and
@@ -100,11 +100,28 @@ Earlier history: branch `claude/v4` based on falcon-v2 @066f169 (tag v3-rc4).
 
 ## Test status
 
-197 files, 1673 passed, 1 skipped (19 Nov 2026, c319200). typecheck, lint, format:check, check:dead, build and
-test:smoke exit 0; bench 36 passed, 3 skipped; replay fingerprints unchanged (real-2p-attack-run3 3d71b8d19d07d330,
-real-2p-defence-run3 ef6cafb5170787bd, sample-base 23a154a24573ed6c, sample-busy c0427ed3be9988ca, sample-synthetic
-f815fbedf6756a5e). The defence bench budget (20 us) can fail in the full parallel bench from CPU contention: alone it
-measures about 9 us before and after this cycle.
+200 files, 1684 passed, 1 skipped (19 Nov 2026, f7ac602). typecheck, lint, format:check, check:dead, build and
+test:smoke exit 0; bench 34 passed, 3 skipped, then the defence bench alone 2 passed (3.9 us median, budget 20 us);
+replay fingerprints unchanged (real-2p-attack-run3 3d71b8d19d07d330, real-2p-defence-run3 ef6cafb5170787bd,
+sample-base 23a154a24573ed6c, sample-busy c0427ed3be9988ca, sample-synthetic f815fbedf6756a5e). `npm run bench` runs
+the defence bench after the others (`scripts/bench.mjs`); `npm run bench -- <filter>` runs only the filter.
+
+## Group 2 quick wins (19 Nov 2026, ab211d8..f7ac602)
+
+One implementer, one independent review (CHANGES REQUESTED, all fixed). Not verified live: see
+`Downloads\opmod\FALCON_LIVE_TEST_CHECKLIST.md` (T19-T21).
+
+- Render: on the death, menu and disconnected screens the last frame is kept instead of redrawing the world; redrawn
+  after any resize (zoom, View Distance) or player change; FPS/ping display keeps updating; old damage texts cleared
+  on resume. Replay always draws.
+- Minimap: redrawn at most 20 times a second, at once for a new player or death mark.
+- Leaderboard: rows updated in place (text via innerText, `is-owner` class), added/removed when the count changes.
+- Pathfinder: after a worker failure, requests get an empty path for 1 s, doubling to 30 s; reset on any reply.
+- Bundle-size warning: new baseline 726,054 B (709.0 KB raw, 221,491 B gzip) recorded with `npm run stats`; the 5%
+  growth warning and 1.2 MB limit are unchanged.
+- Skipped on purpose: Auto Break preTick when Auto Break is off. Its outputs (`allSpikesBuffer`, `currentBestGroup`,
+  ...) are read by DefenseSystem, HatSystem and the combo modules, so skipping them changes behaviour; that is a
+  gameplay decision, not a quick win.
 
 ## Performance
 
