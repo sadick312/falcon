@@ -55,7 +55,8 @@ describe("Sub-millisecond timers", () => {
         TaskScheduler.setTimeout(() => (firedAt = performance.now()), 40);
         await vi.waitFor(() => expect(firedAt).toBeGreaterThan(0), { timeout: 1000 });
         expect(firedAt - start).toBeGreaterThanOrEqual(39);
-        expect(firedAt - start).toBeLessThan(60);
+        // Loose: a busy test machine delays every timer (measured 60 ms once). Exact timing: socket-paths, fake clock.
+        expect(firedAt - start).toBeLessThan(150);
         // The old loop polled thousands of times in 40 ms; now: one sleep, then a short spin.
         expect(poll.mock.calls.length).toBeLessThan(500);
     });
