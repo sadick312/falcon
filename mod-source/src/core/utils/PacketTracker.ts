@@ -28,9 +28,6 @@ export default class PacketTracker {
 
     private static head = 0;
     private static count = 0;
-    /** Every entry is >= the one before it (performance.now never goes back), so countInWindow can binary search.
-     *  Stays false once an entry is out of order (not expected); countInWindow then scans linearly as before. */
-    private static inOrder = true;
     private static BASELINE = 14;
     private static currentBaseline = 14;
     private static reservedPackets = 0;
@@ -153,9 +150,9 @@ export default class PacketTracker {
         // fired on the empty slots (time 0), so nothing was counted in the first second after the page loaded.
         if (this.count === this.history.length && now - (this.history[this.head] ?? 0) <= 1e3) return;
 
-        if (this.count > 0 && now < (this.history[(this.head - 1 + this.history.length) % this.history.length] ?? 0)) {
-            this.inOrder = false;
-        }
+        // Keep entries in time order (countInWindow binary searches): a normal packet after a held one (Artificial
+        // Ping lowered or turned off) takes the held one's later stamp. Counts it a little longer: the safe side.
+        if (this.count > 0) now = Math.max(now, this.history[(this.head - 1 + this.history.length) % this.history.length] ?? 0);
         this.history[this.head] = now;
         this.head = (this.head + 1) % this.history.length;
         this.count = Math.min(this.count + 1, this.history.length);
@@ -170,15 +167,6 @@ export default class PacketTracker {
         const totalLength = this.history.length;
         const head = this.head;
         const count = this.count;
-
-        if (!this.inOrder) {
-            let n = 0;
-            for (let j = 0; j < count; j++) {
-                if (refTime - (this.history[(head - 1 - j + totalLength) % totalLength] ?? 0) > 1e3) break;
-                n++;
-            }
-            return n;
-        }
 
         // First j (0 = newest) whose entry is outside the window; `count` if none is.
         let lo = 0;

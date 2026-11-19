@@ -1,6 +1,6 @@
 // O-02: PacketTracker counts the packets in a 1 s window with a binary search instead of a linear scan. These
-// property tests feed random ring states (any head, any fill, wrapped or not, in time order or not) and random
-// window times, and check that the new count and request()'s result are exactly what the old linear code gave.
+// property tests feed random ring states (any head, any fill, wrapped or not, in time order: add() keeps it so) and
+// random window times, and check that the new count and request()'s result are exactly what the old linear code gave.
 import fc from "fast-check";
 import { describe, expect, it, vi } from "vitest";
 import Timing from "@core/mod/utils/Timing";
@@ -14,7 +14,6 @@ interface Internals {
     history: Float64Array;
     head: number;
     count: number;
-    inOrder: boolean;
     isInitialized: boolean;
     BASELINE: number;
     currentBaseline: number;
@@ -62,7 +61,7 @@ function oldRequest(
     return amount;
 }
 
-/** A ring state: `count` entries ending just before `head`, oldest first. Sorted unless `shuffle`. */
+/** A ring state: `count` entries ending just before `head`, oldest first, in time order. */
 const ringArb = fc.record({
     head: fc.integer({ min: 0, max: SIZE - 1 }),
     count: fc.integer({ min: 0, max: SIZE }),
@@ -71,7 +70,6 @@ const ringArb = fc.record({
         minLength: SIZE,
         maxLength: SIZE
     }),
-    shuffle: fc.boolean(),
     garbage: fc.double({ min: -1e7, max: 1e7, noNaN: true })
 });
 type Ring = typeof ringArb extends fc.Arbitrary<infer R> ? R : never;
@@ -84,21 +82,17 @@ function load(r: Ring) {
         t += r.gaps[k]!;
         times.push(t);
     }
-    if (r.shuffle && times.length > 1) times.reverse().splice(times.length >> 1, 0, times.pop()!);
     times.forEach((time, k) => {
         history[(r.head - r.count + k + SIZE * 2) % SIZE] = time;
     });
-    let inOrder = true;
-    for (let k = 1; k < times.length; k++) if (times[k]! < times[k - 1]!) inOrder = false;
     T.history = history;
     T.head = r.head;
     T.count = r.count;
-    T.inOrder = inOrder;
-    return { history, last: times[times.length - 1] ?? r.start, inOrder };
+    return { history, last: times[times.length - 1] ?? r.start };
 }
 
 describe("O-02: binary-search window count is identical to the linear scan", () => {
-    it("countInWindow == old scan for random rings and window times (sorted and unsorted)", () => {
+    it("countInWindow == old scan for random rings and window times", () => {
         fc.assert(
             fc.property(ringArb, fc.double({ min: -2000, max: 3000, noNaN: true }), (r, offset) => {
                 const { history, last } = load(r);
@@ -169,26 +163,19 @@ describe("O-02: binary-search window count is identical to the linear scan", () 
         );
     });
 
-    it("add() keeps the in-order flag right: a time that goes back switches to the linear scan for good", () => {
+    it("add() keeps time order: a normal packet after a held one takes the held one's later stamp", () => {
         T.isInitialized = true;
         T.history = new Float64Array(SIZE);
         T.head = 0;
         T.count = 0;
-        T.inOrder = true;
-        const now = vi.spyOn(performance, "now");
-        for (const t of [10_000, 10_005, 10_005, 10_400]) {
-            now.mockReturnValue(t);
-            PacketTracker.add();
-        }
-        expect(T.inOrder).toBe(true);
-        now.mockReturnValue(10_100); // earlier than the newest entry
-        PacketTracker.add();
-        expect(T.inOrder).toBe(false);
-        for (const ref of [10_900, 11_005, 11_100, 11_101, 11_400, 11_401]) {
+        vi.spyOn(performance, "now").mockReturnValue(10_000);
+        PacketTracker.add(10_040); // held back 40 ms by Artificial Ping
+        PacketTracker.add(); // Artificial Ping turned off: goes out at 10_000, before the held one
+        expect(Array.from(T.history.subarray(0, 2))).toEqual([10_040, 10_040]);
+        // Both counted until 11_040: the safe side (never undercounts), and the binary search stays exact.
+        for (const ref of [11_000, 11_040, 11_041]) {
             expect(T.countInWindow(ref)).toBe(oldCount(T.history, T.head, T.count, ref));
         }
-        now.mockReturnValue(20_000);
-        PacketTracker.add();
-        expect(T.inOrder).toBe(false);
+        expect(T.countInWindow(11_040)).toBe(2);
     });
 });
