@@ -89,7 +89,8 @@ describe("Sub-millisecond timers", () => {
         TaskScheduler.setTimeout(() => (firedAt = performance.now()), 20);
         await vi.waitFor(() => expect(firedAt).toBeGreaterThan(0), { timeout: 1000 });
         // Counted from the last poll it was already 10 ms overdue and ran at once.
-        expect(firedAt - addedAt).toBeGreaterThanOrEqual(19);
+        // Contract: early by at most one poll gap (minDt), which grows on a busy machine (15.5 ms seen once).
+        expect(firedAt - addedAt).toBeGreaterThanOrEqual(19 - TaskScheduler.minDt);
     });
 
     it("keeps spinning in a hidden tab (setTimeout is throttled there)", async () => {
