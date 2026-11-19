@@ -1,4 +1,4 @@
-# Falcon state (falcon-v2, tag v6-rc1)
+# Falcon state (falcon-v2, tag v6-rc2)
 
 This file is the current source of truth. History: `CHANGELOG.md`. Install and setup: `README.md`. Older notes
 (`AUDIT.md`, `PROGRESS.md`, `REVIEW-SUMMARY.md`, `UNDERSTANDING.md`, `COMBAT_DEFENSE.md`) describe earlier rounds and
@@ -100,15 +100,43 @@ Earlier history: branch `claude/v4` based on falcon-v2 @066f169 (tag v3-rc4).
 
 ## Test status
 
-192 files, 1611 passed, 1 skipped. typecheck, lint, format:check, inject:build, ext:build and test:smoke all exit 0.
+197 files, 1673 passed, 1 skipped (19 Nov 2026, c319200). typecheck, lint, format:check, check:dead, build and
+test:smoke exit 0; bench 36 passed, 3 skipped; replay fingerprints unchanged (real-2p-attack-run3 3d71b8d19d07d330,
+real-2p-defence-run3 ef6cafb5170787bd, sample-base 23a154a24573ed6c, sample-busy c0427ed3be9988ca, sample-synthetic
+f815fbedf6756a5e). The defence bench budget (20 us) can fail in the full parallel bench from CPU contention: alone it
+measures about 9 us before and after this cycle.
 
 ## Performance
 
-- Whole mod tick is about 300 us, against a 111 ms server tick.
+- Whole mod tick is about 200-350 us, against a 111 ms server tick.
 - Micro-optimisations were inconclusive (fc2bc72: identical replays, no measurable gain).
-- Rust/WASM rejected: no numeric hotspot to move.
+- Rust/WASM rejected again (19 Nov): no numeric hotspot to move.
+- Rendering (headless Chromium, synthetic page, median ms per frame): whole-pixel font for damage texts 5-9 -> 1-2
+  (kept); native roundRect vs polyfill no difference (rejected); pre-rendered ownership labels much slower there
+  (rejected, would need a real-GPU measurement).
+- Artificial Ping no longer keeps a CPU core busy: TaskScheduler sleeps with setTimeout until 4 ms before the next
+  held packet, spins only for the last few ms, and keeps spinning in hidden tabs (setTimeout is throttled there).
 
-## Completed this cycle
+## Performance and lifecycle cycle (19 Nov 2026, a18b8ad..c319200)
+
+Audit by three read-only specialists (render/hot path, scheduler/memory, integration/build), one implementer, two
+independent review rounds (both found real bugs, all fixed). Not verified live.
+
+- Session and life: a respawn resets weapon index, switch guard, manual override, tank spam (`CombatController.resetLife`);
+  death and kill timers never fire into a new connection (the death log export runs at session end instead);
+  overlapping connects (official servers) keep only the newest socket; AutoPusher and failed-step logging reset per
+  session; pathfinder worker always answers and is rebuilt after a failure.
+- Input: while dead only move, weapon, spam and gather keys (and mouse spam binds) are ignored.
+- Combat: hand-picked weapon restored after a defensive attack under manual override; Auto Grind stands down during
+  attacks and Auto Break (also spike break); Auto Heal logs only real heals.
+- Packet budget: held (Artificial Ping) packets counted at send time; history kept in time order.
+- Build: production builds have no source map (2.4 MB map was shipped and exposed the source).
+- Deferred: Apple Insta trap block when its attack is dropped (needs a live test), automation re-selecting the weapon
+  over a hand-picked building (may be intended), brain-state pooling and GC-spike work (needs a GC trace, risks
+  fingerprints), projectile purge, Auto Break preTick when off, packet recorder growth across respawns (unconfirmed),
+  pre-rendered name/ownership labels (needs a real-GPU measurement).
+
+## Completed earlier cycle
 
 - Defence: escape directions scored against all ranked threats; hysteresis only when a non-top threat adds a penalty; defence bench budget lowered to 20 us and made robust on a busy PC.
 - Combat: Dynamic One Tick works with any melee primary behind "Any Melee Primary".
