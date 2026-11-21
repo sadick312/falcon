@@ -301,7 +301,7 @@ export default class HatSystem {
     private static readonly CLOSE_DISTANCE_SQ = 350 * 350;
     private static readonly SUPER_CLOSE_DISTANCE_SQ = 200 * 200;
 
-    private static fetchBestAccessory(): STORE_ACCESSORY_ID {
+    private static fetchBestAccessory(hatId: STORE_HAT_ID): STORE_ACCESSORY_ID {
         const currentKillAction = AttackManager.currentAttackAction;
         const player = Client.player;
         const nearestEnemy = tickState.enemyData.nearest;
@@ -315,6 +315,14 @@ export default class HatSystem {
 
         if (AttackManager.currentAttackAction?.tickMode) {
             return this.accBy("2 One Tick move", STORE_ACCESSORY_MAP.SHADOW_WINGS);
+        }
+
+        // Hat pairs (outside attack combos): bull tick + Blood Wings, EMP Helmet + Angel Wings.
+        if (!currentKillAction) {
+            if (hatId === STORE_HAT_MAP.BULL_HELMET && tickState.activityList.includes("bullTick") && player.tails[STORE_ACCESSORY_MAP.BLOOD_WINGS])
+                return this.accBy("2b bull tick pair", STORE_ACCESSORY_MAP.BLOOD_WINGS);
+            if (hatId === STORE_HAT_MAP.EMP_HELMET && player.tails[STORE_ACCESSORY_MAP.ANGEL_WINGS])
+                return this.accBy("2c EMP pair", STORE_ACCESSORY_MAP.ANGEL_WINGS);
         }
 
         if (nearestEnemy && AutoPusher.theSpike && primaryId !== WEAPON_ID_MAP.STICK) {
@@ -362,6 +370,9 @@ export default class HatSystem {
             const canUseCXWings = isWithinClosestRange && isAntiBullOn && hasAntiBullWeapon && isAntiBullable;
 
             if (isWithinRange) {
+                // Soldier pair: defending with an enemy close wears Angel Wings in place of Shadow Wings.
+                if (!canUseCXWings && !currentKillAction && hatId === STORE_HAT_MAP.SOLDIER_HELMET && player.tails[STORE_ACCESSORY_MAP.ANGEL_WINGS])
+                    return this.accBy("5 Soldier pair", STORE_ACCESSORY_MAP.ANGEL_WINGS);
                 return this.accBy("5 enemy close", canUseCXWings ? STORE_ACCESSORY_MAP.CORRUPT_X_WINGS : STORE_ACCESSORY_MAP.SHADOW_WINGS);
             }
         }
@@ -431,7 +442,7 @@ export default class HatSystem {
 
     static main() {
         const hatId = this.fetchBestHat();
-        const accId = this.fetchBestAccessory();
+        const accId = this.fetchBestAccessory(hatId);
 
         if (hatId !== -1) this.storeEquip(hatId, false);
         if (accId !== -1) this.storeEquip(accId, true);
