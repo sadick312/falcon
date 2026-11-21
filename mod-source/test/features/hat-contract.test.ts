@@ -689,21 +689,26 @@ describe("Hat System classic contract: overlaps (the higher rule wins)", () => {
         expect(g.hat()).toBe(SOLDIER);
     });
 
-    it("insta kills wear shadow wings even with blood wings owned; EMP wears monkey tail", async () => {
+    it("standing insta kills wear blood wings while hurt, else shadow; One Tick always shadow; EMP wears monkey tail", async () => {
         const g = await setup({ enable: ["antiBull", "bloodWingsOptimizations"] });
         for (const reason of ["autoInstaKill", "ATOS", "pushInstaKill", "appleInsta", "oneTick"]) {
-            g.attack(BULL, false, undefined, reason);
-            g.enemyAt(150, KATANA);
-            expect(g.acc(), reason).toBe(SHADOW_WINGS);
-            g.neutral();
+            for (const health of [100, 80]) {
+                g.attack(BULL, false, undefined, reason);
+                g.enemyAt(150, KATANA);
+                g.player.health = health;
+                const want = reason !== "oneTick" && health < 100 ? BLOOD_WINGS : SHADOW_WINGS;
+                expect(g.acc(), `${reason} at ${health}`).toBe(want);
+                g.neutral();
+            }
         }
+        g.player.health = 100;
         g.player.turretThreats = 1;
         g.enemyAt(150, KATANA);
         expect(g.hat()).toBe(EMP);
         expect(g.acc(EMP)).toBe(MONKEY_TAIL);
     });
 
-    it("attack wings: blood while hurt else shadow; turret knockback angel; barbarian knockback CX; dagger strikes shadow", async () => {
+    it("attack wings: blood while hurt else shadow; knockbacks CX; dagger strikes shadow", async () => {
         const g = await setup();
         g.enemyAt(150, KATANA);
         g.attack(BULL, false, undefined, "autoBullHit");
@@ -711,7 +716,7 @@ describe("Hat System classic contract: overlaps (the higher rule wins)", () => {
         g.player.health = 80;
         expect(g.acc()).toBe(BLOOD_WINGS);
 
-        for (const [reason, wings] of [["turretKB", ANGEL_WINGS], ["turretAPAssist", ANGEL_WINGS], ["barbKB", CX_WINGS], ["daggerSpikeHit", SHADOW_WINGS]] as const) {
+        for (const [reason, wings] of [["turretKB", CX_WINGS], ["turretAPAssist", CX_WINGS], ["barbKB", CX_WINGS], ["daggerSpikeHit", SHADOW_WINGS]] as const) {
             g.attack(BULL, false, undefined, reason);
             expect(g.acc(), reason).toBe(wings);
         }

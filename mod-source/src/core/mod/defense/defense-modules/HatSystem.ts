@@ -301,8 +301,9 @@ export default class HatSystem {
     private static readonly CLOSE_DISTANCE_SQ = 350 * 350;
     private static readonly SUPER_CLOSE_DISTANCE_SQ = 200 * 200;
 
-    private static readonly ANGEL_KB_REASONS = new Set<string>(["turretKB", "turretAPAssist"]);
-    private static readonly SHADOW_KILL_REASONS = new Set<string>(["autoInstaKill", "ATOS", "pushInstaKill", "appleInsta", "oneTick"]);
+    private static readonly KB_REASONS = new Set<string>(["turretKB", "turretAPAssist", "barbKB"]);
+    /** Standing insta kills: Blood Wings while hurt heals ~20% of the combo, Shadow's speed does nothing here. */
+    private static readonly STRIKE_KILL_REASONS = new Set<string>(["autoInstaKill", "ATOS", "pushInstaKill", "appleInsta"]);
 
     private static fetchBestAccessory(hatId: STORE_HAT_ID): STORE_ACCESSORY_ID {
         const currentKillAction = AttackManager.currentAttackAction;
@@ -321,21 +322,22 @@ export default class HatSystem {
         const strikeWings = isHurt && player.tails[STORE_ACCESSORY_MAP.BLOOD_WINGS] ? STORE_ACCESSORY_MAP.BLOOD_WINGS : STORE_ACCESSORY_MAP.SHADOW_WINGS;
         const reason = currentKillAction?.reason ?? "";
 
-        // Turret knockbacks (no swing) wear Angel Wings; barbarian knockback fires as the enemy swings, so Corrupt X
-        // Wings reflects 25% of that hit.
-        if (this.ANGEL_KB_REASONS.has(reason) && player.tails[STORE_ACCESSORY_MAP.ANGEL_WINGS])
-            return this.accBy("2a turret knockback", STORE_ACCESSORY_MAP.ANGEL_WINGS);
-        if (reason === "barbKB" && player.tails[STORE_ACCESSORY_MAP.CORRUPT_X_WINGS])
-            return this.accBy("2a barbarian knockback", STORE_ACCESSORY_MAP.CORRUPT_X_WINGS);
+        // Knockbacks (turret, barbarian) fire as the enemy swings: Corrupt X Wings reflects that hit (Angel Wings if not owned).
+        if (this.KB_REASONS.has(reason)) {
+            if (player.tails[STORE_ACCESSORY_MAP.CORRUPT_X_WINGS]) return this.accBy("2a knockback", STORE_ACCESSORY_MAP.CORRUPT_X_WINGS);
+            if (player.tails[STORE_ACCESSORY_MAP.ANGEL_WINGS]) return this.accBy("2a knockback", STORE_ACCESSORY_MAP.ANGEL_WINGS);
+        }
+
+        if (this.STRIKE_KILL_REASONS.has(reason)) return this.accBy("2e insta kill", strikeWings);
 
         // Dagger push strikes (bull spam, shame strike) wear Shadow Wings.
         if (reason === "daggerSpikeHit" || (reason === "spikeStrikes" && primaryId === WEAPON_ID_MAP.DAGGERS))
             return this.accBy("2d dagger strike", STORE_ACCESSORY_MAP.SHADOW_WINGS);
 
-        // Insta kills (auto insta, ATOS, push insta, apple insta, one tick) and One Tick tap mode wear Shadow Wings.
+        // One Tick (it moves into range) and its tap mode wear Shadow Wings for the speed.
         if (
             AttackManager.currentAttackAction?.tickMode ||
-            (currentKillAction && this.SHADOW_KILL_REASONS.has(currentKillAction.reason ?? "")) ||
+            reason === "oneTick" ||
             (!currentKillAction && AttackManager.oneTicker.tapMode && AttackManager.oneTicker.getMoveHat() !== STORE_HAT_MAP.IGNORE)
         ) {
             return this.accBy("2 insta / One Tick", STORE_ACCESSORY_MAP.SHADOW_WINGS);
