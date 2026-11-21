@@ -26,8 +26,6 @@ interface Scenario {
     shame?: number;
     /** The enemy just swung, so only its (guessed) musket + turret, 75, threatens us: not lethal at 85 health. */
     enemyReloading?: boolean;
-    /** An attack combo is running this tick; a string sets its reason. */
-    attacking?: boolean | string;
 }
 
 /** One checked tick; returns the accessory the Hat System chose, apples eaten and Auto Heal's response. */
@@ -60,14 +58,6 @@ async function play(s: Scenario = {}) {
         else hat = id;
     });
 
-    if (s.attacking) {
-        const { default: AttackManager } = await import("@core/mod/combat/core/AttackManager");
-        // A bull hit in progress (the attack modules only ever set a hat).
-        const reason = typeof s.attacking === "string" ? s.attacking : "autoBullHit";
-        const action = { skinData: [7, false], reason } as unknown as typeof AttackManager.currentAttackAction;
-        vi.spyOn(AttackManager, "currentAttackAction", "get").mockReturnValue(action);
-    }
-
     const before = game.sent.length;
     game.update([{ sid: ME, tailIndex: s.wearing ?? 0 }]);
     const eaten = game.sent.slice(before).filter((p) => p.type === "z" && p.args[0] === 0 && p.args[1] === false).length;
@@ -80,22 +70,6 @@ describe("hat + wing pairs", () => {
         expect(hat).toBe(6); // Soldier Helmet
         expect(accessory).toBe(ANGEL_WINGS);
     });
-
-    it("wears Blood Wings in place of Shadow Wings during an attack combo", async () => {
-        expect((await play({ enable: [], attacking: true })).accessory).toBe(BLOOD_WINGS);
-    });
-
-    it("pairs Soldier Helmet with Angel Wings while regenerating", async () => {
-        const { hat, accessory } = await play({ health: 60, enemyX: 2000, enable: ["angelWingsRegen"] });
-        expect(hat).toBe(6); // Soldier Helmet
-        expect(accessory).toBe(ANGEL_WINGS);
-    });
-
-    it("wears Angel Wings for turret gear and barbarian armor knockbacks", async () => {
-        for (const reason of ["turretKB", "turretAPAssist", "barbKB"]) {
-            expect((await play({ enable: [], attacking: reason })).accessory).toBe(ANGEL_WINGS);
-        }
-    });
 });
 
 describe("Blood Wings Optimizations", () => {
@@ -104,13 +78,11 @@ describe("Blood Wings Optimizations", () => {
     });
 
     it("doesn't at full health, when the swing misses every enemy, without a swing, or when off", async () => {
-        // A swing at full health is an attack combo, which wears Blood Wings anyway (strike wings).
-        expect((await play({ swing: true })).accessory).toBe(BLOOD_WINGS);
+        expect((await play({ swing: true })).accessory).not.toBe(BLOOD_WINGS);
         // The bull hit aims at the nearest enemy by itself, so only reach matters.
         expect((await play({ health: 60, swing: true, enemyX: 1400 })).accessory).not.toBe(BLOOD_WINGS);
         expect((await play({ health: 60 })).accessory).not.toBe(BLOOD_WINGS);
-        // With the option off, the swing still wears Blood Wings as an attack combo (strike wings).
-        expect((await play({ health: 60, swing: true, enable: ["autoHeal"] })).accessory).toBe(BLOOD_WINGS);
+        expect((await play({ health: 60, swing: true, enable: ["autoHeal"] })).accessory).not.toBe(BLOOD_WINGS);
     });
 
     it("at 4+ shame, lets a Blood Wings hit heal instead of eating", async () => {

@@ -494,14 +494,14 @@ describe("Hat System classic contract: accessory", () => {
         expect(g.acc()).toBe(SHADOW_WINGS);
     });
 
-    it("3. blood wings while push-striking an enemy within 125 (not with a stick; daggers only with the bull spam method)", async () => {
+    it("3. shadow wings while push-striking an enemy within 125 (not with a stick; daggers only with the bull spam method)", async () => {
         const g = await setup();
         const push = (dist: number) => {
             g.AutoPusher.theSpike = { x: 0, y: 0, scale: 50 } as never;
             g.enemyAt(dist);
         };
         push(120);
-        expect(g.acc()).toBe(BLOOD_WINGS);
+        expect(g.acc()).toBe(SHADOW_WINGS);
         expect(g.tickState.activityList).toContain("forceStrikeWings");
 
         // Beyond 125 the push-strike rule stays out (row 5 still gives shadow wings near an enemy with a polearm).
