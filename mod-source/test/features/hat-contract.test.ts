@@ -703,6 +703,20 @@ describe("Hat System classic contract: overlaps (the higher rule wins)", () => {
         expect(g.acc(EMP)).toBe(MONKEY_TAIL);
     });
 
+    it("attack wings: blood while hurt else shadow; turret knockback angel; barbarian knockback CX; dagger strikes shadow", async () => {
+        const g = await setup();
+        g.enemyAt(150, KATANA);
+        g.attack(BULL, false, undefined, "autoBullHit");
+        expect(g.acc()).toBe(SHADOW_WINGS);
+        g.player.health = 80;
+        expect(g.acc()).toBe(BLOOD_WINGS);
+
+        for (const [reason, wings] of [["turretKB", ANGEL_WINGS], ["turretAPAssist", ANGEL_WINGS], ["barbKB", CX_WINGS], ["daggerSpikeHit", SHADOW_WINGS]] as const) {
+            g.attack(BULL, false, undefined, reason);
+            expect(g.acc(), reason).toBe(wings);
+        }
+    });
+
     it("tick-mode shadow wings beat blood wings, push-strike and corrupt X wings", async () => {
         const g = await setup({ enable: ["antiBull", "bloodWingsOptimizations"] });
         vi.spyOn(g.WingsUtils, "willHitPlayer").mockReturnValue(true);

@@ -82,7 +82,8 @@ describe("Blood Wings Optimizations", () => {
         // The bull hit aims at the nearest enemy by itself, so only reach matters.
         expect((await play({ health: 60, swing: true, enemyX: 1400 })).accessory).not.toBe(BLOOD_WINGS);
         expect((await play({ health: 60 })).accessory).not.toBe(BLOOD_WINGS);
-        expect((await play({ health: 60, swing: true, enable: ["autoHeal"] })).accessory).not.toBe(BLOOD_WINGS);
+        // With the option off, a hurt swing is still an attack, which wears Blood Wings while hurt.
+        expect((await play({ health: 60, swing: true, enable: ["autoHeal"] })).accessory).toBe(BLOOD_WINGS);
     });
 
     it("at 4+ shame, lets a Blood Wings hit heal instead of eating", async () => {

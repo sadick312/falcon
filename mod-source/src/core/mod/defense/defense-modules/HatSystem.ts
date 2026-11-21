@@ -301,6 +301,7 @@ export default class HatSystem {
     private static readonly CLOSE_DISTANCE_SQ = 350 * 350;
     private static readonly SUPER_CLOSE_DISTANCE_SQ = 200 * 200;
 
+    private static readonly ANGEL_KB_REASONS = new Set<string>(["turretKB", "turretAPAssist"]);
     private static readonly SHADOW_KILL_REASONS = new Set<string>(["autoInstaKill", "ATOS", "pushInstaKill", "appleInsta", "oneTick"]);
 
     private static fetchBestAccessory(hatId: STORE_HAT_ID): STORE_ACCESSORY_ID {
@@ -314,6 +315,22 @@ export default class HatSystem {
             const isAccessory = currentKillAction.skinData[1];
             if (isAccessory) return this.accBy("1 attack combo", id as STORE_ACCESSORY_ID);
         }
+
+        const isHurt = player.health < player.maxHealth;
+        // Other attacks wear Blood Wings while hurt (it only heals), else Shadow Wings.
+        const strikeWings = isHurt && player.tails[STORE_ACCESSORY_MAP.BLOOD_WINGS] ? STORE_ACCESSORY_MAP.BLOOD_WINGS : STORE_ACCESSORY_MAP.SHADOW_WINGS;
+        const reason = currentKillAction?.reason ?? "";
+
+        // Turret knockbacks (no swing) wear Angel Wings; barbarian knockback fires as the enemy swings, so Corrupt X
+        // Wings reflects 25% of that hit.
+        if (this.ANGEL_KB_REASONS.has(reason) && player.tails[STORE_ACCESSORY_MAP.ANGEL_WINGS])
+            return this.accBy("2a turret knockback", STORE_ACCESSORY_MAP.ANGEL_WINGS);
+        if (reason === "barbKB" && player.tails[STORE_ACCESSORY_MAP.CORRUPT_X_WINGS])
+            return this.accBy("2a barbarian knockback", STORE_ACCESSORY_MAP.CORRUPT_X_WINGS);
+
+        // Dagger push strikes (bull spam, shame strike) wear Shadow Wings.
+        if (reason === "daggerSpikeHit" || (reason === "spikeStrikes" && primaryId === WEAPON_ID_MAP.DAGGERS))
+            return this.accBy("2d dagger strike", STORE_ACCESSORY_MAP.SHADOW_WINGS);
 
         // Insta kills (auto insta, ATOS, push insta, apple insta, one tick) and One Tick tap mode wear Shadow Wings.
         if (
@@ -340,11 +357,9 @@ export default class HatSystem {
 
             if ((isNotDaggers || daggerBullSpam) && isWithinRange) {
                 tickState.activityList.push("forceStrikeWings");
-                return this.accBy("3 push strike", STORE_ACCESSORY_MAP.SHADOW_WINGS);
+                return this.accBy("3 push strike", isNotDaggers ? strikeWings : STORE_ACCESSORY_MAP.SHADOW_WINGS);
             }
         }
-
-        const isHurt = player.health < player.maxHealth;
 
         // Blood Wings Optimizations: a melee hit on an enemy heals 20% of its damage with Blood Wings on, and that
         // healing doesn't add shame (it isn't eating).
@@ -379,7 +394,8 @@ export default class HatSystem {
                 // Soldier pair: defending with an enemy close wears Angel Wings in place of Shadow Wings.
                 if (!canUseCXWings && !currentKillAction && hatId === STORE_HAT_MAP.SOLDIER_HELMET && player.tails[STORE_ACCESSORY_MAP.ANGEL_WINGS])
                     return this.accBy("5 Soldier pair", STORE_ACCESSORY_MAP.ANGEL_WINGS);
-                return this.accBy("5 enemy close", canUseCXWings ? STORE_ACCESSORY_MAP.CORRUPT_X_WINGS : STORE_ACCESSORY_MAP.SHADOW_WINGS);
+                if (canUseCXWings) return this.accBy("5 enemy close", STORE_ACCESSORY_MAP.CORRUPT_X_WINGS);
+                return this.accBy("5 enemy close", currentKillAction ? strikeWings : STORE_ACCESSORY_MAP.SHADOW_WINGS);
             }
         }
 
