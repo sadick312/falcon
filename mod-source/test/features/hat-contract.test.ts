@@ -57,7 +57,7 @@ async function setup(options: { enable?: string[]; settings?: Record<string, unk
 
     const hs = HatSystem as unknown as {
         fetchBestHat(): number;
-        fetchBestAccessory(): number;
+        fetchBestAccessory(hatId?: number): number;
         main(): void;
         needTick: number;
         sentHatPacket: boolean;
@@ -116,8 +116,8 @@ async function setup(options: { enable?: string[]; settings?: Record<string, unk
     }
 
     /** An attack step wearing `id` (an accessory when `isAccessory`). */
-    function attack(id: number, isAccessory = false, tickMode?: "to" | "away" | "stop") {
-        am._currentAttackAction = { skinData: [id, isAccessory], tickMode, noAttack: true, wpnId: player.weapons[0] };
+    function attack(id: number, isAccessory = false, tickMode?: "to" | "away" | "stop", reason?: string) {
+        am._currentAttackAction = { skinData: [id, isAccessory], tickMode, noAttack: true, wpnId: player.weapons[0], reason };
     }
 
     /** A bull tick is due this tick (we're shamed, and 9 ticks passed since the last health drain). */
@@ -144,7 +144,7 @@ async function setup(options: { enable?: string[]; settings?: Record<string, unk
         attack,
         bullTickDue,
         hat: () => hs.fetchBestHat(),
-        acc: () => hs.fetchBestAccessory()
+        acc: (hatId?: number) => hs.fetchBestAccessory(hatId)
     };
 }
 
@@ -494,14 +494,14 @@ describe("Hat System classic contract: accessory", () => {
         expect(g.acc()).toBe(SHADOW_WINGS);
     });
 
-    it("3. shadow wings while push-striking an enemy within 125 (not with a stick; daggers only with the bull spam method)", async () => {
+    it("3. blood wings while push-striking an enemy within 125 (not with a stick; daggers only with the bull spam method)", async () => {
         const g = await setup();
         const push = (dist: number) => {
             g.AutoPusher.theSpike = { x: 0, y: 0, scale: 50 } as never;
             g.enemyAt(dist);
         };
         push(120);
-        expect(g.acc()).toBe(SHADOW_WINGS);
+        expect(g.acc()).toBe(BLOOD_WINGS);
         expect(g.tickState.activityList).toContain("forceStrikeWings");
 
         // Beyond 125 the push-strike rule stays out (row 5 still gives shadow wings near an enemy with a polearm).
@@ -689,7 +689,21 @@ describe("Hat System classic contract: overlaps (the higher rule wins)", () => {
         expect(g.hat()).toBe(SOLDIER);
     });
 
-    it("tick-mode shadow wings beat push-strike, blood wings and corrupt X wings", async () => {
+    it("insta kills wear shadow wings even with blood wings owned; EMP wears monkey tail", async () => {
+        const g = await setup({ enable: ["antiBull", "bloodWingsOptimizations"] });
+        for (const reason of ["autoInstaKill", "ATOS", "pushInstaKill", "appleInsta", "oneTick"]) {
+            g.attack(BULL, false, undefined, reason);
+            g.enemyAt(150, KATANA);
+            expect(g.acc(), reason).toBe(SHADOW_WINGS);
+            g.neutral();
+        }
+        g.player.turretThreats = 1;
+        g.enemyAt(150, KATANA);
+        expect(g.hat()).toBe(EMP);
+        expect(g.acc(EMP)).toBe(MONKEY_TAIL);
+    });
+
+    it("tick-mode shadow wings beat blood wings, push-strike and corrupt X wings", async () => {
         const g = await setup({ enable: ["antiBull", "bloodWingsOptimizations"] });
         vi.spyOn(g.WingsUtils, "willHitPlayer").mockReturnValue(true);
         g.player.health = 80;
