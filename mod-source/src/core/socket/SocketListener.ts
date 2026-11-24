@@ -15,6 +15,7 @@ import ProjectileManager from "@core/logic/ProjectileManager";
 import TextManager from "@core/logic/TextManager";
 import AttackManager from "@core/mod/combat/core/AttackManager";
 import HatSystem from "@core/mod/defense/defense-modules/HatSystem";
+import PeacefulMode from "@core/mod/combat/core/PeacefulMode";
 import CombatController from "@core/mod/combat/core/CombatController";
 import PlacementSystem from "@core/mod/combat/core/PlacementSystem";
 import MovementManager from "@core/mod/defense/defense-modules/MovementManager";
@@ -352,6 +353,7 @@ export default class SocketListener {
                     Client.isAlive = true;
                     AttackManager.resetModules();
                     HatSystem.reset();
+                    PeacefulMode.reset();
                     Client.upgradesObtained.clear();
                     Client.lastAteTick = -Infinity;
                     Client.mySID = tmpPlayer.sid;

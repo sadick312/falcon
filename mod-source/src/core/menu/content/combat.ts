@@ -41,6 +41,14 @@ export const combatSettings: IMenuItem[] = [
         icon: SWORD_ICON,
         settings: [
             {
+                label: "Peaceful Until Attacked",
+                id: "peacefulUntilAttacked",
+                description:
+                    "Holds back every attack (instas, One Tick, knockbacks, auto hits) and Auto Push until an enemy hurts you. After that, attacks work as usual until you die. Defense, healing and placing are never held back.",
+                type: "toggle",
+                status: false
+            },
+            {
                 label: "Velocity Hits",
                 id: "velocityHits",
                 description: "Automatically strikes enemies if they will run into spikes.",

@@ -4,6 +4,7 @@ import Client from "@core/Client";
 import ObjectManager from "@core/logic/ObjectManager";
 import { tickState } from "@core/TickState";
 import Menu from "@menu/Menu";
+import PeacefulMode from "@core/mod/combat/core/PeacefulMode";
 import Vec2 from "@mod-types/geometry/Vec2";
 import { Point } from "@mod-types/index";
 import Keybinds from "@menu/Keybinds";
@@ -55,6 +56,7 @@ export default class AutoPusher {
         const nearestEnemy = tickState.enemyData.nearest;
 
         if (!Menu.getValue("autoPush")) return null;
+        if (PeacefulMode.blocksAttacks()) return null;
         if (!nearestEnemy || !nearestEnemy.trap) return null;
         if (Keybinds.isDown("override")) return null;
 

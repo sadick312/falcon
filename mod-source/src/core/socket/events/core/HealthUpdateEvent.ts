@@ -2,6 +2,7 @@ import Player from "@entities/Player";
 import Menu from "@menu/Menu";
 import { STORE_ACCESSORY_MAP, STORE_HAT_MAP } from "@constants/store";
 import Client from "@core/Client";
+import PeacefulMode from "@core/mod/combat/core/PeacefulMode";
 import PlayerManager from "@core/logic/players/PlayerManager";
 import HatSystem from "@core/mod/defense/defense-modules/HatSystem";
 import Timing from "@core/mod/utils/Timing";
@@ -77,6 +78,7 @@ export default class HealthUpdateEvent extends MessageHandler<HealthUpdatePacket
             player.bullTick = tick - 1;
             if (sid === Client.mySID) HatSystem.needTick = 0;
         }
+        if (sid === Client.mySID) PeacefulMode.onOwnDamage(isBullDrain);
 
         const d = Math.abs(delta);
         player.hitTime = tick;

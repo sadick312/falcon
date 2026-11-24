@@ -11,6 +11,7 @@ import AttackQueuePool, { AttackAction, AttackQueue, AttackSequence } from "@cor
 import AutoPusher from "@core/mod/combat/core/AutoPusher";
 import CombatController from "@core/mod/combat/core/CombatController";
 import PlacementSystem from "@core/mod/combat/core/PlacementSystem";
+import PeacefulMode from "@core/mod/combat/core/PeacefulMode";
 import ModModule from "@core/mod/utils/ModModule";
 import { getAttackModules } from "@core/mod/combat/core/attackModuleRegistry";
 import { tickState } from "@core/TickState";
@@ -108,7 +109,7 @@ export default class AttackManager {
     }
 
     static setAttackAction(action: AttackAction) {
-        if (this.isAttacking()) return;
+        if (this.isAttacking() || PeacefulMode.blocksAttacks()) return;
         this._currentAttackAction = action;
     }
 
@@ -183,7 +184,8 @@ export default class AttackManager {
 
         // The highest grade wins (One Tick: Infinity; gradeAttackQueue adds spike and pit bonuses); on a tie, the
         // module listed first. It used to always take attackQueue[0] and ignore the grades.
-        let bestQueue = attackQueue[0];
+        // Peaceful Until Attacked: modules still run (they keep their own state), but nothing is picked.
+        let bestQueue = PeacefulMode.blocksAttacks() ? undefined : attackQueue[0];
         if (bestQueue) {
             for (let i = 1; i < attackQueue.length; i++) {
                 const queue = attackQueue[i];

@@ -31,6 +31,7 @@
         "test:smoke": "node scripts/smoke-test.mjs",
         "bench": "node scripts/bench.mjs",
         "bench:defence": "vitest run --config vitest.bench.config.mts mod-source/bench/defence.bench-run.ts",
+        "fight:report": "vitest run --config vitest.bench.config.mts mod-source/bench/fight-report.bench-run.ts",
         "stats": "node scripts/dev-stats.mjs",
         "stats:report": "node scripts/lib/report.mjs",
         "size:report": "node scripts/bundle-report.mjs",

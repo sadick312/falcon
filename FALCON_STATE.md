@@ -17,6 +17,12 @@ where they disagree with this file, this file wins.
 - Not done on purpose: splitting `DefenseSystem.scanEnvironment` (hot per-tick code, no gameplay gain, real risk).
 - Backup: full git bundle in `OneDrive\falcon-backup\` (GitHub fork `sadick312/falcon` is public, so nothing pushed).
 - Menu look and display are frozen by the user's request.
+- Peaceful Until Attacked (Combat Modules, default OFF): attack picks, `setAttackAction` and Auto Push are held until
+  we take damage with an enemy nearby (bull drain and enemy-less damage don't count); reset each life
+  (`PeacefulMode.ts`, 5 tests). Not tried in a live fight yet.
+- Fight report: `npm run fight:report` replays `.fpl` files from `mod-source/bench/fight-logs/` (git-ignored) and lists
+  each kill attempt today's code picks, with the target's real health before and after.
+- Skipped: an on-screen "ms saved" notice for the server pick (would change the display).
 
 ## Release readiness (19 Nov 2026): ready for extended testing, not for release
 
@@ -31,7 +37,7 @@ where they disagree with this file, this file wins.
 | 7   | Debug log and diagnostics        | Done                       | 128 entries, per-owner counters, skip reasons, dev builds only (f60273e).                                                                                                             |
 | 8   | False version warning            | Done                       | Checked live: "Game version v1.8.2 (supported)" (83d19cc).                                                                                                                            |
 | 9   | Bundle size                      | Explained                  | 706 KB raw / 215 KB gzip; +14% since 30 Oct is a month of features. `npm run size:report`.                                                                                            |
-| 10  | Peaceful Until Attacked          | Not started                | Next feature to build; default OFF.                                                                                                                                                   |
+| 10  | Peaceful Until Attacked          | Built (24 Nov)             | Default OFF, 5 tests; needs a live fight to confirm.                                                                                                                                  |
 | 11  | Universal One Tick / Apple Insta | Waiting                    | Needs the live test (task 1) first.                                                                                                                                                   |
 | 12  | Per-combo settings               | Deferred                   | Only on user demand.                                                                                                                                                                  |
 | 13  | On-screen explanation            | Existing                   | The HUD activity list already shows what modules do; skip reasons are in `__falconDebug.recentSkips`.                                                                                 |

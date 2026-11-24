@@ -16,6 +16,8 @@ stats/*
 # Replay benchmark output (machine-specific)
 mod-source/bench/results/
 mod-source/bench/.build/
+# Your own !plog recordings for the fight report (may contain chat)
+mod-source/bench/fight-logs/*.fpl
 
 # vitest --coverage output.
 coverage/

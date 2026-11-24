@@ -10,6 +10,7 @@ import ProjectileManager from "@core/logic/ProjectileManager";
 import TextManager from "@core/logic/TextManager";
 import AutoPusher from "@core/mod/combat/core/AutoPusher";
 import CombatController from "@core/mod/combat/core/CombatController";
+import PeacefulMode from "@core/mod/combat/core/PeacefulMode";
 import HatSystem from "@core/mod/defense/defense-modules/HatSystem";
 import ModManager from "@core/ModManager";
 import PingTracker from "@core/mod/utils/PingTracker";
@@ -45,6 +46,7 @@ function resetGameState() {
     PacketRecorder.clearSession();
     ModManager.resetSession();
     HatSystem.reset();
+    PeacefulMode.reset();
     CombatController.attackState.confirm = false;
     CombatController.attackState.status = false;
     CombatController.manualGather = false;
