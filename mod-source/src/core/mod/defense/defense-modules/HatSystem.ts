@@ -261,6 +261,10 @@ export default class HatSystem {
             return this.hatBy("10 enemy close", STORE_HAT_MAP.SOLDIER_HELMET);
         }
 
+        // Hurt with no enemy within 350: Soldier Helmet (paired with Angel Wings, or Monkey Tail).
+        const enemyNear = !!nearestEnemy && getDistSq(player.real_position, nearestEnemy.real_position) <= this.CLOSE_DISTANCE_SQ;
+        if (player.health < player.maxHealth && !enemyNear) return this.hatBy("10b hurt, no enemy close", STORE_HAT_MAP.SOLDIER_HELMET);
+
         if (player.real_position.y <= ScriptConfig.SNOW_BIOME_TOP) {
             return this.hatBy("11 snow", STORE_HAT_MAP.WINTER_CAP);
         }
@@ -300,8 +304,12 @@ export default class HatSystem {
 
     private static readonly CLOSE_DISTANCE_SQ = 350 * 350;
     private static readonly SUPER_CLOSE_DISTANCE_SQ = 200 * 200;
+    /** Blood Wings heals at most the missing health: below this, Shadow Wings' speed is worth more. */
+    private static readonly MIN_BLOOD_HEAL = 8;
+    /** At this shame, eating gets risky (clown at 8): heal with Angel Wings instead. */
+    private static readonly HIGH_SHAME = 4;
 
-    private static fetchBestAccessory(): STORE_ACCESSORY_ID {
+    private static fetchBestAccessory(hatId: STORE_HAT_ID = STORE_HAT_MAP.IGNORE): STORE_ACCESSORY_ID {
         const currentKillAction = AttackManager.currentAttackAction;
         const player = Client.player;
         const nearestEnemy = tickState.enemyData.nearest;
@@ -312,6 +320,25 @@ export default class HatSystem {
             const isAccessory = currentKillAction.skinData[1];
             if (isAccessory) return this.accBy("1 attack combo", id as STORE_ACCESSORY_ID);
         }
+
+        const isHurt = player.health < player.maxHealth;
+        const missingHealth = player.maxHealth - player.health;
+        const hasAngel = !!player.tails[STORE_ACCESSORY_MAP.ANGEL_WINGS];
+
+        // Normal bull hit that lands (not daggers): Blood Wings in place of Shadow Wings. Blood only heals the missing
+        // health, so below MIN_BLOOD_HEAL Shadow Wings' speed is worth more.
+        if (
+            currentKillAction?.reason === "autoBullHit" &&
+            primaryId !== WEAPON_ID_MAP.DAGGERS &&
+            missingHealth >= this.MIN_BLOOD_HEAL &&
+            player.tails[STORE_ACCESSORY_MAP.BLOOD_WINGS] &&
+            WingsUtils.willHitPlayer()
+        )
+            return this.accBy("1b normal hit", STORE_ACCESSORY_MAP.BLOOD_WINGS);
+
+        // Turret knockbacks don't swing, so Blood heals nothing: regenerate with Angel Wings while hurt.
+        if ((currentKillAction?.reason === "turretKB" || currentKillAction?.reason === "turretAPAssist") && isHurt && hasAngel)
+            return this.accBy("1c turret knockback regen", STORE_ACCESSORY_MAP.ANGEL_WINGS);
 
         if (AttackManager.currentAttackAction?.tickMode) {
             return this.accBy("2 One Tick move", STORE_ACCESSORY_MAP.SHADOW_WINGS);
@@ -330,8 +357,6 @@ export default class HatSystem {
             }
         }
 
-        const isHurt = player.health < player.maxHealth;
-
         // Blood Wings Optimizations: a melee hit on an enemy heals 20% of its damage with Blood Wings on, and that
         // healing doesn't add shame (it isn't eating).
         if (
@@ -343,6 +368,16 @@ export default class HatSystem {
             tickState.activityList.push("bloodWings");
             return this.accBy("4 Blood Wings heal", STORE_ACCESSORY_MAP.BLOOD_WINGS);
         }
+
+        // Hurt and not hitting a player: EMP defence, breaking out of a trap, or high shame (eating would add more).
+        // Angel Wings regenerates without shame.
+        if (
+            !currentKillAction &&
+            isHurt &&
+            hasAngel &&
+            (hatId === STORE_HAT_MAP.EMP_HELMET || !!player.trap || player.shameCount >= this.HIGH_SHAME)
+        )
+            return this.accBy("4b Angel regen (EMP / trap / shame)", STORE_ACCESSORY_MAP.ANGEL_WINGS);
 
         if (nearestEnemy && CombatUtils.isAttackPrimary(player.weapons[0] ?? NaN)) {
             const distSq = getDistSq(player.real_position, nearestEnemy.real_position);
@@ -362,13 +397,17 @@ export default class HatSystem {
             const canUseCXWings = isWithinClosestRange && isAntiBullOn && hasAntiBullWeapon && isAntiBullable;
 
             if (isWithinRange) {
+                // Soldier pair: defending (not attacking) with Soldier Helmet wears Angel Wings in place of Shadow Wings.
+                if (!canUseCXWings && !currentKillAction && hatId === STORE_HAT_MAP.SOLDIER_HELMET && player.tails[STORE_ACCESSORY_MAP.ANGEL_WINGS])
+                    return this.accBy("5 Soldier pair", STORE_ACCESSORY_MAP.ANGEL_WINGS);
                 return this.accBy("5 enemy close", canUseCXWings ? STORE_ACCESSORY_MAP.CORRUPT_X_WINGS : STORE_ACCESSORY_MAP.SHADOW_WINGS);
             }
         }
 
         // Angel Wings Regen: out of a fight and hurt, regenerate 3 health a second (no shame) instead of Monkey Tail's speed.
         const isEnemyClose = !!nearestEnemy && getDistSq(player.real_position, nearestEnemy.real_position) <= this.CLOSE_DISTANCE_SQ;
-        if (Menu.getValue("angelWingsRegen") && isHurt && !isEnemyClose && player.tails[STORE_ACCESSORY_MAP.ANGEL_WINGS]) {
+        const soldierRegenPair = hatId === STORE_HAT_MAP.SOLDIER_HELMET && !currentKillAction;
+        if ((Menu.getValue("angelWingsRegen") || soldierRegenPair) && isHurt && !isEnemyClose && hasAngel) {
             return this.accBy("6 Angel Wings regen", STORE_ACCESSORY_MAP.ANGEL_WINGS);
         }
 
@@ -431,7 +470,7 @@ export default class HatSystem {
 
     static main() {
         const hatId = this.fetchBestHat();
-        const accId = this.fetchBestAccessory();
+        const accId = this.fetchBestAccessory(hatId);
 
         if (hatId !== -1) this.storeEquip(hatId, false);
         if (accId !== -1) this.storeEquip(accId, true);
