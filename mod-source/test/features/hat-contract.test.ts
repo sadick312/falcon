@@ -615,6 +615,21 @@ describe("Hat System classic contract: accessory", () => {
         const g = await setup();
         expect(g.acc()).toBe(MONKEY_TAIL);
     });
+
+    it("2b. bull tick pair: bull helmet on a bull tick wears blood wings (only when owned, only for a bull tick)", async () => {
+        const g = await setup();
+        g.player.tails[BLOOD_WINGS] = true;
+        g.tickState.activityList.push("bullTick");
+        expect(g.acc(BULL)).toBe(BLOOD_WINGS);
+
+        g.neutral();
+        expect(g.acc(BULL), "bull helmet without a bull tick").toBe(MONKEY_TAIL);
+
+        g.neutral();
+        g.tickState.activityList.push("bullTick");
+        delete g.player.tails[BLOOD_WINGS];
+        expect(g.acc(BULL), "blood wings not owned").toBe(MONKEY_TAIL);
+    });
 });
 
 describe("WingsUtils.willHitPlayer (when Blood Wings would heal)", () => {

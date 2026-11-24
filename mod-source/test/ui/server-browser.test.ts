@@ -185,7 +185,7 @@ describe("reading the server list", () => {
 
 describe("the list on screen", () => {
     it("shows the servers busiest first, with player counts", async () => {
-        stubFetch({ list: MOOMODDING_LIST });
+        stubFetch({ list: MOOMODDING_LIST, pingFails: true }); // no pings: no lowest-ping preselect
         const { ServerBrowser } = await load("moomodding");
 
         ServerBrowser.start();
@@ -256,7 +256,7 @@ describe("the list on screen", () => {
         await vi.waitFor(() => expect(options()).toHaveLength(3));
         options()[0].click();
 
-        stubFetch({ list: [MOOMODDING_LIST[0]] });
+        stubFetch({ list: [MOOMODDING_LIST[0]], pingFails: true }); // no pings: no lowest-ping preselect
         byId("refresh-server-browser-btn").click();
         await vi.waitFor(() => expect(options()).toHaveLength(1));
 
@@ -304,6 +304,52 @@ describe("the list on screen", () => {
         await vi.waitFor(() => expect(byId("server-ping-0").innerText).toBe("? ms"));
         // Pings go to the game host's /ping, never a game connection.
         expect(pings.calls.filter((url) => url.endsWith("/ping")).every((url) => url.startsWith("https://"))).toBe(true);
+    });
+});
+
+describe("lowest-ping preselect", () => {
+    it("lowestPingIndex picks the smallest answered ping", async () => {
+        const { lowestPingIndex } = await import("@ui/ServerBrowser");
+        expect(lowestPingIndex([120, 40, null, 90])).toBe(1);
+        expect(lowestPingIndex([null, null])).toBe(-1);
+        expect(lowestPingIndex([])).toBe(-1);
+        expect(lowestPingIndex([null, 70])).toBe(1);
+    });
+
+    it("selects a server once pings are back when nothing was picked, but never overrides ?server= or a click", async () => {
+        stubFetch({ list: MOOMODDING_LIST });
+        const { ServerBrowser } = await load("moomodding");
+        ServerBrowser.start();
+        await vi.waitFor(() => expect(ServerBrowser.selectedOption).toBeDefined());
+        expect(byId("connection-server-btn").classList.contains("disabled")).toBe(false);
+
+        stubFetch({ list: MOOMODDING_LIST });
+        const second = await load("moomodding", "?server=3:1");
+        second.ServerBrowser.start();
+        await vi.waitFor(() => expect(byId("server-ping-0").innerText).toMatch(/ms$/));
+        await vi.waitFor(() => expect(byId("server-ping-2").innerText).not.toBe("... ms"));
+        expect(second.ServerBrowser.selectedOption?.key).toBe("3:1");
+    });
+
+    it("one click on the preselected server only confirms it; the next click joins", async () => {
+        stubFetch({ list: MOOMODDING_LIST });
+        const { ServerBrowser, connect } = await load("moomodding");
+        ServerBrowser.start();
+        await vi.waitFor(() => expect(ServerBrowser.selectedOption).toBeDefined());
+        const picked = ServerBrowser.selectionIndex;
+
+        options()[picked].click();
+        expect(connect).not.toHaveBeenCalled();
+        options()[picked].click();
+        expect(connect).toHaveBeenCalledTimes(1);
+    });
+
+    it("selects nothing when no server answers the ping", async () => {
+        stubFetch({ list: MOOMODDING_LIST, pingFails: true });
+        const { ServerBrowser } = await load("moomodding");
+        ServerBrowser.start();
+        await vi.waitFor(() => expect(byId("server-ping-2").innerText).toBe("? ms"));
+        expect(ServerBrowser.selectedOption).toBeUndefined();
     });
 });
 

@@ -67,6 +67,18 @@ const PING_TIMEOUT_MS = 3000;
 const GOOD_PING_MS = 80;
 const OK_PING_MS = 150;
 
+/** Index of the smallest ping, ignoring servers that didn't answer (null); -1 when none answered. */
+export function lowestPingIndex(pings: readonly (number | null)[]) {
+    let best = -1;
+    for (let i = 0; i < pings.length; i++) {
+        const p = pings[i];
+        if (p == null) continue;
+        const current = best >= 0 ? pings[best] : null;
+        if (current == null || p < current) best = i;
+    }
+    return best;
+}
+
 export default class ServerBrowser {
     private static cache?: { at: number; data: GameServer[] };
     /** Bumped on every render so pings from an older list don't write into a newer one. */
@@ -160,7 +172,11 @@ export default class ServerBrowser {
     static selectedOption: GameServer | undefined;
     static selectionIndex = -1;
 
+    /** The current selection came from the lowest-ping preselect, not from the user. */
+    private static autoPicked = false;
+
     private static select(index: number, serverData: GameServer) {
+        this.autoPicked = false;
         if (this.selectionIndex >= 0) {
             getElem(`server-option-button-${this.selectionIndex}`).classList.remove("active");
         }
@@ -207,7 +223,8 @@ export default class ServerBrowser {
         button.append(icon, labelHolder, playerCountLabel);
 
         button.onclick = () => {
-            if (this.selectionIndex >= 0 && this.selectionIndex === index) {
+            // A lowest-ping preselect isn't the user's first click: clicking it only confirms it.
+            if (this.selectionIndex >= 0 && this.selectionIndex === index && !this.autoPicked) {
                 this.selectionIndex = index;
                 this.selectedOption = serverData;
                 connectToServerBtn.click();
@@ -252,23 +269,33 @@ export default class ServerBrowser {
     }
 
     private static async showPings(data: GameServer[], renderId: number) {
-        await Promise.all(
+        const pings = await Promise.all(
             data.map(async (server, index) => {
                 const ping = await this.pingHost(server.host);
-                if (renderId !== this.renderId) return;
+                if (renderId !== this.renderId) return null;
 
                 const label = document.getElementById(`server-ping-${index}`);
-                if (!label) return;
+                if (!label) return null;
 
                 if (ping === null) {
                     label.innerText = "? ms";
-                    return;
+                    return null;
                 }
 
                 label.innerText = `${Math.round(ping)} ms`;
                 label.style.color = ping <= GOOD_PING_MS ? "#7bd88f" : ping <= OK_PING_MS ? "#e6c86e" : "#ff6b6b";
+                return ping;
             })
         );
+
+        // Nothing picked yet (no ?server= in the URL, no click): preselect the lowest-ping server.
+        if (renderId !== this.renderId || this.selectionIndex >= 0) return;
+        const best = lowestPingIndex(pings);
+        const server = data[best];
+        if (best >= 0 && server) {
+            this.select(best, server);
+            this.autoPicked = true;
+        }
     }
 
     private static async render(force = false) {
