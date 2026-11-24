@@ -49,6 +49,8 @@ interface FetchSetup {
     status?: number;
     /** Make /ping requests fail. */
     pingFails?: boolean;
+    /** Delay /ping answers per host (ms), e.g. { "s2.moomodding.io": 5 }. */
+    pingDelay?: Record<string, number>;
 }
 
 function stubFetch(setup: FetchSetup) {
@@ -58,6 +60,8 @@ function stubFetch(setup: FetchSetup) {
         calls.push(url);
         if (url.endsWith("/ping")) {
             if (setup.pingFails) throw new TypeError("Failed to fetch");
+            const delay = setup.pingDelay?.[new URL(url).host] ?? 0;
+            if (delay) await new Promise((r) => setTimeout(r, delay));
             return new Response("", { status: 200 });
         }
         return new Response(JSON.stringify(setup.list), { status: setup.status ?? 200 });
@@ -207,7 +211,7 @@ describe("the list on screen", () => {
     });
 
     it("preselects the server named in ?server=", async () => {
-        stubFetch({ list: MOOMODDING_LIST });
+        stubFetch({ list: MOOMODDING_LIST, pingFails: true }); // no pings: nothing replaces it
         const { ServerBrowser } = await load("moomodding", "?server=3:1");
 
         ServerBrowser.start();
@@ -316,19 +320,37 @@ describe("lowest-ping preselect", () => {
         expect(lowestPingIndex([null, 70])).toBe(1);
     });
 
-    it("selects a server once pings are back when nothing was picked, but never overrides ?server= or a click", async () => {
-        stubFetch({ list: MOOMODDING_LIST });
+    // Miami (s2) answers fastest; Frankfurt (s1) and Singapore (s3) slower.
+    const PING_DELAY = { "s1.moomodding.io": 40, "s2.moomodding.io": 2, "singaporemoomoddingserver.onrender.com:8443": 80 };
+
+    it("selects the lowest-ping server once pings are back when nothing was picked", async () => {
+        stubFetch({ list: MOOMODDING_LIST, pingDelay: PING_DELAY });
         const { ServerBrowser } = await load("moomodding");
         ServerBrowser.start();
-        await vi.waitFor(() => expect(ServerBrowser.selectedOption).toBeDefined());
+        await vi.waitFor(() => expect(ServerBrowser.selectedOption?.key).toBe("2:1"), { timeout: 3000 });
         expect(byId("connection-server-btn").classList.contains("disabled")).toBe(false);
+    });
 
-        stubFetch({ list: MOOMODDING_LIST });
-        const second = await load("moomodding", "?server=3:1");
-        second.ServerBrowser.start();
-        await vi.waitFor(() => expect(byId("server-ping-0").innerText).toMatch(/ms$/));
-        await vi.waitFor(() => expect(byId("server-ping-2").innerText).not.toBe("... ms"));
-        expect(second.ServerBrowser.selectedOption?.key).toBe("3:1");
+    it("replaces the address's ?server= with the lowest-ping server (moomodding.io always adds one)", async () => {
+        stubFetch({ list: MOOMODDING_LIST, pingDelay: PING_DELAY });
+        const { ServerBrowser } = await load("moomodding", "?server=1:1");
+        ServerBrowser.start();
+        await vi.waitFor(() => expect(options()).toHaveLength(3));
+        expect(ServerBrowser.selectedOption?.key).toBe("1:1"); // until the pings are back
+        await vi.waitFor(() => expect(ServerBrowser.selectedOption?.key).toBe("2:1"), { timeout: 3000 });
+    });
+
+    it("never replaces a server the user clicked", async () => {
+        stubFetch({ list: MOOMODDING_LIST, pingDelay: PING_DELAY });
+        const { ServerBrowser } = await load("moomodding");
+        ServerBrowser.start();
+        await vi.waitFor(() => expect(options()).toHaveLength(3));
+        const singapore = options().findIndex(
+            (o) => o.querySelector<HTMLElement>(".server-browser-option-label-holder div")!.innerText === "Singapore 1"
+        );
+        options()[singapore].click();
+        await vi.waitFor(() => expect(byId(`server-ping-${singapore}`).innerText).toMatch(/\d+ ms$/), { timeout: 3000 });
+        expect(ServerBrowser.selectedOption?.key).toBe("3:1");
     });
 
     it("one click on the preselected server only confirms it; the next click joins", async () => {

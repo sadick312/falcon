@@ -172,7 +172,7 @@ export default class ServerBrowser {
     static selectedOption: GameServer | undefined;
     static selectionIndex = -1;
 
-    /** The current selection came from the lowest-ping preselect, not from the user. */
+    /** The current selection came from a preselect (lowest ping or the address's ?server=), not from a click. */
     private static autoPicked = false;
 
     private static select(index: number, serverData: GameServer) {
@@ -223,7 +223,7 @@ export default class ServerBrowser {
         button.append(icon, labelHolder, playerCountLabel);
 
         button.onclick = () => {
-            // A lowest-ping preselect isn't the user's first click: clicking it only confirms it.
+            // A preselect isn't the user's first click: clicking it only confirms it.
             if (this.selectionIndex >= 0 && this.selectionIndex === index && !this.autoPicked) {
                 this.selectionIndex = index;
                 this.selectedOption = serverData;
@@ -288,8 +288,8 @@ export default class ServerBrowser {
             })
         );
 
-        // Nothing picked yet (no ?server= in the URL, no click): preselect the lowest-ping server.
-        if (renderId !== this.renderId || this.selectionIndex >= 0) return;
+        // Nothing clicked yet (an address ?server= preselect doesn't count): preselect the lowest-ping server.
+        if (renderId !== this.renderId || (this.selectionIndex >= 0 && !this.autoPicked)) return;
         const best = lowestPingIndex(pings);
         const server = data[best];
         if (best >= 0 && server) {
@@ -330,7 +330,11 @@ export default class ServerBrowser {
         const requested = Endpoints.requestedServerKey();
         const requestedIndex = requested ? data.findIndex((e) => e.key === requested) : -1;
         const requestedServer = data[requestedIndex];
-        if (requestedIndex >= 0 && requestedServer) this.select(requestedIndex, requestedServer);
+        // moomodding.io always adds ?server= by itself, so this counts as a preselect the lowest ping may replace.
+        if (requestedIndex >= 0 && requestedServer) {
+            this.select(requestedIndex, requestedServer);
+            this.autoPicked = true;
+        }
 
         serverBrowserLoadingText.style.display = "none";
         refreshServersBtn.classList.remove("disabled");
