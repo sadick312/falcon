@@ -736,7 +736,12 @@ describe("Hat System classic contract: overlaps (the higher rule wins)", () => {
         g.player.health = 80;
         expect(g.acc()).toBe(BLOOD_WINGS);
 
-        for (const [reason, wings] of [["turretKB", CX_WINGS], ["turretAPAssist", CX_WINGS], ["barbKB", CX_WINGS], ["daggerSpikeHit", SHADOW_WINGS]] as const) {
+        for (const [reason, wings] of [
+            ["turretKB", CX_WINGS],
+            ["turretAPAssist", CX_WINGS],
+            ["barbKB", CX_WINGS],
+            ["daggerSpikeHit", SHADOW_WINGS]
+        ] as const) {
             g.attack(BULL, false, undefined, reason);
             expect(g.acc(), reason).toBe(wings);
         }

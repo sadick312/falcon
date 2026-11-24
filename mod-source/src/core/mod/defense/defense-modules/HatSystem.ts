@@ -319,7 +319,8 @@ export default class HatSystem {
 
         const isHurt = player.health < player.maxHealth;
         // Other attacks wear Blood Wings while hurt (it only heals), else Shadow Wings.
-        const strikeWings = isHurt && player.tails[STORE_ACCESSORY_MAP.BLOOD_WINGS] ? STORE_ACCESSORY_MAP.BLOOD_WINGS : STORE_ACCESSORY_MAP.SHADOW_WINGS;
+        const strikeWings =
+            isHurt && player.tails[STORE_ACCESSORY_MAP.BLOOD_WINGS] ? STORE_ACCESSORY_MAP.BLOOD_WINGS : STORE_ACCESSORY_MAP.SHADOW_WINGS;
         const reason = currentKillAction?.reason ?? "";
 
         // Knockbacks (turret, barbarian) fire as the enemy swings: Corrupt X Wings reflects that hit (Angel Wings if not owned).
@@ -345,7 +346,11 @@ export default class HatSystem {
 
         // Hat pairs (outside attack combos): bull tick + Blood Wings, EMP Helmet + Monkey Tail.
         if (!currentKillAction) {
-            if (hatId === STORE_HAT_MAP.BULL_HELMET && tickState.activityList.includes("bullTick") && player.tails[STORE_ACCESSORY_MAP.BLOOD_WINGS])
+            if (
+                hatId === STORE_HAT_MAP.BULL_HELMET &&
+                tickState.activityList.includes("bullTick") &&
+                player.tails[STORE_ACCESSORY_MAP.BLOOD_WINGS]
+            )
                 return this.accBy("2b bull tick pair", STORE_ACCESSORY_MAP.BLOOD_WINGS);
             if (hatId === STORE_HAT_MAP.EMP_HELMET) return this.accBy("2c EMP pair", STORE_ACCESSORY_MAP.MONKEY_TAIL);
         }
@@ -394,12 +399,18 @@ export default class HatSystem {
 
             if (isWithinRange) {
                 // Soldier pair: defending with an enemy close wears Angel Wings in place of Shadow Wings.
-                if (!canUseCXWings && !currentKillAction && hatId === STORE_HAT_MAP.SOLDIER_HELMET && player.tails[STORE_ACCESSORY_MAP.ANGEL_WINGS])
+                if (
+                    !canUseCXWings &&
+                    !currentKillAction &&
+                    hatId === STORE_HAT_MAP.SOLDIER_HELMET &&
+                    player.tails[STORE_ACCESSORY_MAP.ANGEL_WINGS]
+                )
                     return this.accBy("5 Soldier pair", STORE_ACCESSORY_MAP.ANGEL_WINGS);
                 if (canUseCXWings) return this.accBy("5 enemy close", STORE_ACCESSORY_MAP.CORRUPT_X_WINGS);
                 if (currentKillAction) return this.accBy("5 enemy close", strikeWings);
                 // Not attacking: Angel Wings while hurt (regen, no shame), else Monkey Tail's speed.
-                if (isHurt && player.tails[STORE_ACCESSORY_MAP.ANGEL_WINGS]) return this.accBy("5 enemy close", STORE_ACCESSORY_MAP.ANGEL_WINGS);
+                if (isHurt && player.tails[STORE_ACCESSORY_MAP.ANGEL_WINGS])
+                    return this.accBy("5 enemy close", STORE_ACCESSORY_MAP.ANGEL_WINGS);
                 return this.accBy("5 enemy close", STORE_ACCESSORY_MAP.MONKEY_TAIL);
             }
         }

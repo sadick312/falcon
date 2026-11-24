@@ -1,8 +1,22 @@
 # Falcon state (falcon-v2, tag v6-rc3)
 
-This file is the current source of truth. History: `CHANGELOG.md`. Install and setup: `README.md`. Older notes
-(`AUDIT.md`, `PROGRESS.md`, `REVIEW-SUMMARY.md`, `UNDERSTANDING.md`, `COMBAT_DEFENSE.md`) describe earlier rounds and
-are kept for reference; where they disagree with this file, this file wins.
+This file is the current source of truth. History: `CHANGELOG.md`. Install and setup: `README.md`. Wing rules:
+`docs/WING_RULES.md`. Older notes (`AUDIT.md`, `PROGRESS.md`, `REVIEW-SUMMARY.md`, `UNDERSTANDING.md`,
+`COMBAT_DEFENSE.md`) moved to `docs/archive/` on 24 Nov 2026; they describe earlier rounds and are kept for reference;
+where they disagree with this file, this file wins.
+
+## 24 Nov 2026 cycle
+
+- Plays on sandbox.moomodding.io: live check joined a server and spawned, game v1.8.2 detected, no Falcon errors. Pigs
+  are invisible there because the site has no `img/animals/pig_1.png` (its own game too); not fixable from Falcon.
+- Ping: Falcon adds about 1 ms (incoming batching ≤ 0.5 ms, Artificial Ping off by default); the rest is distance.
+  The server browser now preselects the lowest-ping server when nothing is picked (a966406).
+- Wings: near an enemy and not attacking, Monkey Tail, or Angel Wings while hurt (6b3ce8c). Table: `docs/WING_RULES.md`.
+- Tests added: store items packet (7560bf3), bull tick + Blood Wings pair, lowest-ping preselect.
+- Checked, not a bug: `GatherAnimationEvent` damages predicted objects (team only) and server-reported hits separately.
+- Not done on purpose: splitting `DefenseSystem.scanEnvironment` (hot per-tick code, no gameplay gain, real risk).
+- Backup: full git bundle in `OneDrive\falcon-backup\` (GitHub fork `sadick312/falcon` is public, so nothing pushed).
+- Menu look and display are frozen by the user's request.
 
 ## Release readiness (19 Nov 2026): ready for extended testing, not for release
 
@@ -24,7 +38,7 @@ are kept for reference; where they disagree with this file, this file wins.
 | 14  | Faster tests                     | Done                       | vmThreads: about 31 s instead of about 237 s, same results in two runs.                                                                                                               |
 | 15  | GitHub push and CI               | Blocked (needs your login) | `gh` not logged in. CI workflow ready (lint, format, typecheck, smoke builds, tests, stats, size report).                                                                             |
 | 16  | Old copies cleanup               | Report only                | `Downloads\opmod\FALCON_CLEANUP_REPORT.md`; nothing deleted. Never delete `falcon-main` (it holds the git database).                                                                  |
-| 17  | Docs consolidation               | Partly done                | This file is the single current state; merging the older notes is left for your OK.                                                                                                   |
+| 17  | Docs consolidation               | Done                       | This file is the single current state; the older notes are in `docs/archive/` (24 Nov).                                                                                               |
 
 Advanced Defence stays **OFF** by default: run 3 passed its single-threat scenarios, but trap escape and multi-enemy
 escape are still unproven.
