@@ -12,7 +12,7 @@ const WEAPON_TYPES: readonly number[] = items.weapons.map((w) => w.type);
  * Format version of saved settings ("falcon-settings" and each saved config), stored under SETTINGS_VERSION_KEY.
  * When a setting's id or kind of value changes, bump this and add a step to SETTINGS_MIGRATIONS.
  */
-export const SETTINGS_VERSION = 4;
+export const SETTINGS_VERSION = 5;
 export const SETTINGS_VERSION_KEY = "__version";
 
 /** What a settings load or import actually did, filled in by the migrations and Menu.loadSettings. */
@@ -116,6 +116,13 @@ const SETTINGS_MIGRATIONS: Record<number, (data: Record<string, unknown>, ownSet
     // browser's own settings: a saved config or imported file is a snapshot someone chose, so it stays as it was.
     3: (data, ownSettings) => {
         if (ownSettings) delete data.rememberSentEquips;
+    },
+    // Aim Assist and Aim With Mouse While Gathering were removed (24 Nov 2026, by request): forget their saved values
+    // quietly instead of listing them as dropped.
+    4: (data) => {
+        for (const id of Object.keys(data)) {
+            if (id === "aimAssist" || id.startsWith("aimAssist:") || id === "mouseAimWhileGathering") delete data[id];
+        }
     }
 };
 

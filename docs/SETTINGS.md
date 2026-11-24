@@ -10,7 +10,6 @@ The **Favorites** tab lists the settings you starred; **Credits** has no setting
 
 ## Combat
 
-- **Combat Profile** (`combatProfile`, select, default: Classic) — Picking a profile sets a few combat settings at once. Classic: the shipped defaults. Balanced: Musket Insta's "Any Ranged Weapon" on, Always Pick Best Weapon switches back to the last weapon, EMP-Aware Instas on. Aggressive: Balanced plus Musket Insta's "Any other melee + musket", Insta Uses Enemy Health and Sync Hits Use Enemy Health. You can still change any of them afterwards; the dropdown keeps showing the profile picked last. Loading settings or a config never re-applies a profile. To re-apply one after manual edits, pick another profile and then back. Options: Classic / Balanced / Aggressive.
 - **Combat Modules** (group) — General purpose combat modules grouped up to clean up the menu interface.
   - **Peaceful Until Attacked** (`peacefulUntilAttacked`, toggle, default: off) — Holds back every attack (instas, One Tick, knockbacks, auto hits) and Auto Push until an enemy hurts you. After that, attacks work as usual until you die. Defense, healing and placing are never held back.
   - **Velocity Hits** (`velocityHits`, toggle, default: on) — Automatically strikes enemies if they will run into spikes.
@@ -47,12 +46,6 @@ The **Favorites** tab lists the settings you starred; **Credits** has no setting
   - **Replacements** (`replacer`, toggle, default: on) — Places buildings once it receives a killObject packet from the game server.
 - **Melee Sync** (`meleeSync`, toggle, default: off) — Automatically melee syncs with allies on targets with primary weapon. For this to work correctly, the person you want to sync with must choose to sync with you as well. Which means that this toggle will generally NOT work with non-falcon users.
   - **Sync With** (`meleeSyncTarget`, number -1–50, default: -1, not saved) — Select ANY player to sync with via their in-game SID. To sync with no one, set the value to -1.
-- **Aim Assist** (`aimAssist`, toggle, default: off) — When you hit by hand (mouse click tank spam, or E auto-gather with "Aim With Mouse While Gathering"), turns your swing to an enemy inside a cone around your mouse. Never outside the cone (at most 60° wide), never teammates or dead players. Melee aims at the enemy's centre; musket, crossbow and bow aim where the enemy will be when the shot arrives. L locks on to the current target (kept while it stays in the cone); J switches to the next enemy in the cone.
-  - **Cone Width (FOV)** (`aimAssist:fov`, slider 10–60, default: 40) — How wide the cone around your mouse is, in degrees (all of it, not each side). 60 at most.
-  - **Max Distance** (`aimAssist:maxDist`, slider 100–1400, default: 700) — Enemies farther away than this are never picked.
-  - **Pick** (`aimAssist:pick`, select, default: Nearest) — Which enemy in the cone to aim at. Options: Nearest / Lowest Health / Closest To Mouse.
-  - **Lead Falcon's Ranged Shots** (`aimAssist:leadOwnShots`, toggle, default: off) — Falcon's own attacks aimed at the nearest enemy (instas and the like) aim a musket, crossbow or bow shot where the enemy will be, not where it is. Off = aim straight at the enemy, as before.
-  - **Show Markers** (`aimAssist:markers`, toggle, default: on) — Draws a ring on the current target (yellow, red while locked) and a dot where a ranged shot is aimed.
 - **Dynamic One Tick** (`dynamicOneTick`, toggle, default: on) — Automatically does one ticks whenever possible. This toggle must be turned on for 'Active' oneTick mode to work.
   - **Ignore Hats** (`oneTickIgnoreHats`, toggle, default: off) — Leaves the enemy's Soldier, Tank and EMP Helmet damage reduction out when deciding if a one tick kills.
   - **Any Melee Primary** (`dynamicOneTick:anyMelee`, toggle, default: off) — Also one ticks with any primary but the tool hammer, at any upgrade, not only a diamond polearm or ruby katana; with that weapon's damage, reach and knockback, only when the damage kills.
@@ -62,6 +55,7 @@ The **Favorites** tab lists the settings you starred; **Credits** has no setting
 - **Anti Bull** (`antiBull`, toggle, default: off) — Counters bullspamming by using Spike Gear and CX Wings. This toggle completely overrides Shadow Wings.
   - **Force Spike Gear** (`forceAntiBull`, toggle, default: on) — Force equips Spike Gear in situations where enemies cannot do non-soldier vulnerable counter attacks (e.g. spikeTick).
   - **Keep On at High Shame** (`antiBullHighShame`, toggle, default: on) — Keeps Anti Bull working when your shame is 4 or more, which is when bull spam hurts most. A due bull tick still comes first. Off: Anti Bull stands down from 4 shame, as before.
+- **Combat Profile** (`combatProfile`, select, default: Classic) — Picking a profile sets a few combat settings at once. Classic: the shipped defaults. Balanced: Musket Insta's "Any Ranged Weapon" on, Always Pick Best Weapon switches back to the last weapon, EMP-Aware Instas on. Aggressive: Balanced plus Musket Insta's "Any other melee + musket", Insta Uses Enemy Health and Sync Hits Use Enemy Health. You can still change any of them afterwards; the dropdown keeps showing the profile picked last. Loading settings or a config never re-applies a profile. To re-apply one after manual edits, pick another profile and then back. Options: Classic / Balanced / Aggressive.
 
 ## Utility
 
@@ -92,7 +86,6 @@ The **Favorites** tab lists the settings you starred; **Credits** has no setting
   - **Mode** (`autoBreak:mode`, select, default: Auto) — Auto (classic): breaks whenever you're stuck in a trap. Manual: breaks only while you hold the Auto Break Manual key (G by default, Keybinds tab). Options: Auto / Manual (hold key, G by default).
   - **Restore Weapon After Break** (`autoBreak:restoreWeapon`, toggle, default: off) — Once the trap is gone and your weapons are reloaded, switches back to the weapon you held before breaking. Off (classic): you keep holding the breaking weapon (usually the great hammer). Does nothing while "Always Pick Best Weapon" is on, which picks your weapon itself.
 - **Auto Respawn** (`autoRespawn`, toggle, default: off) — Automatically respawns when you die.
-- **Aim With Mouse While Gathering** (`mouseAimWhileGathering`, toggle, default: off) — With auto-gather on (E), swings toward your mouse. Off: Falcon doesn't send your mouse direction in normal play, so the swings go wherever it was last aiming.
 - **Kill Chat** (`killChat`, toggle, default: off) — Automatically chats something whenever your killCount increases.
 - **Auto Play** (`autoPlay`, toggle, default: off) — Auto play? Might as well, the whole client basically does everything for you. Now let's automate movement too! Requires you to enable all the other modules for this to be good.
   - **Follow** (`followTo`, number -1–500, default: -1, not saved) — Follow ANY player with via their in-game SID. To follow with no one, set the value to -1.

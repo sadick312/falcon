@@ -32,6 +32,9 @@ where they disagree with this file, this file wins.
   wide, full descriptions (no 2-line cut), hover zoom, "v1.1.0" label (no "-pub", also on the title screen), and
   Combat Profile moved to the end of the Combat tab. Replay state fingerprints re-recorded (they include the version
   label); packets and angles unchanged. The user's rule: the menu should look like classic Falcon.
+- Removed by request: Aim Assist (with its L/J keys and markers) and Aim With Mouse While Gathering. Both were off by
+  default; replay fingerprints unchanged. Settings v5 forgets their saved values quietly. Restore from git if wanted
+  (the commit after 8448282).
 
 ## Release readiness (19 Nov 2026): ready for extended testing, not for release
 

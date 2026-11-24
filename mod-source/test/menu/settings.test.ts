@@ -97,6 +97,19 @@ describe("settings versioning", () => {
         expect(Menu.getValue("rememberSentEquips")).toBe(false);
     });
 
+    it("version 4 -> 5: saved values of the removed Aim Assist settings are forgotten quietly", async () => {
+        reset();
+        const r = await Menu.loadSettings({
+            __version: 4,
+            aimAssist: true,
+            "aimAssist:fov": "40",
+            mouseAimWhileGathering: true,
+            [TOGGLE]: false
+        });
+        expect(r.dropped).toEqual([]);
+        expect(Menu.getValue(TOGGLE)).toBe(false);
+    });
+
     it("loads settings saved before versioning existed", async () => {
         reset();
         localStorage.setItem(SETTINGS, JSON.stringify({ [TOGGLE]: false, [SLIDER]: "650" }));

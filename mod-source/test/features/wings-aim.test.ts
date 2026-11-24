@@ -1,5 +1,5 @@
-// WingsUtils.willHitPlayer ("will this swing heal us with Blood Wings") must look where the swing really goes. In tank
-// spam with Aim Assist on, the swing is turned to the assist's target, but it used the raw mouse direction.
+// WingsUtils.willHitPlayer ("will this swing heal us with Blood Wings") must look where the swing really goes: in tank
+// spam, at the mouse.
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { type Game, ME, startGame } from "../helpers/game";
 
@@ -8,7 +8,7 @@ afterEach(() => game?.done());
 
 const POLEARM = 5;
 
-/** Mouse at 0 rad. Enemy 2: far (400) at -15 deg, inside the cone. Enemy 3: close (90) at +60 deg, outside it. */
+/** Mouse at 0 rad. Enemy 2: far (400) at -15 deg. Enemy 3: close (90) at +60 deg. */
 async function tankSpamSwing(enable: string[]) {
     game = await startGame({ enable });
     game.spawn({ sid: ME, x: 1000, y: 1000, weaponIndex: POLEARM });
@@ -37,15 +37,9 @@ async function tankSpamSwing(enable: string[]) {
 }
 
 describe("WingsUtils.willHitPlayer: the real swing direction", () => {
-    it("Aim Assist off: the swing goes at the mouse and reaches the close enemy (as before)", async () => {
+    it("the swing goes at the mouse and reaches the close enemy", async () => {
         const { hits, sent } = await tankSpamSwing([]);
         expect(sent).toBe(0);
         expect(hits).toBe(true);
-    });
-
-    it("Aim Assist on: the swing turns to the far enemy, so it won't hit (and won't heal)", async () => {
-        const { hits, sent } = await tankSpamSwing(["aimAssist"]);
-        expect(sent).toBeCloseTo((-15 * Math.PI) / 180);
-        expect(hits).toBe(false);
     });
 });
