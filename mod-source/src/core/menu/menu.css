@@ -253,8 +253,7 @@
 }
 
 .menuItemSettings:hover {
-    background-color: var(--bg-white-2);
-    outline: 1px solid var(--border-color);
+    transform: scale(1.05);
 }
 
 .menuItemToggleHolder {
@@ -270,7 +269,7 @@
     height: 27px;
     border-radius: 16px;
     background-color: var(--text-primary);
-    transition: all 0.3s;
+    transition: all 0.6s;
     /* Windows high-contrast mode repaints backgrounds with system colours, which made the switch and its knob
        the same colour; keep our own so the switch stays visible. */
     forced-color-adjust: none;
@@ -410,16 +409,12 @@ select {
     outline: none;
     height: 28px;
     border-radius: 4px;
-    border: 1px solid var(--border-color);
+    border: none;
     box-sizing: border-box;
     padding: 6px;
     width: 100%;
     /* Lets the name box shrink so the three buttons stay inside a narrow menu. */
     min-width: 0;
-    /* Dark like the menu's other controls (it was the browser's white box). */
-    background-color: var(--bg-primary);
-    color: var(--generic-white);
-    font: inherit;
 }
 
 .menuConfigUIButton {
