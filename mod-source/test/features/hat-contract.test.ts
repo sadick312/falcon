@@ -550,11 +550,16 @@ describe("Hat System classic contract: accessory", () => {
         expect(g.acc()).toBe(MONKEY_TAIL);
     });
 
-    it("5. shadow wings with an enemy within 350 while holding an attack primary", async () => {
+    it("5. enemy within 350 while holding an attack primary, not attacking: monkey tail, angel wings while hurt", async () => {
         for (const weapon of [SWORD, KATANA, POLEARM]) {
             const g = await setup({ weapon });
             g.enemyAt(340);
-            expect(g.acc(), String(weapon)).toBe(SHADOW_WINGS);
+            expect(g.acc(), String(weapon)).toBe(MONKEY_TAIL);
+
+            g.neutral();
+            g.player.health = 80;
+            g.enemyAt(340);
+            expect(g.acc(), String(weapon)).toBe(ANGEL_WINGS);
             game!.done();
         }
     });
@@ -576,18 +581,18 @@ describe("Hat System classic contract: accessory", () => {
 
         g.neutral();
         g.enemyAt(210, KATANA);
-        expect(g.acc()).toBe(SHADOW_WINGS);
+        expect(g.acc()).toBe(MONKEY_TAIL);
 
         g.neutral();
         g.enemyAt(190, SWORD);
-        expect(g.acc()).toBe(SHADOW_WINGS);
+        expect(g.acc()).toBe(MONKEY_TAIL);
     });
 
     it("5. corrupt X wings against daggers only with a diamond polearm or better", async () => {
         const g = await setup({ enable: ["antiBull"] });
         g.enemyAt(150, DAGGERS);
         g.player.weaponData.primaryVariant = 1;
-        expect(g.acc()).toBe(SHADOW_WINGS);
+        expect(g.acc()).toBe(MONKEY_TAIL);
 
         g.neutral();
         g.enemyAt(150, DAGGERS);
@@ -603,7 +608,7 @@ describe("Hat System classic contract: accessory", () => {
         g.neutral();
         g.player.health = 80;
         g.enemyAt(300, SWORD);
-        expect(g.acc()).toBe(SHADOW_WINGS);
+        expect(g.acc()).toBe(ANGEL_WINGS); // rule 5 now also picks Angel Wings while hurt
     });
 
     it("7. monkey tail otherwise", async () => {
