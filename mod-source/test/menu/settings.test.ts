@@ -110,6 +110,14 @@ describe("settings versioning", () => {
         expect(Menu.getValue(TOGGLE)).toBe(false);
     });
 
+    it("version 5 -> 6: the removed Combat Profile is forgotten quietly; the settings it set are kept", async () => {
+        reset();
+        const r = await Menu.loadSettings({ __version: 5, combatProfile: "aggressive", [TOGGLE]: false });
+        expect(r.dropped).toEqual([]);
+        expect(Menu.getValue("combatProfile")).toBeUndefined();
+        expect(Menu.getValue(TOGGLE)).toBe(false);
+    });
+
     it("loads settings saved before versioning existed", async () => {
         reset();
         localStorage.setItem(SETTINGS, JSON.stringify({ [TOGGLE]: false, [SLIDER]: "650" }));

@@ -12,7 +12,7 @@ const WEAPON_TYPES: readonly number[] = items.weapons.map((w) => w.type);
  * Format version of saved settings ("falcon-settings" and each saved config), stored under SETTINGS_VERSION_KEY.
  * When a setting's id or kind of value changes, bump this and add a step to SETTINGS_MIGRATIONS.
  */
-export const SETTINGS_VERSION = 5;
+export const SETTINGS_VERSION = 6;
 export const SETTINGS_VERSION_KEY = "__version";
 
 /** What a settings load or import actually did, filled in by the migrations and Menu.loadSettings. */
@@ -123,6 +123,10 @@ const SETTINGS_MIGRATIONS: Record<number, (data: Record<string, unknown>, ownSet
         for (const id of Object.keys(data)) {
             if (id === "aimAssist" || id.startsWith("aimAssist:") || id === "mouseAimWhileGathering") delete data[id];
         }
+    },
+    // Combat Profile was removed (24 Nov 2026, by request). The settings it once set stay as saved.
+    5: (data) => {
+        delete data.combatProfile;
     }
 };
 

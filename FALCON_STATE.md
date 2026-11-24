@@ -35,6 +35,8 @@ where they disagree with this file, this file wins.
 - Removed by request: Aim Assist (with its L/J keys and markers) and Aim With Mouse While Gathering. Both were off by
   default; replay fingerprints unchanged. Settings v5 forgets their saved values quietly. Restore from git if wanted
   (the commit after 8448282).
+- Removed by request: Combat Profile (the Classic / Balanced / Aggressive picker). The settings it set stay as each
+  player has them; settings v6 forgets the saved picker value quietly.
 
 ## Release readiness (19 Nov 2026): ready for extended testing, not for release
 

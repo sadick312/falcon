@@ -55,7 +55,6 @@ The **Favorites** tab lists the settings you starred; **Credits** has no setting
 - **Anti Bull** (`antiBull`, toggle, default: off) — Counters bullspamming by using Spike Gear and CX Wings. This toggle completely overrides Shadow Wings.
   - **Force Spike Gear** (`forceAntiBull`, toggle, default: on) — Force equips Spike Gear in situations where enemies cannot do non-soldier vulnerable counter attacks (e.g. spikeTick).
   - **Keep On at High Shame** (`antiBullHighShame`, toggle, default: on) — Keeps Anti Bull working when your shame is 4 or more, which is when bull spam hurts most. A due bull tick still comes first. Off: Anti Bull stands down from 4 shame, as before.
-- **Combat Profile** (`combatProfile`, select, default: Classic) — Picking a profile sets a few combat settings at once. Classic: the shipped defaults. Balanced: Musket Insta's "Any Ranged Weapon" on, Always Pick Best Weapon switches back to the last weapon, EMP-Aware Instas on. Aggressive: Balanced plus Musket Insta's "Any other melee + musket", Insta Uses Enemy Health and Sync Hits Use Enemy Health. You can still change any of them afterwards; the dropdown keeps showing the profile picked last. Loading settings or a config never re-applies a profile. To re-apply one after manual edits, pick another profile and then back. Options: Classic / Balanced / Aggressive.
 
 ## Utility
 
