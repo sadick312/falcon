@@ -36,6 +36,8 @@ beforeAll(async () => {
 
 const DEFAULTS: Record<string, unknown> = {
     autoUpgrade: true,
+    // These cases are about the normal 1.8.2 bar; Classic Upgrades (on by default) has its own tests.
+    classicUpgrades: false,
     upgradeSpendAll: false,
     upgradeAge2: -1,
     upgradeAge6: -1,

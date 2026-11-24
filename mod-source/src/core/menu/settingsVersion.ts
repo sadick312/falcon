@@ -12,7 +12,7 @@ const WEAPON_TYPES: readonly number[] = items.weapons.map((w) => w.type);
  * Format version of saved settings ("falcon-settings" and each saved config), stored under SETTINGS_VERSION_KEY.
  * When a setting's id or kind of value changes, bump this and add a step to SETTINGS_MIGRATIONS.
  */
-export const SETTINGS_VERSION = 6;
+export const SETTINGS_VERSION = 7;
 export const SETTINGS_VERSION_KEY = "__version";
 
 /** What a settings load or import actually did, filled in by the migrations and Menu.loadSettings. */
@@ -127,6 +127,11 @@ const SETTINGS_MIGRATIONS: Record<number, (data: Record<string, unknown>, ownSet
     // Combat Profile was removed (24 Nov 2026, by request). The settings it once set stay as saved.
     5: (data) => {
         delete data.combatProfile;
+    },
+    // Classic Upgrades became on by default (24 Nov 2026, by request: Katana + Musket and the other age 8/9 combos).
+    // Like version 3: drop the saved old default once, only from this browser's own settings.
+    6: (data, ownSettings) => {
+        if (ownSettings) delete data.classicUpgrades;
     }
 };
 

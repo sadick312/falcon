@@ -169,7 +169,7 @@ export const utilitySettings: IMenuItem[] = [
                 description:
                     "Ages 8 and 9 like old MooMoo: any age 8 weapon, then any age 9 weapon (e.g. Katana + Musket). The upgrade bar shows every weapon of the age, plus a button per combo. Auto Upgrade's Primary / Secondary Weapon use it for pairs that need it. Off: the normal 1.8.2 bar.",
                 icon: PACKAGE_ICON,
-                status: false,
+                status: true,
                 type: "toggle"
             }
         ]
