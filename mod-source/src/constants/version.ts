@@ -5,5 +5,5 @@
  */
 export const FALCON_VERSION = "1.1.0";
 
-/** The label the menu and packet logs show, e.g. "v1.1.0-pub". */
-export const FALCON_VERSION_LABEL = `v${FALCON_VERSION}-pub`;
+/** The label the menu and packet logs show, e.g. "v1.1.0" (classic Falcon style, no "-pub"). */
+export const FALCON_VERSION_LABEL = `v${FALCON_VERSION}`;

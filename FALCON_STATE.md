@@ -28,6 +28,10 @@ where they disagree with this file, this file wins.
   Replay fingerprints re-recorded: only `c` (equip) packets changed, 19-33% fewer. Settings v4 migration drops the
   old saved value from this browser's own settings only (saved configs and imports keep theirs).
 - Still open for hats: wrong-hat damage at high ping (sending the hat earlier by ping) needs live data first.
+- Menu back to the classic Falcon look (12 Nov build `Falcon-3830743`), checked with side-by-side screenshots: 950px
+  wide, full descriptions (no 2-line cut), hover zoom, "v1.1.0" label (no "-pub", also on the title screen), and
+  Combat Profile moved to the end of the Combat tab. Replay state fingerprints re-recorded (they include the version
+  label); packets and angles unchanged. The user's rule: the menu should look like classic Falcon.
 
 ## Release readiness (19 Nov 2026): ready for extended testing, not for release
 

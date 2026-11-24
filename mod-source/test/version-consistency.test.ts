@@ -10,10 +10,10 @@ const jsonVersion = (file: string) => (JSON.parse(read(file)) as { version: stri
 describe("Falcon version", () => {
     it("is the same in every file that states it", () => {
         expect(FALCON_VERSION).toMatch(/^\d+\.\d+\.\d+$/);
-        expect(FALCON_VERSION_LABEL).toBe(`v${FALCON_VERSION}-pub`);
+        expect(FALCON_VERSION_LABEL).toBe(`v${FALCON_VERSION}`);
         for (const file of ["package.json", "mod-source/package.json", "falcon-launcher/manifest.json", "mod.json"]) {
             expect(jsonVersion(file), file).toBe(FALCON_VERSION);
         }
-        expect(read("public/index.html")).toContain(`>V${FALCON_VERSION}-PUB<`);
+        expect(read("public/index.html")).toContain(`>V${FALCON_VERSION}<`);
     });
 });

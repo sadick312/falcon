@@ -4,12 +4,6 @@
     box-sizing: border-box;
     padding-right: 5px;
     max-width: 525px;
-    /* Compact like the classic menu: two lines at most; the whole text shows on hover (title). */
-    display: -webkit-box;
-    -webkit-box-orient: vertical;
-    -webkit-line-clamp: 2;
-    line-clamp: 2;
-    overflow: hidden;
 }
 
 .menuItemLabel {
@@ -30,10 +24,10 @@
 
 #scriptMenu {
     position: absolute;
-    /* The original Falcon size, centred; on a smaller window it shrinks and stays 8px inside the edges. */
+    /* The classic Falcon size and spot; on a smaller window it shrinks and stays 8px inside the edges. */
     left: max(8px, calc(50% - 450px));
     top: max(8px, calc(50% - 300px));
-    width: 900px;
+    width: 950px;
     height: 600px;
     max-width: calc(100vw - 16px);
     max-height: calc(100vh - 16px);
@@ -51,9 +45,9 @@
     column-gap: 10px;
     padding: 11px;
     top: 0px;
-    left: 225px;
+    left: 226px;
     border-left: 1px solid var(--border-color);
-    width: calc(100% - 225px);
+    width: calc(100% - 226px);
     height: 100%;
     font-size: 22px;
 }
@@ -140,12 +134,10 @@
     cursor: pointer;
 }
 
-/* Outline instead of scaling: a scaled card stuck out past its neighbours and looked misaligned. An outline (not a
-   box-shadow) also shows in Windows high-contrast mode. */
+/* Classic Falcon hover: the card grows a little. */
 .menuItem.menuToggle:hover,
 .menuItem.menuGroup:hover {
-    outline: 1px solid var(--border-color);
-    outline-offset: -1px;
+    transform: scale(1.01);
 }
 
 .menuItemIconHolder {

@@ -2,7 +2,7 @@
     "sample-base": {
         "packets": "dbfae87e1c69d6a3",
         "angles": "1aea6ad4e359c69f",
-        "state": "0e057277f5ccb0fd",
+        "state": "c19ce94d17c6d612",
         "sentPackets": 1509,
         "angleComputes": 2692,
         "finalState": {
@@ -25,7 +25,7 @@
     "sample-busy": {
         "packets": "24bc3a1898dc4551",
         "angles": "28ae9c538c3881a1",
-        "state": "e4a54df2f98ddfe4",
+        "state": "5f18a1004d114606",
         "sentPackets": 2642,
         "angleComputes": 7141,
         "finalState": {
@@ -48,7 +48,7 @@
     "sample-synthetic": {
         "packets": "d17931c40551c806",
         "angles": "c07e48756ddbe4ef",
-        "state": "2861897dab4af8ee",
+        "state": "3dec625bd602b35a",
         "sentPackets": 342,
         "angleComputes": 368,
         "finalState": {
@@ -71,7 +71,7 @@
     "real-2p-attack-run3": {
         "packets": "4695bb3ce97ce830",
         "angles": "974e2269a730c10f",
-        "state": "1e76eb58bf0a1323",
+        "state": "f7c677e3ec65a274",
         "sentPackets": 4,
         "angleComputes": 44,
         "finalState": {
@@ -94,7 +94,7 @@
     "real-2p-defence-run3": {
         "packets": "efec7dca36add6e5",
         "angles": "e3b0c44298fc1c14",
-        "state": "4c8c422319181646",
+        "state": "afce05104ea131af",
         "sentPackets": 91,
         "angleComputes": 0,
         "finalState": {
