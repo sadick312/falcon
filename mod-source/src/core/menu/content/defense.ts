@@ -119,7 +119,9 @@ export const defenseSettings: IMenuItem[] = [
                     "Doesn't send the same hat or accessory again while the last one is still on its way to the server (useful above ~110 ms ping). Saves packets and lets the accessory go out sooner. Which items are worn doesn't change.",
                 icon: SHIELD_ICON,
                 type: "toggle",
-                status: false
+                // On by default since 24 Nov 2026: in the hat report at ~300 ms ping it cut duplicate equips 250 -> 2
+                // and wrong-hat damage 225 -> 180, with the same results at normal ping.
+                status: true
             },
             {
                 label: "Blood Wings Optimizations",

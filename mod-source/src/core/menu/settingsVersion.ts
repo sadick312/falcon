@@ -12,7 +12,7 @@ const WEAPON_TYPES: readonly number[] = items.weapons.map((w) => w.type);
  * Format version of saved settings ("falcon-settings" and each saved config), stored under SETTINGS_VERSION_KEY.
  * When a setting's id or kind of value changes, bump this and add a step to SETTINGS_MIGRATIONS.
  */
-export const SETTINGS_VERSION = 3;
+export const SETTINGS_VERSION = 4;
 export const SETTINGS_VERSION_KEY = "__version";
 
 /** What a settings load or import actually did, filled in by the migrations and Menu.loadSettings. */
@@ -110,6 +110,12 @@ const SETTINGS_MIGRATIONS: Record<number, (data: Record<string, unknown>, ownSet
                 report?.dropped.push(oldId);
             }
         }
+    },
+    // Remember Sent Equips became on by default (24 Nov 2026). Every setting is saved, so older saves hold the old
+    // default (off); drop it once so the new default applies. Someone who turns it off again keeps it off. Only this
+    // browser's own settings: a saved config or imported file is a snapshot someone chose, so it stays as it was.
+    3: (data, ownSettings) => {
+        if (ownSettings) delete data.rememberSentEquips;
     }
 };
 

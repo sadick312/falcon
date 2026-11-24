@@ -79,6 +79,24 @@ describe("settings versioning", () => {
         expect(JSON.parse(localStorage.getItem(SETTINGS)!).__version).toBe(SETTINGS_VERSION);
     });
 
+    it("version 3 -> 4: an old saved Remember Sent Equips (off) gives way to the new default (on); a newer save is kept", async () => {
+        reset();
+        localStorage.setItem(SETTINGS, JSON.stringify({ __version: 3, rememberSentEquips: false, [TOGGLE]: false }));
+        await Menu.loadSettings();
+        expect(Menu.getValue("rememberSentEquips")).toBe(true);
+        expect(Menu.getValue(TOGGLE)).toBe(false); // other settings untouched
+
+        reset();
+        localStorage.setItem(SETTINGS, JSON.stringify({ __version: SETTINGS_VERSION, rememberSentEquips: false }));
+        await Menu.loadSettings();
+        expect(Menu.getValue("rememberSentEquips")).toBe(false); // turned off on purpose after the change
+
+        // A saved config or imported file (not this browser's own settings) keeps its value.
+        reset();
+        await Menu.loadSettings({ __version: 3, rememberSentEquips: false });
+        expect(Menu.getValue("rememberSentEquips")).toBe(false);
+    });
+
     it("loads settings saved before versioning existed", async () => {
         reset();
         localStorage.setItem(SETTINGS, JSON.stringify({ [TOGGLE]: false, [SLIDER]: "650" }));

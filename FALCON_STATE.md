@@ -23,6 +23,11 @@ where they disagree with this file, this file wins.
 - Fight report: `npm run fight:report` replays `.fpl` files from `mod-source/bench/fight-logs/` (git-ignored) and lists
   each kill attempt today's code picks, with the target's real health before and after.
 - Skipped: an on-screen "ms saved" notice for the server pick (would change the display).
+- Remember Sent Equips now ON by default. Hat report at ~300 ms ping (HAT_CONFIRM_DELAY=3), sample-busy: duplicate
+  equips 250 -> 2, equips sent 558 -> 330, flicker 261 -> 158, wrong-hat damage 225 -> 180; same at normal ping.
+  Replay fingerprints re-recorded: only `c` (equip) packets changed, 19-33% fewer. Settings v4 migration drops the
+  old saved value from this browser's own settings only (saved configs and imports keep theirs).
+- Still open for hats: wrong-hat damage at high ping (sending the hat earlier by ping) needs live data first.
 
 ## Release readiness (19 Nov 2026): ready for extended testing, not for release
 

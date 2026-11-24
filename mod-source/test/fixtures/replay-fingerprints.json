@@ -1,9 +1,9 @@
 {
     "sample-base": {
-        "packets": "ffecf59e9fa7339d",
+        "packets": "dbfae87e1c69d6a3",
         "angles": "1aea6ad4e359c69f",
-        "state": "fe25a651ba713ddb",
-        "sentPackets": 1617,
+        "state": "0e057277f5ccb0fd",
+        "sentPackets": 1509,
         "angleComputes": 2692,
         "finalState": {
             "players": 5,
@@ -23,10 +23,10 @@
         }
     },
     "sample-busy": {
-        "packets": "575d4c067513d58c",
+        "packets": "24bc3a1898dc4551",
         "angles": "28ae9c538c3881a1",
-        "state": "178ca70fb7ac991e",
-        "sentPackets": 2884,
+        "state": "e4a54df2f98ddfe4",
+        "sentPackets": 2642,
         "angleComputes": 7141,
         "finalState": {
             "players": 7,
@@ -46,10 +46,10 @@
         }
     },
     "sample-synthetic": {
-        "packets": "f815fbedf6756a5e",
+        "packets": "d17931c40551c806",
         "angles": "c07e48756ddbe4ef",
-        "state": "51374b0b43d7dacd",
-        "sentPackets": 372,
+        "state": "2861897dab4af8ee",
+        "sentPackets": 342,
         "angleComputes": 368,
         "finalState": {
             "players": 3,
@@ -69,10 +69,10 @@
         }
     },
     "real-2p-attack-run3": {
-        "packets": "3d71b8d19d07d330",
+        "packets": "4695bb3ce97ce830",
         "angles": "974e2269a730c10f",
-        "state": "6ee49c80fe2643f4",
-        "sentPackets": 5,
+        "state": "1e76eb58bf0a1323",
+        "sentPackets": 4,
         "angleComputes": 44,
         "finalState": {
             "players": 2,
@@ -92,10 +92,10 @@
         }
     },
     "real-2p-defence-run3": {
-        "packets": "ef6cafb5170787bd",
+        "packets": "efec7dca36add6e5",
         "angles": "e3b0c44298fc1c14",
-        "state": "f0ffda5f3075bbd3",
-        "sentPackets": 135,
+        "state": "4c8c422319181646",
+        "sentPackets": 91,
         "angleComputes": 0,
         "finalState": {
             "players": 2,

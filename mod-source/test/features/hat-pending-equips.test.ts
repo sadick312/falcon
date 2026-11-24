@@ -83,7 +83,7 @@ describe("Remember Sent Equips (B2)", () => {
         expect(g.tick()).toEqual([[BOOSTER, false]]);
     });
 
-    it("is a Defense toggle, off by default", async () => {
+    it("is a Defense toggle, on by default", async () => {
         vi.resetModules();
         const { defenseSettings } = await import("@core/menu/content/defense");
         const find = (node: unknown): { type?: string; status?: unknown } | undefined => {
@@ -96,6 +96,6 @@ describe("Remember Sent Equips (B2)", () => {
         };
         const item = find(defenseSettings);
         expect(item?.type).toBe("toggle");
-        expect(item?.status).toBe(false);
+        expect(item?.status).toBe(true); // on by default since 24 Nov 2026 (fewer duplicate equips at high ping)
     });
 });
