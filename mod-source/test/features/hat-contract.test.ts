@@ -57,7 +57,7 @@ async function setup(options: { enable?: string[]; settings?: Record<string, unk
 
     const hs = HatSystem as unknown as {
         fetchBestHat(): number;
-        fetchBestAccessory(hatId?: number): number;
+        fetchBestAccessory(): number;
         main(): void;
         needTick: number;
         sentHatPacket: boolean;
@@ -116,8 +116,8 @@ async function setup(options: { enable?: string[]; settings?: Record<string, unk
     }
 
     /** An attack step wearing `id` (an accessory when `isAccessory`). */
-    function attack(id: number, isAccessory = false, tickMode?: "to" | "away" | "stop", reason?: string) {
-        am._currentAttackAction = { skinData: [id, isAccessory], tickMode, noAttack: true, wpnId: player.weapons[0], reason };
+    function attack(id: number, isAccessory = false, tickMode?: "to" | "away" | "stop") {
+        am._currentAttackAction = { skinData: [id, isAccessory], tickMode, noAttack: true, wpnId: player.weapons[0] };
     }
 
     /** A bull tick is due this tick (we're shamed, and 9 ticks passed since the last health drain). */
@@ -144,7 +144,7 @@ async function setup(options: { enable?: string[]; settings?: Record<string, unk
         attack,
         bullTickDue,
         hat: () => hs.fetchBestHat(),
-        acc: (hatId?: number) => hs.fetchBestAccessory(hatId)
+        acc: () => hs.fetchBestAccessory()
     };
 }
 
@@ -550,16 +550,11 @@ describe("Hat System classic contract: accessory", () => {
         expect(g.acc()).toBe(MONKEY_TAIL);
     });
 
-    it("5. enemy within 350 while holding an attack primary, not attacking: monkey tail, angel wings while hurt", async () => {
+    it("5. shadow wings with an enemy within 350 while holding an attack primary", async () => {
         for (const weapon of [SWORD, KATANA, POLEARM]) {
             const g = await setup({ weapon });
             g.enemyAt(340);
-            expect(g.acc(), String(weapon)).toBe(MONKEY_TAIL);
-
-            g.neutral();
-            g.player.health = 80;
-            g.enemyAt(340);
-            expect(g.acc(), String(weapon)).toBe(ANGEL_WINGS);
+            expect(g.acc(), String(weapon)).toBe(SHADOW_WINGS);
             game!.done();
         }
     });
@@ -579,49 +574,20 @@ describe("Hat System classic contract: accessory", () => {
         g.enemyAt(190, KATANA);
         expect(g.acc()).toBe(CX_WINGS);
 
-        // Hysteresis: once within 200, CX stays until 230.
         g.neutral();
         g.enemyAt(210, KATANA);
-        expect(g.acc()).toBe(CX_WINGS);
-        g.neutral();
-        g.enemyAt(240, KATANA);
-        expect(g.acc()).toBe(MONKEY_TAIL);
-        // Coming back from 240: 210 is not in range yet (enter at 200).
-        g.neutral();
-        g.enemyAt(210, KATANA);
-        expect(g.acc()).toBe(MONKEY_TAIL);
+        expect(g.acc()).toBe(SHADOW_WINGS);
 
         g.neutral();
         g.enemyAt(190, SWORD);
-        expect(g.acc()).toBe(MONKEY_TAIL);
-    });
-
-    it("5. close range holds until 380 once entered at 350 (no wing flicker at the edge)", async () => {
-        const g = await setup();
-        g.enemyAt(400, KATANA);
-        expect(g.acc()).toBe(MONKEY_TAIL);
-        g.player.health = 80;
-        g.enemyAt(340, KATANA);
-        expect(g.acc()).toBe(ANGEL_WINGS);
-        g.enemyAt(370, KATANA);
-        expect(g.acc()).toBe(ANGEL_WINGS);
-    });
-
-    it("attack wings: blood only with 8+ health missing, else shadow", async () => {
-        const g = await setup();
-        g.enemyAt(150, KATANA);
-        g.attack(BULL, false, undefined, "autoBullHit");
-        g.player.health = 95;
         expect(g.acc()).toBe(SHADOW_WINGS);
-        g.player.health = 92;
-        expect(g.acc()).toBe(BLOOD_WINGS);
     });
 
     it("5. corrupt X wings against daggers only with a diamond polearm or better", async () => {
         const g = await setup({ enable: ["antiBull"] });
         g.enemyAt(150, DAGGERS);
         g.player.weaponData.primaryVariant = 1;
-        expect(g.acc()).toBe(MONKEY_TAIL);
+        expect(g.acc()).toBe(SHADOW_WINGS);
 
         g.neutral();
         g.enemyAt(150, DAGGERS);
@@ -637,27 +603,12 @@ describe("Hat System classic contract: accessory", () => {
         g.neutral();
         g.player.health = 80;
         g.enemyAt(300, SWORD);
-        expect(g.acc()).toBe(ANGEL_WINGS); // rule 5 now also picks Angel Wings while hurt
+        expect(g.acc()).toBe(SHADOW_WINGS);
     });
 
     it("7. monkey tail otherwise", async () => {
         const g = await setup();
         expect(g.acc()).toBe(MONKEY_TAIL);
-    });
-
-    it("2b. bull tick pair: bull helmet on a bull tick wears blood wings (only when owned, only for a bull tick)", async () => {
-        const g = await setup();
-        g.player.tails[BLOOD_WINGS] = true;
-        g.tickState.activityList.push("bullTick");
-        expect(g.acc(BULL)).toBe(BLOOD_WINGS);
-
-        g.neutral();
-        expect(g.acc(BULL), "bull helmet without a bull tick").toBe(MONKEY_TAIL);
-
-        g.neutral();
-        g.tickState.activityList.push("bullTick");
-        delete g.player.tails[BLOOD_WINGS];
-        expect(g.acc(BULL), "blood wings not owned").toBe(MONKEY_TAIL);
     });
 });
 
@@ -738,45 +689,7 @@ describe("Hat System classic contract: overlaps (the higher rule wins)", () => {
         expect(g.hat()).toBe(SOLDIER);
     });
 
-    it("standing insta kills wear blood wings while hurt, else shadow; One Tick always shadow; EMP wears monkey tail", async () => {
-        const g = await setup({ enable: ["antiBull", "bloodWingsOptimizations"] });
-        for (const reason of ["autoInstaKill", "ATOS", "pushInstaKill", "appleInsta", "oneTick"]) {
-            for (const health of [100, 80]) {
-                g.attack(BULL, false, undefined, reason);
-                g.enemyAt(150, KATANA);
-                g.player.health = health;
-                const want = reason !== "oneTick" && health < 100 ? BLOOD_WINGS : SHADOW_WINGS;
-                expect(g.acc(), `${reason} at ${health}`).toBe(want);
-                g.neutral();
-            }
-        }
-        g.player.health = 100;
-        g.player.turretThreats = 1;
-        g.enemyAt(150, KATANA);
-        expect(g.hat()).toBe(EMP);
-        expect(g.acc(EMP)).toBe(MONKEY_TAIL);
-    });
-
-    it("attack wings: blood while hurt else shadow; knockbacks CX; dagger strikes shadow", async () => {
-        const g = await setup();
-        g.enemyAt(150, KATANA);
-        g.attack(BULL, false, undefined, "autoBullHit");
-        expect(g.acc()).toBe(SHADOW_WINGS);
-        g.player.health = 80;
-        expect(g.acc()).toBe(BLOOD_WINGS);
-
-        for (const [reason, wings] of [
-            ["turretKB", CX_WINGS],
-            ["turretAPAssist", CX_WINGS],
-            ["barbKB", CX_WINGS],
-            ["daggerSpikeHit", SHADOW_WINGS]
-        ] as const) {
-            g.attack(BULL, false, undefined, reason);
-            expect(g.acc(), reason).toBe(wings);
-        }
-    });
-
-    it("tick-mode shadow wings beat blood wings, push-strike and corrupt X wings", async () => {
+    it("tick-mode shadow wings beat push-strike, blood wings and corrupt X wings", async () => {
         const g = await setup({ enable: ["antiBull", "bloodWingsOptimizations"] });
         vi.spyOn(g.WingsUtils, "willHitPlayer").mockReturnValue(true);
         g.player.health = 80;

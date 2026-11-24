@@ -52,25 +52,15 @@ async function play(s: Scenario = {}) {
     const { default: HatSystem } = await import("@core/mod/defense/defense-modules/HatSystem");
     const { default: ModManager } = await import("@core/ModManager");
     let accessory: number | undefined;
-    let hat: number | undefined;
     vi.spyOn(HatSystem, "storeEquip").mockImplementation((id, isAccessory) => {
         if (isAccessory) accessory = id;
-        else hat = id;
     });
 
     const before = game.sent.length;
     game.update([{ sid: ME, tailIndex: s.wearing ?? 0 }]);
     const eaten = game.sent.slice(before).filter((p) => p.type === "z" && p.args[0] === 0 && p.args[1] === false).length;
-    return { accessory, hat, eaten, response: ModManager.brainState.healingResponse };
+    return { accessory, eaten, response: ModManager.brainState.healingResponse };
 }
-
-describe("hat + wing pairs", () => {
-    it("pairs Soldier Helmet with Angel Wings when an enemy is close", async () => {
-        const { hat, accessory } = await play({ enable: [] });
-        expect(hat).toBe(6); // Soldier Helmet
-        expect(accessory).toBe(ANGEL_WINGS);
-    });
-});
 
 describe("Blood Wings Optimizations", () => {
     it("wears Blood Wings for a melee hit on an enemy while hurt", async () => {
@@ -82,8 +72,7 @@ describe("Blood Wings Optimizations", () => {
         // The bull hit aims at the nearest enemy by itself, so only reach matters.
         expect((await play({ health: 60, swing: true, enemyX: 1400 })).accessory).not.toBe(BLOOD_WINGS);
         expect((await play({ health: 60 })).accessory).not.toBe(BLOOD_WINGS);
-        // With the option off, a hurt swing is still an attack, which wears Blood Wings while hurt.
-        expect((await play({ health: 60, swing: true, enable: ["autoHeal"] })).accessory).toBe(BLOOD_WINGS);
+        expect((await play({ health: 60, swing: true, enable: ["autoHeal"] })).accessory).not.toBe(BLOOD_WINGS);
     });
 
     it("at 4+ shame, lets a Blood Wings hit heal instead of eating", async () => {
@@ -108,10 +97,9 @@ describe("Angel Wings Regen", () => {
         expect((await play({ health: 60, enemyX: 2000, enable: ["angelWingsRegen"] })).accessory).toBe(ANGEL_WINGS);
     });
 
-    it("keeps Monkey Tail at full health, or when off; with an enemy close the Soldier pair decides", async () => {
+    it("keeps Monkey Tail at full health, with an enemy close, or when off", async () => {
         expect((await play({ enemyX: 2000, enable: ["angelWingsRegen"] })).accessory).toBe(MONKEY_TAIL);
-        // Enemy close: regen doesn't apply, but Soldier Helmet + Angel Wings (hat pair) does.
-        expect((await play({ health: 60, enemyX: 1200, enable: ["angelWingsRegen"] })).accessory).toBe(ANGEL_WINGS);
+        expect((await play({ health: 60, enemyX: 1200, enable: ["angelWingsRegen"] })).accessory).not.toBe(ANGEL_WINGS);
         expect((await play({ health: 60, enemyX: 2000, enable: [] })).accessory).toBe(MONKEY_TAIL);
     });
 });

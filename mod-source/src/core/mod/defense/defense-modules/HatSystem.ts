@@ -300,29 +300,12 @@ export default class HatSystem {
 
     private static readonly CLOSE_DISTANCE_SQ = 350 * 350;
     private static readonly SUPER_CLOSE_DISTANCE_SQ = 200 * 200;
-    // Hysteresis for the wing distance rules: once in range, stay until 30 further out, so an enemy hovering at the
-    // edge doesn't flip the wings (one store packet each) every tick.
-    private static readonly CLOSE_EXIT_SQ = 380 * 380;
-    private static readonly SUPER_CLOSE_EXIT_SQ = 230 * 230;
-    private static wingClose = false;
-    private static wingSuperClose = false;
-    /** Blood Wings heals at most the missing health: below this, Shadow Wings' speed is worth more. */
-    private static readonly MIN_BLOOD_HEAL = 8;
 
-    private static readonly KB_REASONS = new Set<string>(["turretKB", "turretAPAssist", "barbKB"]);
-    /** Standing insta kills: Blood Wings while hurt heals ~20% of the combo, Shadow's speed does nothing here. */
-    private static readonly STRIKE_KILL_REASONS = new Set<string>(["autoInstaKill", "ATOS", "pushInstaKill", "appleInsta"]);
-
-    private static fetchBestAccessory(hatId: STORE_HAT_ID): STORE_ACCESSORY_ID {
+    private static fetchBestAccessory(): STORE_ACCESSORY_ID {
         const currentKillAction = AttackManager.currentAttackAction;
         const player = Client.player;
         const nearestEnemy = tickState.enemyData.nearest;
         const primaryId = player.weapons[0];
-
-        // Updated every tick, before any rule returns, so the hysteresis tracks the real distance.
-        const enemyDistSq = nearestEnemy ? getDistSq(player.real_position, nearestEnemy.real_position) : Infinity;
-        this.wingClose = enemyDistSq <= (this.wingClose ? this.CLOSE_EXIT_SQ : this.CLOSE_DISTANCE_SQ);
-        this.wingSuperClose = enemyDistSq <= (this.wingSuperClose ? this.SUPER_CLOSE_EXIT_SQ : this.SUPER_CLOSE_DISTANCE_SQ);
 
         if (currentKillAction) {
             const id = currentKillAction.skinData[0];
@@ -330,43 +313,8 @@ export default class HatSystem {
             if (isAccessory) return this.accBy("1 attack combo", id as STORE_ACCESSORY_ID);
         }
 
-        const isHurt = player.health < player.maxHealth;
-        const bloodWorthIt = player.maxHealth - player.health >= this.MIN_BLOOD_HEAL;
-        // Other attacks wear Blood Wings when its heal is worth it, else Shadow Wings.
-        const strikeWings =
-            bloodWorthIt && player.tails[STORE_ACCESSORY_MAP.BLOOD_WINGS] ? STORE_ACCESSORY_MAP.BLOOD_WINGS : STORE_ACCESSORY_MAP.SHADOW_WINGS;
-        const reason = currentKillAction?.reason ?? "";
-
-        // Knockbacks (turret, barbarian) fire as the enemy swings: Corrupt X Wings reflects that hit (Angel Wings if not owned).
-        if (this.KB_REASONS.has(reason)) {
-            if (player.tails[STORE_ACCESSORY_MAP.CORRUPT_X_WINGS]) return this.accBy("2a knockback", STORE_ACCESSORY_MAP.CORRUPT_X_WINGS);
-            if (player.tails[STORE_ACCESSORY_MAP.ANGEL_WINGS]) return this.accBy("2a knockback", STORE_ACCESSORY_MAP.ANGEL_WINGS);
-        }
-
-        if (this.STRIKE_KILL_REASONS.has(reason)) return this.accBy("2e insta kill", strikeWings);
-
-        // Dagger push strikes (bull spam, shame strike) wear Shadow Wings.
-        if (reason === "daggerSpikeHit" || (reason === "spikeStrikes" && primaryId === WEAPON_ID_MAP.DAGGERS))
-            return this.accBy("2d dagger strike", STORE_ACCESSORY_MAP.SHADOW_WINGS);
-
-        // One Tick (it moves into range) and its tap mode wear Shadow Wings for the speed.
-        if (
-            AttackManager.currentAttackAction?.tickMode ||
-            reason === "oneTick" ||
-            (!currentKillAction && AttackManager.oneTicker.tapMode && AttackManager.oneTicker.getMoveHat() !== STORE_HAT_MAP.IGNORE)
-        ) {
-            return this.accBy("2 insta / One Tick", STORE_ACCESSORY_MAP.SHADOW_WINGS);
-        }
-
-        // Hat pairs (outside attack combos): bull tick + Blood Wings, EMP Helmet + Monkey Tail.
-        if (!currentKillAction) {
-            if (
-                hatId === STORE_HAT_MAP.BULL_HELMET &&
-                tickState.activityList.includes("bullTick") &&
-                player.tails[STORE_ACCESSORY_MAP.BLOOD_WINGS]
-            )
-                return this.accBy("2b bull tick pair", STORE_ACCESSORY_MAP.BLOOD_WINGS);
-            if (hatId === STORE_HAT_MAP.EMP_HELMET) return this.accBy("2c EMP pair", STORE_ACCESSORY_MAP.MONKEY_TAIL);
+        if (AttackManager.currentAttackAction?.tickMode) {
+            return this.accBy("2 One Tick move", STORE_ACCESSORY_MAP.SHADOW_WINGS);
         }
 
         if (nearestEnemy && AutoPusher.theSpike && primaryId !== WEAPON_ID_MAP.STICK) {
@@ -378,15 +326,17 @@ export default class HatSystem {
 
             if ((isNotDaggers || daggerBullSpam) && isWithinRange) {
                 tickState.activityList.push("forceStrikeWings");
-                return this.accBy("3 push strike", isNotDaggers ? strikeWings : STORE_ACCESSORY_MAP.SHADOW_WINGS);
+                return this.accBy("3 push strike", STORE_ACCESSORY_MAP.SHADOW_WINGS);
             }
         }
+
+        const isHurt = player.health < player.maxHealth;
 
         // Blood Wings Optimizations: a melee hit on an enemy heals 20% of its damage with Blood Wings on, and that
         // healing doesn't add shame (it isn't eating).
         if (
             Menu.getValue("bloodWingsOptimizations") &&
-            bloodWorthIt &&
+            isHurt &&
             player.tails[STORE_ACCESSORY_MAP.BLOOD_WINGS] &&
             WingsUtils.willHitPlayer()
         ) {
@@ -395,8 +345,10 @@ export default class HatSystem {
         }
 
         if (nearestEnemy && CombatUtils.isAttackPrimary(player.weapons[0] ?? NaN)) {
-            const isWithinRange = this.wingClose;
-            const isWithinClosestRange = this.wingSuperClose;
+            const distSq = getDistSq(player.real_position, nearestEnemy.real_position);
+
+            const isWithinRange = distSq <= this.CLOSE_DISTANCE_SQ;
+            const isWithinClosestRange = distSq <= this.SUPER_CLOSE_DISTANCE_SQ;
 
             const enemyPrimaryId = nearestEnemy.weaponData.primary;
             const isAntiBullable =
@@ -410,25 +362,13 @@ export default class HatSystem {
             const canUseCXWings = isWithinClosestRange && isAntiBullOn && hasAntiBullWeapon && isAntiBullable;
 
             if (isWithinRange) {
-                // Soldier pair: defending with an enemy close wears Angel Wings in place of Shadow Wings.
-                if (
-                    !canUseCXWings &&
-                    !currentKillAction &&
-                    hatId === STORE_HAT_MAP.SOLDIER_HELMET &&
-                    player.tails[STORE_ACCESSORY_MAP.ANGEL_WINGS]
-                )
-                    return this.accBy("5 Soldier pair", STORE_ACCESSORY_MAP.ANGEL_WINGS);
-                if (canUseCXWings) return this.accBy("5 enemy close", STORE_ACCESSORY_MAP.CORRUPT_X_WINGS);
-                if (currentKillAction) return this.accBy("5 enemy close", strikeWings);
-                // Not attacking: Angel Wings while hurt (regen, no shame), else Monkey Tail's speed.
-                if (isHurt && player.tails[STORE_ACCESSORY_MAP.ANGEL_WINGS])
-                    return this.accBy("5 enemy close", STORE_ACCESSORY_MAP.ANGEL_WINGS);
-                return this.accBy("5 enemy close", STORE_ACCESSORY_MAP.MONKEY_TAIL);
+                return this.accBy("5 enemy close", canUseCXWings ? STORE_ACCESSORY_MAP.CORRUPT_X_WINGS : STORE_ACCESSORY_MAP.SHADOW_WINGS);
             }
         }
 
         // Angel Wings Regen: out of a fight and hurt, regenerate 3 health a second (no shame) instead of Monkey Tail's speed.
-        if (Menu.getValue("angelWingsRegen") && isHurt && !this.wingClose && player.tails[STORE_ACCESSORY_MAP.ANGEL_WINGS]) {
+        const isEnemyClose = !!nearestEnemy && getDistSq(player.real_position, nearestEnemy.real_position) <= this.CLOSE_DISTANCE_SQ;
+        if (Menu.getValue("angelWingsRegen") && isHurt && !isEnemyClose && player.tails[STORE_ACCESSORY_MAP.ANGEL_WINGS]) {
             return this.accBy("6 Angel Wings regen", STORE_ACCESSORY_MAP.ANGEL_WINGS);
         }
 
@@ -491,7 +431,7 @@ export default class HatSystem {
 
     static main() {
         const hatId = this.fetchBestHat();
-        const accId = this.fetchBestAccessory(hatId);
+        const accId = this.fetchBestAccessory();
 
         if (hatId !== -1) this.storeEquip(hatId, false);
         if (accId !== -1) this.storeEquip(accId, true);
