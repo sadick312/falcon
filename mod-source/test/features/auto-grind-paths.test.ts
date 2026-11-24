@@ -57,6 +57,19 @@ describe("Auto Grind: other paths", () => {
         expect(game.Menu.getValue("autoGrind")).toBe(true);
     });
 
+    it("pauses while an enemy is within 350 (grinding wears Tank Gear), and resumes once it leaves", async () => {
+        const g = await setUp(TURRET);
+        g.update([{ sid: 2, x: 1200, y: 1000 }]);
+        let before = g.sent.length;
+        g.update([{ sid: 2, x: 1200, y: 1000 }]);
+        expect(lastTick(g, before).placed).toEqual([]);
+
+        g.update([{ sid: 2, x: 4000, y: 4000 }]);
+        before = g.sent.length;
+        g.update([{ sid: 2, x: 4000, y: 4000 }]);
+        expect(lastTick(g, before).placed.length).toBeGreaterThan(0);
+    });
+
     it("with a teleporter in the 7th slot, places two, 45 degrees either side of the aim", async () => {
         const g = await setUp(TELEPORTER);
         const before = g.sent.length;
