@@ -57,7 +57,7 @@ async function setup(options: { enable?: string[]; settings?: Record<string, unk
 
     const hs = HatSystem as unknown as {
         fetchBestHat(): number;
-        fetchBestAccessory(hatId?: number): number;
+        fetchBestAccessory(): number;
         main(): void;
         needTick: number;
         sentHatPacket: boolean;
@@ -116,8 +116,8 @@ async function setup(options: { enable?: string[]; settings?: Record<string, unk
     }
 
     /** An attack step wearing `id` (an accessory when `isAccessory`). */
-    function attack(id: number, isAccessory = false, tickMode?: "to" | "away" | "stop", reason?: string) {
-        am._currentAttackAction = { skinData: [id, isAccessory], tickMode, noAttack: true, wpnId: player.weapons[0], reason };
+    function attack(id: number, isAccessory = false, tickMode?: "to" | "away" | "stop") {
+        am._currentAttackAction = { skinData: [id, isAccessory], tickMode, noAttack: true, wpnId: player.weapons[0] };
     }
 
     /** A bull tick is due this tick (we're shamed, and 9 ticks passed since the last health drain). */
@@ -144,7 +144,7 @@ async function setup(options: { enable?: string[]; settings?: Record<string, unk
         attack,
         bullTickDue,
         hat: () => hs.fetchBestHat(),
-        acc: (hatId?: number) => hs.fetchBestAccessory(hatId)
+        acc: () => hs.fetchBestAccessory()
     };
 }
 
@@ -642,75 +642,6 @@ describe("WingsUtils.willHitPlayer (when Blood Wings would heal)", () => {
 
     it("not when the enemy is out of reach", async () => {
         expect(await swingAt(POLEARM, 1, 600)).toBe(false);
-    });
-});
-
-describe("hat + wing pairs", () => {
-    it("normal bull hit that lands wears blood wings (not with daggers, not on a miss)", async () => {
-        const g = await setup();
-        const hit = vi.spyOn(g.WingsUtils, "willHitPlayer").mockReturnValue(false);
-        g.enemyAt(150, KATANA);
-        g.player.health = 80;
-        g.attack(BULL, false, undefined, "autoBullHit");
-        expect(g.acc()).toBe(SHADOW_WINGS);
-        hit.mockReturnValue(true);
-        g.attack(BULL, false, undefined, "autoBullHit");
-        expect(g.acc()).toBe(BLOOD_WINGS);
-
-        g.neutral();
-        g.player.weapons[0] = DAGGERS;
-        g.enemyAt(150, KATANA);
-        g.attack(SOLDIER, false, undefined, "autoBullHit");
-        expect(g.acc()).not.toBe(BLOOD_WINGS);
-    });
-
-    it("soldier helmet with an enemy close (not attacking) wears angel wings", async () => {
-        const g = await setup();
-        g.enemyAt(300, KATANA);
-        expect(g.acc(SOLDIER)).toBe(ANGEL_WINGS);
-        expect(g.acc()).toBe(SHADOW_WINGS); // other hats keep shadow wings
-    });
-
-    it("normal hit keeps shadow wings with under 8 health missing (blood would heal almost nothing)", async () => {
-        const g = await setup();
-        vi.spyOn(g.WingsUtils, "willHitPlayer").mockReturnValue(true);
-        g.enemyAt(150, KATANA);
-        g.player.health = 95;
-        g.attack(BULL, false, undefined, "autoBullHit");
-        expect(g.acc()).toBe(SHADOW_WINGS);
-    });
-
-    it("turret knockback while hurt wears angel wings", async () => {
-        const g = await setup();
-        g.enemyAt(150, KATANA);
-        g.player.health = 80;
-        g.attack(TURRET, false, undefined, "turretKB");
-        expect(g.acc()).toBe(ANGEL_WINGS);
-        g.player.health = 100;
-        expect(g.acc()).not.toBe(ANGEL_WINGS);
-    });
-
-    it("hurt and not hitting: angel wings with EMP, in a trap, or at high shame", async () => {
-        const g = await setup();
-        g.enemyAt(150, KATANA);
-        g.player.health = 80;
-        expect(g.acc(EMP)).toBe(ANGEL_WINGS);
-
-        g.player.trap = { health: 500 } as never;
-        expect(g.acc()).toBe(ANGEL_WINGS);
-        g.player.trap = null as never;
-
-        g.player.shameCount = 5;
-        expect(g.acc()).toBe(ANGEL_WINGS);
-        g.player.shameCount = 0;
-        expect(g.acc()).toBe(SHADOW_WINGS);
-    });
-
-    it("hurt with no enemy close: soldier helmet + angel wings", async () => {
-        const g = await setup();
-        g.player.health = 60;
-        expect(g.hat()).toBe(SOLDIER);
-        expect(g.acc(SOLDIER)).toBe(ANGEL_WINGS);
     });
 });
 
