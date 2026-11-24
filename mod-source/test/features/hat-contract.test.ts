@@ -579,6 +579,14 @@ describe("Hat System classic contract: accessory", () => {
         g.enemyAt(190, KATANA);
         expect(g.acc()).toBe(CX_WINGS);
 
+        // Hysteresis: once within 200, CX stays until 230.
+        g.neutral();
+        g.enemyAt(210, KATANA);
+        expect(g.acc()).toBe(CX_WINGS);
+        g.neutral();
+        g.enemyAt(240, KATANA);
+        expect(g.acc()).toBe(MONKEY_TAIL);
+        // Coming back from 240: 210 is not in range yet (enter at 200).
         g.neutral();
         g.enemyAt(210, KATANA);
         expect(g.acc()).toBe(MONKEY_TAIL);
@@ -586,6 +594,27 @@ describe("Hat System classic contract: accessory", () => {
         g.neutral();
         g.enemyAt(190, SWORD);
         expect(g.acc()).toBe(MONKEY_TAIL);
+    });
+
+    it("5. close range holds until 380 once entered at 350 (no wing flicker at the edge)", async () => {
+        const g = await setup();
+        g.enemyAt(400, KATANA);
+        expect(g.acc()).toBe(MONKEY_TAIL);
+        g.player.health = 80;
+        g.enemyAt(340, KATANA);
+        expect(g.acc()).toBe(ANGEL_WINGS);
+        g.enemyAt(370, KATANA);
+        expect(g.acc()).toBe(ANGEL_WINGS);
+    });
+
+    it("attack wings: blood only with 8+ health missing, else shadow", async () => {
+        const g = await setup();
+        g.enemyAt(150, KATANA);
+        g.attack(BULL, false, undefined, "autoBullHit");
+        g.player.health = 95;
+        expect(g.acc()).toBe(SHADOW_WINGS);
+        g.player.health = 92;
+        expect(g.acc()).toBe(BLOOD_WINGS);
     });
 
     it("5. corrupt X wings against daggers only with a diamond polearm or better", async () => {

@@ -300,6 +300,14 @@ export default class HatSystem {
 
     private static readonly CLOSE_DISTANCE_SQ = 350 * 350;
     private static readonly SUPER_CLOSE_DISTANCE_SQ = 200 * 200;
+    // Hysteresis for the wing distance rules: once in range, stay until 30 further out, so an enemy hovering at the
+    // edge doesn't flip the wings (one store packet each) every tick.
+    private static readonly CLOSE_EXIT_SQ = 380 * 380;
+    private static readonly SUPER_CLOSE_EXIT_SQ = 230 * 230;
+    private static wingClose = false;
+    private static wingSuperClose = false;
+    /** Blood Wings heals at most the missing health: below this, Shadow Wings' speed is worth more. */
+    private static readonly MIN_BLOOD_HEAL = 8;
 
     private static readonly KB_REASONS = new Set<string>(["turretKB", "turretAPAssist", "barbKB"]);
     /** Standing insta kills: Blood Wings while hurt heals ~20% of the combo, Shadow's speed does nothing here. */
@@ -311,6 +319,11 @@ export default class HatSystem {
         const nearestEnemy = tickState.enemyData.nearest;
         const primaryId = player.weapons[0];
 
+        // Updated every tick, before any rule returns, so the hysteresis tracks the real distance.
+        const enemyDistSq = nearestEnemy ? getDistSq(player.real_position, nearestEnemy.real_position) : Infinity;
+        this.wingClose = enemyDistSq <= (this.wingClose ? this.CLOSE_EXIT_SQ : this.CLOSE_DISTANCE_SQ);
+        this.wingSuperClose = enemyDistSq <= (this.wingSuperClose ? this.SUPER_CLOSE_EXIT_SQ : this.SUPER_CLOSE_DISTANCE_SQ);
+
         if (currentKillAction) {
             const id = currentKillAction.skinData[0];
             const isAccessory = currentKillAction.skinData[1];
@@ -318,9 +331,10 @@ export default class HatSystem {
         }
 
         const isHurt = player.health < player.maxHealth;
-        // Other attacks wear Blood Wings while hurt (it only heals), else Shadow Wings.
+        const bloodWorthIt = player.maxHealth - player.health >= this.MIN_BLOOD_HEAL;
+        // Other attacks wear Blood Wings when its heal is worth it, else Shadow Wings.
         const strikeWings =
-            isHurt && player.tails[STORE_ACCESSORY_MAP.BLOOD_WINGS] ? STORE_ACCESSORY_MAP.BLOOD_WINGS : STORE_ACCESSORY_MAP.SHADOW_WINGS;
+            bloodWorthIt && player.tails[STORE_ACCESSORY_MAP.BLOOD_WINGS] ? STORE_ACCESSORY_MAP.BLOOD_WINGS : STORE_ACCESSORY_MAP.SHADOW_WINGS;
         const reason = currentKillAction?.reason ?? "";
 
         // Knockbacks (turret, barbarian) fire as the enemy swings: Corrupt X Wings reflects that hit (Angel Wings if not owned).
@@ -372,7 +386,7 @@ export default class HatSystem {
         // healing doesn't add shame (it isn't eating).
         if (
             Menu.getValue("bloodWingsOptimizations") &&
-            isHurt &&
+            bloodWorthIt &&
             player.tails[STORE_ACCESSORY_MAP.BLOOD_WINGS] &&
             WingsUtils.willHitPlayer()
         ) {
@@ -381,10 +395,8 @@ export default class HatSystem {
         }
 
         if (nearestEnemy && CombatUtils.isAttackPrimary(player.weapons[0] ?? NaN)) {
-            const distSq = getDistSq(player.real_position, nearestEnemy.real_position);
-
-            const isWithinRange = distSq <= this.CLOSE_DISTANCE_SQ;
-            const isWithinClosestRange = distSq <= this.SUPER_CLOSE_DISTANCE_SQ;
+            const isWithinRange = this.wingClose;
+            const isWithinClosestRange = this.wingSuperClose;
 
             const enemyPrimaryId = nearestEnemy.weaponData.primary;
             const isAntiBullable =
@@ -416,8 +428,7 @@ export default class HatSystem {
         }
 
         // Angel Wings Regen: out of a fight and hurt, regenerate 3 health a second (no shame) instead of Monkey Tail's speed.
-        const isEnemyClose = !!nearestEnemy && getDistSq(player.real_position, nearestEnemy.real_position) <= this.CLOSE_DISTANCE_SQ;
-        if (Menu.getValue("angelWingsRegen") && isHurt && !isEnemyClose && player.tails[STORE_ACCESSORY_MAP.ANGEL_WINGS]) {
+        if (Menu.getValue("angelWingsRegen") && isHurt && !this.wingClose && player.tails[STORE_ACCESSORY_MAP.ANGEL_WINGS]) {
             return this.accBy("6 Angel Wings regen", STORE_ACCESSORY_MAP.ANGEL_WINGS);
         }
 
