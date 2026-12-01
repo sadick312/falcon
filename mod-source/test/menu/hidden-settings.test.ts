@@ -23,7 +23,9 @@ const HIDDEN = [
     "reloadBars:hud",
     "combatDebugLog",
     "placeAtNextPosition",
-    "instaShotLead"
+    "instaShotLead",
+    "defenceBlockCombos",
+    "patternRecTickTimer"
 ];
 
 let defaults: Record<string, unknown>;

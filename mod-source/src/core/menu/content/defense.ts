@@ -25,6 +25,15 @@ export const defenseSettings: IMenuItem[] = [
                 status: true
             },
             {
+                label: "Pattern Recognition Timer In Ticks",
+                id: "patternRecTickTimer",
+                hidden: true,
+                description:
+                    "Pattern Recognition forgets a spike-tick pattern after 46 server ticks without spikes (just over 5 s), counted in ticks. Off: 5 s of real time, so a lag spike can make it forget early.",
+                type: "toggle",
+                status: false
+            },
+            {
                 label: "Auto Healing",
                 id: "autoHeal",
                 description: "Responds to dangers by auto healing.",
@@ -447,6 +456,15 @@ export const defenseSettings: IMenuItem[] = [
                     }
                 ],
                 status: "balanced"
+            },
+            {
+                label: "No New Combos In Emergency",
+                id: "defenceBlockCombos",
+                hidden: true,
+                description:
+                    "While the advanced defence is in EMERGENCY or ESCAPING, no new attack combo starts (instas, bull hits, syncs: they swap off your defensive hat). A combo already running finishes. Off: attacks start as usual.",
+                type: "toggle",
+                status: false
             },
             {
                 label: "Defence Debug",

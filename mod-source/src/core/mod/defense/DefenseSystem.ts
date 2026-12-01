@@ -72,6 +72,9 @@ export interface ISpikeTickPatternRec {
     lastOccured: number;
 }
 
+/** L-08: 5 s of server ticks, rounded up (46 × 111 ms = 5.1 s). */
+const PATTERN_FORGET_TICKS = Math.ceil(5e3 / ScriptConfig.SERVER_UPDATE_SPEED);
+
 interface KnockbackVector {
     attacker?: number;
     pos: Point;
@@ -184,6 +187,15 @@ export default class DefenseSystem {
         return true;
     }
 
+    /** Tick of the last spike near us (kept out of spikeTickPatternRec, whose fields the replay state hash reads). */
+    private static patternLastSpikeTick = 0;
+
+    /** No spike near us for about 5 s: Pattern Recognition may forget the spike-tick pattern. */
+    private static patternQuietLongEnough() {
+        if (Menu.getValue("patternRecTickTimer") === true) return tickState.tick - this.patternLastSpikeTick >= PATTERN_FORGET_TICKS;
+        return Date.now() - this.spikeTickPatternRec.lastOccured >= 5e3;
+    }
+
     private static handleSpikePlacement(
         hasEnemyUseHammer: boolean,
         highestPrimaryDamage: number,
@@ -200,6 +212,7 @@ export default class DefenseSystem {
         if (justGotOutOfTrap || isPlacingOnMe) {
             state.canEMP = false;
             this.spikeTickPatternRec.lastOccured = Date.now();
+            this.patternLastSpikeTick = tickState.tick;
 
             if (justGotOutOfTrap || justCanPlaceOnMe) {
                 const spikeTickThreat = (isPlacingOnMe && isLethalSpikeCombo) || justCanPlaceOnMe;
@@ -219,7 +232,7 @@ export default class DefenseSystem {
                 state.sources.push("onMeSpike");
                 state.canEMP = false;
             }
-        } else if (Date.now() - this.spikeTickPatternRec.lastOccured >= 5e3 && !this.spikeTickPatternRec.reset) {
+        } else if (this.patternQuietLongEnough() && !this.spikeTickPatternRec.reset) {
             activityList.push("resetSpikeTickPR+");
             this.processSpikeTickPotential(true);
         }

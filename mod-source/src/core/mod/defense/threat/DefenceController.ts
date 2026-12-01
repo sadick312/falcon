@@ -107,6 +107,8 @@ export default class DefenceController {
     static healPriority = false;
     /** Set while ESCAPING with Defence Movement on: MovementManager moves this way instead of the player's keys. */
     static escapeDir: number | null = null;
+    /** Read-only for others: true while EMERGENCY/ESCAPING with "defenceBlockCombos" on; AttackManager starts no new combo. */
+    static blockNewCombos = false;
     /** This tick's attack label: "actual" only when damage arrived. */
     static lastAttack: AttackLabel = "none";
 
@@ -153,6 +155,7 @@ export default class DefenceController {
         this.level = THREAT_NONE;
         this.soldierPriority = this.healPriority = false;
         this.escapeDir = null;
+        this.blockNewCombos = false;
         this.lastAttack = "none";
         this.lastTick = -1;
         this.lastPlayer = null;
@@ -204,6 +207,7 @@ export default class DefenceController {
         const state = this.machine.step({ enemyInRange: anyInRange, level: this.level, healthLow, escapeNeeded });
         const emergency = state === DEFENCE_EMERGENCY || state === DEFENCE_ESCAPING;
         const escaping = state === DEFENCE_ESCAPING && movement;
+        this.blockNewCombos = emergency && Menu.getValue("defenceBlockCombos") === true;
 
         if (priority === "survival") {
             // Survival First: hat/heal flags already from DEFENDING, then walls before spikes.
