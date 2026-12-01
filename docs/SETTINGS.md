@@ -53,6 +53,7 @@ The **Favorites** tab lists the settings you starred; **Credits** has no setting
 - **Anti Bull** (`antiBull`, toggle, default: off) — Counters bullspamming by using Spike Gear and CX Wings. This toggle completely overrides Shadow Wings.
   - **Force Spike Gear** (`forceAntiBull`, toggle, default: on) — Force equips Spike Gear in situations where enemies cannot do non-soldier vulnerable counter attacks (e.g. spikeTick).
   - **Keep On at High Shame** (`antiBullHighShame`, toggle, default: on) — Keeps Anti Bull working when your shame is 4 or more, which is when bull spam hurts most. A due bull tick still comes first. Off: Anti Bull stands down from 4 shame, as before.
+  - **Count Bull in Reflect** (`antiBullBullReflect`, toggle, default: off) — The counter hit counts the damage Spike Gear and Corrupt X Wings reflect from the enemy's bull hit (1.5x), so it fires more often (e.g. polearm vs polearm). Off: reflects from a plain hit, as before.
 
 ## Utility
 

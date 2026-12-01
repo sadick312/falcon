@@ -339,6 +339,12 @@ export const combatSettings: IMenuItem[] = [{
         type: "toggle",
         description: "Keeps Anti Bull working when your shame is 4 or more, which is when bull spam hurts most. A due bull tick still comes first. Off: Anti Bull stands down from 4 shame, as before.",
         status: true
+    }, {
+        label: "Count Bull in Reflect",
+        id: "antiBullBullReflect",
+        type: "toggle",
+        description: "The counter hit counts the damage Spike Gear and Corrupt X Wings reflect from the enemy's bull hit (1.5x), so it fires more often (e.g. polearm vs polearm). Off: reflects from a plain hit, as before.",
+        status: false
     }],
     status: false
 }];

@@ -55,7 +55,9 @@ export default class AntiBuller extends CombatModule {
 
         // Spike Gear (0.45) and Corrupt X Wings (0.25) each reflect a share of the hit taken. This used to add the
         // enemy's whole hit plus a flat 0.25 (dmg * 0.45 + dmg + 0.25).
-        const lowestTotalDamage = enemyPrimary.dmg * (sgReflection + cxReflection);
+        // "Count Bull in Reflect": the enemy's hit was a bull hit, so the reflected share is of that bigger hit.
+        const enemyHit = enemyPrimary.dmg * (Menu.getValue("antiBullBullReflect") ? BULL_DAMAGE_MULT : 1);
+        const lowestTotalDamage = enemyHit * (sgReflection + cxReflection);
 
         this.consider = false;
         if (primary.dmg * BULL_DAMAGE_MULT + lowestTotalDamage >= 100 && player.health + enemyPrimary.dmg <= 100) {
@@ -84,7 +86,11 @@ export default class AntiBuller extends CombatModule {
         const nearby = tickState.enemyData.nearby;
         const nearestEnemy = tickState.enemyData.nearest;
 
-        if (!CombatUtils.isAttackPrimary(player.weapons[0] ?? NaN)) return;
+        // Clear `consider` here too, or the Hat System keeps Spike Gear on for a decision made with the old primary.
+        if (!CombatUtils.isAttackPrimary(player.weapons[0] ?? NaN)) {
+            this.consider = false;
+            return;
+        }
         if (!nearestEnemy) {
             this.consider = false;
             return;
