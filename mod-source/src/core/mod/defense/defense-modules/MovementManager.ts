@@ -144,6 +144,7 @@ export default class MovementManager {
         let best = player.skinIndex;
         let bestMult = -1;
 
+        // The speed hats, then the one we wear, in that order (ties keep the first); no new list on every call.
         const hats = this.SPEED_HATS;
         for (let i = 0; i <= hats.length; i++) {
             const id = hats[i] ?? player.skinIndex;
