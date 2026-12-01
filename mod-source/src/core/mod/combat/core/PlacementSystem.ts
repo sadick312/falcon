@@ -223,6 +223,10 @@ export default class PlacementSystem {
         ]);
     }
 
+    /**
+     * Placer.process's shared output (entries point into AngleFinder.angleBuffer): valid only until the next
+     * Placer.start / AngleFinder.compute. AutoPlacer copies what it needs (cachedBestAngles) for that reason.
+     */
     static bestAngles: Angle[] = [];
     static bestAnglesSet = new Set<Angle>();
     static angleCandidates: Angle[] = [];

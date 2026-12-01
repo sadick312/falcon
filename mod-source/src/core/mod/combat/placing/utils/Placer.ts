@@ -124,6 +124,7 @@ export default abstract class Placer {
 
     protected emptyBestAngles: Angle[] = [];
 
+    /** The returned list is PlacementSystem.bestAngles: valid only until the next start() or AngleFinder.compute(). */
     protected start(player: Player, totalAngles: number, options: Readonly<FinderOptions>, dontPlace?: boolean) {
         const count = AngleFinder.compute(player, options);
         const buffer = AngleFinder.angleBuffer;

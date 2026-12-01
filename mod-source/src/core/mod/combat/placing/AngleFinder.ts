@@ -131,6 +131,10 @@ export default class AngleFinder {
     static readonly CLOSEST_BLOCKER_DISTANCE_SQ = 270 * 270;
     private static readonly defaultOptions: FinderOptions = { grade: true };
 
+    /**
+     * Shared output of every compute() call (ours, Auto Place, Replacer, enemy prediction): valid only until the next
+     * compute() overwrites it. Keep a copy (Angle.redefine into your own Angle) of anything needed later.
+     */
     static angleBuffer: Angle[] = Array.from({ length: this.HIGHEST_ANGLE_COUNT }, () => new Angle(0, 0, 0, 0, 0));
 
     // Each object adds 1 interval (2 if it straddles angle 0). 30 filled up in a busy base, and every object after that
