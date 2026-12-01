@@ -1,6 +1,6 @@
-// Blood Wings Optimizations and Angel Wings Regen (HatSystem.fetchBestAccessory, AutoHealer, WingsUtils).
-// 1.8.2: Blood Wings heals healD 0.2 of the damage of a melee hit on a player; Angel Wings regenerates 3 health a
-// second. Neither counts as eating, so neither adds shame.
+// Blood Wings Optimizations (HatSystem.fetchBestAccessory, AutoHealer, WingsUtils).
+// 1.8.2: Blood Wings heals healD 0.2 of the damage of a melee hit on a player. It doesn't count as eating, so it adds
+// no shame.
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { type Game, ME, startGame } from "../helpers/game";
 
@@ -12,8 +12,6 @@ afterEach(async () => {
 });
 
 const POLEARM = 5;
-const MONKEY_TAIL = 11;
-const ANGEL_WINGS = 13;
 const BLOOD_WINGS = 18;
 
 interface Scenario {
@@ -30,7 +28,7 @@ interface Scenario {
 
 /** One checked tick; returns the accessory the Hat System chose, apples eaten and Auto Heal's response. */
 async function play(s: Scenario = {}) {
-    game = await startGame({ enable: s.enable ?? ["bloodWingsOptimizations", "angelWingsRegen", "autoHeal"] });
+    game = await startGame({ enable: s.enable ?? ["bloodWingsOptimizations", "autoHeal"] });
     game.spawn({ sid: ME, x: 1000, y: 1000, weaponIndex: POLEARM, tailIndex: s.wearing ?? 0 });
     game.spawn({ sid: 2, x: s.enemyX ?? 1150, y: 1000, weaponIndex: POLEARM });
     game.setLoadout([POLEARM], [0, 3, 6, 10, 15]);
@@ -87,17 +85,5 @@ describe("Blood Wings Optimizations", () => {
     it("still eats right away when the coming damage could kill", async () => {
         // Lethal damage is handled before the shame rules, Blood Wings or not.
         expect((await play({ health: 60, swing: true, wearing: BLOOD_WINGS, shame: 5 })).eaten).toBeGreaterThan(0);
-    });
-});
-
-describe("Angel Wings Regen", () => {
-    it("wears Angel Wings while hurt with no enemy close", async () => {
-        expect((await play({ health: 60, enemyX: 2000, enable: ["angelWingsRegen"] })).accessory).toBe(ANGEL_WINGS);
-    });
-
-    it("keeps Monkey Tail at full health, with an enemy close, or when off", async () => {
-        expect((await play({ enemyX: 2000, enable: ["angelWingsRegen"] })).accessory).toBe(MONKEY_TAIL);
-        expect((await play({ health: 60, enemyX: 1200, enable: ["angelWingsRegen"] })).accessory).not.toBe(ANGEL_WINGS);
-        expect((await play({ health: 60, enemyX: 2000, enable: [] })).accessory).toBe(MONKEY_TAIL);
     });
 });

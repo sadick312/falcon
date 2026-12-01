@@ -17,7 +17,6 @@ import PacketMap from "@root/utils/socket/PacketMap";
 import ScriptConfig from "@utils/config/ScriptConfig";
 import getDistSq from "@utils/geometry/getDistSq";
 import { isInWater } from "@constants/world";
-import PingTracker from "@core/mod/utils/PingTracker";
 
 export default class HatSystem {
     /** Soldier helmet against most weapons only when the enemy is this close. */
@@ -37,21 +36,6 @@ export default class HatSystem {
     static reset() {
         this.needTick = 0;
         this.stopMoveDuration = 0;
-        this.pendingHat.id = this.pendingAcc.id = -1;
-    }
-
-    /** Remember Sent Equips: the last equip sent for each slot and its tick, until the server shows it on. */
-    private static readonly pendingHat = { id: -1, tick: 0 };
-    private static readonly pendingAcc = { id: -1, tick: 0 };
-
-    /**
-     * Whether `id` was sent for this slot recently enough that the server's report of it may still be coming: within the
-     * ticks our ping takes (at least one), plus one tick of grace. Only with Remember Sent Equips on.
-     */
-    private static onItsWay(pending: { id: number; tick: number }, id: number) {
-        if (pending.id !== id || !Menu.getValue("rememberSentEquips")) return false;
-        const ticksOfPing = Math.max(1, Math.ceil(PingTracker.getStablePing() / ScriptConfig.SERVER_UPDATE_SPEED));
-        return tickState.tick - pending.tick <= ticksOfPing + 1;
     }
 
     /** Which rule of the classic contract picked this tick's hat and accessory (shown by the Hat Debug overlay). */
@@ -245,9 +229,6 @@ export default class HatSystem {
 
         if (canUseSpikeGear) return this.hatBy("8 anti-bull", STORE_HAT_MAP.SPIKE_GEAR);
 
-        // Classic Hat Switching (off by default): rules 9-13 work like a classic MooMoo hat changer instead.
-        if (Menu.getValue("classicHatSwitching")) return this.classicHat(nearestEnemy);
-
         // 1.8.2 slows players in water when |y - MAP_SIZE / 2| <= riverWidth / 2 (724 / 2), but not on a platform.
         if (isInWater(player.real_position.y, player.zIndex)) {
             return this.hatBy("9 in the river", STORE_HAT_MAP.FLIPPER_HAT);
@@ -273,32 +254,6 @@ export default class HatSystem {
             return this.hatBy("13 just stopped (keep hat)", STORE_HAT_MAP.IGNORE);
 
         return this.hatBy("13 standing still", STORE_HAT_MAP.SOLDIER_HELMET);
-    }
-
-    /** Classic Hat Switching: soldier helmet whenever an enemy is this close, whatever it holds. */
-    private static readonly CLASSIC_ENEMY_DIST_SQ = 300 ** 2;
-
-    /**
-     * Classic Hat Switching, in place of rules 9-13 (the rules above, from defense to anti-bull, still come first):
-     * soldier helmet with an enemy within 300, else flipper hat in the river, winter cap in the snow, booster hat while
-     * moving, and soldier helmet when standing still (straight away, without keeping the hat for a tick).
-     */
-    private static classicHat(nearestEnemy: Player | null): STORE_HAT_ID {
-        const player = Client.player;
-
-        if (nearestEnemy && getDistSq(player.real_position, nearestEnemy.real_position) <= this.CLASSIC_ENEMY_DIST_SQ)
-            return this.hatBy("classic: enemy near", STORE_HAT_MAP.SOLDIER_HELMET);
-
-        if (isInWater(player.real_position.y, player.zIndex))
-            return this.hatBy("classic: river", STORE_HAT_MAP.FLIPPER_HAT);
-
-        if (player.real_position.y <= ScriptConfig.SNOW_BIOME_TOP)
-            return this.hatBy("classic: snow", STORE_HAT_MAP.WINTER_CAP);
-
-        if (typeof Client.lastMoveDir === "number")
-            return this.hatBy("classic: moving", STORE_HAT_MAP.BOOSTER_HAT);
-
-        return this.hatBy("classic: standing still", STORE_HAT_MAP.SOLDIER_HELMET);
     }
 
     private static readonly CLOSE_DISTANCE_SQ = 350 * 350;
@@ -361,13 +316,7 @@ export default class HatSystem {
             }
         }
 
-        // Angel Wings Regen: out of a fight and hurt, regenerate 3 health a second (no shame) instead of Monkey Tail's speed.
-        const isEnemyClose = !!nearestEnemy && getDistSq(player.real_position, nearestEnemy.real_position) <= this.CLOSE_DISTANCE_SQ;
-        if (Menu.getValue("angelWingsRegen") && isHurt && !isEnemyClose && player.tails[STORE_ACCESSORY_MAP.ANGEL_WINGS]) {
-            return this.accBy("6 Angel Wings regen", STORE_ACCESSORY_MAP.ANGEL_WINGS);
-        }
-
-        return this.accBy("7 default", STORE_ACCESSORY_MAP.MONKEY_TAIL);
+        return this.accBy("6 default", STORE_ACCESSORY_MAP.MONKEY_TAIL);
     }
 
     private static readonly HATS_TO_DROP = new Set<number>([STORE_HAT_MAP.BULL_HELMET, STORE_HAT_MAP.TANK_GEAR, STORE_HAT_MAP.TURRET_GEAR]);
@@ -378,13 +327,8 @@ export default class HatSystem {
         const player = Client.player;
         const pool = isAccessory ? player.tails : player.skins;
         const curr = isAccessory ? player.tailIndex : player.skinIndex;
-        const pending = isAccessory ? this.pendingAcc : this.pendingHat;
-        if (curr === pending.id) pending.id = -1; // the server shows it: no longer on its way
 
         if ((id === 0 || pool[id]) && curr !== id) {
-            if (this.onItsWay(pending, id)) return;
-            pending.id = id;
-            pending.tick = tickState.tick;
             this.sentHatPacket = true;
             Client.socket.sendMsg(PacketMap.CLIENT_TO_SERVER.STORE, false, id, isAccessory);
             if (isAccessory) tickState.brainState.accUsed = id;
@@ -398,10 +342,7 @@ export default class HatSystem {
         // The hat we want isn't owned. Keep the current one (it used to come off, even soldier helmet), unless it has a
         // downside worth dropping: bull helmet drains health, tank gear and turret gear slow us.
         if (!isAccessory && !this.HATS_TO_DROP.has(curr)) return;
-        if (this.onItsWay(pending, 0)) return;
 
-        pending.id = 0;
-        pending.tick = tickState.tick;
         this.sentHatPacket = true;
         Client.socket.sendMsg(PacketMap.CLIENT_TO_SERVER.STORE, false, 0, isAccessory);
 

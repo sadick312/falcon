@@ -1,6 +1,5 @@
-// "Aim With Mouse While Gathering" (Utility, default off). In normal play Falcon sends no aim of its own unless an
-// attack, break or grind aims for you, so with auto-gather turned on by hand (E) the server swung in whatever
-// direction was last sent. With the setting, the mouse direction is sent each tick while E-gathering is on.
+// Auto-gather by hand (E). In normal play Falcon sends no aim of its own unless an attack, break or grind aims for
+// you, so E-gathering swings in whatever direction was last sent.
 import { afterEach, describe, expect, it } from "vitest";
 import { type Game, ME, startGame } from "../helpers/game";
 
@@ -24,8 +23,8 @@ async function play(enable: string[]) {
 
 const aims = () => game!.sent.filter(p => p.type === "D").map(p => p.args[0] as number);
 
-describe("Aim With Mouse While Gathering", () => {
-    it("off (default): E-gathering sends no aim", async () => {
+describe("E auto-gather", () => {
+    it("E-gathering sends no aim", async () => {
         await play([]);
         pressE();
         game!.update();
@@ -33,28 +32,8 @@ describe("Aim With Mouse While Gathering", () => {
         expect(aims()).toEqual([]);
     });
 
-    it("on: sends the mouse direction while E-gathering, and stops when E turns it off", async () => {
-        await play(["mouseAimWhileGathering"]);
-        pressE();
-        game!.update();
-        expect(aims().length).toBe(1);
-        expect(aims()[0]).toBeCloseTo(Math.PI / 2, 5);
-
-        pressE(); // off
-        game!.sent.length = 0;
-        mouseAt(window.innerWidth / 2 + 100, window.innerHeight / 2);
-        game!.update();
-        expect(aims()).toEqual([]);
-    });
-
-    it("on: nothing without E-gathering", async () => {
-        await play(["mouseAimWhileGathering"]);
-        game!.update();
-        expect(aims()).toEqual([]);
-    });
-
     it("resets on death, like the server", async () => {
-        await play(["mouseAimWhileGathering"]);
+        await play([]);
         pressE();
         const { default: CombatController } = await import("@core/mod/combat/core/CombatController");
         expect(CombatController.manualGather).toBe(true);

@@ -12,7 +12,7 @@ const IGNORE = -1;
 // Hats
 const SOLDIER = 6, BULL = 7, BOOSTER = 12, SPIKE_GEAR = 11, WINTER_CAP = 15, EMP = 22, BARBARIAN = 26, FLIPPER = 31, TANK = 40, TURRET = 53;
 // Accessories
-const MONKEY_TAIL = 11, ANGEL_WINGS = 13, BLOOD_WINGS = 18, SHADOW_WINGS = 19, CX_WINGS = 21;
+const MONKEY_TAIL = 11, BLOOD_WINGS = 18, SHADOW_WINGS = 19, CX_WINGS = 21;
 // Weapons
 const SWORD = 3, KATANA = 4, POLEARM = 5, DAGGERS = 7, STICK = 8;
 
@@ -548,18 +548,7 @@ describe("Hat System classic contract: accessory", () => {
         expect(g.acc()).toBe(CX_WINGS);
     });
 
-    it("6. angel wings while hurt with no enemy close (Angel Wings Regen on)", async () => {
-        const g = await setup({ enable: ["angelWingsRegen"] });
-        g.player.health = 80;
-        expect(g.acc()).toBe(ANGEL_WINGS);
-
-        g.neutral();
-        g.player.health = 80;
-        g.enemyAt(300, SWORD);
-        expect(g.acc()).toBe(SHADOW_WINGS);
-    });
-
-    it("7. monkey tail otherwise", async () => {
+    it("6. monkey tail otherwise", async () => {
         const g = await setup();
         expect(g.acc()).toBe(MONKEY_TAIL);
     });

@@ -11,7 +11,6 @@ import PlayerManager from "@core/logic/players/PlayerManager";
 import PotentialObjectManager, { PotentialObject } from "@core/logic/PotentialObjectManager";
 import ProjectileManager from "@core/logic/ProjectileManager";
 import AttackManager from "@core/mod/combat/core/AttackManager";
-import AimAssist from "@core/mod/combat/modules/AimAssist";
 import "@core/mod/combat/core/attackModules";
 import AutoPusher from "@core/mod/combat/core/AutoPusher";
 import CombatController from "@core/mod/combat/core/CombatController";
@@ -94,33 +93,22 @@ export default class ModManager {
             const nearestEnemy = this.enemyData.nearest;
             const trapAim = nearestEnemy && nearestEnemy.trap ? getDir(nearestEnemy.trap, player.real_position) : 0;
             if (typeof action.customAim !== "undefined") return action.customAim;
-            // "Lead Falcon's Ranged Shots" (Aim Assist, off by default) only changes a ranged shot at the nearest enemy.
-            return type === "nearest" ? AimAssist.leadOwnShot(this.enemyData.angle, nearestEnemy) : trapAim;
+            return type === "nearest" ? this.enemyData.angle : trapAim;
         } else if (CombatController.currentMode === "autobreak" || CombatController.currentMode === "autobreakspike") {
             return AutoBreaker.aimAngle;
         } else if (CombatController.currentMode === "object breaking" || CombatController.currentMode === "pit object breaking") {
             return ObjectBreaker.aimAngle;
         } else if (Menu.getValue("autoGrind")) {
             return AutoGrinder.aimDir;
-        } else if (!autoaimmer) {
+        } else if (!autoaimmer || CombatController.tankSpam) {
             return Input.getAttackDir();
-        } else if (CombatController.tankSpam) {
-            // Our own hit by hand: "Aim Assist" (off by default) may turn it to an enemy inside the mouse cone.
-            return AimAssist.adjust(Input.getAttackDir());
         }
 
         return undefined;
     }
 
     static updateDirection() {
-        let aimAngle = this.getAttackDir(true);
-
-        // "Aim With Mouse While Gathering": with auto-gather on by hand (E) and nothing of Falcon's aiming, the server
-        // swung in whatever direction was last sent, not at the mouse; send the mouse direction.
-        if (aimAngle === undefined && CombatController.manualGather && Menu.getValue("mouseAimWhileGathering")) {
-            aimAngle = AimAssist.adjust(Input.getAttackDir());
-        }
-
+        const aimAngle = this.getAttackDir(true);
         if (typeof aimAngle === "number") {
             Client.socket.sendMsg(PacketMap.CLIENT_TO_SERVER.SEND_AIM, aimAngle);
         }

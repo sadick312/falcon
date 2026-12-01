@@ -21,7 +21,7 @@
  *   HAT_RECORDINGS  folder or single .fpl (default mod-source/bench/recordings)
  *   HAT_CONFIRM=0   don't play the server's part (see above)
  *   HAT_CONFIRM_DELAY=3   the server shows an equip only 3 ticks after it was sent (a ~300 ms ping); default 1
- *   HAT_SETTINGS=rememberSentEquips   menu toggles to turn on (comma-separated ids)
+ *   HAT_SETTINGS=antiBull   menu toggles to turn on (comma-separated ids)
  *   HAT_TRACE=1     print each tick's pick, worn items, equips sent and health
  */
 import fs from "fs";

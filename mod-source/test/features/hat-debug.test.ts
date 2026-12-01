@@ -22,7 +22,7 @@ describe("Hat Debug", () => {
     it("shows the wanted hat and accessory with the rule that chose each", async () => {
         const text = await tick(["showHatDecision"]);
         expect(text).toContain("hat: Booster Hat (12 moving)");
-        expect(text).toContain("acc: Monkey Tail (7 default)");
+        expect(text).toContain("acc: Monkey Tail (6 default)");
     });
 
     it("names the rule for other situations too (the river)", async () => {
