@@ -180,3 +180,38 @@ describe("Angle Finder", () => {
         expect(spots.some((s) => Math.abs(s.angle - Math.PI / 2) < 0.2)).toBe(false);
     });
 });
+
+describe("Angle Finder: interval buffers (H-03)", () => {
+    // Checked 1 Dec 2026: with sorted lists (as the merge step gives) a full buffer drops the highest arcs, the safe
+    // direction (fewer spots offered, never a blocked one).
+    it("never grows a shrunk interval list past its buffer, so no NaN arcs come out", async () => {
+        game = await startGame();
+        const { default: AngleFinder } = await import("@core/mod/combat/placing/AngleFinder");
+        type Ctx = Record<string, Float32Array | number>;
+        const finder = AngleFinder as unknown as { shrinkInterval(ctx: Ctx, a: string, ai: string, b: string, bi: string): void };
+
+        // 40 open arcs, each cut in two by a small blocked arc: 80 pieces, more than the 64 the buffers hold.
+        const size = 128;
+        const open = new Float32Array(size);
+        const invalid = new Float32Array(size);
+        const step = (Math.PI * 2) / 40;
+        for (let i = 0; i < 40; i++) {
+            open[i * 2] = i * step;
+            open[i * 2 + 1] = i * step + step * 0.8;
+            invalid[i * 2] = i * step + step * 0.3;
+            invalid[i * 2 + 1] = i * step + step * 0.4;
+        }
+        const ctx: Ctx = { open, openIndex: 80, invalid, invalidIndex: 80 };
+        finder.shrinkInterval(ctx, "open", "openIndex", "invalid", "invalidIndex");
+
+        const count = ctx.openIndex as number;
+        expect(count).toBeLessThanOrEqual(size);
+        for (let i = 0; i < count; i++) expect(Number.isNaN(open[i])).toBe(false);
+        // What is left never overlaps a blocked arc.
+        for (let i = 0; i < count; i += 2) {
+            for (let j = 0; j < 80; j += 2) {
+                expect(open[i + 1]! <= invalid[j]! || open[i]! >= invalid[j + 1]!).toBe(true);
+            }
+        }
+    });
+});
