@@ -472,6 +472,9 @@ export default class DefenseSystem {
     private static tmpPoint = { x: 0, y: 0 };
     private static kbEnds: number[] = [];
     private static simActions: KnockbackSimActions = [[{ type: "knockback", pos: { x: 0, y: 0 }, knockPower: 0.2 }]];
+    /** O-02: reused every tick instead of a new empty list / Set (simulate only reads its actions). */
+    private static noSimActions: KnockbackSimAction[][] = [];
+    private static seenObjectSids = new Set<number>();
 
     private static scanEnvironment() {
         const player = Client.player;
@@ -482,7 +485,8 @@ export default class DefenseSystem {
         const state = this.state;
         const sources = this.state.sources;
 
-        const gameObjectSet = new Set<number>();
+        const gameObjectSet = this.seenObjectSids;
+        gameObjectSet.clear();
         const allSpikes = ObjectManager.pool.allSpikes;
         const knockbackVectors = this.knockbackVectors;
         releaseKnockVectors(knockbackVectors);
@@ -709,7 +713,7 @@ export default class DefenseSystem {
         if (!player.trap) {
             simOptions.clearVelocity = true;
 
-            const res = MovementPhysicsSimulator.simulate(player.getSimulationState(), [], 1, simOptions);
+            const res = MovementPhysicsSimulator.simulate(player.getSimulationState(), this.noSimActions, 1, simOptions);
 
             if (res.spikesHit > 0 && res.totalDamage > 0) {
                 const resDmg = res.totalDamage - (hasSpikeDamage ? highestSpikeDamage : 0);
