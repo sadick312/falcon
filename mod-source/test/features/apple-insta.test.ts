@@ -98,6 +98,22 @@ describe("Apple Insta: the attack", () => {
         expect([second.wpnId, second.skinData[0]]).toEqual([5, STORE_HAT_MAP.BULL_HELMET]);
     });
 
+    it("when picked, blocks trap placement on the enemy's trap for 2 ticks (same handler every run)", async () => {
+        const { AttackManager, enemy } = await setUp();
+        const { default: PlacementSystem } = await import("@core/mod/combat/core/PlacementSystem");
+        const { tickState } = await import("@core/TickState");
+        const queued = vi.spyOn(AttackManager, "addAttackQueue").mockImplementation(() => { });
+        AttackManager.placeIntent.appleInstaIntent = true;
+        // The same attack action object is queued every run, so read its handler after each run.
+        AttackManager.appleInstakiller.run();
+        const first = queued.mock.calls[0][0].onSelect;
+        AttackManager.appleInstakiller.run();
+        expect(queued.mock.calls[1][0].onSelect).toBe(first);
+        first!();
+        const block = PlacementSystem.getTrapPlacementBlock();
+        expect([block.x, block.y, block.untilTick]).toEqual([enemy.trap!.x, enemy.trap!.y, tickState.tick + 2]);
+    });
+
     it("waits until a marked spike is going to be placed", async () => {
         const { AttackManager } = await setUp();
         const queued = vi.spyOn(AttackManager, "addAttackQueue").mockImplementation(() => {});
