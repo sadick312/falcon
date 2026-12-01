@@ -7,11 +7,11 @@ Short log of improvement rounds: what changed, test results, and what is next. O
 
 Review of `mod-source/src` found no crashes (P0). Fixed:
 
-| # | What was wrong | Fix | Commit |
-|---|----------------|-----|--------|
+| #      | What was wrong                                                                                                                                               | Fix                                                                                                                                                                                                           | Commit    |
+| ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------- |
 | 1 (P1) | Holding H, F and V together asked the packet budget for one placement, then placed up to three. Near the limit this could send too many packets (kick risk). | Each hotkey (H, Q, F, V) asks for its own placement. One key held, or budget to spare: same as before. New test in `test/features/placement-system.test.ts` (fails on the old code: 2 placed, passes now: 1). | `a8e2570` |
-| 4 (P2) | The nearby-object list was sorted with a new compare function every tick. | One shared compare function (`ObjectPool.ts`). | `d9daf8b` |
-| 6 (P2) | Small new objects every tick: 2 closures in the trap check, a new hat list in Safe Walk, a new point in the placement spot check. | Methods and reused values instead (`PlayerStateManager.ts`, `MovementManager.ts`, `ObjectManager.ts`). Same results: replay fingerprints unchanged. | `baaa14f` |
+| 4 (P2) | The nearby-object list was sorted with a new compare function every tick.                                                                                    | One shared compare function (`ObjectPool.ts`).                                                                                                                                                                | `d9daf8b` |
+| 6 (P2) | Small new objects every tick: 2 closures in the trap check, a new hat list in Safe Walk, a new point in the placement spot check.                            | Methods and reused values instead (`PlayerStateManager.ts`, `MovementManager.ts`, `ObjectManager.ts`). Same results: replay fingerprints unchanged.                                                           | `baaa14f` |
 
 Left as is on purpose: `PacketTracker.request` reading the "Packet Budget Strictness" setting with `parseInt` on
 each call. It costs almost nothing, and caching it would need care to notice menu and config changes.
@@ -24,16 +24,17 @@ Not yet tested in game.
 
 ## 2026-12-01 (round 2, same branch)
 
-| # | Change | Commit |
-|---|--------|--------|
-| 10 | Lint ignores `.playwright-mcp/` (browser-tool scratch files). `npm run lint` passes. | `d8999de` |
-| 5 | Activity list copied into the brain state with a loop instead of `push(...spread)`. | `996d020` |
-| 6 | Apple Insta: one `onSelect` handler made at setup; the trap is kept in a field. New test (fails on old code). | `5a354e5` |
-| 7 | Auto Place/Replace run times stored as numbers, `toFixed(2)` only when drawn. The display shows `0.00` instead of `0` before the first run. New test. | `86660d3` |
-| 1 | Auto Place and Replacer keep placing spikes when the trap slot holds a Boost Pad (spike-only mode); with a Pit Trap nothing changes. Tests for both cases (Boost Pad ones fail on old code). Replay fingerprints re-recorded: only the `angles` hash changed (packets, state and counts identical). | `30e9d83` |
-| 8 | Tests run in the `vmThreads` pool. Best of 3 alternating runs: 67.4 s before, 26.4 s after; same number of tests passed in each pair. | `c93a085` |
+| #   | Change                                                                                                                                                                                                                                                                                              | Commit    |
+| --- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------- |
+| 10  | Lint ignores `.playwright-mcp/` (browser-tool scratch files). `npm run lint` passes.                                                                                                                                                                                                                | `d8999de` |
+| 5   | Activity list copied into the brain state with a loop instead of `push(...spread)`.                                                                                                                                                                                                                 | `996d020` |
+| 6   | Apple Insta: one `onSelect` handler made at setup; the trap is kept in a field. New test (fails on old code).                                                                                                                                                                                       | `5a354e5` |
+| 7   | Auto Place/Replace run times stored as numbers, `toFixed(2)` only when drawn. The display shows `0.00` instead of `0` before the first run. New test.                                                                                                                                               | `86660d3` |
+| 1   | Auto Place and Replacer keep placing spikes when the trap slot holds a Boost Pad (spike-only mode); with a Pit Trap nothing changes. Tests for both cases (Boost Pad ones fail on old code). Replay fingerprints re-recorded: only the `angles` hash changed (packets, state and counts identical). | `30e9d83` |
+| 8   | Tests run in the `vmThreads` pool. Best of 3 alternating runs: 67.4 s before, 26.4 s after; same number of tests passed in each pair.                                                                                                                                                               | `c93a085` |
 
 Not done:
+
 - **4 (brain state only when recording): stopped.** The packet recorder is switched on for every live connection
   (`Socket.ts`, `PacketRecorder.init()`): it always keeps the last ~15 s so a log can be saved at any time. So
   "only when the recorder is on" means every live tick and saves nothing. A real saving would need changes inside

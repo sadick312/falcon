@@ -55,6 +55,6 @@ describe("Replacements", () => {
     it("with a Boost Pad in the trap slot, still replaces with spikes (never a trap or boost pad)", async () => {
         const placed = await play({ trapSlot: BOOST_PAD });
         expect(placed.length).toBeGreaterThan(0);
-        expect(placed.every(id => id === 6)).toBe(true);
+        expect(placed.every((id) => id === 6)).toBe(true);
     });
 });

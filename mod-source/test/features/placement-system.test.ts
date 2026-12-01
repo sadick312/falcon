@@ -188,18 +188,21 @@ describe("Placement System: Auto Place", () => {
         const before = game!.sent.length;
         PlacementSystem.AutoPlacer.preStart(game!.Client.player);
         PlacementSystem.main();
-        return game!.sent.slice(before).filter(p => p.type === "z" && p.args[1] === false).map(p => p.args[0] as number);
+        return game!.sent
+            .slice(before)
+            .filter((p) => p.type === "z" && p.args[1] === false)
+            .map((p) => p.args[0] as number);
     }
 
     it("with a Pit Trap in the trap slot, places traps and/or spikes", async () => {
         const placed = await autoPlaced(15);
         expect(placed.length).toBeGreaterThan(0);
-        expect(placed.every(id => id === 15 || id === SPIKES)).toBe(true);
+        expect(placed.every((id) => id === 15 || id === SPIKES)).toBe(true);
     });
 
     it("with a Boost Pad in the trap slot, still places spikes, never a trap or boost pad", async () => {
         const placed = await autoPlaced(16);
         expect(placed.length).toBeGreaterThan(0);
-        expect(placed.every(id => id === SPIKES)).toBe(true);
+        expect(placed.every((id) => id === SPIKES)).toBe(true);
     });
 });

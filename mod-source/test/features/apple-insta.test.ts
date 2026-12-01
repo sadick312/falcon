@@ -102,7 +102,7 @@ describe("Apple Insta: the attack", () => {
         const { AttackManager, enemy } = await setUp();
         const { default: PlacementSystem } = await import("@core/mod/combat/core/PlacementSystem");
         const { tickState } = await import("@core/TickState");
-        const queued = vi.spyOn(AttackManager, "addAttackQueue").mockImplementation(() => { });
+        const queued = vi.spyOn(AttackManager, "addAttackQueue").mockImplementation(() => {});
         AttackManager.placeIntent.appleInstaIntent = true;
         // The same attack action object is queued every run, so read its handler after each run.
         AttackManager.appleInstakiller.run();

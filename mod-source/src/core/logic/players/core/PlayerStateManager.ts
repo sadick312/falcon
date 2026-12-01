@@ -72,8 +72,7 @@ export default class PlayerStateManager {
                     player.potentialTrap = gameObject;
                 }
 
-                if (player.trap || player.potentialTrap)
-                    break;
+                if (player.trap || player.potentialTrap) break;
             }
         }
 

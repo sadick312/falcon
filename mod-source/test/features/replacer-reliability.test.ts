@@ -38,7 +38,7 @@ function placedSince(from: number) {
     for (let i = 0; i < sent.length; i++) {
         const p = sent[i]!;
         if (p.type !== "z" || p.args[1] !== false) continue;
-        const hit = sent.slice(i + 1).find(q => q.type === "F");
+        const hit = sent.slice(i + 1).find((q) => q.type === "F");
         out.push({ id: p.args[0] as number, angle: hit?.args[1] as number });
     }
     return out;
@@ -68,7 +68,7 @@ describe("Replacer: what it remembers", () => {
         expect(placed.length).toBeGreaterThan(0);
 
         const tick = await currentTick();
-        const remembered = PlacementSystem.AutoReplacer.replacements.filter(r => r.tick === tick);
+        const remembered = PlacementSystem.AutoReplacer.replacements.filter((r) => r.tick === tick);
         expect(remembered).toHaveLength(placed.length);
         for (const r of remembered) expect(r.scale).toBe(items.list[r.id].scale);
     });
@@ -94,7 +94,7 @@ describe("Replacer: what it remembers", () => {
         const farAway = new Angle(1400, 1400, 50, 0, PIT_TRAP);
         expect(PlacerUtils.filterOverlapWithReplacements(replacements, farAway, tick)).toBe(false);
         // Still blocked: a spot right on top of the first replacement.
-        const r = replacements.find(x => x.tick === tick)!;
+        const r = replacements.find((x) => x.tick === tick)!;
         const onTop = new Angle(r.x, r.y, 50, r.angle, PIT_TRAP);
         expect(PlacerUtils.filterOverlapWithReplacements(replacements, onTop, tick)).toBe(true);
     });
@@ -110,6 +110,6 @@ describe("Replacer: what it remembers", () => {
         game!.handlers.Q(950);
         expect(placedSince(before)).toEqual([]);
         const tick = await currentTick();
-        expect(PlacementSystem.AutoReplacer.replacements.filter(r => r.tick === tick)).toEqual([]);
+        expect(PlacementSystem.AutoReplacer.replacements.filter((r) => r.tick === tick)).toEqual([]);
     });
 });
