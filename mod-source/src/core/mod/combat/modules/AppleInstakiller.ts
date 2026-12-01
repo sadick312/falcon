@@ -1,5 +1,6 @@
 import { getWeapon, LIST_ID_MAP, WEAPON_ID_MAP } from "@constants/items";
 import Player from "@entities/Player";
+import GameObject from "@constants/GameObject";
 import { STORE_HAT_MAP } from "@constants/store";
 import Client from "@core/Client";
 import PlayerCombatManager from "@core/logic/players/core/PlayerCombatManager";
@@ -18,6 +19,10 @@ import Angle from "@placing/Angle";
 
 export default class AppleInstakiller extends CombatModule {
     private attackAction!: AttackQueue;
+    private selectedTrap: GameObject | undefined;
+    private readonly onSelect = () => {
+        if (this.selectedTrap) PlacementSystem.blockTrapPlacement(this.selectedTrap, 2);
+    };
 
     protected initialize() {
         this.attackAction = AttackQueuePool.createAttackQueue();
@@ -103,7 +108,9 @@ export default class AppleInstakiller extends CombatModule {
         const attackAction = this.attackAction;
         attackAction.sequence[0].wpnId = secondary.id;
         attackAction.sequence[1].wpnId = primary.id;
-        attackAction.onSelect = () => PlacementSystem.blockTrapPlacement(enemyTrap, 2);
+        // The one attack action is reused, so its handler is made once (initialize) and reads the trap from here.
+        this.selectedTrap = enemyTrap;
+        attackAction.onSelect = this.onSelect;
         AttackManager.addAttackQueue(attackAction);
     }
 }
