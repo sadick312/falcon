@@ -180,6 +180,11 @@ export default class OneTicker extends CombatModule {
     private static readonly POLEARM_RANGE = meleeRange(WEAPON_ID_MAP.POLEARM);
     static readonly MAX_DIST_SQ = this.MAX_DIST * this.MAX_DIST;
 
+    /** Bull-helmet hit with this primary damage (variant included) plus the turret bullet; One Tick needs 100. */
+    static oneTickDamage(primaryDmg: number) {
+        return primaryDmg * BULL_DAMAGE_MULT + TURRET_BULLET_DAMAGE;
+    }
+
     static canOneTick() {
         const player = Client.player;
         const nearestEnemy = tickState.enemyData.nearest!;
@@ -189,7 +194,7 @@ export default class OneTicker extends CombatModule {
         const fullyReloaded = primary.reload === 1 && turretReloaded;
         const isInLineOfSight = CombatUtils.canTurretHit(nearestEnemy);
 
-        return fullyReloaded && isInLineOfSight && primary.dmg * BULL_DAMAGE_MULT + TURRET_BULLET_DAMAGE >= 100;
+        return fullyReloaded && isInLineOfSight && this.oneTickDamage(primary.dmg) >= 100;
     }
 
     protected execute() {
@@ -284,7 +289,7 @@ export default class OneTicker extends CombatModule {
         const isFasterExecution = PlayerStateManager.updatesBefore(player.sid, nearestEnemy.sid);
         if (isFasterExecution === null) return;
 
-        let totalDmg = TURRET_BULLET_DAMAGE + primary.dmg * BULL_DAMAGE_MULT;
+        let totalDmg = OneTicker.oneTickDamage(primary.dmg);
         const bTickOffset = tickState.tick - nearestEnemy.bullTick;
 
         const knockbackAction = this.simActions[0][0];
