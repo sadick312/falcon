@@ -29,61 +29,64 @@ export default class PlayerStateManager {
         return spotA < spotB;
     }
 
+    // "Exact Trap Distance": 1.8.2 locks us at player scale 35 + trap collision size 10 (50 × colDiv 0.2), inclusive.
+    private static isStuck(player: Player, trap: GameObject, exactTrap: boolean) {
+        if (exactTrap && player.sid === Client.mySID) return getDistSq(player.real_position, trap) <= EXACT_TRAP_DIST_SQ;
+        return withinDist(player.real_position, trap, player.sid === Client.mySID ? 50.5 : 50);
+    }
+
     static updateState() {
         const allTraps = ObjectManager.pool.allTraps;
         const enemies = tickState.enemyData.all;
-        // "Exact Trap Distance": 1.8.2 locks us at player scale 35 + trap collision size 10 (50 × colDiv 0.2), inclusive.
         const exactTrap = Menu.getValue("exactTrapDistance") === true;
-        const isStuck = (player: Player, trap: GameObject) => {
-            if (exactTrap && player.sid === Client.mySID) return getDistSq(player.real_position, trap) <= EXACT_TRAP_DIST_SQ;
-            return withinDist(player.real_position, trap, player.sid === Client.mySID ? 50.5 : 50);
-        };
-        const check = (player: Player) => {
-            const lastTrapSID = player.trap?.sid;
 
-            player.wasTrapped = !!player.trap;
-            player.trap = undefined;
-            player.potentialTrap = undefined;
-            player.turretThreats = 0;
+        this.check(Client.player, allTraps, exactTrap);
+        for (const e of enemies) this.check(e, allTraps, exactTrap);
+    }
 
-            for (let i = 0, len = allTraps.length; i < len; i++) {
-                const gameObject = allTraps[i];
-                if (gameObject === undefined) continue;
+    // A method rather than a closure made inside updateState, so no new functions are made every tick.
+    private static check(player: Player, allTraps: readonly GameObject[], exactTrap: boolean) {
+        const lastTrapSID = player.trap?.sid;
 
-                if (!Client.isTeam(player, gameObject.ownerSID ?? -1)) {
-                    if (!player.trap && isStuck(player, gameObject)) {
-                        player.trap = gameObject;
-                        gameObject.hideFromEnemy = false;
+        player.wasTrapped = !!player.trap;
+        player.trap = undefined;
+        player.potentialTrap = undefined;
+        player.turretThreats = 0;
 
-                        if (player.sid === Client.mySID) {
-                            tickState.brainState.trapData.x = gameObject.x;
-                            tickState.brainState.trapData.y = gameObject.y;
-                        }
+        for (let i = 0, len = allTraps.length; i < len; i++) {
+            const gameObject = allTraps[i];
+            if (gameObject === undefined) continue;
+
+            if (!Client.isTeam(player, gameObject.ownerSID ?? -1)) {
+                if (!player.trap && this.isStuck(player, gameObject, exactTrap)) {
+                    player.trap = gameObject;
+                    gameObject.hideFromEnemy = false;
+
+                    if (player.sid === Client.mySID) {
+                        tickState.brainState.trapData.x = gameObject.x;
+                        tickState.brainState.trapData.y = gameObject.y;
                     }
-
-                    if (!player.trap && !player.potentialTrap && withinDist(player.next_position, gameObject, 50)) {
-                        player.potentialTrap = gameObject;
-                    }
-
-                    if (player.trap || player.potentialTrap)
-                        break;
                 }
-            }
 
-            if (player.sid === Client.mySID && (!player.trap || lastTrapSID !== player.trap.sid)) {
-                const nearby = tickState.enemyData.nearby;
-                DefenseSystem.trapHitState = 0;
-                DefenseSystem.preHitChances = 0;
-
-                for (let i = 0, len = nearby.length; i < len; i++) {
-                    const enemy = nearby[i];
-                    if (enemy === undefined) continue;
-                    enemy.profilingData.randomHitAttacks = 0;
+                if (!player.trap && !player.potentialTrap && withinDist(player.next_position, gameObject, 50)) {
+                    player.potentialTrap = gameObject;
                 }
-            }
-        };
 
-        check(Client.player);
-        for (const e of enemies) check(e);
+                if (player.trap || player.potentialTrap)
+                    break;
+            }
+        }
+
+        if (player.sid === Client.mySID && (!player.trap || lastTrapSID !== player.trap.sid)) {
+            const nearby = tickState.enemyData.nearby;
+            DefenseSystem.trapHitState = 0;
+            DefenseSystem.preHitChances = 0;
+
+            for (let i = 0, len = nearby.length; i < len; i++) {
+                const enemy = nearby[i];
+                if (enemy === undefined) continue;
+                enemy.profilingData.randomHitAttacks = 0;
+            }
+        }
     }
 }

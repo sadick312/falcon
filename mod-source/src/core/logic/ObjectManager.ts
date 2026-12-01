@@ -139,9 +139,14 @@ export default class ObjectManager {
         }
     }
 
+    private static readonly checkItemPos = { x: 0, y: 0 };
+
     static checkItem(x: number, y: number, scale: number, id: number) {
         const gameObjects = this.pool.closeObjects;
-        const pos = { x, y };
+        // One reused point instead of a new object on every call.
+        const pos = this.checkItemPos;
+        pos.x = x;
+        pos.y = y;
 
         for (const gameObject of gameObjects) {
             if (!gameObject || !gameObject.active) continue;
