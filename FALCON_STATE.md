@@ -5,6 +5,65 @@ This file is the current source of truth. History: `CHANGELOG.md`. Install and s
 `COMBAT_DEFENSE.md`) moved to `docs/archive/` on 24 Nov 2026; they describe earlier rounds and are kept for reference;
 where they disagree with this file, this file wins.
 
+## Master round (started 1 Dec 2026, branch `improve/master`)
+
+Plan: the "Falcon — Master Improvement Prompt" (Phases 0–6). Branch `improve/master` starts at `claude/v6`
+(`19d4c0a`, tag `pre-master-v6-2026-12-01`) in the worktree `falcon-new\falcon-master`. The 1 Dec placer round
+(`improve/placer-perf`, notes in `docs/archive/PROGRESS-placer-round-2026-12-01.md`) was copied on top: 10 of its 12
+commits (4ddb11d..787a6fc, conflicts resolved by hand), 2 skipped because v6 already had them in its own form
+(nearby-object sort: `ObjectPool.sortBySid`; tests in the vmThreads pool). The Boost Pad commit re-recorded one
+replay `angles` hash, as in the original. Then `2944870` formatted the copied files with Prettier.
+
+Checks used for every phase (the prompt's `node --test` / `packaging/*.mjs` commands don't exist in this repo):
+`npm run typecheck`, `npm run lint`, `npm run format:check`, `npx vitest run`, `npm run build`, `npm run test:smoke`
+(boot/build check), `npm run check:dead`. After the copy: all exit 0; vitest 199 files passed (1 skipped), 1656
+tests passed, 4 expected fail (`replacer-reliability.test.ts`: known Replacer bugs, see Phase 1), 11 skipped.
+
+### Phase 0 baseline (1 Dec 2026, `2944870`)
+
+`node mod-source/bench/brain-bench.mjs 3` (summary over `npm run bench`'s replay benchmark: the five recordings in
+`bench/recordings` through the real mod offline). Best of 3 rounds; avg and p95 are the median over 5 timed replays.
+Packets/s = packets sent / (ticks × 111 ms). Times are noisy on this PC (sample-base best was 0.254 ms in one run and
+0.386 ms in the next), so speed claims need old/new alternated, best of ≥ 3 each.
+
+| Recording            | Ticks | Tick best (ms) | Tick avg | Tick p95 | KB alloc/tick | Packets/s | Fingerprint        |
+| -------------------- | ----: | -------------: | -------: | -------: | ------------: | --------: | ------------------ |
+| real-2p-attack-run3  |   137 |          0.058 |    0.066 |    0.241 |          27.4 |       0.3 | `4695bb3ce97ce830` |
+| real-2p-defence-run3 |   134 |          0.041 |    0.043 |    0.118 |          24.4 |       6.1 | `efec7dca36add6e5` |
+| sample-base          |   540 |          0.386 |    0.585 |    1.539 |          56.0 |      24.6 | `e52865097a34f1a5` |
+| sample-busy          |  1081 |          0.422 |    0.446 |    0.973 |          44.3 |      21.3 | `85e9b85b2f411a2b` |
+| sample-synthetic     |   135 |          0.396 |    0.466 |    1.159 |          71.1 |      21.8 | `9df180c491728231` |
+
+### Master prompt items: what the code already has (search on 1 Dec; each phase verifies before marking done)
+
+| Item                                                         | Found in code | Notes                                                                                                            |
+| ------------------------------------------------------------ | ------------- | ---------------------------------------------------------------------------------------------------------------- |
+| H-03 AngleFinder overflow                                    | yes           | `MAX_INTERVALS = 64`, room check before each object (`AngleFinder.ts`); verify river/open writes in Phase 1      |
+| H-02 Auto Grind twice per tick                               | no            | `AutoGrinder.main()` still called from both `PlacementSystem.main` and `CombatController`                        |
+| H-01 AutoPlacer reservation leak                             | yes           | `PacketTracker.freeAfterUse` on every delayed-batch path                                                         |
+| M-01 building limits                                         | partly        | `getPlaceLimit` uses sandbox limits on every non-private server; no `isSandbox` check                            |
+| M-06 Auto Replace next tick                                  | no            | runs inside the KILL_OBJECT handler; `Client.player` guard exists                                                |
+| L-04 hotkey budget                                           | yes           | one request per placement (`4ddb11d`)                                                                            |
+| M-05 `copyGradedAngles`                                      | no            |                                                                                                                  |
+| `requestEmergency`                                           | yes           | `defense/threat/DefenceController.ts`                                                                            |
+| Replacer bugs (1 Dec review)                                 | no            | `Replacement.copyFrom` never copies `scale` (blocks the whole map 3 ticks); a failed replace is still remembered |
+| Phase 2 insta aim / `instaTargetMode` / pure damage function | no            |                                                                                                                  |
+| Phase 2b hat hold time / hysteresis                          | no            | hats: Remember Sent Equips already cuts duplicate equips                                                         |
+| Phase 3 Advanced Defence                                     | yes           | ThreatTracker, ThreatClassifier, DefenceController state machine; `blockNewCombos` not found                     |
+| O-06 busy `postMessage` loop                                 | present       | `PacketBatcher.ts`, `TaskScheduler.ts` (MessageChannel); check in Phase 4                                        |
+| `Menu.getNumber/getBool` (O-03)                              | no            |                                                                                                                  |
+| Packet budget reset, `GameSession` reset                     | partly        | several `reset()`; `GameSession.ts` exists; Phase 5 checks every queue                                           |
+| `bufferedAmount` send safety, ping quality                   | no            |                                                                                                                  |
+| `window.__falcon` single-instance guard                      | no            | (an earlier draft had it; not in this code)                                                                      |
+| M-02 `event.repeat`                                          | yes           | `ui/Hook.ts`                                                                                                     |
+| L-03 storage wrapper                                         | no            |                                                                                                                  |
+| `platform/Environment.ts`                                    | yes           | `core/platform/Environment.ts`                                                                                   |
+| `mod.json` package                                           | yes           |                                                                                                                  |
+| L-06 `CounterShameGrinder.ts`                                | gone          |                                                                                                                  |
+| L-05 `needsWeaponSwitch`                                     | renamed       | `CombatController.isHolding`                                                                                     |
+| O-08 `SNOW_BIOME_TOP` helper                                 | no            | 12 uses                                                                                                          |
+| `docs/TEST_CHECKLIST.md`                                     | no            | live checks are in this file and `docs/PHASE-3B-TESTING.md`                                                      |
+
 ## 24 Nov 2026 cycle
 
 - Plays on sandbox.moomodding.io: live check joined a server and spawned, game v1.8.2 detected, no Falcon errors. Pigs
