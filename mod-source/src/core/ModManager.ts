@@ -1,7 +1,7 @@
 import { clearKeep } from "@utils/array/clearKeep";
 import CombatUtils from "@combat-utils/CombatUtils";
 import GameObject from "@constants/GameObject";
-import { getProjectile, getWeapon, WEAPON_ID_MAP } from "@constants/items";
+import items, { getProjectile, getWeapon, WEAPON_ID_MAP } from "@constants/items";
 import Player from "@entities/Player";
 import Actions, { ActionPriority } from "@core/actions/Actions";
 import Client from "@core/Client";
@@ -114,7 +114,8 @@ export default class ModManager {
             if (typeof action.customAim !== "undefined") return action.customAim;
             if (type !== "nearest") return trapAim;
             if (nearestEnemy && Menu.getValue("instaShotLead") === true) {
-                const projectileId = getWeapon(action.wpnId).projectile;
+                // Not getWeapon: it throws for an unknown id, and a bull hit can carry NaN (weapons[0] ?? NaN).
+                const projectileId = items.weapons[action.wpnId]?.projectile;
                 const speed = projectileId === undefined ? undefined : getProjectile(projectileId).speed;
                 if (speed !== undefined) return getLeadDir(nearestEnemy, player.real_position, speed, ScriptConfig.SERVER_UPDATE_SPEED);
             }
