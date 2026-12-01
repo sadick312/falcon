@@ -8,12 +8,12 @@ afterEach(() => game?.done());
 
 const SPIKES = 6;
 
-async function setUp(enable: string[] = []) {
+async function setUp(enable: string[] = [], trapSlot = 15) {
     game = await startGame({ enable });
     game.spawn({ sid: ME, x: 1000, y: 1000, weaponIndex: 5 });
     game.spawn({ sid: 2, x: 1300, y: 1000 });
     // Food, wall, spikes, windmill, pit trap: Auto Place needs the trap in the 5th slot.
-    game.setLoadout([5], [0, 3, SPIKES, 10, 15]);
+    game.setLoadout([5], [0, 3, SPIKES, 10, trapSlot]);
     // The packet budget is only switched on by a live connection; replay mode leaves it off (every request: 0).
     const { default: PacketTracker } = await import("@core/utils/PacketTracker");
     PacketTracker.init();
@@ -180,5 +180,26 @@ describe("Placement System: Auto Place", () => {
         execute = vi.spyOn(PlacementSystem.AutoPlacer, "execute").mockImplementation(() => { });
         PlacementSystem.main();
         expect(execute).not.toHaveBeenCalled();
+    });
+
+    // Real placements (no mocks): spots are picked in preStart, then main() places them.
+    async function autoPlaced(trapSlot: number) {
+        const PlacementSystem = await setUp(["autoPlacing"], trapSlot);
+        const before = game!.sent.length;
+        PlacementSystem.AutoPlacer.preStart(game!.Client.player);
+        PlacementSystem.main();
+        return game!.sent.slice(before).filter(p => p.type === "z" && p.args[1] === false).map(p => p.args[0] as number);
+    }
+
+    it("with a Pit Trap in the trap slot, places traps and/or spikes", async () => {
+        const placed = await autoPlaced(15);
+        expect(placed.length).toBeGreaterThan(0);
+        expect(placed.every(id => id === 15 || id === SPIKES)).toBe(true);
+    });
+
+    it("with a Boost Pad in the trap slot, still places spikes, never a trap or boost pad", async () => {
+        const placed = await autoPlaced(16);
+        expect(placed.length).toBeGreaterThan(0);
+        expect(placed.every(id => id === SPIKES)).toBe(true);
     });
 });

@@ -1,7 +1,7 @@
 import { at } from "@utils/array/at";
 import GameObject from "@constants/GameObject";
 import { logPacket } from "@core/socket/packetLog";
-import { FOOD_GROUP_ID, getItem, LIST_ID_MAP } from "@constants/items";
+import { FOOD_GROUP_ID, getItem } from "@constants/items";
 import Client, { Marker } from "@core/Client";
 import ObjectManager from "@core/logic/ObjectManager";
 import CombatController from "@core/mod/combat/core/CombatController";
@@ -219,7 +219,8 @@ export default class PlacementSystem {
         AutoMiller.main();
         if (AutoGrinder.main()) return;
 
-        if (Menu.getValue("autoPlacing") && nearestEnemy && player.items[4] === LIST_ID_MAP.PIT_TRAP) {
+        // Runs whatever is in the trap slot; without a pit trap, Auto Place picks spike spots only (AutoPlacer.preStart).
+        if (Menu.getValue("autoPlacing") && nearestEnemy) {
             const placementRange = parseInt(Menu.getValue("autoPlaceRange"));
             const placementRangeSq = placementRange * placementRange;
             const distanceSq = getDistSq(nearestEnemy.real_position, player.real_position);

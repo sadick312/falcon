@@ -1,7 +1,7 @@
 {
     "sample-base": {
         "packets": "23a154a24573ed6c",
-        "angles": "bac14ec6e0a44bd5",
+        "angles": "e68ca3b0f2fc2d2b",
         "state": "8f6146f3a85268c3",
         "sentPackets": 1617,
         "angleComputes": 3115,
@@ -24,7 +24,7 @@
     },
     "sample-busy": {
         "packets": "c0427ed3be9988ca",
-        "angles": "8dc83b9341943bed",
+        "angles": "8f44827f5142fb06",
         "state": "7bdae99be19c4089",
         "sentPackets": 2884,
         "angleComputes": 8222,
@@ -47,7 +47,7 @@
     },
     "sample-synthetic": {
         "packets": "f815fbedf6756a5e",
-        "angles": "6578010ef4afff9d",
+        "angles": "a494f29fb3b93941",
         "state": "7e2559b170169da1",
         "sentPackets": 372,
         "angleComputes": 503,

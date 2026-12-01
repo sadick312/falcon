@@ -1,6 +1,7 @@
 import { at } from "@utils/array/at";
 import CombatUtils from "@combat-utils/CombatUtils";
 import GameObject from "@constants/GameObject";
+import { LIST_ID_MAP } from "@constants/items";
 import Player from "@entities/Player";
 import AttackManager from "@core/mod/combat/core/AttackManager";
 import Angle from "@core/mod/combat/placing/Angle";
@@ -46,6 +47,8 @@ export default class AutoReplacer extends Placer {
     /** With `peek`, returns the angles it would place at instead of placing; otherwise places and returns undefined. */
     execute(player: Player, killedObject?: GameObject, peek?: boolean): Angle[] | undefined {
         this.replacementFinderOptions.obj = killedObject;
+        // No pit trap in the trap slot (e.g. a boost pad): spikes only.
+        this.replacementFinderOptions.spike = player.items[4] !== LIST_ID_MAP.PIT_TRAP;
 
         const now = performance.now();
         const bestAngles = this.start(player, 4, this.replacementFinderOptions, peek);

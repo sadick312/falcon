@@ -202,7 +202,8 @@ export default class ObjectManager {
                 const playerPos = player.real_position;
                 const enemyPos = nearestEnemy.real_position;
 
-                if (withinDist(gameObject, playerPos, 200) && withinDist(enemyPos, playerPos, placementRange) && player.items[4] === LIST_ID_MAP.PIT_TRAP) {
+                if (withinDist(gameObject, playerPos, 200) && withinDist(enemyPos, playerPos, placementRange)) {
+                    // Whatever is in the trap slot; without a pit trap the replacer places spikes only.
                     PlacementSystem.AutoReplacer.execute(player, gameObject);
                 }
             }
