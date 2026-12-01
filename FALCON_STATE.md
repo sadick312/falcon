@@ -137,6 +137,25 @@ Packets/s = packets sent / (ticks × 111 ms). Times are noisy on this PC (sample
 - Live checks for you: Lag Blocks Combos on, play with high ping (a far server): no insta should start while the
   ping shows 250+. Packet Rate Guard on in a busy fight: no kick for too many packets.
 
+### Phase 6 UI, settings, packaging (done 1 Dec 2026, `292e465`..`26ca7ce`)
+
+- Fixed, L-01: `Loader.main` now awaits `Menu.init`. Its second settings load (the always-saved Advanced Defence
+  settings and keybinds) came after an await, so the renderer, keys and the rest started with those at their
+  defaults. Loader test fails on the old code, passes now.
+- Done, L-03: `utils/storage/Storage.ts` (`safeStorage`) for the 18 `localStorage` calls in 11 files, same key names;
+  blocked or full browser storage no longer throws during startup. `safe-storage.test.ts`.
+- New: `docs/TEST_CHECKLIST.md`, the round's live checks and how to turn on the hidden options (Configs export,
+  edit, import; an option that is on shows in the menu).
+- Already in v6, verified: M-02 (`Hook.ts` skips `event.repeat` for press actions; movement keys are tracked
+  separately), L-02 (`Menu.loadSettings`: `isValidSettingValue` and `clampSettingValue`, misfits keep the default
+  and are reported), `core/platform/Environment.ts` with the boot guards (`boot-guards.test.ts`), `mod.json`.
+- Not done: showing the new options in the menu (the menu look is frozen; they stay hidden like the other expert
+  toggles, see the checklist); a README rewrite (the README still describes the mod correctly; the new options are
+  in this file and the checklist). Note: `defenceBlockCombos` is not in the always-saved list (`persistentSettings.ts`),
+  so with Auto Save Configs off it is saved only through Configs.
+- Checks: typecheck, lint, format, build, test:smoke, check:dead exit 0; vitest 207 files, 1704 passed, 1 skipped.
+  Fingerprints identical.
+
 ### Master prompt items: what the code already has (search on 1 Dec; each phase verifies before marking done)
 
 | Item                                                         | Found in code      | Notes                                                                                                                                                            |
@@ -159,13 +178,13 @@ Packets/s = packets sent / (ticks × 111 ms). Times are noisy on this PC (sample
 | `bufferedAmount` send safety, ping quality                   | no                 |                                                                                                                                                                  |
 | `window.__falcon` single-instance guard                      | no                 | (an earlier draft had it; not in this code)                                                                                                                      |
 | M-02 `event.repeat`                                          | yes                | `ui/Hook.ts`                                                                                                                                                     |
-| L-03 storage wrapper                                         | no                 |                                                                                                                                                                  |
+| L-03 storage wrapper                                         | done (Phase 6)     | `safeStorage` (`292e465`)                                                                                                                                        |
 | `platform/Environment.ts`                                    | yes                | `core/platform/Environment.ts`                                                                                                                                   |
 | `mod.json` package                                           | yes                |                                                                                                                                                                  |
 | L-06 `CounterShameGrinder.ts`                                | gone               |                                                                                                                                                                  |
 | L-05 `needsWeaponSwitch`                                     | renamed            | `CombatController.isHolding`                                                                                                                                     |
 | O-08 `SNOW_BIOME_TOP` helper                                 | done (Phase 3)     | `isInSnow(y)` in `world.ts` (`587bce6`)                                                                                                                          |
-| `docs/TEST_CHECKLIST.md`                                     | no                 | live checks are in this file and `docs/PHASE-3B-TESTING.md`                                                                                                      |
+| `docs/TEST_CHECKLIST.md`                                     | done (Phase 6)     | `26ca7ce`                                                                                                                                                        |
 
 ## 24 Nov 2026 cycle
 
