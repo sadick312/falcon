@@ -71,7 +71,7 @@ Packets/s = packets sent / (ticks × 111 ms). Times are noisy on this PC (sample
 - Live check for you: turn on Insta Shot Lead (Configs import, or the settings file), Musket Insta on, fight an
   enemy walking sideways; compare hits with it off.
 
-### Phase 3 defence & combat (1 Dec 2026, no behaviour change so far)
+### Phase 3 defence & combat (done 1 Dec 2026, `386f8e0`..`bedd9be`)
 
 - Already in v6, verified: Advanced Defence (ThreatTracker, ThreatClassifier, DefenceController state machine; menu
   ids are `defence*`, not the prompt's `adv*`; ±10 px jitter test in `p2-defence-controller.test.ts`), M-04
@@ -84,10 +84,14 @@ Packets/s = packets sent / (ticks × 111 ms). Times are noisy on this PC (sample
   Projectile Sync's primary-reload gate and its turret bullet (+25) — a turret fires every 20 ticks, costly to stage.
 - Perf (`npm run bench:defence`): DefenseSystem 21 µs + DefenceController 5 µs median per tick: under the 0.1 ms
   budget. Benchmark: all five fingerprints identical to Phase 0; times within noise, no speed claim.
-- Waiting for your OK (behaviour changes): `blockNewCombos` (no new insta combo while defence is in EMERGENCY /
-  ESCAPING; option, off by default) and L-08 `Date.now()` in the spike-tick pattern timer (5 s) → tick count (45
-  ticks; same in normal play, differs only when ticks arrive late).
-- Checks: typecheck, lint, format, build, test:smoke, check:dead exit 0; vitest 202 files, 1682 passed, 1 skipped.
+- New options (user OK 1 Dec), off by default and hidden (`bedd9be`): No New Combos In Emergency
+  (`defenceBlockCombos`: `DefenceController.blockNewCombos` while EMERGENCY/ESCAPING, AttackManager picks no new
+  attack; a running combo finishes) and Pattern Recognition Timer In Ticks (`patternRecTickTimer`, L-08: forget after
+  46 quiet ticks instead of 5 s of `Date.now()`). Tests: `phase3-defence-options.test.ts`.
+- Checks: typecheck, lint, format, build, test:smoke, check:dead exit 0; vitest 203 files, 1686 passed, 1 skipped.
+  Fingerprints identical to Phase 0 (options off).
+- Live checks for you: with Advanced Defence + No New Combos In Emergency on, drop to low health near an enemy: no
+  bull/insta swap should start until you leave EMERGENCY.
 
 ### Master prompt items: what the code already has (search on 1 Dec; each phase verifies before marking done)
 
@@ -104,7 +108,7 @@ Packets/s = packets sent / (ticks × 111 ms). Times are noisy on this PC (sample
 | Replacer bugs (1 Dec review)                                 | fixed (Phase 1)  | size now copied (`c831821`); a failed replace is forgotten (`2304162`)                                                                                           |
 | Phase 2 insta aim / `instaTargetMode` / pure damage function | part (Phase 2)   | damage cases tested, shot lead option (off); target mode deferred                                                                                                |
 | Phase 2b hat hold time / hysteresis                          | no               | hats: Remember Sent Equips already cuts duplicate equips                                                                                                         |
-| Phase 3 Advanced Defence                                     | yes (verified)   | ThreatTracker, ThreatClassifier, DefenceController state machine; `blockNewCombos` not found (waits for OK)                                                      |
+| Phase 3 Advanced Defence                                     | yes (verified)   | ThreatTracker, ThreatClassifier, DefenceController state machine; `blockNewCombos` added (option, `bedd9be`)                                                     |
 | O-06 busy `postMessage` loop                                 | present          | `PacketBatcher.ts`, `TaskScheduler.ts` (MessageChannel); check in Phase 4                                                                                        |
 | `Menu.getNumber/getBool` (O-03)                              | no               |                                                                                                                                                                  |
 | Packet budget reset, `GameSession` reset                     | partly           | several `reset()`; `GameSession.ts` exists; Phase 5 checks every queue                                                                                           |
