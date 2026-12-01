@@ -113,35 +113,53 @@ Packets/s = packets sent / (ticks × 111 ms). Times are noisy on this PC (sample
 - Fixed: `brain-bench.mjs` crashed when the soak or packet-tracker results were in `bench/results` (`7304890`).
 - Checks: typecheck, lint, format, build, test:smoke, check:dead exit 0; vitest 204 files, 1688 passed, 1 skipped.
 
+### Phase 5 connection (1 Dec 2026, `275603c`, no behaviour change so far)
+
+- Already in v6, verified: one packet budget (`PacketTracker`; kept across reconnects on purpose, see
+  `GameSession.ts`); the only lasting reservation (Auto Place's waiting batch) is given back on every path, also when
+  we die or reconnect during the wait (plain `setTimeout`, always fires). `Socket.sendMsg` returns when the socket
+  isn't OPEN. Duplicate aim and move packets are already skipped (`PacketManager.manage`: same value, not sent).
+  Ping: median of 5, min, jitter (`PingTracker`). Reconnect resets players, buildings, projectiles, animals,
+  alliances, the batcher, ping, hats, attack state and the push route (`GameSession.resetGameState`); the defence
+  controller resets itself after a skipped tick. Packets/s already shown under our name (`renderNames.ts`) and by a
+  chat command. Single instance: `window.__falconLoaded` and the menu check (`Environment.ts`).
+- New tests (`275603c`): `packet-budget-random.test.ts` (seeded 1000 ticks with deaths and reconnects: reservation 0
+  at every tick end); `reconnect.test.ts` 10 reconnects in a row (no errors, same handler and listener counts).
+- Waiting for your OK (behaviour changes, each would be an option, off by default): a hard packet-rate guard (drop
+  aim / move first when near the server limit); drop non-critical packets while `bufferedAmount` grows; ping quality
+  (good / unstable / lagging) that blocks new combos while lagging. Not recommended: aim with a change threshold
+  (exact duplicates are already skipped; a threshold sends a less exact aim).
+- Checks: typecheck, lint, format, build, test:smoke, check:dead exit 0; vitest 205 files, 1690 passed, 1 skipped.
+
 ### Master prompt items: what the code already has (search on 1 Dec; each phase verifies before marking done)
 
-| Item                                                         | Found in code    | Notes                                                                                                                                                            |
-| ------------------------------------------------------------ | ---------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| H-03 AngleFinder overflow                                    | done (Phase 1)   | verified; new test for the preplace shrink step (`269a52d`)                                                                                                      |
-| H-02 Auto Grind twice per tick                               | done (v6)        | `AutoGrinder.main` runs once per tick (`lastTick` guard), asks the budget, keeps the 4-per-tick cap; tests in `auto-grind.test.ts`, `placement-counting.test.ts` |
-| H-01 AutoPlacer reservation leak                             | done (v6)        | `PacketTracker.freeAfterUse` on every delayed-batch path                                                                                                         |
-| M-01 building limits                                         | no change needed | Falcon only connects to the two sandbox hosts (`Endpoints.ts` `HostMode`), so sandbox limits are the real ones                                                   |
-| M-06 Auto Replace next tick                                  | no change needed | its placements already count toward the next tick's cap (count reset at tick end); test `9dd7bae`; null guard exists                                             |
-| L-04 hotkey budget                                           | done             | one request per placement (`4ddb11d`)                                                                                                                            |
-| M-05 shared buffers                                          | done (comments)  | "valid until next compute" (`abd0b87`); `copyGradedAngles` left out until a caller needs it (check:dead)                                                         |
-| Emergency placements                                         | done (v6)        | `PlacementSystem` priority placement before hotkeys and Auto Place; `p1-priority-placement.test.ts`                                                              |
-| Replacer bugs (1 Dec review)                                 | fixed (Phase 1)  | size now copied (`c831821`); a failed replace is forgotten (`2304162`)                                                                                           |
-| Phase 2 insta aim / `instaTargetMode` / pure damage function | part (Phase 2)   | damage cases tested, shot lead option (off); target mode deferred                                                                                                |
-| Phase 2b hat hold time / hysteresis                          | no               | hats: Remember Sent Equips already cuts duplicate equips                                                                                                         |
-| Phase 3 Advanced Defence                                     | yes (verified)   | ThreatTracker, ThreatClassifier, DefenceController state machine; `blockNewCombos` added (option, `bedd9be`)                                                     |
-| O-06 busy `postMessage` loop                                 | kept (Phase 4)   | TaskScheduler sleeps; PacketBatcher spins ≤ 0.5 ms (a timer would add 1-4 ms per tick)                                                                           |
-| `Menu.getNumber/getBool` (O-03)                              | not needed       | `getValue` is one property read                                                                                                                                  |
-| Packet budget reset, `GameSession` reset                     | partly           | several `reset()`; `GameSession.ts` exists; Phase 5 checks every queue                                                                                           |
-| `bufferedAmount` send safety, ping quality                   | no               |                                                                                                                                                                  |
-| `window.__falcon` single-instance guard                      | no               | (an earlier draft had it; not in this code)                                                                                                                      |
-| M-02 `event.repeat`                                          | yes              | `ui/Hook.ts`                                                                                                                                                     |
-| L-03 storage wrapper                                         | no               |                                                                                                                                                                  |
-| `platform/Environment.ts`                                    | yes              | `core/platform/Environment.ts`                                                                                                                                   |
-| `mod.json` package                                           | yes              |                                                                                                                                                                  |
-| L-06 `CounterShameGrinder.ts`                                | gone             |                                                                                                                                                                  |
-| L-05 `needsWeaponSwitch`                                     | renamed          | `CombatController.isHolding`                                                                                                                                     |
-| O-08 `SNOW_BIOME_TOP` helper                                 | done (Phase 3)   | `isInSnow(y)` in `world.ts` (`587bce6`)                                                                                                                          |
-| `docs/TEST_CHECKLIST.md`                                     | no               | live checks are in this file and `docs/PHASE-3B-TESTING.md`                                                                                                      |
+| Item                                                         | Found in code      | Notes                                                                                                                                                            |
+| ------------------------------------------------------------ | ------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| H-03 AngleFinder overflow                                    | done (Phase 1)     | verified; new test for the preplace shrink step (`269a52d`)                                                                                                      |
+| H-02 Auto Grind twice per tick                               | done (v6)          | `AutoGrinder.main` runs once per tick (`lastTick` guard), asks the budget, keeps the 4-per-tick cap; tests in `auto-grind.test.ts`, `placement-counting.test.ts` |
+| H-01 AutoPlacer reservation leak                             | done (v6)          | `PacketTracker.freeAfterUse` on every delayed-batch path                                                                                                         |
+| M-01 building limits                                         | no change needed   | Falcon only connects to the two sandbox hosts (`Endpoints.ts` `HostMode`), so sandbox limits are the real ones                                                   |
+| M-06 Auto Replace next tick                                  | no change needed   | its placements already count toward the next tick's cap (count reset at tick end); test `9dd7bae`; null guard exists                                             |
+| L-04 hotkey budget                                           | done               | one request per placement (`4ddb11d`)                                                                                                                            |
+| M-05 shared buffers                                          | done (comments)    | "valid until next compute" (`abd0b87`); `copyGradedAngles` left out until a caller needs it (check:dead)                                                         |
+| Emergency placements                                         | done (v6)          | `PlacementSystem` priority placement before hotkeys and Auto Place; `p1-priority-placement.test.ts`                                                              |
+| Replacer bugs (1 Dec review)                                 | fixed (Phase 1)    | size now copied (`c831821`); a failed replace is forgotten (`2304162`)                                                                                           |
+| Phase 2 insta aim / `instaTargetMode` / pure damage function | part (Phase 2)     | damage cases tested, shot lead option (off); target mode deferred                                                                                                |
+| Phase 2b hat hold time / hysteresis                          | no                 | hats: Remember Sent Equips already cuts duplicate equips                                                                                                         |
+| Phase 3 Advanced Defence                                     | yes (verified)     | ThreatTracker, ThreatClassifier, DefenceController state machine; `blockNewCombos` added (option, `bedd9be`)                                                     |
+| O-06 busy `postMessage` loop                                 | kept (Phase 4)     | TaskScheduler sleeps; PacketBatcher spins ≤ 0.5 ms (a timer would add 1-4 ms per tick)                                                                           |
+| `Menu.getNumber/getBool` (O-03)                              | not needed         | `getValue` is one property read                                                                                                                                  |
+| Packet budget reset, `GameSession` reset                     | verified (Phase 5) | budget kept on purpose, reservation always freed; reconnect tests (`275603c`)                                                                                    |
+| `bufferedAmount` send safety, ping quality                   | no                 |                                                                                                                                                                  |
+| `window.__falcon` single-instance guard                      | no                 | (an earlier draft had it; not in this code)                                                                                                                      |
+| M-02 `event.repeat`                                          | yes                | `ui/Hook.ts`                                                                                                                                                     |
+| L-03 storage wrapper                                         | no                 |                                                                                                                                                                  |
+| `platform/Environment.ts`                                    | yes                | `core/platform/Environment.ts`                                                                                                                                   |
+| `mod.json` package                                           | yes                |                                                                                                                                                                  |
+| L-06 `CounterShameGrinder.ts`                                | gone               |                                                                                                                                                                  |
+| L-05 `needsWeaponSwitch`                                     | renamed            | `CombatController.isHolding`                                                                                                                                     |
+| O-08 `SNOW_BIOME_TOP` helper                                 | done (Phase 3)     | `isInSnow(y)` in `world.ts` (`587bce6`)                                                                                                                          |
+| `docs/TEST_CHECKLIST.md`                                     | no                 | live checks are in this file and `docs/PHASE-3B-TESTING.md`                                                                                                      |
 
 ## 24 Nov 2026 cycle
 
