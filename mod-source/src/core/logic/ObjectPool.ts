@@ -4,6 +4,9 @@ import ObjectManager from "@core/logic/ObjectManager";
 import { GameObjectSimulationState } from "@simulation/SimulationStates";
 import { isCactusObject } from "@constants/world";
 
+// Made once instead of a new compare function on every tick.
+const bySid = (a: GameObject, b: GameObject) => a.sid - b.sid;
+
 export default class ObjectPool {
     closeObjects: GameObject[] = [];
     simObjects: Readonly<GameObjectSimulationState>[] = [];
@@ -20,7 +23,7 @@ export default class ObjectPool {
         simObjects.length = 0;
 
         ObjectManager.getObjects(player.real_position.x, player.real_position.y, closeObjects);
-        closeObjects.sort((a, b) => a.sid - b.sid);
+        closeObjects.sort(bySid);
 
         const allSpikes = this.allSpikes;
         const allTraps = this.allTraps;
