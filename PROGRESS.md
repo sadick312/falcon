@@ -22,16 +22,40 @@ file ignored by git, not Falcon code).
 
 Not yet tested in game.
 
-## Next
+## 2026-12-01 (round 2, same branch)
 
-- Test in game: hold H + F + V near an enemy and check you are not kicked and placements still go out.
-- (P1, needs your decision) Auto Place and Replacer only run with a Pit Trap in the trap slot; with a Boost Pad
-  they are off, spikes included. Intended or not?
-- (P1, new feature) Rebindable hotkeys (K, H, Q, F, V, G are fixed in code).
-- (P2, needs OK) A new debug "brain state" object is made every tick (`ModManager.preTick`); only the packet
-  recorder needs a fresh one.
-- (P3) Faster tests: vitest builds the jsdom page 137 times (`pool: "vmThreads"` or a shared environment).
-- (P3) Three old Claude worktrees in `.claude/worktrees/` (p2, p3, p4) can be removed after a check.
+| # | Change | Commit |
+|---|--------|--------|
+| 10 | Lint ignores `.playwright-mcp/` (browser-tool scratch files). `npm run lint` passes. | `d8999de` |
+| 5 | Activity list copied into the brain state with a loop instead of `push(...spread)`. | `996d020` |
+| 6 | Apple Insta: one `onSelect` handler made at setup; the trap is kept in a field. New test (fails on old code). | `5a354e5` |
+| 7 | Auto Place/Replace run times stored as numbers, `toFixed(2)` only when drawn. The display shows `0.00` instead of `0` before the first run. New test. | `86660d3` |
+| 1 | Auto Place and Replacer keep placing spikes when the trap slot holds a Boost Pad (spike-only mode); with a Pit Trap nothing changes. Tests for both cases (Boost Pad ones fail on old code). Replay fingerprints re-recorded: only the `angles` hash changed (packets, state and counts identical). | `30e9d83` |
+| 8 | Tests run in the `vmThreads` pool. Best of 3 alternating runs: 67.4 s before, 26.4 s after; same number of tests passed in each pair. | `c93a085` |
+
+Not done:
+- **4 (brain state only when recording): stopped.** The packet recorder is switched on for every live connection
+  (`Socket.ts`, `PacketRecorder.init()`): it always keeps the last ~15 s so a log can be saved at any time. So
+  "only when the recorder is on" means every live tick and saves nothing. A real saving would need changes inside
+  the recorder; not started.
+- **9 (old worktrees): nothing deleted.** p2, p3 and p4 each have 75–84 commits not in `review/stability`. Their
+  commits are all on other branches too (p2 on `hat-system`; p3 and p4 on `falcon-v2`, `claude/v6` and others), so
+  removing the folders would lose no commits. Waiting for your OK.
+
+Checks (end of round 2): typecheck clean; `npm run lint` passes; `inject:build`, `ext:build`, `check:dead` OK;
+`npx vitest run` 1121 passed, 1 skipped, 4 failed in 27 s. All 4 failures are in
+`test/features/replacer-reliability.test.ts`, a new file not written in this round and not committed (probably
+another session's work in progress). It tests Replacer behaviour that doesn't exist yet in `review/stability`.
+
+Not yet tested in game.
+
+## Next tasks
+
+- Test in game (you): hold H + F + V near an enemy (no kick, placements still go out); play with a Boost Pad in
+  the trap slot (spikes still auto-placed and replaced, no traps).
+- (P1, new feature) Rebindable hotkeys: K, H, Q, F, V and G are fixed in code. Menu option, default off.
+- (P2) Brain state per tick: only worth doing together with a recorder change (see item 4 above).
+- (P3) Remove `.claude/worktrees/` p2, p3, p4 once you OK it.
 
 ## How to test in game (Quick Inject)
 
