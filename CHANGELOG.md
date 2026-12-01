@@ -2,6 +2,19 @@
 
 What changed in Falcon, newest first. Each entry names the commit(s) for the details.
 
+## 1.1.2 (branch improve/placer-perf)
+
+### Removed
+- **Aim Assist** (Combat) with its sub-settings, the L/J lock and switch keys and the target markers.
+- **Aim With Mouse While Gathering** (Utility). E auto-gather swings where Falcon last aimed, as with it off.
+- **Classic Hat Switching**, **Remember Sent Equips** and **Angel Wings Regen** (Defense). The Hat System always
+  uses its normal rules; the default accessory rule is now number 6.
+
+All five were off by default, so default play is unchanged. Saved configs that still have these settings load fine.
+
+### Changed
+- Mod version shown in the menu and recorded in replays: v1.0.0-pub -> v1.1.2.
+
 ## Unreleased (branch review/stability, Phase 3B part 3: aim)
 
 ### Added (off by default)
