@@ -1,3 +1,4 @@
+import safeStorage from "@utils/storage/Storage";
 // Settings kept across reloads even with "Auto Save Configs" off (F-11, partial): the Advanced Defence settings and
 // the keybinds. Everything else still follows Auto Save Configs, whose default (off) is unchanged.
 import readJson from "@utils/storage/readJson";
@@ -35,7 +36,7 @@ export function saveAlwaysSavedSettings(itemMap: Record<string, IMenuItem>) {
     for (const id in itemMap) {
         if (isAlwaysSaved(id)) data[id] = itemMap[id]?.status;
     }
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+    safeStorage.set(STORAGE_KEY, JSON.stringify(data));
 }
 
 /** The stored always-saved settings ({} if none), in the shape Menu.loadSettings takes. */

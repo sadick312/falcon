@@ -1,3 +1,4 @@
+import safeStorage from "@utils/storage/Storage";
 import readJson from "@utils/storage/readJson";
 import type Menu from "@menu/Menu";
 import type { SavedConfigs } from "@menu/Menu";
@@ -51,7 +52,7 @@ export default async function drawSavedConfigs(menu: typeof Menu) {
             // The row itself loads the config; deleting must not load it too.
             ev.stopPropagation();
             savedConfigs[key] = undefined;
-            localStorage.setItem("falcon-configs", JSON.stringify(savedConfigs));
+            safeStorage.set("falcon-configs", JSON.stringify(savedConfigs));
             menu.renderItems(menuContent.configs);
         };
 

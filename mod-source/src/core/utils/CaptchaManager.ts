@@ -1,3 +1,4 @@
+import safeStorage from "@utils/storage/Storage";
 import Client from "@core/Client";
 import Endpoints from "@constants/Endpoints";
 import Socket, { MixKeyFunc } from "@core/socket/Socket";
@@ -59,7 +60,7 @@ export default class CaptchaManager {
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({
                     captcha: captchaToken,
-                    did: localStorage.getItem("moo_did") ?? undefined,
+                    did: safeStorage.get("moo_did") ?? undefined,
                     host: wsAddress
                 })
             },
@@ -104,7 +105,7 @@ export default class CaptchaManager {
             step = "join";
             const joined = await this.join(wsAddress, captchaToken);
             if (generation !== connectGeneration) return;
-            localStorage.setItem("moo_did", joined.did);
+            safeStorage.set("moo_did", joined.did);
 
             this.attach(new Socket(Endpoints.socketUrl(wsAddress, joined.ticket, protocol.BUILD_ID), protocol));
         } catch (err) {

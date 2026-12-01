@@ -1,7 +1,8 @@
+import safeStorage from "@utils/storage/Storage";
 /**
  * Opt-in timing for hot paths, in development builds only (`npm run mod:build:dev` or `npm run mod:watch`).
  * Turn it on in the game page's console with
- * `localStorage.setItem("falcon-profiler", "1")` and reload; remove the key to turn it off.
+ * `safeStorage.set("falcon-profiler", "1")` and reload; remove the key to turn it off.
  *
  * It only measures: it reads performance.now() and draws an overlay. Callers guard every call with
  * `__DEV__`, which production builds define as false, so esbuild drops the calls and this module.
@@ -37,7 +38,7 @@ let now = () => performance.now();
 function isEnabled() {
     if (enabled === null) {
         try {
-            enabled = localStorage.getItem(STORAGE_KEY) === "1";
+            enabled = safeStorage.get(STORAGE_KEY) === "1";
         } catch {
             enabled = false;
         }

@@ -1,3 +1,4 @@
+import safeStorage from "@utils/storage/Storage";
 import items from "@constants/items";
 import Client from "@core/Client";
 import ObjectManager from "@core/logic/ObjectManager";
@@ -52,7 +53,7 @@ function updateSkinColorPicker() {
         buttonItem.style.backgroundColor = color;
 
         buttonItem.onclick = () => {
-            localStorage.setItem("moo_skin", i.toString());
+            safeStorage.set("moo_skin", i.toString());
             Loader.skinColor = i;
             updateSkinColorPicker();
         };
@@ -293,14 +294,16 @@ export default class Loader {
         importTemporaryObjects();
         this.prepareUI();
 
-        Menu.init();
+        // Awaited (L-01): its second settings load (Advanced Defence, keybinds) comes after an await, and the renderer,
+        // keys and the rest below must see every saved value.
+        await Menu.init();
         RendererSystem.init();
         DisclaimerDisplay.show();
 
         Hook();
         if (__DEV__) installFalconDebug();
 
-        const moo_skin = localStorage.getItem("moo_skin");
+        const moo_skin = safeStorage.get("moo_skin");
         if (typeof moo_skin === "string" && !isNaN(parseInt(moo_skin))) {
             this.skinColor = parseInt(moo_skin);
         }

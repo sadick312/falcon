@@ -1,3 +1,4 @@
+import safeStorage from "@utils/storage/Storage";
 import Actions, { ActionPriority } from "@core/actions/Actions";
 import Client from "@core/Client";
 import updateClanMenu, { allianceHolder } from "@core/events/updateClanMenu";
@@ -296,10 +297,10 @@ const nameInput = getElem<"input">("username-input");
 const allianceBtn = getElem<"button">("alliance-btn");
 
 export default function Hook() {
-    nameInput.value = localStorage.getItem("moo_name") ?? "";
+    nameInput.value = safeStorage.get("moo_name") ?? "";
 
     enterGameBtn.onclick = () => {
-        localStorage.setItem("moo_name", nameInput.value);
+        safeStorage.set("moo_name", nameInput.value);
 
         Client.socket.sendMsg(PacketMap.CLIENT_TO_SERVER.JOIN_GAME, {
             name: nameInput.value || "unknown",

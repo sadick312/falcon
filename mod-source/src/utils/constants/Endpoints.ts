@@ -1,3 +1,4 @@
+import safeStorage from "@utils/storage/Storage";
 /**
  * Single source of truth for every network endpoint Falcon talks to.
  *
@@ -98,7 +99,7 @@ function localTestProfile(): HostProfile | null {
     if (location.hostname !== "localhost" && location.hostname !== "127.0.0.1") return null;
 
     try {
-        const mode = localStorage.getItem("falcon-host-mode") as HostMode | null;
+        const mode = safeStorage.get("falcon-host-mode") as HostMode | null;
         return mode && mode in PROFILES ? PROFILES[mode] : null;
     } catch {
         return null;

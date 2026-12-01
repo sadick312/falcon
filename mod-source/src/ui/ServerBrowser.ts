@@ -1,3 +1,4 @@
+import safeStorage from "@utils/storage/Storage";
 import Client from "@core/Client";
 import Endpoints, { REQUEST_TIMEOUT_MS, SERVER_LIST_RETRIES, SERVER_LIST_TTL_MS } from "@constants/Endpoints";
 import { fetchJson, NetworkError } from "@services/network/Http";
@@ -364,7 +365,7 @@ export default class ServerBrowser {
     }
 
     static saveRecent(server: GameServer) {
-        localStorage.setItem(RECENT_SERVER_KEY, JSON.stringify({ mode: Endpoints.mode, key: server.key, region: server.region }));
+        safeStorage.set(RECENT_SERVER_KEY, JSON.stringify({ mode: Endpoints.mode, key: server.key, region: server.region }));
     }
 
     /** Last server joined on this site, or null. Ignores entries saved on the other site or in the old "key:region:name" format. */

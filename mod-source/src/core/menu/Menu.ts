@@ -1,3 +1,4 @@
+import safeStorage from "@utils/storage/Storage";
 import drawNumberInput from "@menu/utils/drawNumberInput";
 import getElem from "@utils/dom/getElem";
 import { profileEnd, profileStart } from "@services/profiler/Profiler";
@@ -160,7 +161,7 @@ export default class Menu {
             allFavorites.push(item.id);
         }
 
-        localStorage.setItem("falcon-favorites", JSON.stringify(allFavorites));
+        safeStorage.set("falcon-favorites", JSON.stringify(allFavorites));
     }
 
     static async saveSettings() {
@@ -168,11 +169,11 @@ export default class Menu {
         saveAlwaysSavedSettings(this.itemMap);
 
         if (!Menu.getValue("autoSaveSettings")) {
-            localStorage.removeItem("falcon-settings");
+            safeStorage.remove("falcon-settings");
             return;
         }
 
-        localStorage.setItem("falcon-settings", JSON.stringify(this.collectSettings()));
+        safeStorage.set("falcon-settings", JSON.stringify(this.collectSettings()));
     }
 
     static itemMap: Record<string, IMenuItem> = {};

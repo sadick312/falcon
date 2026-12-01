@@ -1,3 +1,4 @@
+import safeStorage from "@utils/storage/Storage";
 import readJson from "@utils/storage/readJson";
 import type Menu from "@menu/Menu";
 import type { SavedConfigs } from "@menu/Menu";
@@ -78,7 +79,7 @@ export default function drawConfigUI(menu: typeof Menu) {
         if (nameInput.value) {
             const savedConfigs = readJson<SavedConfigs>("falcon-configs", {});
             savedConfigs[nameInput.value] = menu.collectSettings();
-            localStorage.setItem("falcon-configs", JSON.stringify(savedConfigs));
+            safeStorage.set("falcon-configs", JSON.stringify(savedConfigs));
             menu.renderItems(menuContent.configs);
         }
     };

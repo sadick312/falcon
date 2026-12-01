@@ -46,6 +46,28 @@ async function startLoader(before?: (mods: { ServerBrowser: typeof import("@ui/S
 const settle = () => vi.advanceTimersByTimeAsync(0);
 
 describe("Loader.main", () => {
+    it("applies the saved settings before the renderer starts (L-01: Menu.init is awaited)", async () => {
+        vi.resetModules();
+        document.documentElement.innerHTML = gamePage;
+        localStorage.setItem("falcon-host-mode", "moomodding");
+        // The always-saved store (Advanced Defence, keybinds) is the second load in Menu.init, after an await.
+        localStorage.setItem("falcon-settings-always", JSON.stringify({ defenceSystem: true }));
+        await import("@core/socket/SocketListener");
+        const { default: Loader } = await import("@ui/Loader");
+        const { default: Menu } = await import("@menu/Menu");
+        const { default: RendererSystem } = await import("../../src/rendering/RendererSystem");
+        const { default: Client } = await import("@core/Client");
+        vi.spyOn(Client, "connect").mockResolvedValue(undefined);
+        let seenByRenderer: unknown;
+        vi.spyOn(RendererSystem, "init").mockImplementation(async () => {
+            seenByRenderer = Menu.getValue("defenceSystem");
+        });
+
+        await Loader.main();
+        localStorage.removeItem("falcon-settings-always");
+        expect(seenByRenderer).toBe(true);
+    });
+
     it("builds one hotbar slot per weapon and item, with counters on the buildable items", async () => {
         const { items } = await startLoader();
 
