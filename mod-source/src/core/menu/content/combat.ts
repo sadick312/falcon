@@ -364,6 +364,7 @@ export const combatSettings: IMenuItem[] = [
             },
             {
                 label: "Aim At Next Position",
+                hidden: true,
                 description:
                     "Scores placement spots by where nearby enemies will be next tick (their last step continued), not where they are now. A prediction: it can't know a turn or a stop. Off: today's behaviour.",
                 id: "placeAtNextPosition",

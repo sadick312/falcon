@@ -21,7 +21,8 @@ const HIDDEN = [
     "trapBreakAnyAngle",
     "showHatDecision",
     "reloadBars:hud",
-    "combatDebugLog"
+    "combatDebugLog",
+    "placeAtNextPosition"
 ];
 
 let defaults: Record<string, unknown>;

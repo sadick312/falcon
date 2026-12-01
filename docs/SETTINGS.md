@@ -44,7 +44,6 @@ The **Favorites** tab lists the settings you starred; **Credits** has no setting
   - **Two Tick Placements** (`twoTickPlacements`, toggle, default: off) — Automatic placements occur every two game ticks instead of one. Reduces packet usage, makes placement less 'spammy', but reduces overall placement effectiveness.
   - **Preplacements** (`preplacer`, toggle, default: on) — Preemptively places buildings in places where buildings are about to break.
   - **Replacements** (`replacer`, toggle, default: on) — Places buildings once it receives a killObject packet from the game server.
-  - **Aim At Next Position** (`placeAtNextPosition`, toggle, default: off) — Scores placement spots by where nearby enemies will be next tick (their last step continued), not where they are now. A prediction: it can't know a turn or a stop. Off: today's behaviour.
 - **Melee Sync** (`meleeSync`, toggle, default: off) — Automatically melee syncs with allies on targets with primary weapon. For this to work correctly, the person you want to sync with must choose to sync with you as well. Which means that this toggle will generally NOT work with non-falcon users.
   - **Sync With** (`meleeSyncTarget`, number -1–50, default: -1, not saved) — Select ANY player to sync with via their in-game SID. To sync with no one, set the value to -1.
 - **Dynamic One Tick** (`dynamicOneTick`, toggle, default: on) — Automatically does one ticks whenever possible. This toggle must be turned on for 'Active' oneTick mode to work.
