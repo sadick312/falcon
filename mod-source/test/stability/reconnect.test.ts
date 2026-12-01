@@ -91,6 +91,32 @@ describe("reconnecting without a page reload", () => {
         expect(m.PlayerManager.players.handler.all).toHaveLength(1);
     });
 
+    it("survives 10 reconnects in a row: no errors, same handlers and listeners each time, the game still plays", async () => {
+        await playedGame();
+        const { Client } = game!;
+        await import("@core/Connection");
+        const errors = vi.spyOn(console, "error");
+        const listeners = vi.spyOn(EventTarget.prototype, "addEventListener");
+
+        const handlerCounts: number[] = [];
+        const listenerCounts: number[] = [];
+        for (let i = 0; i < 10; i++) {
+            const before = listeners.mock.calls.length;
+            await Client.connect();
+            listenerCounts.push(listeners.mock.calls.length - before);
+            const socket = Client.socket as unknown as { handlers: Record<string, (...args: unknown[]) => void> };
+            handlerCounts.push(Object.keys(socket.handlers).length);
+            socket.handlers.D([`id${ME}`, ME, "me", 1000 + i, 1000, 0, 100, 100, 35, 0], true);
+            expect(Client.player.real_position.x).toBe(1000 + i);
+        }
+
+        expect(errors).not.toHaveBeenCalled();
+        // Each connect adds the same number of listeners (to its own new socket), never more as reconnects pile up.
+        expect(new Set(listenerCounts).size).toBe(1);
+        expect(new Set(handlerCounts).size).toBe(1);
+        expect(handlerCounts[0]).toBeGreaterThan(0);
+    });
+
     it("keeps the first connection unchanged (nothing to reset)", async () => {
         game = await startGame();
         game.spawn({ sid: ME, x: 1000, y: 1000 });
