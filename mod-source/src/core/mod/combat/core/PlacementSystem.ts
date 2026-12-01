@@ -244,7 +244,8 @@ export default class PlacementSystem {
         AutoMiller.main();
         if (AutoGrinder.main()) return;
 
-        if (Menu.getValue("autoPlacing") && nearestEnemy && player.items[4] === LIST_ID_MAP.PIT_TRAP) {
+        // Runs whatever is in the trap slot; without a pit trap, Auto Place picks spike spots only (AutoPlacer.preStart).
+        if (Menu.getValue("autoPlacing") && nearestEnemy) {
             const placementRange = parseInt(Menu.getValue("autoPlaceRange"));
             const placementRangeSq = placementRange * placementRange;
             // With "defencePlacement", the highest-ranked threat in range counts, not only the nearest enemy (F-03).

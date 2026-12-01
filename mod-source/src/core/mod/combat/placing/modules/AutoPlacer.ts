@@ -1,6 +1,7 @@
 import Actions from "@core/actions/Actions";
 import { at } from "@utils/array/at";
 import Player from "@entities/Player";
+import { LIST_ID_MAP } from "@constants/items";
 import Client from "@core/Client";
 import ObjectManager from "@core/logic/ObjectManager";
 import PlacementSystem from "@core/mod/combat/core/PlacementSystem";
@@ -139,6 +140,8 @@ export default class AutoPlacer extends Placer {
         const now = performance.now();
         const preplacer = !!Menu.getValue("preplacer");
         this.finderOptions.preplace = preplacer;
+        // No pit trap in the trap slot (e.g. a boost pad): spikes only.
+        this.finderOptions.spike = player.items[4] !== LIST_ID_MAP.PIT_TRAP;
 
         const bestAngles = this.start(player, 4, this.finderOptions);
         const preplacement = this.potentialPreplacements;
