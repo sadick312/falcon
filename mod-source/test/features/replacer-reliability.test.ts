@@ -57,7 +57,7 @@ describe("Replacer: what it places", () => {
 
 // Bugs found in the 1 Dec 2026 review. `it.fails` passes while the bug is there; turn it back into `it` when fixed.
 // (1, fixed) Replacement.copyFrom didn't copy `scale`, so a fresh replacement counted as overlapping every spot on
-// the map for 3 ticks. (2) A replacement that could not be placed (building limit) is still remembered.
+// the map for 3 ticks. (2, fixed) A replacement that could not be placed (building limit) was still remembered.
 describe("Replacer: what it remembers", () => {
     it("remembers each placed replacement with that item's real size", async () => {
         const PlacementSystem = await setUp();
@@ -99,7 +99,7 @@ describe("Replacer: what it remembers", () => {
         expect(PlacerUtils.filterOverlapWithReplacements(replacements, onTop, tick)).toBe(true);
     });
 
-    it.fails("remembers nothing when nothing could be placed (building limit full)", async () => {
+    it("remembers nothing when nothing could be placed (building limit full)", async () => {
         const PlacementSystem = await setUp();
         const { default: items } = await import("@constants/items");
         const counts = game!.Client.player.itemCounts;

@@ -71,9 +71,10 @@ export default class AutoReplacer extends Placer {
             const item = bestAngles[i];
             if (item === undefined) continue;
             if (this.shouldSkip(item)) continue;
+            // Nothing sent (building limit, item not owned): don't block the spot or plan a spike tick on it.
+            if (!this.place(item, PlacementTypes.REPLACE)) continue;
             if (item.isSpike && item.spikeTick) isSpikeTick = true;
 
-            this.place(item, PlacementTypes.REPLACE);
             this.appendReplacement(item);
         }
 
