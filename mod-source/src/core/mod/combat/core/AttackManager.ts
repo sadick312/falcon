@@ -1,3 +1,4 @@
+import { clearKeep } from "@utils/array/clearKeep";
 import { at } from "@utils/array/at";
 import type AntiBuller from "@combat-modules/AntiBuller";
 import type AppleInstakiller from "@combat-modules/AppleInstakiller";
@@ -169,7 +170,7 @@ export default class AttackManager {
         const attackQueue = this.attackQueue;
         const modules = this.modules;
         const modulesLength = modules.length;
-        attackQueue.length = 0;
+        clearKeep(attackQueue);
 
         this.probePlacements();
         for (let i = 0; i < modulesLength; i++) {

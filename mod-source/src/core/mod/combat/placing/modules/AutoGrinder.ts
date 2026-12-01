@@ -1,3 +1,4 @@
+import { clearKeep } from "@utils/array/clearKeep";
 import CombatUtils from "@combat-utils/CombatUtils";
 import { getWeapon, LIST_ID_MAP, WEAPON_ID_MAP } from "@constants/items";
 import { STORE_HAT_MAP } from "@constants/store";
@@ -133,7 +134,7 @@ export default class AutoGrinder {
         }
 
         const spots = this.spots;
-        spots.length = 0;
+        clearKeep(spots);
         if (tpId === LIST_ID_MAP.TURRET) {
             if (!hasTurrets) spots.push(aimDir, aimDir + offset, aimDir - offset);
         } else {

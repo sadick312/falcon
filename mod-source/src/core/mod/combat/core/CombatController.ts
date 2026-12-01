@@ -1,3 +1,4 @@
+import { clearKeep } from "@utils/array/clearKeep";
 import { getWeapon, WEAPON_ID_MAP } from "@constants/items";
 import { slot } from "@constants/weaponCaps";
 import { STORE_ACCESSORY_ID, STORE_ACCESSORY_MAP, STORE_HAT_ID, STORE_HAT_MAP } from "@constants/store";
@@ -348,7 +349,7 @@ export default class CombatController {
     }
 
     private static mainEnd() {
-        ObjectBreaker.gameObjectQueue.length = 0;
+        clearKeep(ObjectBreaker.gameObjectQueue);
         this.moduleReason = "placement";
     }
 

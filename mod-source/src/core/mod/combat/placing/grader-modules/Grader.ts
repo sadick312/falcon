@@ -1,3 +1,4 @@
+import { clearKeep } from "@utils/array/clearKeep";
 import GameObject from "@constants/GameObject";
 import Player from "@entities/Player";
 import Client from "@core/Client";
@@ -92,7 +93,7 @@ export default abstract class Grader {
      */
     static setCandidates(center: { x: number; y: number }, maxReach: number, enemies: Player[]) {
         const list = this.candidateBuffer;
-        list.length = 0;
+        clearKeep(list);
 
         const allSpikes = ObjectManager.pool.allSpikes;
         const allTraps = ObjectManager.pool.allTraps;

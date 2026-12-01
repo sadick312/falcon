@@ -1,3 +1,4 @@
+import { clearKeep } from "@utils/array/clearKeep";
 import { Entity } from "./Entity";
 
 export default class EntityHandler<T extends Entity> {
@@ -66,7 +67,7 @@ export default class EntityHandler<T extends Entity> {
     }
 
     removeAll() {
-        this.entitiesList.length = 0;
+        clearKeep(this.entitiesList);
         this.entitiesMap.clear();
     }
 

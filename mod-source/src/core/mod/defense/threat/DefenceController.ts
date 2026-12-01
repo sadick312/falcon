@@ -1,3 +1,4 @@
+import { clearKeep } from "@utils/array/clearKeep";
 /**
  * Advanced Defence controller (plan section 6). Runs once per tick right after AutoPlacer.preStart and only DECIDES:
  * it never sends a packet. Its decisions reach the game through the existing executors:
@@ -150,7 +151,7 @@ export default class DefenceController {
     static reset() {
         this.tracker.reset();
         this.machine.reset();
-        this.ranked.length = 0;
+        clearKeep(this.ranked);
         for (const entry of this.pool) entry.player = null;
         this.level = THREAT_NONE;
         this.soldierPriority = this.healPriority = false;

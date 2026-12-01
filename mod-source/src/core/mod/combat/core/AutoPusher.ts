@@ -1,3 +1,4 @@
+import { clearKeep } from "@utils/array/clearKeep";
 import GameObject from "@constants/GameObject";
 import Player from "@entities/Player";
 import Client from "@core/Client";
@@ -40,7 +41,7 @@ export default class AutoPusher {
 
     private static resetState() {
         if (!this.autoPushing && !this.findingPath) {
-            this.currentPath.length = 0;
+            clearKeep(this.currentPath);
         }
 
         if (!this.autoPushing) {
@@ -260,7 +261,7 @@ export default class AutoPusher {
 
         const lastNode = path[path.length - 1];
         if (!lastNode || !withinDist(lastNode, goal, 35)) {
-            this.currentPath.length = 0;
+            clearKeep(this.currentPath);
             return this.pathfind(start, goal);
         }
 

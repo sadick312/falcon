@@ -1,3 +1,4 @@
+import { clearKeep } from "@utils/array/clearKeep";
 import { at } from "@utils/array/at";
 import { getItem, getWeapon, LIST_ID_MAP, WEAPON_ID_MAP, WEAPON_VARIANT_MAP } from "@constants/items";
 import Player from "@entities/Player";
@@ -103,7 +104,7 @@ function calculateKnockVector(enemyPos: Point, kb: number): KnockbackVector {
 /** Empties `list`, giving its vectors back to the pool (nothing else keeps a vector once its list is cleared). */
 function releaseKnockVectors(list: KnockbackVector[]) {
     for (let i = 0, len = list.length; i < len; i++) knockVectorPool.push(list[i]!);
-    list.length = 0;
+    clearKeep(list);
 }
 
 export default class DefenseSystem {
@@ -971,7 +972,7 @@ export default class DefenseSystem {
 
     /** Phase 4: clears the per-tick threat state for the next tick. */
     static conclude() {
-        Client.player.damages.length = 0;
+        clearKeep(Client.player.damages);
         this.alreadyHealed = false;
         this.isBeingBowInstaed = false;
 
@@ -982,6 +983,6 @@ export default class DefenseSystem {
         this.state.totalDamage = 0;
         this.state.spikeThreats = 0;
 
-        this.state.sources.length = 0;
+        clearKeep(this.state.sources);
     }
 }

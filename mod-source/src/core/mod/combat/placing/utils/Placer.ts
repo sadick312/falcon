@@ -1,3 +1,4 @@
+import { clearKeep } from "@utils/array/clearKeep";
 import { at } from "@utils/array/at";
 import { getItem, LIST_ID_MAP } from "@constants/items";
 import Player from "@entities/Player";
@@ -42,9 +43,9 @@ export default abstract class Placer {
     protected process(buffer: Angle[], count: number, totalAngles: number, options: FinderOptions, dontPlace?: boolean) {
         const player = Client.player;
 
-        PlacementSystem.bestAngles.length = 0;
+        clearKeep(PlacementSystem.bestAngles);
         PlacementSystem.bestAnglesSet.clear();
-        PlacementSystem.angleCandidates.length = 0;
+        clearKeep(PlacementSystem.angleCandidates);
 
         const playerPos = player.real_position;
         const playerNext = player.next_position;

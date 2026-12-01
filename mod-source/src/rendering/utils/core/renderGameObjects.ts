@@ -1,3 +1,4 @@
+import { clearKeep } from "@utils/array/clearKeep";
 import GameObject from "@constants/GameObject";
 import { LIST_ID_MAP } from "@constants/items";
 import RenderingConfig from "@rendering/RenderingConfig";
@@ -75,7 +76,7 @@ const renderableGameObjects: GameObject[] = [];
 const layerBuckets: GameObject[][] = [[], [], [], [], []];
 
 export function prepareGameObjects(delta: number) {
-    renderableGameObjects.length = 0;
+    clearKeep(renderableGameObjects);
     for (const bucket of layerBuckets) bucket.length = 0;
 
     const halfWidth = RenderingConfig.maxScreenWidth / 2;

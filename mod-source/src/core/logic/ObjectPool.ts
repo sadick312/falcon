@@ -1,3 +1,4 @@
+import { clearKeep } from "@utils/array/clearKeep";
 import GameObject from "@constants/GameObject";
 import Client from "@core/Client";
 import ObjectManager from "@core/logic/ObjectManager";
@@ -21,8 +22,8 @@ export default class ObjectPool {
         const closeObjects = this.closeObjects;
         const simObjects = this.simObjects;
 
-        closeObjects.length = 0;
-        simObjects.length = 0;
+        clearKeep(closeObjects);
+        clearKeep(simObjects);
 
         ObjectManager.getObjects(player.real_position.x, player.real_position.y, closeObjects);
         this.sortBySid(closeObjects);
@@ -30,8 +31,8 @@ export default class ObjectPool {
         const allSpikes = this.allSpikes;
         const allTraps = this.allTraps;
 
-        allSpikes.length = 0;
-        allTraps.length = 0;
+        clearKeep(allSpikes);
+        clearKeep(allTraps);
 
         for (let i = 0, len = closeObjects.length; i < len; i++) {
             const gameObject = closeObjects[i];

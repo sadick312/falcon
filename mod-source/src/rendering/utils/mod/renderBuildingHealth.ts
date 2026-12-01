@@ -1,3 +1,4 @@
+import { clearKeep } from "@utils/array/clearKeep";
 import GameObject from "@constants/GameObject";
 import Client from "@core/Client";
 import ObjectManager from "@core/logic/ObjectManager";
@@ -22,7 +23,7 @@ export default function renderBuildingHealth() {
     const healthBarWidth = RendererUtils.healthBarWidth * 1.25;
     const player = Client.player;
 
-    renderableGameObjects.length = 0;
+    clearKeep(renderableGameObjects);
     ObjectManager.getObjects(CameraManager.camX, CameraManager.camY, renderableGameObjects);
 
     for (let i = 0, len = renderableGameObjects.length; i < len; i++) {

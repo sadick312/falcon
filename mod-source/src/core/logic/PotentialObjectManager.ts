@@ -1,3 +1,4 @@
+import { clearKeep } from "@utils/array/clearKeep";
 import { getItem, LIST_ID_MAP } from "@constants/items";
 import Client from "@core/Client";
 import { tickState } from "@core/TickState";
@@ -53,9 +54,9 @@ export default class PotentialObjectManager {
     private static lastMatchIndex = 0;
 
     static removeAll() {
-        this.allObjects.length = 0;
-        this.closeObjects.length = 0;
-        this.onRenderObjects.length = 0;
+        clearKeep(this.allObjects);
+        clearKeep(this.closeObjects);
+        clearKeep(this.onRenderObjects);
         this.lastMatchIndex = 0;
     }
 
@@ -131,8 +132,8 @@ export default class PotentialObjectManager {
         const onRenderObjects = this.onRenderObjects;
         const tick = tickState.tick;
 
-        onRenderObjects.length = 0;
-        closeObjects.length = 0;
+        clearKeep(onRenderObjects);
+        clearKeep(closeObjects);
 
         const player = Client.player;
         for (let i = 0; i < allObjects.length; i++) {

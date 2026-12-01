@@ -1,3 +1,4 @@
+import { clearKeep } from "@utils/array/clearKeep";
 import { Entity } from "@constants/Entity";
 import GameObject from "@constants/GameObject";
 import { at } from "@utils/array/at";
@@ -341,7 +342,7 @@ export default class Player implements Entity {
         this.points = 100;
         this.kills = 0;
 
-        this.chatMessages.length = 0;
+        clearKeep(this.chatMessages);
         this.shameCount = 0;
 
         for (let i = 0; i < this.weaponXP.length; i++) {

@@ -1,3 +1,4 @@
+import { clearKeep } from "@utils/array/clearKeep";
 import EntityHandler from "@constants/EntityHandler";
 import GameObject from "@constants/GameObject";
 import { LIST_ID_MAP } from "@constants/items";
@@ -55,7 +56,7 @@ export default class ObjectManager {
                 if (node === undefined) continue;
 
                 if (withinDist(node, gameObject, PLAYER_SCALE + gameObject.scale)) {
-                    path.length = 0;
+                    clearKeep(path);
                     break;
                 }
             }

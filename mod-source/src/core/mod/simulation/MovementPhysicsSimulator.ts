@@ -1,3 +1,4 @@
+import { clearKeep } from "@utils/array/clearKeep";
 import GameObject from "@constants/GameObject";
 import { getItem, getWeapon } from "@constants/items";
 import { at } from "@utils/array/at";
@@ -439,7 +440,7 @@ export default class MovementPhysicsSimulator {
         const internalTmpObjects = this.internalTmpObjects;
         const gameObjects = this.getGameObjects();
         const gameObjectsLength = gameObjects.length;
-        internalTmpObjects.length = 0;
+        clearKeep(internalTmpObjects);
 
         victim = (victim instanceof Player ? victim.getSimulationState() : victim) as PlayerSimulationState;
         let actionsIndex = 0;

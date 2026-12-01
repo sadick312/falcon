@@ -1,3 +1,4 @@
+import { clearKeep } from "@utils/array/clearKeep";
 import Player from "@entities/Player";
 
 export default class PlayerEntityHandler {
@@ -19,7 +20,7 @@ export default class PlayerEntityHandler {
     removeAll() {
         this.playersIdMap.clear();
         this.playersSidMap.clear();
-        this.playersList.length = 0;
+        clearKeep(this.playersList);
     }
 
     remove(identifier: string | number) {

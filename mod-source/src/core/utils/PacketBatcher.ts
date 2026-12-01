@@ -1,3 +1,4 @@
+import { clearKeep } from "@utils/array/clearKeep";
 import Client from "@core/Client";
 import { at } from "@utils/array/at";
 import PlayerUpdateEvent from "@core/socket/events/core/PlayerUpdateEvent";
@@ -41,8 +42,8 @@ export default class PacketBatcher {
 
     /** Drops packets still waiting from the previous connection and stops its fake-tick watchdog. */
     static reset() {
-        this.buffer.length = 0;
-        this.ordered.length = 0;
+        clearKeep(this.buffer);
+        clearKeep(this.ordered);
         if (this.watchdogTimer !== null) {
             clearTimeout(this.watchdogTimer);
             this.watchdogTimer = null;
@@ -81,7 +82,7 @@ export default class PacketBatcher {
      */
     private static orderBatch(buffer: IncomingServerPackets[]) {
         const ordered = this.ordered;
-        ordered.length = 0;
+        clearKeep(ordered);
 
         let lastUpdate = -1;
         for (let i = buffer.length - 1; i >= 0; i--) {
@@ -125,7 +126,7 @@ export default class PacketBatcher {
             }
         }
 
-        this.buffer.length = 0;
+        clearKeep(this.buffer);
         if (!needFakeUpdate) {
             this.armWatchdog();
         } else {

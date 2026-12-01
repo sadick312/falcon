@@ -1,3 +1,4 @@
+import { clearKeep } from "@utils/array/clearKeep";
 import Client from "@core/Client";
 import { tickState } from "@core/TickState";
 import PacketMap, { MOOMOO_CLIENT_TO_SERVER_MAP } from "@root/utils/socket/PacketMap";
@@ -167,7 +168,7 @@ export default class Actions {
         this.stats.sent = this.stats.blocked = this.stats.inversions = this.stats.overwritten = 0;
         this.stats.byOwner = {};
         this.stats.skips = {};
-        this.skipLog.length = 0;
+        clearKeep(this.skipLog);
         this.stats.lastBlocked = null;
     }
 }

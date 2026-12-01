@@ -1,3 +1,4 @@
+import { clearKeep } from "@utils/array/clearKeep";
 import { at } from "@utils/array/at";
 import { LIST_ID_MAP, WEAPON_ID_MAP, WEAPON_VARIANT_MAP } from "@constants/items";
 import { handleAllianceUpdates } from "@core/logic/alliances";
@@ -65,8 +66,8 @@ export default class PlayerUpdateEvent extends MessageHandler<UpdatePlayerPacket
 
         tickState.tick++;
         tickState.enemyData.nearest = null;
-        tickState.enemyData.nearby.length = 0;
-        tickState.enemyData.all.length = 0;
+        clearKeep(tickState.enemyData.nearby);
+        clearKeep(tickState.enemyData.all);
         tickState.enemyData.rangedInstaThreats = 0;
     }
 
@@ -174,7 +175,7 @@ export default class PlayerUpdateEvent extends MessageHandler<UpdatePlayerPacket
                 allianceBucket.add(sid);
             }
         } else {
-            Client.alliancePlayers.length = 0;
+            clearKeep(Client.alliancePlayers);
         }
     }
 

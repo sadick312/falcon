@@ -1,3 +1,4 @@
+import { clearKeep } from "@utils/array/clearKeep";
 import { at } from "@utils/array/at";
 import GameObject from "@constants/GameObject";
 import { getItem, getWeapon, LIST_ID_MAP, WEAPON_ID_MAP } from "@constants/items";
@@ -48,8 +49,8 @@ export default class AutoBreaker {
     static lastRejectedTank = 0;
 
     private static gatherAllSpikes(playerPos: Point) {
-        this.allSpikesBuffer.length = 0;
-        this.allKatanaSpikesBuffer.length = 0;
+        clearKeep(this.allSpikesBuffer);
+        clearKeep(this.allKatanaSpikesBuffer);
 
         const allSpikes = ObjectManager.pool.allSpikes;
         const allSpikesBuffer = this.allSpikesBuffer;
@@ -305,7 +306,7 @@ export default class AutoBreaker {
     static preTick() {
         const player = Client.player;
         const playerPos = Client.player.real_position;
-        this.allSpikesBuffer.length = 0;
+        clearKeep(this.allSpikesBuffer);
 
         if (!player.trap) return;
         this.gatherAllSpikes(playerPos);
@@ -347,7 +348,7 @@ export default class AutoBreaker {
      */
     private static anyAngleAim(player: Player, weaponId: number) {
         const objects = this.breakAimObjects;
-        objects.length = 0;
+        clearKeep(objects);
         for (const gameObject of ObjectManager.pool.closeObjects) {
             if (!gameObject) continue;
             const natural = gameObject.ownerSID === NATURAL_OBJECT_OWNER || gameObject.ownerSID === undefined;

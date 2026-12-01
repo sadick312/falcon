@@ -1,3 +1,4 @@
+import { clearKeep } from "@utils/array/clearKeep";
 import CombatUtils from "@combat-utils/CombatUtils";
 import GameObject from "@constants/GameObject";
 import { getProjectile, getWeapon, WEAPON_ID_MAP } from "@constants/items";
@@ -80,16 +81,16 @@ export default class ModManager {
      * counting on purpose; modules remember the tick they last did something and compare it with the current one.
      */
     static resetSession() {
-        tickState.tickQueue.length = 0;
-        this.willBreakObjects.length = 0;
-        this.justAttacked.length = 0;
-        this.activityList.length = 0;
+        clearKeep(tickState.tickQueue);
+        clearKeep(this.willBreakObjects);
+        clearKeep(this.justAttacked);
+        clearKeep(this.activityList);
         this.failedTickSteps.clear();
 
         const enemies = this.enemyData;
-        enemies.nearby.length = 0;
+        clearKeep(enemies.nearby);
         enemies.nearest = null;
-        enemies.all.length = 0;
+        clearKeep(enemies.all);
         enemies.angle = 0;
         enemies.rangedInstaThreats = 0;
 
@@ -189,7 +190,7 @@ export default class ModManager {
         const onRenderObjects = PotentialObjectManager.onRenderObjects;
         const closeObjects = ObjectManager.pool.closeObjects;
         const players = PlayerManager.players.visible.all;
-        this.willBreakObjects.length = 0;
+        clearKeep(this.willBreakObjects);
 
         const closeObjectsLength = closeObjects.length;
         const totalLength = closeObjectsLength + onRenderObjects.length;
@@ -204,7 +205,7 @@ export default class ModManager {
 
         // Another player that can't damage anything this tick does nothing below, so leave them out up front.
         const activePlayers = this.activePlayerIndices;
-        activePlayers.length = 0;
+        clearKeep(activePlayers);
         for (let j = 0, player_len = players.length; j < player_len; j++) {
             const player = players[j];
             if (player === undefined) continue;
@@ -295,7 +296,7 @@ export default class ModManager {
                 this.reportTickError("queued action", err);
             }
         }
-        queue.length = 0;
+        clearKeep(queue);
     }
 
     private static updatePlacementAngles() {
@@ -429,11 +430,11 @@ export default class ModManager {
         if (Keybinds.isDown("override")) this.activityList.push("overrideOn");
 
         Client.player.hadProjDamages = Client.player.projDamages.length !== 0;
-        Client.player.projDamages.length = 0;
+        clearKeep(Client.player.projDamages);
         Client.player.justAttacked = false;
 
         for (const enemy of this.enemyData.all) {
-            enemy.projDamages.length = 0;
+            clearKeep(enemy.projDamages);
             enemy.justAttacked = false;
         }
 
@@ -444,8 +445,8 @@ export default class ModManager {
         this.brainState.packets = PacketTracker.getCurrent();
         this.brainState.tick = this.tick;
 
-        this.activityList.length = 0;
-        this.justAttacked.length = 0;
+        clearKeep(this.activityList);
+        clearKeep(this.justAttacked);
         PlacementSystem.totalPlacements = 0;
     }
 
