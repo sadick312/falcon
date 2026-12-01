@@ -14,7 +14,9 @@ export default tseslint.config(
             "stats/**",
             "mod-source/bench/results/**",
             // The replay benchmark's generated bundle (npm run bench).
-            "**/bench/.build/**"
+            "**/bench/.build/**",
+            // Scratch files from the Playwright browser tool; ignored by git too.
+            "**/.playwright-mcp/**"
         ]
     },
     {
