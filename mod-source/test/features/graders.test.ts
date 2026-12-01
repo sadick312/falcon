@@ -379,3 +379,32 @@ describe("Spike Grader: our own next step in the snow and the water", () => {
         expect(platform.real).toBeCloseTo(platform.plain, 5);
     });
 });
+
+describe("Graders: Aim At Next Position (off by default)", () => {
+    // The enemy is 120 to our right and moving straight down: next tick it is 60 lower (next_position).
+    async function scores(on: boolean) {
+        const { grade, enemy, LIST_ID_MAP } = await setUp();
+        const { default: Menu } = await import("@menu/Menu");
+        if (on) Menu.setValue("placeAtNextPosition", true);
+        enemy.next_position.x = enemy.real_position.x;
+        enemy.next_position.y = enemy.real_position.y + 60;
+        // Recompute once per call, as AngleFinder.compute does before grading.
+        const { default: Grader } = await import("@placing/grader-modules/Grader");
+        Grader.aimAtNextPosition = Menu.getValue("placeAtNextPosition") === true;
+        const toward = Math.atan2(60, 120); // where the enemy will be
+        return {
+            now: grade(LIST_ID_MAP.PIT_TRAP, 0).spot.grade,
+            next: grade(LIST_ID_MAP.PIT_TRAP, toward).spot.grade
+        };
+    }
+
+    it("off: a trap facing where the enemy is now scores higher", async () => {
+        const s = await scores(false);
+        expect(s.now).toBeGreaterThan(s.next);
+    });
+
+    it("on: a trap facing where the enemy will be next tick scores higher", async () => {
+        const s = await scores(true);
+        expect(s.next).toBeGreaterThan(s.now);
+    });
+});

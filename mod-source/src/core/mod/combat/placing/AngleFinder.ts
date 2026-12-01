@@ -579,6 +579,7 @@ export default class AngleFinder {
         // can't be in range of any of them (Grader.prepare's 15 + item + object). Pick those once for all angles.
         const previousCandidates = Grader.candidates;
         if (options.grade) {
+            Grader.aimAtNextPosition = Menu.getValue("placeAtNextPosition") === true;
             const reachOf = (item: ListItem) => PLAYER_SCALE + item.scale + (item.placeOffset ?? 0) + 15 + item.scale;
             // The same list AngleGrader hands prepare(), so what each candidate is to each enemy can be worked out here.
             Grader.setCandidates(playerPos, Math.max(reachOf(trapItem), reachOf(spikeItem)), tickState.enemyData.nearby);

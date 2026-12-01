@@ -241,6 +241,13 @@ export default abstract class Grader {
         }
     }
 
+    /**
+     * "Aim At Next Position" (off by default), set once per AngleFinder.compute: score spots against where each enemy
+     * will be next tick (`next_position`, its last step continued in a straight line) instead of where it is now. A
+     * prediction: a turn or a stop isn't known in advance.
+     */
+    static aimAtNextPosition = false;
+
     prepare(item: Angle, enemies: Player[], allowPreplace: boolean, replaceObj?: GameObject) {
         const allSpikes = ObjectManager.pool.allSpikes;
         const allTraps = ObjectManager.pool.allTraps;
@@ -286,7 +293,7 @@ export default abstract class Grader {
         for (let e = 0; e < enemyCount; e++) {
             const enemy = enemies[e];
             if (enemy === undefined) continue;
-            const pos = enemy.real_position;
+            const pos = Grader.aimAtNextPosition ? enemy.next_position : enemy.real_position;
 
             // getDistSq and getDir written out: this runs per angle and enemy, and their returned numbers were allocated.
             const dx = pos.x - item.x;
