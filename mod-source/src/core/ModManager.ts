@@ -389,7 +389,9 @@ export default class ModManager {
         }
 
         this.updateBrainUI();
-        this.brainState.activityList.push(...this.activityList);
+        // A plain loop: spreading into push() copies the whole list into call arguments first.
+        const brainActivity = this.brainState.activityList;
+        for (const activity of this.activityList) brainActivity.push(activity);
         this.brainState.packets = PacketTracker.getCurrent();
         this.brainState.tick = this.tick;
 
