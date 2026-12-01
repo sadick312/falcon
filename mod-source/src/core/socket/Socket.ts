@@ -331,10 +331,26 @@ export default class Socket extends NativeWebSocket {
         this.sendEncrypted(type, this.DATA_BUFFER, counted);
     }
 
+    /** Bytes waiting to go out above which "Drop On Backlog" holds back aim and move (one is about 10 bytes). */
+    static readonly BACKLOG_BYTES = 512;
+
+    /**
+     * Aim and move are the packets we can lose: the next tick sends them again. Heals, hats, hits and placements
+     * are never dropped here. "Packet Rate Guard": the last second already holds the budget limit's worth of packets.
+     * "Drop On Backlog": the browser hasn't sent what we gave it yet (a slow connection), so don't add to the queue.
+     */
+    private dropsLowPriority(type: keyof MOOMOO_CLIENT_TO_SERVER_MAP) {
+        if (type !== PacketMap.CLIENT_TO_SERVER.SEND_AIM && type !== PacketMap.CLIENT_TO_SERVER.MOVE) return false;
+        if (Menu.getValue("packetRateGuard") === true && PacketTracker.getCurrent() >= PacketTracker.maxCapacity) return true;
+        return Menu.getValue("dropOnBacklog") === true && this.bufferedAmount > Socket.BACKLOG_BYTES;
+    }
+
     sendMsg: SendMsgSignature = (type: keyof MOOMOO_CLIENT_TO_SERVER_MAP, arg1?: unknown, arg2?: unknown, arg3?: unknown) => {
         this.populateBuffer(arg1, arg2, arg3);
 
         if (this.readyState !== WebSocket.OPEN) return;
+        // Before manage: a dropped aim isn't remembered as sent, so the next tick sends it again.
+        if (this.dropsLowPriority(type)) return;
         if (!this.manager.manage(type, this.DATA_BUFFER)) return;
 
         const delay = this.getArtificialDelay();

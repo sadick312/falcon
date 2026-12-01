@@ -3,6 +3,7 @@
 //    AttackManager picks no new attack combo.
 //  - "Pattern Recognition Timer In Ticks" (patternRecTickTimer, L-08): Pattern Recognition forgets a spike-tick
 //    pattern after 46 quiet server ticks instead of 5 s of real time.
+//  - Phase 5, "Lag Blocks Combos" (lagBlocksCombos): no new attack combo while PingTracker.getQuality() is "lagging".
 import { afterEach, describe, expect, it } from "vitest";
 import { type Game, ME, startGame } from "../helpers/game";
 
@@ -49,6 +50,53 @@ describe("No New Combos In Emergency", () => {
         expect(r.states).toContain(EMERGENCY);
         expect(r.block).toBe(true);
         expect(r.bullHits).toBe(0);
+    });
+});
+
+describe("Lag Blocks Combos (Phase 5)", () => {
+    /** Projectile Sync's bull hit at a given stable ping. */
+    async function bullHits(ping: number, option: boolean) {
+        const { default: items } = await import("@constants/items");
+        game = await startGame({ enable: ["projectileSync", ...(option ? ["lagBlocksCombos"] : [])] });
+        const { default: PingTracker } = await import("@core/mod/utils/PingTracker");
+        PingTracker.reset();
+        for (let i = 0; i < 5; i++) PingTracker.update(ping);
+        game.spawn({ sid: ME, x: 1000, y: 1000, weaponIndex: 5 });
+        game.spawn({ sid: 2, x: 1100, y: 1000 });
+        game.spawn({ sid: 3, x: 1600, y: 1000, weaponIndex: 15 });
+        game.setLoadout([5], [0, 3, 6, 10]);
+        game.update();
+        const p = items.projectiles[MUSKET_BULLET];
+        game.handlers.X(1500, 1000, Math.PI, p.range, p.speed, MUSKET_BULLET, 0, 900);
+        for (let i = 0; i < 3; i++) game.update();
+        return game.sent.filter((s) => s.type === "c" && s.args[1] === BULL_HELMET).length;
+    }
+
+    it("ping quality: good, unstable (jitter 55+), lagging (stable ping 250+, one spike isn't enough)", async () => {
+        const { default: PingTracker } = await import("@core/mod/utils/PingTracker");
+        PingTracker.reset();
+        for (const ping of [60, 60, 60]) PingTracker.update(ping);
+        expect(PingTracker.getQuality()).toBe("good");
+        PingTracker.update(900); // one spike: the median stays 60
+        expect(PingTracker.getQuality()).not.toBe("lagging");
+        PingTracker.reset();
+        for (const ping of [60, 200, 60, 200, 60, 200, 60, 200]) PingTracker.update(ping);
+        expect(PingTracker.getQuality()).toBe("unstable");
+        PingTracker.reset();
+        for (let i = 0; i < 5; i++) PingTracker.update(300);
+        expect(PingTracker.getQuality()).toBe("lagging");
+    });
+
+    it("on: no combo starts while lagging (300 ms)", async () => {
+        expect(await bullHits(300, true)).toBe(0);
+    });
+
+    it("on, good ping (60 ms): combos start as usual", async () => {
+        expect(await bullHits(60, true)).toBeGreaterThan(0);
+    });
+
+    it("off (default): combos start even while lagging", async () => {
+        expect(await bullHits(300, false)).toBeGreaterThan(0);
     });
 });
 

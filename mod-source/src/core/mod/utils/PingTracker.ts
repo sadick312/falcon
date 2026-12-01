@@ -47,6 +47,20 @@ export default class PingTracker {
         return this.instantaneousPing;
     }
 
+    /** Stable ping at or above this (ms): "lagging". A hit-and-swap combo needs its packets in consecutive ticks. */
+    static readonly LAGGING_PING = 250;
+    /** Jitter at or above this (ms): "unstable" (half a server tick: packets may land a tick early or late). */
+    static readonly UNSTABLE_JITTER = 55;
+
+    /**
+     * Connection quality from the stable ping (median of 5, so one spike can't make it "lagging") and the jitter.
+     * "Lag Blocks Combos" starts no new attack combo while "lagging".
+     */
+    static getQuality(): "good" | "unstable" | "lagging" {
+        if (this.getStablePing() >= this.LAGGING_PING) return "lagging";
+        return this.jitter >= this.UNSTABLE_JITTER ? "unstable" : "good";
+    }
+
     /** Average change between consecutive samples, in ms (0 until two samples arrived). */
     static getJitter() {
         return this.jitter;

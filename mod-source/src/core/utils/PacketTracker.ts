@@ -33,7 +33,8 @@ export default class PacketTracker {
     private static reservedPackets = 0;
     static TOTAL_FOOD = 3;
 
-    private static get maxCapacity() {
+    /** Packets per second we allow ourselves ("Packet Budget Limit", default 110). */
+    static get maxCapacity() {
         const parsed = parseInt(Menu.getValue("packetBudgetLimit"));
         return isNaN(parsed) ? 110 : parsed;
     }

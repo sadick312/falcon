@@ -15,6 +15,8 @@ import PlacementSystem from "@core/mod/combat/core/PlacementSystem";
 import PeacefulMode from "@core/mod/combat/core/PeacefulMode";
 import DefenceController from "@core/mod/defense/threat/DefenceController";
 import ModModule from "@core/mod/utils/ModModule";
+import PingTracker from "@core/mod/utils/PingTracker";
+import Menu from "@menu/Menu";
 import { getAttackModules } from "@core/mod/combat/core/attackModuleRegistry";
 import { tickState } from "@core/TickState";
 import { SimulationResult } from "@simulation/MovementPhysicsSimulator";
@@ -188,7 +190,9 @@ export default class AttackManager {
         // module listed first. It used to always take attackQueue[0] and ignore the grades.
         // Peaceful Until Attacked: modules still run (they keep their own state), but nothing is picked.
         // "No New Combos In Emergency" (off by default): same, while the defence is in EMERGENCY/ESCAPING.
-        let bestQueue = PeacefulMode.blocksAttacks() || DefenceController.blockNewCombos ? undefined : attackQueue[0];
+        // "Lag Blocks Combos" (off by default): same, while the ping is "lagging" (PingTracker.getQuality).
+        const lagBlocks = Menu.getValue("lagBlocksCombos") === true && PingTracker.getQuality() === "lagging";
+        let bestQueue = PeacefulMode.blocksAttacks() || DefenceController.blockNewCombos || lagBlocks ? undefined : attackQueue[0];
         if (bestQueue) {
             for (let i = 1; i < attackQueue.length; i++) {
                 const queue = attackQueue[i];

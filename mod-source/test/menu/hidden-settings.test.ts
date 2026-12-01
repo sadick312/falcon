@@ -25,7 +25,10 @@ const HIDDEN = [
     "placeAtNextPosition",
     "instaShotLead",
     "defenceBlockCombos",
-    "patternRecTickTimer"
+    "patternRecTickTimer",
+    "packetRateGuard",
+    "dropOnBacklog",
+    "lagBlocksCombos"
 ];
 
 let defaults: Record<string, unknown>;

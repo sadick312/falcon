@@ -204,6 +204,36 @@ export const utilitySettings: IMenuItem[] = [
                 status: 110
             },
             {
+                label: "Packet Rate Guard",
+                id: "packetRateGuard",
+                hidden: true,
+                description:
+                    "When the last second already holds the Packet Budget Limit's worth of packets, aim and move packets are held back (the next tick sends them again). Heals, hats, hits and placements always go out. Off: aim and move are sent whatever the count.",
+                icon: WIFI_ICON,
+                type: "toggle",
+                status: false
+            },
+            {
+                label: "Drop On Backlog",
+                id: "dropOnBacklog",
+                hidden: true,
+                description:
+                    "When the browser still has over 512 bytes waiting to go out (a slow connection), aim and move packets are held back instead of queued behind them. Off: everything is queued.",
+                icon: WIFI_ICON,
+                type: "toggle",
+                status: false
+            },
+            {
+                label: "Lag Blocks Combos",
+                id: "lagBlocksCombos",
+                hidden: true,
+                description:
+                    "No new attack combo starts while the connection is lagging (stable ping 250 ms or more): its packets could land in the wrong ticks. A combo already running finishes. Off: combos start whatever the ping.",
+                icon: WIFI_ICON,
+                type: "toggle",
+                status: false
+            },
+            {
                 label: "Send Movement Instantly",
                 id: "sendMovementInstantly",
                 hidden: true,
