@@ -55,11 +55,11 @@ describe("Replacer: what it places", () => {
     });
 });
 
-// Known bugs, found in the 1 Dec 2026 review: `it.fails` passes while the bug is there. When a fix lands, turn it
-// back into `it`. (1) Replacement.copyFrom never copies `scale`, so a fresh replacement counts as overlapping every
-// spot on the map for 3 ticks. (2) A replacement that could not be placed (building limit) is still remembered.
+// Bugs found in the 1 Dec 2026 review. `it.fails` passes while the bug is there; turn it back into `it` when fixed.
+// (1, fixed) Replacement.copyFrom didn't copy `scale`, so a fresh replacement counted as overlapping every spot on
+// the map for 3 ticks. (2) A replacement that could not be placed (building limit) is still remembered.
 describe("Replacer: what it remembers", () => {
-    it.fails("remembers each placed replacement with that item's real size", async () => {
+    it("remembers each placed replacement with that item's real size", async () => {
         const PlacementSystem = await setUp();
         const { default: items } = await import("@constants/items");
         const before = game!.sent.length;
@@ -73,7 +73,7 @@ describe("Replacer: what it remembers", () => {
         for (const r of remembered) expect(r.scale).toBe(items.list[r.id].scale);
     });
 
-    it.fails("refills a second building broken in the same tick", async () => {
+    it("refills a second building broken in the same tick", async () => {
         const PlacementSystem = await setUp();
         game!.handlers.Q(950);
         // Leave the 4-per-tick cap out of it: this checks only the Replacer's memory of the first replacement.
@@ -83,7 +83,7 @@ describe("Replacer: what it remembers", () => {
         expect(placedSince(before).length).toBeGreaterThan(0);
     });
 
-    it.fails("blocks only spots next to what it just placed, not the whole map", async () => {
+    it("blocks only spots next to what it just placed, not the whole map", async () => {
         const PlacementSystem = await setUp();
         const { default: PlacerUtils } = await import("@placing/utils/PlacerUtils");
         const { default: Angle } = await import("@placing/Angle");

@@ -23,6 +23,9 @@ export class Replacement {
         this.y = item.y;
         this.angle = item.angle;
         this.id = item.id;
+        // The overlap check (PlacerUtils.filterOverlapWithReplacements) adds this to the spot's size; left at the
+        // -1000000 default, the sum squared made every spot on the map overlap for 3 ticks.
+        this.scale = item.scale;
         this.tick = tickState.tick;
     }
 }
