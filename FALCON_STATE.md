@@ -71,6 +71,24 @@ Packets/s = packets sent / (ticks × 111 ms). Times are noisy on this PC (sample
 - Live check for you: turn on Insta Shot Lead (Configs import, or the settings file), Musket Insta on, fight an
   enemy walking sideways; compare hits with it off.
 
+### Phase 3 defence & combat (1 Dec 2026, no behaviour change so far)
+
+- Already in v6, verified: Advanced Defence (ThreatTracker, ThreatClassifier, DefenceController state machine; menu
+  ids are `defence*`, not the prompt's `adv*`; ±10 px jitter test in `p2-defence-controller.test.ts`), M-04
+  (`PacketTracker.free` for FOOD / HAT_SWITCH / MOVE every tick, sent or not), L-05 (`isHolding`), L-06 (file gone),
+  L-08 `Math.random` (now even/odd tick).
+- Done: O-02 `DefenseSystem.start` reuses one object-sid Set and one empty simulate list per tick (were new each
+  tick). O-08 `isInSnow(y)` in `world.ts` for the 4 logic checks (the sprite biome pick keeps its own 3-way test).
+- Spike Tick / Auto Push / Melee Sync / Projectile Sync: 44 tests with synthetic positions already
+  (`spike-tick`, `auto-push`, `auto-push-paths`, `melee-sync`, `projectile-sync`, `push-strikes`). Not tested:
+  Projectile Sync's primary-reload gate and its turret bullet (+25) — a turret fires every 20 ticks, costly to stage.
+- Perf (`npm run bench:defence`): DefenseSystem 21 µs + DefenceController 5 µs median per tick: under the 0.1 ms
+  budget. Benchmark: all five fingerprints identical to Phase 0; times within noise, no speed claim.
+- Waiting for your OK (behaviour changes): `blockNewCombos` (no new insta combo while defence is in EMERGENCY /
+  ESCAPING; option, off by default) and L-08 `Date.now()` in the spike-tick pattern timer (5 s) → tick count (45
+  ticks; same in normal play, differs only when ticks arrive late).
+- Checks: typecheck, lint, format, build, test:smoke, check:dead exit 0; vitest 202 files, 1682 passed, 1 skipped.
+
 ### Master prompt items: what the code already has (search on 1 Dec; each phase verifies before marking done)
 
 | Item                                                         | Found in code    | Notes                                                                                                                                                            |
@@ -86,7 +104,7 @@ Packets/s = packets sent / (ticks × 111 ms). Times are noisy on this PC (sample
 | Replacer bugs (1 Dec review)                                 | fixed (Phase 1)  | size now copied (`c831821`); a failed replace is forgotten (`2304162`)                                                                                           |
 | Phase 2 insta aim / `instaTargetMode` / pure damage function | part (Phase 2)   | damage cases tested, shot lead option (off); target mode deferred                                                                                                |
 | Phase 2b hat hold time / hysteresis                          | no               | hats: Remember Sent Equips already cuts duplicate equips                                                                                                         |
-| Phase 3 Advanced Defence                                     | yes              | ThreatTracker, ThreatClassifier, DefenceController state machine; `blockNewCombos` not found                                                                     |
+| Phase 3 Advanced Defence                                     | yes (verified)   | ThreatTracker, ThreatClassifier, DefenceController state machine; `blockNewCombos` not found (waits for OK)                                                      |
 | O-06 busy `postMessage` loop                                 | present          | `PacketBatcher.ts`, `TaskScheduler.ts` (MessageChannel); check in Phase 4                                                                                        |
 | `Menu.getNumber/getBool` (O-03)                              | no               |                                                                                                                                                                  |
 | Packet budget reset, `GameSession` reset                     | partly           | several `reset()`; `GameSession.ts` exists; Phase 5 checks every queue                                                                                           |
@@ -98,7 +116,7 @@ Packets/s = packets sent / (ticks × 111 ms). Times are noisy on this PC (sample
 | `mod.json` package                                           | yes              |                                                                                                                                                                  |
 | L-06 `CounterShameGrinder.ts`                                | gone             |                                                                                                                                                                  |
 | L-05 `needsWeaponSwitch`                                     | renamed          | `CombatController.isHolding`                                                                                                                                     |
-| O-08 `SNOW_BIOME_TOP` helper                                 | no               | 12 uses                                                                                                                                                          |
+| O-08 `SNOW_BIOME_TOP` helper                                 | done (Phase 3)   | `isInSnow(y)` in `world.ts` (`587bce6`)                                                                                                                          |
 | `docs/TEST_CHECKLIST.md`                                     | no               | live checks are in this file and `docs/PHASE-3B-TESTING.md`                                                                                                      |
 
 ## 24 Nov 2026 cycle
