@@ -75,7 +75,7 @@ export default class AutoReplacer extends Placer {
 
         tickState.activityList.push("autoReplace");
         const took = performance.now() - now;
-        this.update(took.toFixed(2));
+        this.update(took);
         return undefined;
     }
 }

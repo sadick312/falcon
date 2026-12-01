@@ -149,6 +149,17 @@ describe("Placement System: hotkeys", () => {
     });
 });
 
+describe("Placement System: run time display", () => {
+    it("stores Auto Place run times as numbers (formatted only when drawn)", async () => {
+        await setUp();
+        const { default: PlacementSystem } = await import("@core/mod/combat/core/PlacementSystem");
+        const Client = game!.Client;
+        const head = Client.placementTimeHead;
+        PlacementSystem.AutoPlacer.execute(Client.player);
+        expect(typeof Client.placementTime[head]).toBe("number");
+    });
+});
+
 describe("Placement System: Auto Place", () => {
     it("runs Auto Place for an enemy within Range, with a pit trap in the trap slot", async () => {
         const PlacementSystem = await setUp(["autoPlacing"]);

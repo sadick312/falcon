@@ -242,6 +242,6 @@ export default class AutoPlacer extends Placer {
         const took = performance.now() - now + this.preComputeDuration;
         tickState.activityList.push("autoPlace");
         this.preComputeDuration = 0;
-        this.update(took.toFixed(2));
+        this.update(took);
     }
 }

@@ -134,7 +134,7 @@ export default abstract class Placer {
         return bestAngles;
     }
 
-    protected update(took: string) {
+    protected update(took: number) {
         Client.placementTime[Client.placementTimeHead] = took;
         Client.placementTimeHead = (Client.placementTimeHead + 1) % Client.placementTime.length;
     }
