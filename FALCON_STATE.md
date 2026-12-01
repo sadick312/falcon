@@ -54,6 +54,23 @@ Packets/s = packets sent / (ticks × 111 ms). Times are noisy on this PC (sample
 - Live checks for you: with Auto Place + Replacements on, let an enemy break two of your spikes at once (both should
   be refilled); hold H/F/V near an enemy (no kick).
 
+### Phase 2 insta aim (done 1 Dec 2026, `6012c99`..)
+
+- Damage known cases now tested against the code's own helpers (`insta-damage-cases.test.ts`, `6012c99`): Katana +
+  Hunting Bow vs Soldier Helmet 82.5 (no kill), Polearm + Musket 106.875 (kill), One Tick 92.5 / 99.25 refused and
+  104.65 allowed. One Tick's damage formula is written once (`OneTicker.oneTickDamage`). The rest of the insta math
+  stays in MovementPhysicsSimulator (no rewrite).
+- New option, off by default and hidden like the other expert toggles: Insta Shot Lead (`instaShotLead`). Attack
+  shots with a ranged weapon at the nearest enemy aim where it will be when the shot lands (its last step
+  continued, `getLeadDir`, 5 tests). No lead for a step over 200 px (spawn, stale data). Only a live fight shows
+  whether it hits more.
+- Not done (deferred, needs live data first): `instaTargetMode` / target selection, Phase 2b hat hold time.
+- Checks: typecheck, lint, format, build, test:smoke, check:dead exit 0; vitest 202 files, 1682 passed, 1 skipped.
+  Benchmark (best of 3): all five fingerprints identical to the Phase 0 baseline (option off); tick best sample-busy
+  0.383 ms, sample-base 0.248, sample-synthetic 0.403: within noise, no speed claim.
+- Live check for you: turn on Insta Shot Lead (Configs import, or the settings file), Musket Insta on, fight an
+  enemy walking sideways; compare hits with it off.
+
 ### Master prompt items: what the code already has (search on 1 Dec; each phase verifies before marking done)
 
 | Item                                                         | Found in code    | Notes                                                                                                                                                            |
@@ -67,7 +84,7 @@ Packets/s = packets sent / (ticks × 111 ms). Times are noisy on this PC (sample
 | M-05 shared buffers                                          | done (comments)  | "valid until next compute" (`abd0b87`); `copyGradedAngles` left out until a caller needs it (check:dead)                                                         |
 | Emergency placements                                         | done (v6)        | `PlacementSystem` priority placement before hotkeys and Auto Place; `p1-priority-placement.test.ts`                                                              |
 | Replacer bugs (1 Dec review)                                 | fixed (Phase 1)  | size now copied (`c831821`); a failed replace is forgotten (`2304162`)                                                                                           |
-| Phase 2 insta aim / `instaTargetMode` / pure damage function | no               |                                                                                                                                                                  |
+| Phase 2 insta aim / `instaTargetMode` / pure damage function | part (Phase 2)   | damage cases tested, shot lead option (off); target mode deferred                                                                                                |
 | Phase 2b hat hold time / hysteresis                          | no               | hats: Remember Sent Equips already cuts duplicate equips                                                                                                         |
 | Phase 3 Advanced Defence                                     | yes              | ThreatTracker, ThreatClassifier, DefenceController state machine; `blockNewCombos` not found                                                                     |
 | O-06 busy `postMessage` loop                                 | present          | `PacketBatcher.ts`, `TaskScheduler.ts` (MessageChannel); check in Phase 4                                                                                        |

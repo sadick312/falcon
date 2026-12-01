@@ -1,6 +1,6 @@
 import CombatUtils from "@combat-utils/CombatUtils";
 import GameObject from "@constants/GameObject";
-import { getWeapon, WEAPON_ID_MAP } from "@constants/items";
+import { getProjectile, getWeapon, WEAPON_ID_MAP } from "@constants/items";
 import Player from "@entities/Player";
 import Actions, { ActionPriority } from "@core/actions/Actions";
 import Client from "@core/Client";
@@ -38,6 +38,7 @@ import { Input } from "@ui/Input";
 import Keybinds from "@menu/Keybinds";
 import getAngleDist from "@utils/angle/getAngleDist";
 import getDir from "@utils/angle/getDir";
+import getLeadDir from "@utils/angle/getLeadDir";
 import ScriptConfig from "@utils/config/ScriptConfig";
 import { createDefaultBrainState, ModBrainState, nextTick, tickState } from "@core/TickState";
 import getElem from "@utils/dom/getElem";
@@ -110,7 +111,13 @@ export default class ModManager {
             const nearestEnemy = this.enemyData.nearest;
             const trapAim = nearestEnemy && nearestEnemy.trap ? getDir(nearestEnemy.trap, player.real_position) : 0;
             if (typeof action.customAim !== "undefined") return action.customAim;
-            return type === "nearest" ? this.enemyData.angle : trapAim;
+            if (type !== "nearest") return trapAim;
+            if (nearestEnemy && Menu.getValue("instaShotLead") === true) {
+                const projectileId = getWeapon(action.wpnId).projectile;
+                const speed = projectileId === undefined ? undefined : getProjectile(projectileId).speed;
+                if (speed !== undefined) return getLeadDir(nearestEnemy, player.real_position, speed, ScriptConfig.SERVER_UPDATE_SPEED);
+            }
+            return this.enemyData.angle;
         } else if (CombatController.currentMode === "autobreak" || CombatController.currentMode === "autobreakspike") {
             return AutoBreaker.aimAngle;
         } else if (CombatController.currentMode === "object breaking" || CombatController.currentMode === "pit object breaking") {

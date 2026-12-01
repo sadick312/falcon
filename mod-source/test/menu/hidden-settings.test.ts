@@ -22,7 +22,8 @@ const HIDDEN = [
     "showHatDecision",
     "reloadBars:hud",
     "combatDebugLog",
-    "placeAtNextPosition"
+    "placeAtNextPosition",
+    "instaShotLead"
 ];
 
 let defaults: Record<string, unknown>;

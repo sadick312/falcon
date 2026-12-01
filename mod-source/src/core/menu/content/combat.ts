@@ -123,6 +123,15 @@ export const combatSettings: IMenuItem[] = [
                 status: false
             },
             {
+                label: "Insta Shot Lead",
+                id: "instaShotLead",
+                hidden: true,
+                description:
+                    "Attack shots with a bow, crossbow or musket at the nearest enemy aim where it will be when the shot arrives (its last step continued), not where it is now. A prediction: it can't know a turn or a stop. Off: today's behaviour.",
+                type: "toggle",
+                status: false
+            },
+            {
                 label: "Auto Push Strikes",
                 id: "attackInPush",
                 description: "Automatically attacks enemies during auto pushing once collision is made with a spike.",
