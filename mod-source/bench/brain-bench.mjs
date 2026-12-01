@@ -42,7 +42,8 @@ for (let round = 1; round <= rounds; round++) {
     for (const file of fs.readdirSync(resultsDir)) {
         if (!file.endsWith(".json") || file.includes(".baseline")) continue;
         const r = JSON.parse(fs.readFileSync(path.join(resultsDir, file), "utf8"));
-        const tick = r.rows.find((row) => row.name === "tick");
+        // Other benchmarks (soak, p3-packet-tracker) write their own results here, without replay rows.
+        const tick = r.rows?.find((row) => row.name === "tick");
         if (!tick) continue;
         const row = { ticks: r.ticks, sent: r.sentPackets, fp: r.fingerprint, avg: tick.avgMs, p95: tick.p95Ms, min: tick.minMsPerTick };
         const prev = best.get(r.name);
