@@ -93,6 +93,26 @@ Packets/s = packets sent / (ticks × 111 ms). Times are noisy on this PC (sample
 - Live checks for you: with Advanced Defence + No New Combos In Emergency on, drop to low health near an enemy: no
   bull/insta swap should start until you leave EMERGENCY.
 
+### Phase 4 performance (1 Dec 2026, `b1d4da3`..)
+
+- Done, O-02: `clearKeep(list)` (pop until empty) for 53 per-tick `list.length = 0` in 22 files. `length = 0` makes V8
+  drop the list's storage, so the next tick's refill allocates it again (Node test: 160 items, 4.1 KB per refill vs
+  0 B, and slower). Sampled allocations per tick, old/new alternated twice: sample-base 55.6 → 45.9 KB, sample-busy
+  44.3 → 35.7, sample-synthetic 71.4 → 69.9, real-2p-* unchanged (27 / 24). Fingerprints identical. Tick times: within
+  this PC's noise (sample-busy best 0.370 / 0.373 old, 0.315 / 0.159 new; earlier runs of the old code also gave
+  0.16), so no speed claim. Remaining top allocators: AngleFinder `grade` / `computeAngles` / `computeInterval`
+  (already on typed arrays; what's left is number boxing).
+- Verified, no change: O-05 (activity list is one string, the DOM is written only when it changed); O-06
+  (`TaskScheduler` sleeps with a timer and spins only the last `SPIN_MS`; `PacketBatcher` spins at most 0.5 ms per
+  packet burst, which a timer can't do: setTimeout waits ≥ 1-4 ms, so changing it would delay every tick); memory
+  (`BENCH_SOAK=1 npm run bench -- soak`: 10 min each, heap -0.12 MB steady and +0.37 MB churn from minute 2, flat);
+  item 7 (`p3-packet-tracker` bench: request() 0.18 µs for 25 and 110 in the window, tight spread).
+- Not done: O-03 (`Menu.getValue` is one property read; a cache would need invalidation for little gain), O-04
+  (`getAttackDir(true)` is a few branches; called 4 times a tick, and the attack action can change between calls, so
+  a cache could send a stale aim), rendering (needs profiling in a live browser game).
+- Fixed: `brain-bench.mjs` crashed when the soak or packet-tracker results were in `bench/results` (`7304890`).
+- Checks: typecheck, lint, format, build, test:smoke, check:dead exit 0; vitest 204 files, 1688 passed, 1 skipped.
+
 ### Master prompt items: what the code already has (search on 1 Dec; each phase verifies before marking done)
 
 | Item                                                         | Found in code    | Notes                                                                                                                                                            |
@@ -109,8 +129,8 @@ Packets/s = packets sent / (ticks × 111 ms). Times are noisy on this PC (sample
 | Phase 2 insta aim / `instaTargetMode` / pure damage function | part (Phase 2)   | damage cases tested, shot lead option (off); target mode deferred                                                                                                |
 | Phase 2b hat hold time / hysteresis                          | no               | hats: Remember Sent Equips already cuts duplicate equips                                                                                                         |
 | Phase 3 Advanced Defence                                     | yes (verified)   | ThreatTracker, ThreatClassifier, DefenceController state machine; `blockNewCombos` added (option, `bedd9be`)                                                     |
-| O-06 busy `postMessage` loop                                 | present          | `PacketBatcher.ts`, `TaskScheduler.ts` (MessageChannel); check in Phase 4                                                                                        |
-| `Menu.getNumber/getBool` (O-03)                              | no               |                                                                                                                                                                  |
+| O-06 busy `postMessage` loop                                 | kept (Phase 4)   | TaskScheduler sleeps; PacketBatcher spins ≤ 0.5 ms (a timer would add 1-4 ms per tick)                                                                           |
+| `Menu.getNumber/getBool` (O-03)                              | not needed       | `getValue` is one property read                                                                                                                                  |
 | Packet budget reset, `GameSession` reset                     | partly           | several `reset()`; `GameSession.ts` exists; Phase 5 checks every queue                                                                                           |
 | `bufferedAmount` send safety, ping quality                   | no               |                                                                                                                                                                  |
 | `window.__falcon` single-instance guard                      | no               | (an earlier draft had it; not in this code)                                                                                                                      |
