@@ -1,6 +1,6 @@
 // Replacer reliability: what the Replacer remembers after it places, and how that memory affects the next placements
 // (a second building broken in the same tick, Auto Place on the next tick, a replacement that could not be placed).
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { type Game, ME, startGame } from "../helpers/game";
 
 let game: Game | undefined;
@@ -111,5 +111,26 @@ describe("Replacer: what it remembers", () => {
         expect(placedSince(before)).toEqual([]);
         const tick = await currentTick();
         expect(PlacementSystem.AutoReplacer.replacements.filter((r) => r.tick === tick)).toEqual([]);
+    });
+});
+
+describe("Replacer: the 4-per-tick cap (M-06)", () => {
+    // The count is reset at the end of each tick (ModManager.postTick), so what the Replacer places between two ticks
+    // (it runs in the destroy-building packet's handler) counts toward the next tick's cap together with Auto Place.
+    it("counts its placements toward the next tick's cap (Auto Place sees them)", async () => {
+        const PlacementSystem = await setUp();
+        game!.handlers.Q(950);
+        const replaced = PlacementSystem.totalPlacements;
+        expect(replaced).toBeGreaterThan(0);
+
+        // What Auto Place sees when it picks this tick's spots: the Replacer's placements are still counted.
+        let seen = -1;
+        const preStart = PlacementSystem.AutoPlacer.preStart.bind(PlacementSystem.AutoPlacer);
+        vi.spyOn(PlacementSystem.AutoPlacer, "preStart").mockImplementation((player) => {
+            seen = PlacementSystem.totalPlacements;
+            preStart(player);
+        });
+        game!.update();
+        expect(seen).toBe(replaced);
     });
 });
