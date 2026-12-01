@@ -157,7 +157,7 @@ export default function renderNames() {
                     mainContext.lineWidth = 4;
                     mainContext.lineJoin = "round";
 
-                    const text = `[${Client.placementTime.join(", ")}]`;
+                    const text = `[${Client.placementTime.map(ms => ms.toFixed(2)).join(", ")}]`;
                     const effectiveY = entity.render_position.y - yOffset - entity.scale - (RendererUtils.nameY / 2) + 5;
 
                     mainContext.strokeText(text, entity.render_position.x - xOffset, effectiveY);

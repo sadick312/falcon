@@ -97,6 +97,7 @@ export default class Client {
 
     static pingTime: number = 0;
     static minimapData: number[] = [];
-    static placementTime = ["0", "0", "0", "0", "0"];
+    /** Last 5 Auto Place / Auto Replace run times in ms; formatted only when drawn (Render Placement Time). */
+    static placementTime = [0, 0, 0, 0, 0];
     static placementTimeHead = 0;
 }
