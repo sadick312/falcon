@@ -26,6 +26,11 @@ export function isInWater(y: number, zIndex: number) {
     return !zIndex && Math.abs(y - ScriptConfig.MAP_SIZE / 2) <= RIVER_HALF_WIDTH;
 }
 
+/** 1.8.2 snow biome: the top band of the map, y <= SNOW_BIOME_TOP (O-08: the one place this check is written). */
+export function isInSnow(y: number) {
+    return y <= ScriptConfig.SNOW_BIOME_TOP;
+}
+
 /** A player's collision radius (1.8.2 `scale: 35`): placement distance and touch checks are this + the object's size. */
 export const PLAYER_SCALE = 35;
 

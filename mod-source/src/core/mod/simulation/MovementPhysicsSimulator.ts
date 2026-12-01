@@ -14,7 +14,7 @@ import ScriptConfig from "@utils/config/ScriptConfig";
 import getDistSq from "@utils/geometry/getDistSq";
 import getMag from "@utils/geometry/getMag";
 import getMagSq from "@utils/geometry/getMagSq";
-import { isCactusObject, isInWater, PLAYER_DECELERATION, SNOW_SPEED, WATER_CURRENT } from "@constants/world";
+import { isCactusObject, isInSnow, isInWater, PLAYER_DECELERATION, SNOW_SPEED, WATER_CURRENT } from "@constants/world";
 
 interface BaseSimAction {
     dontUse?: boolean;
@@ -342,8 +342,8 @@ export default class MovementPhysicsSimulator {
         }
 
         if (typeof moveDir !== "number") return;
-        const isInSnow = victim.y <= ScriptConfig.SNOW_BIOME_TOP;
-        const snowMult = isInSnow ? (skin?.coldM ?? SNOW_SPEED) : 1;
+        const inSnow = isInSnow(victim.y);
+        const snowMult = inSnow ? (skin?.coldM ?? SNOW_SPEED) : 1;
         const spdMag = ScriptConfig.PLAYER_SPEED * spdMult * snowMult * dt;
 
         const xVel = Math.cos(moveDir);

@@ -16,7 +16,7 @@ import PacketMap from "@root/utils/socket/PacketMap";
 import Keybinds from "@menu/Keybinds";
 import ScriptConfig from "@utils/config/ScriptConfig";
 import lineInCircle from "@utils/geometry/lineInCircle";
-import { isCactusObject, isInWater, PLAYER_SCALE, SNOW_SPEED, WATER_CURRENT } from "@constants/world";
+import { isCactusObject, isInSnow, isInWater, PLAYER_SCALE, SNOW_SPEED, WATER_CURRENT } from "@constants/world";
 import type { Hat } from "@constants/store";
 import type { Point } from "@mod-types/index";
 
@@ -41,7 +41,7 @@ export default class MovementManager {
     /** 1.8.2's ground multiplier for a hat where the player stands: snow (unless cold-immune) and water (unless water-immune). */
     static terrainSpeedMult(player: Player, skin: Hat | undefined) {
         const pos = player.real_position;
-        let mult = pos.y <= ScriptConfig.SNOW_BIOME_TOP ? (skin?.coldM ? 1 : SNOW_SPEED) : 1;
+        let mult = isInSnow(pos.y) ? (skin?.coldM ? 1 : SNOW_SPEED) : 1;
         if (isInWater(pos.y, player.zIndex)) mult *= skin?.watrImm ? 0.75 : 0.33;
         return mult;
     }

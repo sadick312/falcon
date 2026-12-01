@@ -17,7 +17,7 @@ import Menu from "@menu/Menu";
 import PacketMap from "@root/utils/socket/PacketMap";
 import ScriptConfig from "@utils/config/ScriptConfig";
 import getDistSq from "@utils/geometry/getDistSq";
-import { isInWater } from "@constants/world";
+import { isInSnow, isInWater } from "@constants/world";
 import Timing from "@core/mod/utils/Timing";
 
 export default class HatSystem {
@@ -261,7 +261,7 @@ export default class HatSystem {
             return this.hatBy("10 enemy close", STORE_HAT_MAP.SOLDIER_HELMET);
         }
 
-        if (player.real_position.y <= ScriptConfig.SNOW_BIOME_TOP) {
+        if (isInSnow(player.real_position.y)) {
             return this.hatBy("11 snow", STORE_HAT_MAP.WINTER_CAP);
         }
 
@@ -291,7 +291,7 @@ export default class HatSystem {
 
         if (isInWater(player.real_position.y, player.zIndex)) return this.hatBy("classic: river", STORE_HAT_MAP.FLIPPER_HAT);
 
-        if (player.real_position.y <= ScriptConfig.SNOW_BIOME_TOP) return this.hatBy("classic: snow", STORE_HAT_MAP.WINTER_CAP);
+        if (isInSnow(player.real_position.y)) return this.hatBy("classic: snow", STORE_HAT_MAP.WINTER_CAP);
 
         if (typeof Client.lastMoveDir === "number") return this.hatBy("classic: moving", STORE_HAT_MAP.BOOSTER_HAT);
 
