@@ -331,16 +331,17 @@ export default class Socket extends NativeWebSocket {
         this.sendEncrypted(type, this.DATA_BUFFER, counted);
     }
 
-    /** Bytes waiting to go out above which "Drop On Backlog" holds back aim and move (one is about 10 bytes). */
+    /** Bytes waiting to go out above which "Drop On Backlog" holds back aim (one is about 10 bytes). */
     static readonly BACKLOG_BYTES = 512;
 
     /**
-     * Aim and move are the packets we can lose: the next tick sends them again. Heals, hats, hits and placements
-     * are never dropped here. "Packet Rate Guard": the last second already holds the budget limit's worth of packets.
+     * Aim is the packet we can lose: the next tick sends it again. Move is not dropped: MovementManager sends a
+     * direction once and would never send it again. Heals, hats, hits and placements are never dropped either.
+     * "Packet Rate Guard": the last second already holds the budget limit's worth of packets.
      * "Drop On Backlog": the browser hasn't sent what we gave it yet (a slow connection), so don't add to the queue.
      */
     private dropsLowPriority(type: keyof MOOMOO_CLIENT_TO_SERVER_MAP) {
-        if (type !== PacketMap.CLIENT_TO_SERVER.SEND_AIM && type !== PacketMap.CLIENT_TO_SERVER.MOVE) return false;
+        if (type !== PacketMap.CLIENT_TO_SERVER.SEND_AIM) return false;
         if (Menu.getValue("packetRateGuard") === true && PacketTracker.getCurrent() >= PacketTracker.maxCapacity) return true;
         return Menu.getValue("dropOnBacklog") === true && this.bufferedAmount > Socket.BACKLOG_BYTES;
     }

@@ -208,7 +208,7 @@ export const utilitySettings: IMenuItem[] = [
                 id: "packetRateGuard",
                 hidden: true,
                 description:
-                    "When the last second already holds the Packet Budget Limit's worth of packets, aim and move packets are held back (the next tick sends them again). Heals, hats, hits and placements always go out. Off: aim and move are sent whatever the count.",
+                    "When the last second already holds the Packet Budget Limit's worth of packets, aim packets are held back (the next tick sends them again). Movement, heals, hats, hits and placements always go out. Off: aim is sent whatever the count.",
                 icon: WIFI_ICON,
                 type: "toggle",
                 status: false
@@ -218,7 +218,7 @@ export const utilitySettings: IMenuItem[] = [
                 id: "dropOnBacklog",
                 hidden: true,
                 description:
-                    "When the browser still has over 512 bytes waiting to go out (a slow connection), aim and move packets are held back instead of queued behind them. Off: everything is queued.",
+                    "When the browser still has over 512 bytes waiting to go out (a slow connection), aim packets are held back instead of queued behind them (the next tick sends them again). Off: everything is queued.",
                 icon: WIFI_ICON,
                 type: "toggle",
                 status: false

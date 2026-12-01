@@ -1,6 +1,7 @@
 // Phase 5 options in Socket.sendMsg, both off by default: "Packet Rate Guard" (the last second holds the Packet Budget
-// Limit's worth: hold back aim and move) and "Drop On Backlog" (over 512 bytes still waiting in the browser: same).
-// Only aim ("D") and move ("9") are ever held back; a held-back aim is sent again on the next try.
+// Limit's worth: hold back aim) and "Drop On Backlog" (over 512 bytes still waiting in the browser: same).
+// Only aim ("D") is ever held back: it is sent again on the next tick. Move ("9") always goes out: MovementManager
+// sends a direction once and would never send it again (bug found 1 Dec in the review of this round).
 import { decode, encode } from "@msgpack/msgpack";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -63,9 +64,9 @@ describe("Packet Rate Guard", () => {
         expect(types()).toEqual(["D", "9", "z"]);
     });
 
-    it("on, at the limit (110 in the last second): holds back aim and move, never the placement", async () => {
+    it("on, at the limit (110 in the last second): holds back aim, never the move or the placement", async () => {
         const { types } = await send({ options: ["packetRateGuard"], packetsInLastSecond: 110 });
-        expect(types()).toEqual(["z"]);
+        expect(types()).toEqual(["9", "z"]);
     });
 
     it("on, under the limit: sends everything", async () => {
@@ -78,7 +79,7 @@ describe("Packet Rate Guard", () => {
         const { default: PacketTracker } = await import("@core/utils/PacketTracker");
         vi.mocked(PacketTracker.getCurrent).mockReturnValue(50);
         socket.sendMsg("D", 1.25);
-        expect(types()).toEqual(["z", "D"]);
+        expect(types()).toEqual(["9", "z", "D"]);
     });
 });
 
@@ -88,9 +89,9 @@ describe("Drop On Backlog", () => {
         expect(types()).toEqual(["D", "9", "z"]);
     });
 
-    it("on, over 512 bytes waiting: holds back aim and move, never the placement", async () => {
+    it("on, over 512 bytes waiting: holds back aim, never the move or the placement", async () => {
         const { types } = await send({ options: ["dropOnBacklog"], bufferedBytes: 513 });
-        expect(types()).toEqual(["z"]);
+        expect(types()).toEqual(["9", "z"]);
     });
 
     it("on, 512 bytes or less waiting: sends everything", async () => {
