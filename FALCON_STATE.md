@@ -113,7 +113,7 @@ Packets/s = packets sent / (ticks × 111 ms). Times are noisy on this PC (sample
 - Fixed: `brain-bench.mjs` crashed when the soak or packet-tracker results were in `bench/results` (`7304890`).
 - Checks: typecheck, lint, format, build, test:smoke, check:dead exit 0; vitest 204 files, 1688 passed, 1 skipped.
 
-### Phase 5 connection (1 Dec 2026, `275603c`, no behaviour change so far)
+### Phase 5 connection (done 1 Dec 2026, `275603c`..`14392bd`)
 
 - Already in v6, verified: one packet budget (`PacketTracker`; kept across reconnects on purpose, see
   `GameSession.ts`); the only lasting reservation (Auto Place's waiting batch) is given back on every path, also when
@@ -125,11 +125,17 @@ Packets/s = packets sent / (ticks × 111 ms). Times are noisy on this PC (sample
   chat command. Single instance: `window.__falconLoaded` and the menu check (`Environment.ts`).
 - New tests (`275603c`): `packet-budget-random.test.ts` (seeded 1000 ticks with deaths and reconnects: reservation 0
   at every tick end); `reconnect.test.ts` 10 reconnects in a row (no errors, same handler and listener counts).
-- Waiting for your OK (behaviour changes, each would be an option, off by default): a hard packet-rate guard (drop
-  aim / move first when near the server limit); drop non-critical packets while `bufferedAmount` grows; ping quality
-  (good / unstable / lagging) that blocks new combos while lagging. Not recommended: aim with a change threshold
-  (exact duplicates are already skipped; a threshold sends a less exact aim).
-- Checks: typecheck, lint, format, build, test:smoke, check:dead exit 0; vitest 205 files, 1690 passed, 1 skipped.
+- New options (user OK 1 Dec), off by default and hidden (`14392bd`): Packet Rate Guard (`packetRateGuard`: aim and
+  move held back when the last second holds the Packet Budget Limit's worth), Drop On Backlog (`dropOnBacklog`: same
+  while over 512 bytes wait in the browser), Lag Blocks Combos (`lagBlocksCombos`: no new combo while
+  `PingTracker.getQuality()` is "lagging", stable ping ≥ 250 ms; "unstable" is jitter ≥ 55 ms). A held-back aim is
+  sent again next time (checked before the duplicate filter). Tests: `socket/low-priority-drop.test.ts`, Lag Blocks
+  Combos in `phase3-defence-options.test.ts`. Not done: aim with a change threshold (exact duplicates are already
+  skipped; a threshold sends a less exact aim).
+- Checks: typecheck, lint, format, build, test:smoke, check:dead exit 0; vitest 206 files, 1701 passed, 1 skipped.
+  Fingerprints identical (options off).
+- Live checks for you: Lag Blocks Combos on, play with high ping (a far server): no insta should start while the
+  ping shows 250+. Packet Rate Guard on in a busy fight: no kick for too many packets.
 
 ### Master prompt items: what the code already has (search on 1 Dec; each phase verifies before marking done)
 
