@@ -126,6 +126,27 @@ describe("Placement System: hotkeys", () => {
             Input.keys["KeyF"] = false;
         }
     });
+
+    it("holding F and V with budget for one placement places only one", async () => {
+        const PlacementSystem = await setUp();
+        const { Input } = await import("@ui/Input");
+        const { default: PacketTracker } = await import("@core/utils/PacketTracker");
+        vi.spyOn(Input, "getAttackDir").mockReturnValue(Math.PI);
+        // A budget with room for exactly one placement: like the real tracker, it sees what was already sent.
+        vi.spyOn(PacketTracker, "request").mockImplementation(() => (placedNow().length < 1 ? 1 : 0));
+        const macro = (PlacementSystem as unknown as { macro(): void }).macro.bind(PlacementSystem);
+
+        Input.keys["KeyF"] = true;
+        Input.keys["KeyV"] = true;
+        try {
+            PlacementSystem.totalPlacements = 0;
+            macro();
+            expect(placedNow()).toHaveLength(1);
+        } finally {
+            Input.keys["KeyF"] = false;
+            Input.keys["KeyV"] = false;
+        }
+    });
 });
 
 describe("Placement System: Auto Place", () => {
