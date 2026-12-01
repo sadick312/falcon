@@ -48,6 +48,11 @@ function chooseAutoUpgrade(offered: readonly number[], age: number): AutoUpgrade
     const chosen = isNaN(choiceId) ? MANUAL_PICK : choiceId;
     if (chosen !== MANUAL_PICK && offered.includes(chosen)) return { now: chosen };
 
+    // Age 8 / 9 backup: the pick's prerequisite is often missing (katana needs short sword, musket needs crossbow).
+    const backupId = age === 8 ? parseInt(Menu.getValue("upgradeAge8Backup")) :
+        age === 9 ? parseInt(Menu.getValue("upgradeAge9Backup")) : MANUAL_PICK;
+    if (backupId !== MANUAL_PICK && offered.includes(backupId)) return { now: backupId };
+
     if (!Menu.getValue("upgradeSpendAll")) return {};
 
     const firstBuilding = offered.find(id => id >= items.weapons.length);

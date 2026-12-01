@@ -118,10 +118,24 @@ export const utilitySettings: IMenuItem[] = [{
             options: [{ label: "Manual", value: -1 }, { label: "Great Axe", value: 2 }, { label: "Katana", value: 4 }, { label: "Crossbow", value: 12 }, { label: "Power Mill", value: 28 }],
             status: -1
         }, {
+            label: "Age 8 Backup",
+            id: "upgradeAge8Backup",
+            type: "select",
+            description: "Taken at age 8 when the Age 8 Pick isn't offered (e.g. Katana without a Short Sword: take Crossbow). Manual: nothing extra, as before.",
+            options: [{ label: "Manual", value: -1 }, { label: "Great Axe", value: 2 }, { label: "Katana", value: 4 }, { label: "Crossbow", value: 12 }, { label: "Power Mill", value: 28 }],
+            status: -1
+        }, {
             label: "Age 9 Pick",
             id: "upgradeAge9",
             type: "select",
             description: "At age 9 (repeater and musket need the crossbow, poison and spinning spikes the greater spikes). Manual: you pick.",
+            options: [{ label: "Manual", value: -1 }, { label: "Repeater Crossbow", value: 13 }, { label: "Musket", value: 15 }, { label: "Poison Spikes", value: 24 }, { label: "Spinning Spikes", value: 25 }, { label: "Spawn Pad", value: 36 }],
+            status: -1
+        }, {
+            label: "Age 9 Backup",
+            id: "upgradeAge9Backup",
+            type: "select",
+            description: "Taken at age 9 when the Age 9 Pick isn't offered (e.g. Musket without a Crossbow: take Spinning Spikes). Manual: nothing extra, as before.",
             options: [{ label: "Manual", value: -1 }, { label: "Repeater Crossbow", value: 13 }, { label: "Musket", value: 15 }, { label: "Poison Spikes", value: 24 }, { label: "Spinning Spikes", value: 25 }, { label: "Spawn Pad", value: 36 }],
             status: -1
         }, {
