@@ -62,30 +62,36 @@ export default class PlacementSystem {
             activityList.push("macroKeyK");
         }
 
-        const totalAllowedActions = PacketTracker.request("PLACE", 1);
-        if (totalAllowedActions <= 0) return;
+        // Each hotkey asks the packet budget for its own placement: holding H, F and V together used to ask once and then
+        // place up to three times, which could go over the server's packet limit. Sent packets are counted by the socket,
+        // so each request sees the ones before it.
+        const hasBudget = PlacementSystem.hasPlaceBudget;
 
         // Only placements that happened count toward the 4-per-tick cap Auto Place respects (Placer); a blocked spot
         // or an item we don't have used to count too.
-        if (keys["KeyH"]) {
+        if (keys["KeyH"] && hasBudget()) {
             if (this.checkPlace(PlacerUtils.placeSevenSlot(player), angle)) this.totalPlacements++;
             activityList.push("macroKeyH");
         }
 
-        if (keys["KeyQ"]) {
+        if (keys["KeyQ"] && hasBudget()) {
             this.place(player.items[0] ?? NaN, ModManager.getAttackDir());
             activityList.push("macroKeyQ");
         }
 
-        if (keys["KeyF"]) {
+        if (keys["KeyF"] && hasBudget()) {
             if (this.checkPlace(player.items[4] ?? NaN, angle)) this.totalPlacements++;
             activityList.push("macroKeyF");
         }
 
-        if (keys["KeyV"]) {
+        if (keys["KeyV"] && hasBudget()) {
             if (this.checkPlace(player.items[2] ?? NaN, angle)) this.totalPlacements++;
             activityList.push("macroKeyV");
         }
+    }
+
+    private static hasPlaceBudget() {
+        return PacketTracker.request("PLACE", 1) > 0;
     }
 
     static blockTrapPlacement(gameObject: GameObject, ticks: number = 2) {
