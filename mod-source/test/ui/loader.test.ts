@@ -68,6 +68,25 @@ describe("Loader.main", () => {
         expect(seenByRenderer).toBe(true);
     });
 
+    it("still starts the renderer and the rest when Menu.init fails (as before L-01 awaited it)", async () => {
+        vi.resetModules();
+        document.documentElement.innerHTML = gamePage;
+        localStorage.setItem("falcon-host-mode", "moomodding");
+        await import("@core/socket/SocketListener");
+        const { default: Loader } = await import("@ui/Loader");
+        const { default: Menu } = await import("@menu/Menu");
+        const { default: RendererSystem } = await import("../../src/rendering/RendererSystem");
+        const { default: Client } = await import("@core/Client");
+        vi.spyOn(Client, "connect").mockResolvedValue(undefined);
+        vi.spyOn(Menu, "init").mockRejectedValue(new Error("broken menu"));
+        const error = vi.spyOn(console, "error").mockImplementation(() => {});
+        const renderer = vi.spyOn(RendererSystem, "init").mockResolvedValue(undefined);
+
+        await expect(Loader.main()).resolves.toBeUndefined();
+        expect(renderer).toHaveBeenCalled();
+        expect(error).toHaveBeenCalled();
+    });
+
     it("builds one hotbar slot per weapon and item, with counters on the buildable items", async () => {
         const { items } = await startLoader();
 

@@ -295,8 +295,8 @@ export default class Loader {
         this.prepareUI();
 
         // Awaited (L-01): its second settings load (Advanced Defence, keybinds) comes after an await, and the renderer,
-        // keys and the rest below must see every saved value.
-        await Menu.init();
+        // keys and the rest below must see every saved value. A menu error is logged, not fatal: the game still starts.
+        await Menu.init().catch((err: unknown) => console.error("[Falcon] The menu failed to start.", err));
         RendererSystem.init();
         DisclaimerDisplay.show();
 
