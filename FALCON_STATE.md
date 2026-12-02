@@ -156,6 +156,22 @@ Packets/s = packets sent / (ticks × 111 ms). Times are noisy on this PC (sample
 - Checks: typecheck, lint, format, build, test:smoke, check:dead exit 0; vitest 207 files, 1704 passed, 1 skipped.
   Fingerprints identical.
 
+### Bug review of the round (1-2 Dec 2026, `a4bc542`..`4ee4103`)
+
+Every change of the round re-read; 4 bugs found, all in this round's own code, each with a test that failed first:
+
+- `a4bc542` Packet Rate Guard / Drop On Backlog held back move packets, but MovementManager sends a direction once
+  and only again when it changes: we kept walking the old way. Now only aim is held back (re-sent every tick).
+- `fd97326` Insta Shot Lead: `getWeapon` threw for an unknown weapon id (a bull hit can carry `NaN`), inside the
+  tick. Unknown ids now aim straight.
+- `4ee4103` L-01 regression: with `Menu.init` awaited, an error in it stopped the whole start-up. Now logged, and the
+  game starts as before.
+- `7b09051` the storage swap had rewritten the Profiler's console command in a comment.
+- Checked, fine: Drop On Backlog reads the real socket's `bufferedAmount` (Socket extends the browser WebSocket);
+  clearKeep sites empty the same lists as before; blockNewCombos resets with the defence; the Phase 1 placement code.
+- Checks: typecheck, lint, format, build, test:smoke, check:dead exit 0; vitest 208 files, 1708 passed, 1 skipped.
+  Fingerprints identical.
+
 ### Master prompt items: what the code already has (search on 1 Dec; each phase verifies before marking done)
 
 | Item                                                         | Found in code      | Notes                                                                                                                                                            |
