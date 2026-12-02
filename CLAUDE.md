@@ -7,6 +7,7 @@
 - Orchestrate only for 3+ file or parallel work; otherwise it costs more than it saves.
 - Brief every agent with file paths and the expected output. Keep agent output short.
 - Independent jobs -> parallel agents.
+- Max 4 agents per task (running at once or in total). More pieces -> group them into 4 briefs, or do the rest directly.
 - Plan first, get the user's OK, then implement.
 - Never read a whole big JS/TS file: grep first, then read only the lines you need.
 
