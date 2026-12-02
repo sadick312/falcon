@@ -70,7 +70,7 @@ describe("Anti Bull: putting on Spike Gear + Corrupt X Wings", () => {
 describe("Anti Bull: the counter hit", () => {
     async function counter(opts: { wearing?: boolean; ourHealth?: number; variant?: number; bullReflect?: boolean } = {}) {
         const { STORE_ACCESSORY_MAP, STORE_HAT_MAP } = await import("@constants/store");
-        game = await startGame({ enable: opts.bullReflect ? ["antiBull", "antiBullBullReflect"] : ["antiBull"] });
+        game = await startGame({ enable: ["antiBull"] });
         const wearing = opts.wearing ?? true;
         game.spawn({
             sid: ME, x: 1000, y: 1000, weaponIndex: 5, weaponVariant: opts.variant ?? 2,
@@ -99,11 +99,6 @@ describe("Anti Bull: the counter hit", () => {
     it("holds back when it would fall short (P7: the old formula counted the enemy's whole hit)", async () => {
         // Stone polearm 67.5 + 31.5 = 99. The old formula gave 67.5 + 65.5 and countered.
         expect(await counter({ variant: 0 })).toEqual([]);
-    });
-
-    it("with \"Count Bull in Reflect\" on, the reflected share uses the enemy's bull hit", async () => {
-        // Stone polearm 67.5 + 45 x 1.5 x (0.45 + 0.25) = 47.25 reflected: 114.75.
-        expect(await counter({ variant: 0, bullReflect: true })).toEqual(["pAB"]);
     });
 
     it("waits instead of cutting off an attack in progress (P6)", async () => {

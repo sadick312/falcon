@@ -70,12 +70,6 @@ export const combatSettings: IMenuItem[] = [{
         }],
         status: false
     }, {
-        label: "EMP-Aware Instas",
-        id: "empAwareInstas",
-        description: "Musket Insta and Knockback Instakills leave out the turret bullet when the enemy wears an EMP Helmet (it blocks turret damage), so they don't fire an insta that can't kill. Off: the turret's 25 is always counted.",
-        type: "toggle",
-        status: false
-    }, {
         label: "Auto Push Strikes",
         id: "attackInPush",
         description: "Automatically attacks enemies during auto pushing once collision is made with a spike.",
@@ -339,12 +333,6 @@ export const combatSettings: IMenuItem[] = [{
         type: "toggle",
         description: "Keeps Anti Bull working when your shame is 4 or more, which is when bull spam hurts most. A due bull tick still comes first. Off: Anti Bull stands down from 4 shame, as before.",
         status: true
-    }, {
-        label: "Count Bull in Reflect",
-        id: "antiBullBullReflect",
-        type: "toggle",
-        description: "The counter hit counts the damage Spike Gear and Corrupt X Wings reflect from the enemy's bull hit (1.5x), so it fires more often (e.g. polearm vs polearm). Off: reflects from a plain hit, as before.",
-        status: false
     }],
     status: false
 }];

@@ -84,13 +84,6 @@ export const visualSettings: IMenuItem[] = [{
         icon: CONSOLE_ICON,
         status: true
     }, {
-        label: "Hat Debug",
-        id: "showHatDecision",
-        description: "Shows which hat and accessory the Hat System wants this tick, and which of its rules chose them.",
-        type: "toggle",
-        icon: CONSOLE_ICON,
-        status: false
-    }, {
         label: "Render Ownership",
         id: "renderOwnership",
         description: "Draws the unqiue sid values on both players and game objects.",
@@ -147,12 +140,6 @@ export const visualSettings: IMenuItem[] = [{
         id: "renderTurretReload",
         description: "Shows a reload bar next to players while their Turret Gear is reloading.",
         label: "Render Turret Gear Reload",
-        type: "toggle",
-        status: false
-    }, {
-        id: "reloadBars:hud",
-        description: "Shows a panel on the left of the screen with your primary and secondary reload and the nearest enemy's, with the server ticks left until each is ready. A \"?\" after an enemy weapon means it is a guess (not seen yet).",
-        label: "Reload HUD",
         type: "toggle",
         status: false
     }],

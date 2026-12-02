@@ -20,7 +20,6 @@ The **Favorites** tab lists the settings you starred; **Credits** has no setting
     - **Insta Uses Enemy Health** (`instaUsesEnemyHealth`, toggle, default: off) — Also runs the insta when its two hits together (soldier helmet assumed for the second) reach the enemy's current health. Off: only when spikes, a pit trap or 100+ damage in one tick finish them, so a hurt enemy is often left alone. An enemy who heals between the two hits survives.
   - **Musket Insta** (`musketInsta`, toggle, default: off) — With polearm + musket: bull helmet + polearm, then turret gear + musket, when the damage kills the nearest enemy at its current health (assuming soldier helmet for the second hit).
     - **Katana + musket** (`musketInsta:katana`, toggle, default: on) — Also runs the combo with katana + musket, using the katana's damage (40) and shorter reach (118).
-  - **EMP-Aware Instas** (`empAwareInstas`, toggle, default: off) — Musket Insta and Knockback Instakills leave out the turret bullet when the enemy wears an EMP Helmet (it blocks turret damage), so they don't fire an insta that can't kill. Off: the turret's 25 is always counted.
   - **Auto Push Strikes** (`attackInPush`, toggle, default: on) — Automatically attacks enemies during auto pushing once collision is made with a spike.
     - **Dagger Shame Strike Threshold** (`daggerShameStrikeThres`, slider 2–7, default: 4) — Shame Strike waits until the enemy's shame count reaches this number.
     - **Dagger Attack Method** (`attackInPush:dagger_method`, select, default: Shame Strike) — Determines what method to use to attack enemies when our primary weapon is daggers. Shame Strike method makes the mod wait for enemies to gain a high shameCount before attacking with turret. Bullspam method makes the mod do constant brute force attacking. Disabled makes the mod do nothing. Options: Shame Strike / Bullspam / Disabled.
@@ -53,7 +52,6 @@ The **Favorites** tab lists the settings you starred; **Credits** has no setting
 - **Anti Bull** (`antiBull`, toggle, default: off) — Counters bullspamming by using Spike Gear and CX Wings. This toggle completely overrides Shadow Wings.
   - **Force Spike Gear** (`forceAntiBull`, toggle, default: on) — Force equips Spike Gear in situations where enemies cannot do non-soldier vulnerable counter attacks (e.g. spikeTick).
   - **Keep On at High Shame** (`antiBullHighShame`, toggle, default: on) — Keeps Anti Bull working when your shame is 4 or more, which is when bull spam hurts most. A due bull tick still comes first. Off: Anti Bull stands down from 4 shame, as before.
-  - **Count Bull in Reflect** (`antiBullBullReflect`, toggle, default: off) — The counter hit counts the damage Spike Gear and Corrupt X Wings reflect from the enemy's bull hit (1.5x), so it fires more often (e.g. polearm vs polearm). Off: reflects from a plain hit, as before.
 
 ## Utility
 
@@ -68,11 +66,8 @@ The **Favorites** tab lists the settings you starred; **Credits** has no setting
     - **Age 2 Pick** (`upgradeAge2`, select, default: Manual) — Your primary weapon at age 2. Manual: you pick (Auto Upgrade used to leave this age to you). Options: Manual / Hand Axe / Short Sword / Polearm / Bat / Daggers / Stick.
     - **Age 6 Pick** (`upgradeAge6`, select, default: Manual) — Your secondary weapon at age 6. Manual: you pick. Options: Manual / Hunting Bow / Great Hammer / Wooden Shield / McGrabby.
     - **Age 8 Pick** (`upgradeAge8`, select, default: Manual) — At age 8 (each needs what it upgrades: great axe the hand axe, katana the short sword, crossbow the hunting bow, power mill the faster windmill). Manual: you pick. Options: Manual / Great Axe / Katana / Crossbow / Power Mill.
-    - **Age 8 Backup** (`upgradeAge8Backup`, select, default: Manual) — Taken at age 8 when the Age 8 Pick isn't offered (e.g. Katana without a Short Sword: take Crossbow). Manual: nothing extra, as before. Options: Manual / Great Axe / Katana / Crossbow / Power Mill.
     - **Age 9 Pick** (`upgradeAge9`, select, default: Manual) — At age 9 (repeater and musket need the crossbow, poison and spinning spikes the greater spikes). Manual: you pick. Options: Manual / Repeater Crossbow / Musket / Poison Spikes / Spinning Spikes / Spawn Pad.
-    - **Age 9 Backup** (`upgradeAge9Backup`, select, default: Manual) — Taken at age 9 when the Age 9 Pick isn't offered (e.g. Musket without a Crossbow: take Spinning Spikes). Manual: nothing extra, as before. Options: Manual / Repeater Crossbow / Musket / Poison Spikes / Spinning Spikes / Spawn Pad.
-    - **Spend Every Point** (`upgradeSpendAll`, toggle, default: off) — Never leave an upgrade point unspent: when an age's pick isn't offered it takes the first offered upgrade (buildings before weapons); an age set to Manual is picked the same way when only buildings are offered, or after the wait below when weapons are and you haven't picked.
-    - **Manual Pick Wait** (`upgradeManualWait`, slider 3–30, default: 10) — With Spend Every Point: seconds to wait for your own pick at a Manual age before Auto Upgrade picks.
+    - **Spend Every Point** (`upgradeSpendAll`, toggle, default: off) — Never leave an upgrade point unspent: when an age's pick isn't offered it takes the first offered upgrade (buildings before weapons); an age set to Manual is picked the same way when only buildings are offered, or after 10 seconds when weapons are and you haven't picked.
 - **Packet Management** (group) — Customize modules to modify the client's method for managing packet usage.
   - **Packet Budget Strictness** (`packetBudgetStrictness`, slider 2–4, default: 2) — Sets how many ticks ahead the budget tracker reserves packets.
   - **Packet Budget Limit** (`packetBudgetLimit`, slider 100–110, default: 110) — Determines the maximum capacity for packet usage.
@@ -81,11 +76,6 @@ The **Favorites** tab lists the settings you starred; **Credits** has no setting
   - **Artificial Ping** (`artificialPing`, toggle, default: off, not saved) — Artificially increases ping. This toggle does actually make your ping worse. Unlike with other toggles, this toggle will not be automatically saved.
     - **Artificial Amount** (`artificialPingAmt`, slider 10–80, default: 35) — Extra delay added to your connection, in ms (half on sending, half on receiving).
 - **Auto Break** (`autoBreak`, toggle, default: on) — Automatically breaks buildings while trapped.
-  - **Mode** (`autoBreak:mode`, select, default: Auto) — Auto (classic): breaks whenever you're stuck in a trap. Manual: breaks only while you hold G. Options: Auto / Manual (hold G).
-  - **Show Breaker State** (`autoBreak:debugHud`, toggle, default: off) — Shows a line on the left of the screen with what Auto Break is doing (idle, breaking, waiting for reload, holding Soldier Helmet), its target and the weapon. Combat Debug Log (Configs) also logs each change.
-  - **Restore Weapon After Break** (`autoBreak:restoreWeapon`, toggle, default: off) — Once the trap is gone and your weapons are reloaded, switches back to the weapon you held before breaking. Off (classic): you keep holding the breaking weapon (usually the great hammer). Does nothing while "Always Pick Best Weapon" is on, which picks your weapon itself.
-  - **Use Real Hit Damage** (`autoBreak:realHitDamage`, toggle, default: off) — When choosing between the trap and a spike next to you, "has this already taken a full hit?" uses one hit of your real breaking weapon (with Tank Gear if you own it). Off (classic): always a great hammer hit (247.5), even without a hammer, so with only a katana a half-broken spike can be left for the trap.
-  - **Break Traps From Any Angle** (`trapBreakAnyAngle`, toggle, default: off) — While trapped, turns the swing to hit as many enemy spikes and traps at once as possible (a swing hits everything in reach within about 69 degrees of the aim), while still hitting every enemy spike and trap the usual aim hits. Avoids hitting your own buildings when it can. Only while trapped.
 - **Auto Respawn** (`autoRespawn`, toggle, default: off) — Automatically respawns when you die.
 - **Kill Chat** (`killChat`, toggle, default: off) — Automatically chats something whenever your killCount increases.
 - **Auto Play** (`autoPlay`, toggle, default: off) — Auto play? Might as well, the whole client basically does everything for you. Now let's automate movement too! Requires you to enable all the other modules for this to be good.
@@ -109,9 +99,6 @@ The **Favorites** tab lists the settings you starred; **Credits** has no setting
 - **Always Pick Best Weapon** (`selectBestWeapon`, toggle, default: on) — Automatically selects the best weapon for every scenario.
 - **Auto Object Breaker** (`walkBreaker`, toggle, default: on) — Automatically breaks spikes, traps, and teleports.
   - **Closest First** (`walkBreaker:closestFirst`, toggle, default: off) — When several enemy buildings are in reach: spikes first, then the closest, then the one with the least health. Off = the classic order (spikes first, the rest as stored).
-  - **Detection Range** (`walkBreaker:detectRange`, slider 0–300, default: 0) — How much farther than your weapon's reach the breaker looks for enemy buildings. It still only swings at buildings in real reach. 0 = classic (only buildings in reach).
-  - **Walk To Targets** (`walkBreaker:walkToTarget`, toggle, default: off) — Walks towards an enemy building in Detection Range until it is in reach: spikes first, then the closest, then the one with the least health. Only while you aren't moving yourself, Shift isn't held and no enemy player is within 300. Needs Detection Range above 0.
-  - **Show Range** (`walkBreaker:showRange`, toggle, default: off) — Draws your break reach (white) and Detection Range (yellow) around you, and marks the building being hit (red) or walked to (yellow).
 - **Defensive Knockbacks** (`defensiveKB`, toggle, default: on) — Uses highly 'advanced' complex spatial trigonometry to determine perfect knockback vectors to knock enemies away for defensive purposes.
   - **Require Turret Bullet** (`defKBRequireTurret`, toggle, default: on) — Only executes defensive knockbacks only when primary AND turret is fully reloaded.
 
@@ -126,7 +113,6 @@ The **Favorites** tab lists the settings you starred; **Credits** has no setting
   - **Render Placement** (`renderPlacements`, toggle, default: on) — Draws ghost objects to where we'll place.
   - **Render Packet Count** (`renderPacketCounter`, toggle, default: on) — Draws a packet counter on top of the player.
   - **Show Activity** (`showActivity`, toggle, default: on) — Displays a live list of active modules and behaviors.
-  - **Hat Debug** (`showHatDecision`, toggle, default: off) — Shows which hat and accessory the Hat System wants this tick, and which of its rules chose them.
   - **Render Ownership** (`renderOwnership`, toggle, default: on) — Draws the unqiue sid values on both players and game objects.
   - **Render Placement Times** (`renderPlacementTime`, toggle, default: on) — Shows runtimes for the 6 most recent placements.
   - **Render Real Direction** (`renderRealDir`, toggle, default: on) — Renders the real direction of our player.
@@ -135,7 +121,6 @@ The **Favorites** tab lists the settings you starred; **Credits** has no setting
 - **Night Mode** (`nightMode`, toggle, default: off) — Renders a darker tint on the screen.
 - **Reload Bars** (`reloadBars`, toggle, default: on) — Draws reload bars.
   - **Render Turret Gear Reload** (`renderTurretReload`, toggle, default: off) — Shows a reload bar next to players while their Turret Gear is reloading.
-  - **Reload HUD** (`reloadBars:hud`, toggle, default: off) — Shows a panel on the left of the screen with your primary and secondary reload and the nearest enemy's, with the server ticks left until each is ready. A "?" after an enemy weapon means it is a guess (not seen yet).
 - **Shame Counter** (`renderShameCounter`, toggle, default: on) — Draws a entities' shame count.
 - **Stacked Text** (`stackedText`, toggle, default: off) — Damage and healing text are merged.
 - **Render Names** (`renderNames`, toggle, default: on) — Draws player and ai names.
@@ -147,7 +132,6 @@ The **Favorites** tab lists the settings you starred; **Credits** has no setting
 
 - **Development Analytics** (`improvementLogging`, toggle, default: on) — Nothing is sent anywhere. While this is on, a packet log (.fpl) is only saved when you die if Download Local Copy is on; while it is off, one is saved on every death.
   - **Download Local Copy** (`improvementLoggingLCopy`, toggle, default: off) — Saves the last 15 seconds of packets as an .fpl file each time you die.
-- **Combat Debug Log** (`combatDebugLog`, toggle, default: off) — Writes combat details to the browser console (F12): each swing seen (who, weapon, its reload time) and how many server ticks the reload took. For testing only; leave it off while playing.
 - **Auto Save Configs** (`autoSaveSettings`, toggle, default: off) — Automatically saves setting configurations to local storage.
 
 ## Experimentals

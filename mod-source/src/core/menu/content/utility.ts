@@ -118,13 +118,6 @@ export const utilitySettings: IMenuItem[] = [{
             options: [{ label: "Manual", value: -1 }, { label: "Great Axe", value: 2 }, { label: "Katana", value: 4 }, { label: "Crossbow", value: 12 }, { label: "Power Mill", value: 28 }],
             status: -1
         }, {
-            label: "Age 8 Backup",
-            id: "upgradeAge8Backup",
-            type: "select",
-            description: "Taken at age 8 when the Age 8 Pick isn't offered (e.g. Katana without a Short Sword: take Crossbow). Manual: nothing extra, as before.",
-            options: [{ label: "Manual", value: -1 }, { label: "Great Axe", value: 2 }, { label: "Katana", value: 4 }, { label: "Crossbow", value: 12 }, { label: "Power Mill", value: 28 }],
-            status: -1
-        }, {
             label: "Age 9 Pick",
             id: "upgradeAge9",
             type: "select",
@@ -132,26 +125,11 @@ export const utilitySettings: IMenuItem[] = [{
             options: [{ label: "Manual", value: -1 }, { label: "Repeater Crossbow", value: 13 }, { label: "Musket", value: 15 }, { label: "Poison Spikes", value: 24 }, { label: "Spinning Spikes", value: 25 }, { label: "Spawn Pad", value: 36 }],
             status: -1
         }, {
-            label: "Age 9 Backup",
-            id: "upgradeAge9Backup",
-            type: "select",
-            description: "Taken at age 9 when the Age 9 Pick isn't offered (e.g. Musket without a Crossbow: take Spinning Spikes). Manual: nothing extra, as before.",
-            options: [{ label: "Manual", value: -1 }, { label: "Repeater Crossbow", value: 13 }, { label: "Musket", value: 15 }, { label: "Poison Spikes", value: 24 }, { label: "Spinning Spikes", value: 25 }, { label: "Spawn Pad", value: 36 }],
-            status: -1
-        }, {
             label: "Spend Every Point",
             id: "upgradeSpendAll",
             type: "toggle",
-            description: "Never leave an upgrade point unspent: when an age's pick isn't offered it takes the first offered upgrade (buildings before weapons); an age set to Manual is picked the same way when only buildings are offered, or after the wait below when weapons are and you haven't picked.",
+            description: "Never leave an upgrade point unspent: when an age's pick isn't offered it takes the first offered upgrade (buildings before weapons); an age set to Manual is picked the same way when only buildings are offered, or after 10 seconds when weapons are and you haven't picked.",
             status: false
-        }, {
-            label: "Manual Pick Wait",
-            id: "upgradeManualWait",
-            type: "slider",
-            description: "With Spend Every Point: seconds to wait for your own pick at a Manual age before Auto Upgrade picks.",
-            min: 3,
-            max: 30,
-            status: 10
         }],
         type: "toggle"
     }]
@@ -225,44 +203,6 @@ export const utilitySettings: IMenuItem[] = [{
         </svg>
         `,
     type: "toggle",
-    settings: [{
-        label: "Mode",
-        id: "autoBreak:mode",
-        description: "Auto (classic): breaks whenever you're stuck in a trap. Manual: breaks only while you hold G.",
-        type: "select",
-        options: [{
-            label: "Auto",
-            value: 0
-        }, {
-            label: "Manual (hold G)",
-            value: 1
-        }],
-        status: 0
-    }, {
-        label: "Show Breaker State",
-        id: "autoBreak:debugHud",
-        description: "Shows a line on the left of the screen with what Auto Break is doing (idle, breaking, waiting for reload, holding Soldier Helmet), its target and the weapon. Combat Debug Log (Configs) also logs each change.",
-        type: "toggle",
-        status: false
-    }, {
-        label: "Restore Weapon After Break",
-        id: "autoBreak:restoreWeapon",
-        description: "Once the trap is gone and your weapons are reloaded, switches back to the weapon you held before breaking. Off (classic): you keep holding the breaking weapon (usually the great hammer). Does nothing while \"Always Pick Best Weapon\" is on, which picks your weapon itself.",
-        type: "toggle",
-        status: false
-    }, {
-        label: "Use Real Hit Damage",
-        id: "autoBreak:realHitDamage",
-        description: "When choosing between the trap and a spike next to you, \"has this already taken a full hit?\" uses one hit of your real breaking weapon (with Tank Gear if you own it). Off (classic): always a great hammer hit (247.5), even without a hammer, so with only a katana a half-broken spike can be left for the trap.",
-        type: "toggle",
-        status: false
-    }, {
-        label: "Break Traps From Any Angle",
-        id: "trapBreakAnyAngle",
-        description: "While trapped, turns the swing to hit as many enemy spikes and traps at once as possible (a swing hits everything in reach within about 69 degrees of the aim), while still hitting every enemy spike and trap the usual aim hits. Avoids hitting your own buildings when it can. Only while trapped.",
-        type: "toggle",
-        status: false
-    }],
     status: true
 }, {
     id: "autoRespawn",

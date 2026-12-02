@@ -75,10 +75,6 @@ describe("Auto Break", () => {
         expect(await breakThenFree([])).toBe(GREAT_HAMMER);
     });
 
-    it("Restore Weapon After Break: goes back to the weapon held before the trap", async () => {
-        expect(await breakThenFree(["autoBreak:restoreWeapon"])).toBe(5);
-    });
-
     // Breaker brief A4. "Has this spike already taken a full hit?" used a fixed 247.5 (a plain great hammer hit in tank
     // gear) even without a hammer. Katana only: a full hit is 40 × 3.3 = 132. The spike took 150 (more than one katana
     // hit); the trap is weaker, so the classic rule stays on the trap.
@@ -108,40 +104,17 @@ describe("Auto Break", () => {
         expect(await katanaSpikeCase([])).toBeLessThan(0.5);
     });
 
-    it("Use Real Hit Damage: 150 is more than a full katana hit (132), so it finishes the spike", async () => {
-        expect(await katanaSpikeCase(["autoBreak:realHitDamage"])).toBeGreaterThan(0.9);
-    });
-
-    // Breaker brief B1: "Mode: Manual" breaks only while G is held; "Auto" (default) always.
-    async function trappedHolding(enable: string[], mode: number, holdG: boolean) {
+    it("breaks without any key", async () => {
         const { LIST_ID_MAP } = await import("@constants/items");
-        game = await startGame({ enable: ["autoBreak", ...enable], settings: { "autoBreak:mode": mode } });
+        game = await startGame({ enable: ["autoBreak"] });
         game.spawn({ sid: ME, x: 1000, y: 1000, weaponIndex: 5 });
         game.spawn({ sid: 2, x: 1400, y: 1000 });
         game.setLoadout([5, GREAT_HAMMER], [0, 3, 6, 10, 15]);
         game.addObjects([{ sid: 600, x: 1000, y: 1000, itemId: LIST_ID_MAP.PIT_TRAP as number, owner: 2 }]);
-        const { Input } = await import("@ui/Input");
-        if (holdG) Input.keys["KeyG"] = true;
-        try {
-            game.update();
-            game.update();
-        } finally {
-            delete Input.keys["KeyG"];
-        }
+        game.update();
+        game.update();
         const { default: CombatController } = await import("@core/mod/combat/core/CombatController");
-        return CombatController.currentMode;
-    }
-
-    it("Mode Auto (default): breaks without any key", async () => {
-        expect(await trappedHolding([], 0, false)).toBe("autobreak");
-    });
-
-    it("Mode Manual: does nothing until G is held", async () => {
-        expect(await trappedHolding([], 1, false)).not.toBe("autobreak");
-    });
-
-    it("Mode Manual: breaks while G is held", async () => {
-        expect(await trappedHolding([], 1, true)).toBe("autobreak");
+        expect(CombatController.currentMode).toBe("autobreak");
     });
 
     // Breaker brief C: what the debug HUD shows.

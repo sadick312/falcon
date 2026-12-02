@@ -38,7 +38,7 @@ export default class HatSystem {
         this.stopMoveDuration = 0;
     }
 
-    /** Which rule of the classic contract picked this tick's hat and accessory (shown by the Hat Debug overlay). */
+    /** Which rule of the classic contract picked this tick's hat and accessory. */
     static hatRule = "";
     static accRule = "";
     /** The hat and accessory those rules picked (-1: keep what is on). */

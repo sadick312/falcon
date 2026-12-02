@@ -34,7 +34,7 @@ beforeAll(async () => {
     await Client.connect();
 }, 30_000);
 
-const DEFAULTS: Record<string, unknown> = { autoUpgrade: true, upgradeSpendAll: false, upgradeAge2: -1, upgradeAge6: -1, upgradeAge8: -1, upgradeAge9: -1, upgradeAge8Backup: -1, upgradeAge9Backup: -1, upgradeManualWait: 10 };
+const DEFAULTS: Record<string, unknown> = { autoUpgrade: true, upgradeSpendAll: false, upgradeAge2: -1, upgradeAge6: -1, upgradeAge8: -1, upgradeAge9: -1 };
 
 beforeEach(() => {
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
@@ -130,13 +130,6 @@ describe("Spend Every Point", () => {
         expect(sent).toEqual([]);
     });
 
-    it("uses the wait you set", () => {
-        set({ upgradeManualWait: 3 });
-        offer(6, [5]);
-        vi.advanceTimersByTime(3_000);
-        expect(sent).toEqual([9]);
-    });
-
     it("does nothing when Auto Upgrade is off", () => {
         set({ autoUpgrade: false });
         offer(9, [5], [0, 3, GREATER_SPIKES_ITEM, 10]);
@@ -146,38 +139,13 @@ describe("Spend Every Point", () => {
     });
 });
 
-describe("Age 8 / 9 backup picks", () => {
-    const KATANA = 4, CROSSBOW = 12, GREAT_AXE = 2, MUSKET = 15;
+describe("Age 8 pick that is not offered", () => {
+    const KATANA = 4;
     const AGE8_ITEMS = [0, 3, 6, 11]; // faster windmill: power mill is offered too
-    const AGE9_ITEMS = [0, 3, 6, 7, 10]; // greater spikes: poison and spinning spikes are offered too
 
     it("default (Manual): a pick that isn't offered still leaves the point, as before", () => {
         set({ upgradeAge8: KATANA });
         offer(8, [5, 9], AGE8_ITEMS); // polearm: no short sword, so no katana
         expect(sent).toEqual([]);
-    });
-
-    it("age 8: takes the backup when the pick isn't offered (katana without short sword -> crossbow)", () => {
-        set({ upgradeAge8: KATANA, upgradeAge8Backup: CROSSBOW });
-        offer(8, [5, 9], AGE8_ITEMS);
-        expect(sent).toEqual([CROSSBOW]);
-    });
-
-    it("age 8: the first pick still wins when offered", () => {
-        set({ upgradeAge8: KATANA, upgradeAge8Backup: CROSSBOW });
-        offer(8, [3, 9], AGE8_ITEMS);
-        expect(sent).toEqual([KATANA]);
-    });
-
-    it("age 8: backup before Spend Every Point's buildings-first fallback", () => {
-        set({ upgradeAge8: KATANA, upgradeAge8Backup: GREAT_AXE, upgradeSpendAll: true });
-        offer(8, [1, 9], AGE8_ITEMS);
-        expect(sent).toEqual([GREAT_AXE]);
-    });
-
-    it("age 9: musket missing (took katana at 8) -> backup spinning spikes", () => {
-        set({ upgradeAge9: MUSKET, upgradeAge9Backup: W + 9 });
-        offer(9, [4], AGE9_ITEMS);
-        expect(sent).toEqual([W + 9]);
     });
 });

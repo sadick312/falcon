@@ -25,10 +25,8 @@ import ScriptConfig from "@utils/config/ScriptConfig";
 import getDistSq from "@utils/geometry/getDistSq";
 import getMagSq from "@utils/geometry/getMagSq";
 import withinDist from "@utils/geometry/withinDist";
-import { PLAYER_SCALE, BULL_DAMAGE_MULT, NATURAL_OBJECT_OWNER } from "@constants/world";
-import { bestBreakAim, BreakAimObject } from "@core/mod/defense/utils/BreakAim";
+import { PLAYER_SCALE, BULL_DAMAGE_MULT } from "@constants/world";
 import { SOLDIER_DAMAGE_TAKEN } from "@constants/hatNumbers";
-import { combatDebug, combatDebugOn } from "@utils/debug/combatDebug";
 
 export interface AutoBreakerInternal {
     replaceSpike: boolean;
@@ -210,10 +208,8 @@ export default class AutoBreaker {
         const trapBreakFaster = trapHitsUntilBreak < spikesHitsUntilBreak;
         const shouldStayWithTrap = trapBreakFaster && !canEnemyReplaceTrap;
         const canEnemyReplaceSpike = this.isReplaceable(playerPos, targetSpike);
-        // A plain great hammer hit in tank gear; "Use Real Hit Damage" uses one hit of our actual best weapon instead.
-        const fullGreatHammerHit = Menu.getValue("autoBreak:realHitDamage")
-            ? BreakerUtils.getObjectDamage(player, originalBestId < 9 ? 0 : 1)
-            : 247.5;
+        // A plain great hammer hit in tank gear.
+        const fullGreatHammerHit = 247.5;
 
         tickState.brainState.breakerInternal.replaceTrap = canEnemyReplaceTrap;
         tickState.brainState.breakerInternal.replaceSpike = canEnemyReplaceSpike;
@@ -349,31 +345,6 @@ export default class AutoBreaker {
         this.twoHitRequireTank = twoHitRequireTank;
     }
 
-    private static breakAimObjects: BreakAimObject[] = [];
-
-    /**
-     * "Break Traps From Any Angle": the swing hits every object in reach within ~69 deg of the aim, so turn the aim to
-     * hit as many enemy spikes and traps at once as possible, while still hitting everything the usual aim hits.
-     * Only while trapped (the one place aiming in any direction is allowed).
-     */
-    private static anyAngleAim(player: Player, weaponId: number) {
-        const objects = this.breakAimObjects;
-        objects.length = 0;
-        for (const gameObject of ObjectManager.pool.closeObjects) {
-            if (!gameObject) continue;
-            const natural = gameObject.ownerSID === NATURAL_OBJECT_OWNER || gameObject.ownerSID === undefined;
-            const friendly = !natural && Boolean(Client.isFriendly(gameObject.ownerSID ?? -1));
-            objects.push({
-                x: gameObject.x,
-                y: gameObject.y,
-                scale: gameObject.scale,
-                danger: !natural && !friendly && (gameObject.dmg > 0 || gameObject.trap),
-                friendly
-            });
-        }
-        return bestBreakAim(player.real_position, this.aimAngle, getWeapon(weaponId).range, objects);
-    }
-
     private static statusState = "idle";
     private static statusTick = -1;
     private static statusBuffer = { state: "idle", target: "", weapon: "" };
@@ -394,13 +365,8 @@ export default class AutoBreaker {
     }
 
     private static setStatus(state: string) {
-        const changed = state !== this.statusState || this.statusTick !== tickState.tick - 1;
         this.statusState = state;
         this.statusTick = tickState.tick;
-        if (changed && combatDebugOn()) {
-            const s = this.status();
-            combatDebug("autobreak", { state: s.state, target: s.target, weapon: s.weapon, health: this.targetObject.health });
-        }
     }
 
     static main() {
@@ -408,8 +374,6 @@ export default class AutoBreaker {
 
         if (!Menu.getValue("autoBreak")) return false;
         if (!player.trap) return false;
-        // "Mode: Manual": only while G is held.
-        if (Number(Menu.getValue("autoBreak:mode")) === 1 && !Input.keys["KeyG"]) return false;
 
         const originalBestId = CombatController.bestWeaponForBreak();
         const group = this.currentBestGroup;
@@ -422,7 +386,6 @@ export default class AutoBreaker {
 
         if (bestWpnReload === 1) {
             this.aimAngle = getDir(this.targetObject, player.real_position);
-            if (Menu.getValue("trapBreakAnyAngle")) this.aimAngle = this.anyAngleAim(player, id);
 
             if (!HatSystem.allowHatSwitch()) {
                 CombatController.skinIndex = STORE_HAT_MAP.SOLDIER_HELMET;

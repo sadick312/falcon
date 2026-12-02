@@ -278,9 +278,7 @@ export default class AutoInstakiller extends CombatModule {
         const isFasterExecution = PlayerStateManager.updatesBefore(player.sid, nearestEnemy.sid);
         if (isFasterExecution === null) return;
 
-        // "EMP-Aware Instas": an EMP Helmet makes the turret bullet do nothing in 1.8.2 (antiTurret).
-        const turretDamage = Menu.getValue("empAwareInstas") && nearestEnemy.skinIndex === STORE_HAT_MAP.EMP_HELMET ? 0 : TURRET_BULLET_DAMAGE;
-        this.modifySimulationActions(player, isFasterExecution, shouldReverseInsta, hasProjectile, primary, secondary, turretDamage);
+        this.modifySimulationActions(player, isFasterExecution, shouldReverseInsta, hasProjectile, primary, secondary, TURRET_BULLET_DAMAGE);
 
         const simActions = AttackManager.autoInstaToggle ? SimulationOptions.get().toggleGatherRawDamage() : undefined;
         const simResult = MovementPhysicsSimulator.simulate(nearestEnemy.getSimulationState(), this.simulationActions, 2, simActions);

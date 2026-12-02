@@ -14,6 +14,9 @@ const tmpUpgradeList: number[] = [];
  */
 const MANUAL_PICK = -1;
 
+/** How long an age left to you waits before "Spend Every Point" picks for you. */
+const MANUAL_PICK_WAIT_SECONDS = 10;
+
 /** Upgrade ids Auto Upgrade always takes when offered (cookie, pit trap, greater spikes), plus the 7th Slot choice. */
 const PREFERRED = [17, 31, 23];
 
@@ -47,11 +50,6 @@ function chooseAutoUpgrade(offered: readonly number[], age: number): AutoUpgrade
                 age === 9 ? parseInt(Menu.getValue("upgradeAge9")) : MANUAL_PICK;
     const chosen = isNaN(choiceId) ? MANUAL_PICK : choiceId;
     if (chosen !== MANUAL_PICK && offered.includes(chosen)) return { now: chosen };
-
-    // Age 8 / 9 backup: the pick's prerequisite is often missing (katana needs short sword, musket needs crossbow).
-    const backupId = age === 8 ? parseInt(Menu.getValue("upgradeAge8Backup")) :
-        age === 9 ? parseInt(Menu.getValue("upgradeAge9Backup")) : MANUAL_PICK;
-    if (backupId !== MANUAL_PICK && offered.includes(backupId)) return { now: backupId };
 
     if (!Menu.getValue("upgradeSpendAll")) return {};
 
@@ -117,14 +115,13 @@ export default function updateUpgrades(points: number, age: number) {
 
             const later = choice.later;
             if (later !== undefined) {
-                const waitSeconds = parseInt(Menu.getValue("upgradeManualWait"));
                 fallbackTimer = window.setTimeout(() => {
                     fallbackTimer = undefined;
                     const player = Client.player;
                     // Only if that upgrade is still waiting: no pick by hand, no new age since.
                     if (!player || player.upgradePoints <= 0 || player.upgrAge !== age || !Menu.getValue("autoUpgrade")) return;
                     Client.socket.sendMsg(PacketMap.CLIENT_TO_SERVER.SEND_UPGRADE, later);
-                }, (isNaN(waitSeconds) ? 10 : waitSeconds) * 1e3);
+                }, MANUAL_PICK_WAIT_SECONDS * 1e3);
             }
         }
 

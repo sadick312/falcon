@@ -129,27 +129,6 @@ export const defenseSettings: IMenuItem[] = [{
         description: "When several enemy buildings are in reach: spikes first, then the closest, then the one with the least health. Off = the classic order (spikes first, the rest as stored).",
         type: "toggle",
         status: false
-    }, {
-        label: "Detection Range",
-        id: "walkBreaker:detectRange",
-        description: "How much farther than your weapon's reach the breaker looks for enemy buildings. It still only swings at buildings in real reach. 0 = classic (only buildings in reach).",
-        type: "slider",
-        min: 0,
-        max: 300,
-        step: 10,
-        status: 0
-    }, {
-        label: "Walk To Targets",
-        id: "walkBreaker:walkToTarget",
-        description: "Walks towards an enemy building in Detection Range until it is in reach: spikes first, then the closest, then the one with the least health. Only while you aren't moving yourself, Shift isn't held and no enemy player is within 300. Needs Detection Range above 0.",
-        type: "toggle",
-        status: false
-    }, {
-        label: "Show Range",
-        id: "walkBreaker:showRange",
-        description: "Draws your break reach (white) and Detection Range (yellow) around you, and marks the building being hit (red) or walked to (yellow).",
-        type: "toggle",
-        status: false
     }],
     type: "toggle",
     status: true

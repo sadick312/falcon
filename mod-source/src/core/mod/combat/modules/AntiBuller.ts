@@ -55,9 +55,7 @@ export default class AntiBuller extends CombatModule {
 
         // Spike Gear (0.45) and Corrupt X Wings (0.25) each reflect a share of the hit taken. This used to add the
         // enemy's whole hit plus a flat 0.25 (dmg * 0.45 + dmg + 0.25).
-        // "Count Bull in Reflect": the enemy's hit was a bull hit, so the reflected share is of that bigger hit.
-        const enemyHit = enemyPrimary.dmg * (Menu.getValue("antiBullBullReflect") ? BULL_DAMAGE_MULT : 1);
-        const lowestTotalDamage = enemyHit * (sgReflection + cxReflection);
+        const lowestTotalDamage = enemyPrimary.dmg * (sgReflection + cxReflection);
 
         this.consider = false;
         if (primary.dmg * BULL_DAMAGE_MULT + lowestTotalDamage >= 100 && player.health + enemyPrimary.dmg <= 100) {
