@@ -1,10 +1,8 @@
 import Ai, { ais } from "@constants/Ai";
 import aiTypes from "@constants/aiTypes";
 import Client from "@core/Client";
-import TextManager from "@core/logic/TextManager";
 import PacketReplayer from "@core/PacketReplayer";
 import MessageHandler from "@core/socket/events/utils/MessageHandler";
-import Menu from "@menu/Menu";
 import RendererUtils from "@rendering/RendererUtils";
 import PacketMap from "@root/utils/socket/PacketMap";
 
@@ -12,8 +10,6 @@ type LoadAiPacket = typeof PacketMap.SERVER_TO_CLIENT.LOAD_AI;
 
 export default class LoadAiEvent extends MessageHandler<LoadAiPacket> {
     run(data: number[], hidden: number[]) {
-        const stackedText = Menu.getValue("stackedText");
-
         for (let i = 0; i < hidden.length; i++) {
             const ai = ais.get(hidden[i]);
             if (!ai) continue;
@@ -39,14 +35,6 @@ export default class LoadAiEvent extends MessageHandler<LoadAiPacket> {
                 ai.health = data[i + 5];
                 ai.deltaTime = 0;
 
-                // forcePos means the ai just came into view, so its health delta is not a real hit
-                if (stackedText && !ai.forcePos) {
-                    const d = ai.health - ai.lastHealth;
-
-                    if (d < 0) {
-                        TextManager.add(ai.real_position.x, ai.real_position.y, -(~~d), 0);
-                    }
-                }
             } else {
                 // dir arrives *100 (same as the update path below), the constructor wants radians
                 ai = new Ai(data[i + 2], data[i + 3], data[i + 4] / 100, data[i + 1]);
