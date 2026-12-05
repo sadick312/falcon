@@ -111,22 +111,6 @@ const PACKAGE_ICON = `
 </svg>
 `;
 
-const MODULES_ICON = `
-<svg viewBox="0 0 200 200" width="30" height="30">
-    <defs>
-        <g id="cube">
-            <path d="M 0,-40 L 35,-20 L 35,20 L 0,40 L -35,20 L -35,-20 Z" fill="REPLACE_WITH_COLOR" />
-        </g>
-    </defs>
-
-    <g transform="translate(100, 100)">
-        <use href="#cube" transform="translate(0, -42)" />
-        <use href="#cube" transform="translate(-37, 21)" />
-        <use href="#cube" transform="translate(37, 21)" />
-    </g>
-</svg>
-`;
-
 const TOMBSTONE_ICON = `
 <svg xmlns="http://www.w3.org/2000/svg" version="1.1" viewBox="0 0 225 225" width="22" height="22">
     <path d="M-9.3 54.4c6.4 0 12.7 0 19 0-.4 8.9-.7 17.5-1 26 9.2 0 18.1 0 27 0 0 6.2 0 12.1 0 18-8.9.4-17.4.7-26 1-.4 14.3-.7 28.2-1 42-5.8 0-11.4 0-17 0-.4-14.6-.7-28.8-1-43-8.9 0-17.4 0-26 0 0-6.1 0-12 0-18 8.8-.3 17.4-.6 26-1 0-8.5 0-16.7 0-25ZM0 0C-20.9-.2-38.8 6-53.7 20.8-72.5 40.8-74.6 62.7-74.5 88.9c0 2.4 0 4.7 0 7.1 0 6.2 0 12.4 0 18.6.1 6.5.1 12.9.1 19.3 0 13.9 0 27.7.1 41.5 2 1 2 1 4.5 1.2 1.1 0 2.2 0 3.3 0 1.9 0 3.8 0 5.7 0 1.4 0 2.8 0 4.2 0 3.9 0 7.7 0 11.5 0 4.1 0 8.1 0 12.2 0 6.8 0 13.6 0 20.4 0 8 0 15.9 0 23.8 0 6.9 0 13.8 0 20.6 0 4.1 0 8.2 0 12.3 0 3.9 0 7.8 0 11.7 0 1.4 0 2.9 0 4.3 0 1.4 0 2.7 0 4.1 0 1.9 0 1.9 0 3.7 0 1.9 0 3.8-.1 5.7-.2 1-1 1-1 1.1-2.7 0-.8 0-1.5 0-2.3 0-.9 0-1.8 0-2.6 0-1 0-2 0-3 0-3.2.1-6.4.1-9.6 0-2.4 0-4.7 0-7 0-4.8 0-9.7 0-14.5 0-6.3 0-12.6 0-18.9 0-4.9 0-9.8 0-14.7 0-2.3 0-4.7 0-7 .1-25.9-.3-51.8-19.3-71.8C40.5 7.9 24.5.4 3.6 0 2.4 0 1.2 0 0 0Z" fill="REPLACE_WITH_COLOR" transform="translate(112.3125, -0.4375)"/>
@@ -587,6 +571,13 @@ export const menuContent: IMenuContent = {
         type: "toggle",
         status: true
     }, {
+        label: "Speed Near Enemy",
+        id: "speedNearEnemy",
+        description: "Wears Monkey Tail (+35% speed) instead of Shadow Wings while a close enemy is still out of melee reach (250-350). Hats are not changed, so defense stays the same.",
+        type: "toggle",
+        icon: SPIEK_ICON,
+        status: true
+    }, {
         label: "Anti Bull",
         id: "antiBull",
         description: "Counters bullspamming by using Spike Gear and CX Wings. This toggle completely overrides Shadow Wings.",
@@ -709,13 +700,13 @@ export const menuContent: IMenuContent = {
         }, {
             label: "Packet Budget Limit",
             id: "packetBudgetLimit",
-            description: "Determines the maximum capacity for packet usage.",
+            description: "Maximum packets per second. Lower it if your ping spikes in fights (the server may slow down clients that send too much).",
             type: "slider",
             icon: PACKAGE_ICON,
-            min: 100,
+            min: 40,
             max: 110,
             step: 5,
-            status: 110
+            status: 80
         }, {
             label: "Artificial Ping",
             id: "artificialPing",
@@ -817,7 +808,7 @@ export const menuContent: IMenuContent = {
         }, {
             label: "Blood Wings Optimizations",
             id: "bloodWingsOptimizations",
-            description: "Uses blood wings for defensive purposes (e.g. no-soldier antionetick, no-shame antishamegrind, etc).",
+            description: "Anti shame grind: when your shame is 4 or more and an enemy is close, wears Blood Wings so you heal by hitting (20% of damage dealt) instead of raising shame by eating.",
             type: "toggle",
             icon: `
             <svg width="35px" height="35px" viewBox="0 0 122.88 57.38">
@@ -826,7 +817,7 @@ export const menuContent: IMenuContent = {
                 </g>
             </svg>
             `,
-            disabled: true
+            status: false
         }]
     }, {
         label: "Safe Walk",
@@ -1132,15 +1123,73 @@ export default class Menu {
         this.saveSettings();
     }
 
-    static async loadSettings(customSettings?: string) {
-        const data: Record<string, any> = customSettings || (localStorage.getItem("falcon-settings") ? JSON.parse(localStorage.getItem("falcon-settings")!) : {});
+    // bump when saved setting ids/values change meaning, and add a step to SETTINGS_MIGRATIONS
+    static readonly SETTINGS_VERSION = 1;
+    static readonly SETTINGS_VERSION_KEY = "__version";
+
+    // SETTINGS_MIGRATIONS[n] upgrades data saved at version n to version n + 1.
+    // version 0 = saves from before versioning; same format as version 1.
+    private static readonly SETTINGS_MIGRATIONS: Record<number, (data: Record<string, any>) => void> = {
+        0: () => { }
+    };
+
+    // corrupt storage must not stop the client from loading: log and fall back to defaults
+    static readStorageJSON(key: string): Record<string, any> {
+        const raw = localStorage.getItem(key);
+        if (!raw) return {};
+
+        try {
+            const parsed = JSON.parse(raw);
+            if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) return parsed;
+        } catch (error) { }
+
+        console.error(`[Falcon] localStorage "${key}" is corrupt, using defaults. Raw value:`, raw);
+        return {};
+    }
+
+    private static isValidSetting(item: IMenuItem, value: any) {
+        if (item.type === "select")
+            return !!item.options?.some(option => String(option.value) === String(value));
+
+        if (item.type === "toggle") return typeof value === "boolean";
+
+        // slider/number inputs store input.value (a string), defaults are numbers: accept both
+        if (item.type === "slider" || item.type === "number") {
+            if (typeof value !== "number" && typeof value !== "string") return false;
+            const num = Number(value);
+            if (value === "" || !Number.isFinite(num)) return false;
+            if (item.min !== undefined && num < item.min) return false;
+            if (item.max !== undefined && num > item.max) return false;
+            return true;
+        }
+
+        return item.status === undefined || typeof value === typeof item.status;
+    }
+
+    static async loadSettings(customSettings?: Record<string, any>) {
+        const data: Record<string, any> = { ...(customSettings || this.readStorageJSON("falcon-settings")) };
+
+        let version = Number(data[this.SETTINGS_VERSION_KEY]) || 0;
+        delete data[this.SETTINGS_VERSION_KEY];
+
+        if (version > this.SETTINGS_VERSION)
+            console.warn(`[Falcon] settings saved by a newer version (v${version}), loading only valid values`);
+
+        while (version < this.SETTINGS_VERSION) {
+            this.SETTINGS_MIGRATIONS[version]?.(data);
+            version++;
+        }
 
         for (const id in data) {
-            if (typeof this.itemMap[id] !== undefined) {
-                try {
-                    this.itemMap[id].status = data[id];
-                } catch (error) { }
+            const item = this.itemMap[id];
+            if (!item || item.neverSave || item.type === "paragraph") continue;
+
+            if (!this.isValidSetting(item, data[id])) {
+                console.warn(`[Falcon] ignored invalid saved setting "${id}":`, data[id], "kept default:", item.status);
+                continue;
             }
+
+            item.status = data[id];
         }
 
         return true;
@@ -1180,7 +1229,11 @@ export default class Menu {
             return;
         }
 
-        const savedCache: Record<string, any> = {};
+        localStorage.setItem("falcon-settings", JSON.stringify(this.collectSettings()));
+    }
+
+    static collectSettings() {
+        const savedCache: Record<string, any> = { [this.SETTINGS_VERSION_KEY]: this.SETTINGS_VERSION };
 
         for (const id in this.itemMap) {
             const item = this.itemMap[id];
@@ -1189,7 +1242,7 @@ export default class Menu {
             savedCache[item.id] = item.status;
         }
 
-        localStorage.setItem("falcon-settings", JSON.stringify(savedCache));
+        return savedCache;
     }
 
     static itemMap: Record<string, IMenuItem> = {};

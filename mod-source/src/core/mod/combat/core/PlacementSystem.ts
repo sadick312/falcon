@@ -182,7 +182,7 @@ export default class PlacementSystem {
         const nearestEnemy = ModManager.enemyData.nearest;
         const player = Client.player;
 
-        if (player.health < 0) return;
+        if (player.health <= 0) return;
 
         this.macro();
 

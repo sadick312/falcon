@@ -71,6 +71,8 @@ export default class AutoBreaker {
         this.targetObject.x = x;
         this.targetObject.y = y;
         this.targetObject.id = id;
+        // dmg is only set in the GameObject constructor; without this main() never saw a spike target
+        this.targetObject.dmg = items.list[id]?.dmg ?? 0;
         this.targetObject.scale = scale;
         this.targetObject.health = health;
     }
@@ -84,10 +86,16 @@ export default class AutoBreaker {
 
         if (!nearest) return false;
 
-        obj.isGhost = true;
         const buffer = AngleFinder.angleBuffer;
-        const count = AngleFinder.compute(nearest, this.angleFinderOptions);
-        obj.isGhost = false;
+        let count = 0;
+
+        // finally: if compute throws, the object must not stay a ghost (ignored) forever
+        obj.isGhost = true;
+        try {
+            count = AngleFinder.compute(nearest, this.angleFinderOptions);
+        } finally {
+            obj.isGhost = false;
+        }
 
         for (let i = 0; i < count; i++) {
             const item = buffer[i];
@@ -295,6 +303,24 @@ export default class AutoBreaker {
     static currentBestId = 0;
     private static twoHitRequireTank = false;
 
+    // ready ticks in a row where we skipped hitting the trap to keep the soldier helmet on
+    private static holdOffTicks = 0;
+    private static readonly MAX_HOLD_OFF_TICKS = 2;
+
+    // Under constant pressure the hold-offs below repeat every tick and the trap never breaks
+    // (seen in death logs). After a few, hit anyway with the soldier helmet kept on.
+    private static holdOffOrHit(reason: string) {
+        CombatController.skinIndex = STORE_HAT_MAP.SOLDIER_HELMET;
+        CombatController.mustBeSoldier = true;
+        ModManager.activityList.push(reason);
+
+        if (++this.holdOffTicks > this.MAX_HOLD_OFF_TICKS) {
+            this.holdOffTicks = 0;
+            ModManager.activityList.push("soldierBreakHit");
+            CombatController.hitOnce();
+        }
+    }
+
     static preTick() {
         const player = Client.player;
         const playerPos = Client.player.real_position;
@@ -335,7 +361,10 @@ export default class AutoBreaker {
         const player = Client.player;
 
         if (!Menu.getValue("autoBreak")) return false;
-        if (!player.trap) return false;
+        if (!player.trap) {
+            this.holdOffTicks = 0;
+            return false;
+        }
 
         const originalBestId = CombatController.bestWeaponForBreak();
         const group = this.currentBestGroup;
@@ -350,19 +379,16 @@ export default class AutoBreaker {
             this.aimAngle = getDir(this.targetObject, player.real_position);
 
             if (!HatSystem.allowHatSwitch()) {
-                CombatController.skinIndex = STORE_HAT_MAP.SOLDIER_HELMET;
-                CombatController.mustBeSoldier = true;
-                ModManager.activityList.push("tankHoldOff");
+                this.holdOffOrHit("tankHoldOff");
                 return true;
             }
 
             if (!this.shouldUseTank()) {
-                CombatController.skinIndex = STORE_HAT_MAP.SOLDIER_HELMET;
-                CombatController.mustBeSoldier = true;
-                ModManager.activityList.push("antiPreHit");
+                this.holdOffOrHit("antiPreHit");
                 return true;
             }
 
+            this.holdOffTicks = 0;
             this.shouldUseTankLate = true;
             CombatController.skinIndex = this.useKatana || id === originalBestId || twoHitRequireTank ? STORE_HAT_MAP.TANK_GEAR : STORE_HAT_MAP.SOLDIER_HELMET;
             CombatController.mustBeSoldier = false;

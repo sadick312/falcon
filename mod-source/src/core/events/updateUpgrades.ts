@@ -20,9 +20,8 @@ export default function updateUpgrades(points: number, age: number) {
 
         for (let i = 0; i < items.weapons.length; i++) {
             const wpn = items.weapons[i];
-            const isWithinAge = wpn.pre === undefined || Client.player.weapons.indexOf(wpn.pre) >= 0;
-
-            if (wpn.age === age && (Client.socket.isPrivateServer || isWithinAge)) {
+            // show every weapon of this age, even without its "pre" weapon (old Falcon behavior on moomodding)
+            if (wpn.age === age) {
                 const elem = document.createElement("div");
                 elem.id = `upgrade-item-${i}`;
                 elem.className = "action-bar-item";

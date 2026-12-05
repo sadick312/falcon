@@ -86,6 +86,8 @@ export default class PacketBatcher {
 
     private static checkAndEmitFakeUpdate(now: number) {
         if (!Client.player || !this.socket) return;
+        // stop faking ticks after disconnect, otherwise the mod brain keeps running forever
+        if (this.socket.readyState !== WebSocket.OPEN) return;
 
         const timeSinceLast = now - PlayerUpdateEvent.lastReceive;
         const threshold = ScriptConfig.SERVER_UPDATE_SPEED + 5;

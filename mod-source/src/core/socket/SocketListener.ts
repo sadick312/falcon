@@ -214,8 +214,9 @@ export default class SocketListener {
         });
 
         this.socket.on(PacketMap.SERVER_TO_CLIENT.SHOW_TEXT, (x, y, value, type) => {
-            if (Menu.getValue("stackedText")) return;
-            TextManager.add(x, y, value, type);
+            // server only sends texts for damage we deal and heals on us
+            if (Menu.getValue("stackedText")) TextManager.stack(x, y, value, type);
+            else TextManager.add(x, y, value, type);
         });
 
         this.socket.on(PacketMap.SERVER_TO_CLIENT.UPDATE_AGE, (xp, mxp, age) => {

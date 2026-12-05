@@ -221,22 +221,13 @@ export default class PlayerUpdateEvent extends MessageHandler<UpdatePlayerPacket
             this.tmpSidSet.add(player.sid);
         }
 
+        if (stackedText) TextManager.flushStacked();
+
         for (let i = 0, len = players.length; i < len; i++) {
             const player = players[i];
 
             if (!this.tmpSidSet.has(player.sid)) {
                 player.resetReloads();
-            }
-
-            if (stackedText) {
-                const healthHealed = ~~player.healthHealed;
-                const damageTaken = ~~player.damageTaken;
-
-                if (player.healthHealed > 0 && Client.mySID === player.sid)
-                    TextManager.add(player.real_position.x, player.real_position.y, -healthHealed, 0);
-
-                if (player.damageTaken > 0 && Client.mySID !== player.sid)
-                    TextManager.add(player.real_position.x, player.real_position.y, damageTaken, 0);
             }
 
             player.healthHealed = 0;

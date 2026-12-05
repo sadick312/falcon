@@ -36,7 +36,7 @@ export default class PacketTracker {
 
     private static get maxCapacity() {
         const parsed = parseInt(Menu.getValue("packetBudgetLimit"));
-        return isNaN(parsed) ? 110 : parsed;
+        return isNaN(parsed) ? 80 : parsed;
     };
 
     private static preallocationPool: AllocationPool = {
@@ -61,7 +61,7 @@ export default class PacketTracker {
         const val = HealerUtils.getFoodValue(foodID);
         const total = Math.ceil(100 / val);
 
-        if (total !== this.TOTAL_FOOD) return;
+        if (total === this.TOTAL_FOOD) return;
         this.TOTAL_FOOD = total;
 
         const totalFoodCost = PacketAllocationPool.FOOD * this.TOTAL_FOOD;

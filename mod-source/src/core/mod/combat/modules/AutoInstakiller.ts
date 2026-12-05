@@ -53,6 +53,8 @@ export default class AutoInstakiller extends CombatModule {
         if (AttackManager.isAttacking()) return false;
         if (!HatSystem.allowHatSwitch()) return false;
         if (!ModManager.enemyData.nearest) return false;
+        // both sequences need turret gear (25 dmg) and bull helmet; without them the insta cannot kill
+        if (!Client.player.skins[STORE_HAT_MAP.TURRET_GEAR] || !Client.player.skins[STORE_HAT_MAP.BULL_HELMET]) return false;
         if (AttackManager.autoInstaToggle) return true;
         if (AttackManager.placeIntent.retrap) return false;
         if (!Menu.getValue("attackFactoringKB:insta")) return false;

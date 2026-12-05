@@ -12,7 +12,7 @@ app.use((_req, res, next) => {
 });
 
 app.use(cors({
-    origin: "https://sandbox.moomoo.io",
+    origin: "https://sandbox.moomodding.io",
     allowedHeaders: ["authorization", "hardware_fingerprint", "content-type"]
 }));
 
