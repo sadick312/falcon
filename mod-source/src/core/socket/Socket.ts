@@ -39,14 +39,15 @@ export default class Socket extends WebSocket {
     private manager = new PacketManager();
     private socketProtocol?: MooMooProtocol;
 
-    // moomodding.io uses plain msgpack [type, data], no encryption.
-    isPrivateServer = true;
+    // only a local dev server; moomodding.io is public but uses plain packets (see sendActualMsg)
+    isPrivateServer = false;
 
     constructor(url: string, socketProtocol?: MooMooProtocol) {
         super(url);
 
         this.socketProtocol = socketProtocol;
         this.binaryType = "arraybuffer";
+        this.isPrivateServer = url.includes("localhost");
         MooModdingTranslator.reset();
 
         this.onopen = (ev) => this.onOpen(ev);
@@ -175,7 +176,8 @@ export default class Socket extends WebSocket {
     }
 
     private sendActualMsg(type: any) {
-        if (this.isPrivateServer) {
+        // moomodding.io (v1.8.2) has no encryption tables: send plain msgpack
+        if (this.isPrivateServer || !this.manager.tables) {
             const binary = CustomEncoder.encode(type, type, this.DATA_BUFFER);
             PacketTracker.add();
             this.send(binary);
