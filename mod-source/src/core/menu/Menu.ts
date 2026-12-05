@@ -1132,15 +1132,73 @@ export default class Menu {
         this.saveSettings();
     }
 
-    static async loadSettings(customSettings?: string) {
-        const data: Record<string, any> = customSettings || (localStorage.getItem("falcon-settings") ? JSON.parse(localStorage.getItem("falcon-settings")!) : {});
+    // bump when saved setting ids/values change meaning, and add a step to SETTINGS_MIGRATIONS
+    static readonly SETTINGS_VERSION = 1;
+    static readonly SETTINGS_VERSION_KEY = "__version";
+
+    // SETTINGS_MIGRATIONS[n] upgrades data saved at version n to version n + 1.
+    // version 0 = saves from before versioning; same format as version 1.
+    private static readonly SETTINGS_MIGRATIONS: Record<number, (data: Record<string, any>) => void> = {
+        0: () => { }
+    };
+
+    // corrupt storage must not stop the client from loading: log and fall back to defaults
+    static readStorageJSON(key: string): Record<string, any> {
+        const raw = localStorage.getItem(key);
+        if (!raw) return {};
+
+        try {
+            const parsed = JSON.parse(raw);
+            if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) return parsed;
+        } catch (error) { }
+
+        console.error(`[Falcon] localStorage "${key}" is corrupt, using defaults. Raw value:`, raw);
+        return {};
+    }
+
+    private static isValidSetting(item: IMenuItem, value: any) {
+        if (item.type === "select")
+            return !!item.options?.some(option => String(option.value) === String(value));
+
+        if (item.type === "toggle") return typeof value === "boolean";
+
+        // slider/number inputs store input.value (a string), defaults are numbers: accept both
+        if (item.type === "slider" || item.type === "number") {
+            if (typeof value !== "number" && typeof value !== "string") return false;
+            const num = Number(value);
+            if (value === "" || !Number.isFinite(num)) return false;
+            if (item.min !== undefined && num < item.min) return false;
+            if (item.max !== undefined && num > item.max) return false;
+            return true;
+        }
+
+        return item.status === undefined || typeof value === typeof item.status;
+    }
+
+    static async loadSettings(customSettings?: Record<string, any>) {
+        const data: Record<string, any> = { ...(customSettings || this.readStorageJSON("falcon-settings")) };
+
+        let version = Number(data[this.SETTINGS_VERSION_KEY]) || 0;
+        delete data[this.SETTINGS_VERSION_KEY];
+
+        if (version > this.SETTINGS_VERSION)
+            console.warn(`[Falcon] settings saved by a newer version (v${version}), loading only valid values`);
+
+        while (version < this.SETTINGS_VERSION) {
+            this.SETTINGS_MIGRATIONS[version]?.(data);
+            version++;
+        }
 
         for (const id in data) {
-            if (typeof this.itemMap[id] !== undefined) {
-                try {
-                    this.itemMap[id].status = data[id];
-                } catch (error) { }
+            const item = this.itemMap[id];
+            if (!item || item.neverSave || item.type === "paragraph") continue;
+
+            if (!this.isValidSetting(item, data[id])) {
+                console.warn(`[Falcon] ignored invalid saved setting "${id}":`, data[id], "kept default:", item.status);
+                continue;
             }
+
+            item.status = data[id];
         }
 
         return true;
@@ -1180,7 +1238,11 @@ export default class Menu {
             return;
         }
 
-        const savedCache: Record<string, any> = {};
+        localStorage.setItem("falcon-settings", JSON.stringify(this.collectSettings()));
+    }
+
+    static collectSettings() {
+        const savedCache: Record<string, any> = { [this.SETTINGS_VERSION_KEY]: this.SETTINGS_VERSION };
 
         for (const id in this.itemMap) {
             const item = this.itemMap[id];
@@ -1189,7 +1251,7 @@ export default class Menu {
             savedCache[item.id] = item.status;
         }
 
-        localStorage.setItem("falcon-settings", JSON.stringify(savedCache));
+        return savedCache;
     }
 
     static itemMap: Record<string, IMenuItem> = {};
