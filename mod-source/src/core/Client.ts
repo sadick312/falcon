@@ -12,7 +12,7 @@ import { PlacementType } from "@placing/utils/Placer";
 import TaskScheduler from "@services/event-timer/TaskScheduler";
 import { resetScreenSize } from "@ui/Hook";
 import { loadingCirclePage, mainMenu, respawnPage } from "@ui/Loader";
-import ServerBrowser, { serverBrowserPage } from "@ui/ServerBrowser";
+import ServerBrowser, { buildServerUrl, serverBrowserPage } from "@ui/ServerBrowser";
 import ScriptConfig from "@utils/config/ScriptConfig";
 import getElem from "@utils/dom/getElem";
 
@@ -80,11 +80,12 @@ export default class Client {
         }
 
         const selection = ServerBrowser.selectedOption;
-        const wsAddress = key && region ?
-            `${key}.${region}.moomoo.io` :
+        // moomodding.io: plain websocket, no captcha or join ticket
+        const wsAddress = key ?
+            buildServerUrl(key) :
             typeof selection === "undefined" ?
-                "localhost:1234" :
-                `${selection.key}.${selection.region}.moomoo.io`;
+                "ws://localhost:1234" :
+                selection.url;
 
         if (selection?.region) {
             localStorage.setItem("falcon-recent-server", `${selection.key}:${selection.region}:${selection.name}`);
@@ -93,7 +94,7 @@ export default class Client {
         gameInformationMetadata.innerText = `region: ${region ?? selection?.region ?? "local"} | NAME: ${name ?? selection?.name ?? "n/a"}`;
         PacketTracker.init();
         TaskScheduler.init();
-        CaptchaManager.renderChallenge(wsAddress);
+        CaptchaManager.connect(wsAddress);
     }
 
     static isFriendly(sid: number) {
