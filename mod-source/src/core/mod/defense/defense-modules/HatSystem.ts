@@ -219,6 +219,8 @@ export default class HatSystem {
     private static readonly CLOSE_DISTANCE_SQ = 350 * 350;
     private static readonly SUPER_CLOSE_DISTANCE_SQ = 200 * 200;
 
+    private static readonly BLOOD_WINGS_SHAME = 4;
+
     private static fetchBestAccessory(): STORE_ACCESSORY_ID {
         const currentKillAction = AttackManager.currentAttackAction;
         const player = Client.player;
@@ -248,6 +250,19 @@ export default class HatSystem {
             }
         }
 
+        // Anti shame grind: eating right after a hit raises shame (7 = clown). With high shame,
+        // Blood Wings (heal 20% of damage dealt) let us heal by hitting instead of eating.
+        if (
+            nearestEnemy &&
+            Menu.getValue("bloodWingsOptimizations") &&
+            player.tails[STORE_ACCESSORY_MAP.BLOOD_WINGS] &&
+            player.shameCount >= this.BLOOD_WINGS_SHAME &&
+            getDistSq(player.real_position, nearestEnemy.real_position) <= this.CLOSE_DISTANCE_SQ
+        ) {
+            ModManager.activityList.push("bloodWings");
+            return STORE_ACCESSORY_MAP.BLOOD_WINGS;
+        }
+
         if (nearestEnemy && CombatUtils.isAttackPrimary(player.weapons[0])) {
             const distSq = getDistSq(player.real_position, nearestEnemy.real_position);
 
@@ -263,20 +278,7 @@ export default class HatSystem {
             const canUseCXWings = isWithinClosestRange && isAntiBullOn && hasAntiBullWeapon && isAntiBullable;
 
             if (isWithinRange) {
-                if (canUseCXWings) return STORE_ACCESSORY_MAP.CORRUPT_X_WINGS;
-
-                // Blood Wings heal 20% of damage dealt. Without a soldier helmet we can't tank a one-tick,
-                // so trading hits while healing beats shadow wings' extra speed in close range.
-                const useBloodWings = Menu.getValue("bloodWingsOptimizations") &&
-                    player.tails[STORE_ACCESSORY_MAP.BLOOD_WINGS] &&
-                    !player.skins[STORE_HAT_MAP.SOLDIER_HELMET];
-
-                if (useBloodWings) {
-                    ModManager.activityList.push("bloodWings");
-                    return STORE_ACCESSORY_MAP.BLOOD_WINGS;
-                }
-
-                return STORE_ACCESSORY_MAP.SHADOW_WINGS;
+                return canUseCXWings ? STORE_ACCESSORY_MAP.CORRUPT_X_WINGS : STORE_ACCESSORY_MAP.SHADOW_WINGS;
             }
         }
 
