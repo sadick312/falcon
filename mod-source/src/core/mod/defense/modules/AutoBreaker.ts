@@ -71,6 +71,8 @@ export default class AutoBreaker {
         this.targetObject.x = x;
         this.targetObject.y = y;
         this.targetObject.id = id;
+        // dmg is only set in the GameObject constructor; without this main() never saw a spike target
+        this.targetObject.dmg = items.list[id]?.dmg ?? 0;
         this.targetObject.scale = scale;
         this.targetObject.health = health;
     }
@@ -84,10 +86,16 @@ export default class AutoBreaker {
 
         if (!nearest) return false;
 
-        obj.isGhost = true;
         const buffer = AngleFinder.angleBuffer;
-        const count = AngleFinder.compute(nearest, this.angleFinderOptions);
-        obj.isGhost = false;
+        let count = 0;
+
+        // finally: if compute throws, the object must not stay a ghost (ignored) forever
+        obj.isGhost = true;
+        try {
+            count = AngleFinder.compute(nearest, this.angleFinderOptions);
+        } finally {
+            obj.isGhost = false;
+        }
 
         for (let i = 0; i < count; i++) {
             const item = buffer[i];
