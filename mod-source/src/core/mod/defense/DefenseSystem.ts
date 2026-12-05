@@ -356,6 +356,9 @@ export default class DefenseSystem {
         [{ type: "knockback", pos: { x: 0, y: 0 }, knockPower: .2 }]
     ];
 
+    // reused every tick instead of allocating a new Set
+    private static gameObjectSet = new Set<number>();
+
     private static scanEnvironment() {
         const player = Client.player;
         const myPos = player.real_position;
@@ -365,7 +368,8 @@ export default class DefenseSystem {
         const state = this.state;
         const sources = this.state.sources;
 
-        const gameObjectSet = new Set<number>();
+        const gameObjectSet = this.gameObjectSet;
+        gameObjectSet.clear();
         const allSpikes = ObjectManager.pool.allSpikes;
         const knockbackVectors = this.knockbackVectors;
         knockbackVectors.length = 0;
@@ -684,9 +688,9 @@ export default class DefenseSystem {
             state.totalDamage += projDamages[i];
             totalProjDamage += projDamages[i];
 
+            // no break: the remaining projectiles still hit and must be counted for the healer
             if (projDamages[i] === 25 && projDamages[i] + highestPrimaryDamage >= 100) {
                 oneTickThreat = true;
-                break;
             }
         }
 
