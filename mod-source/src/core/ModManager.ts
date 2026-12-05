@@ -27,7 +27,7 @@ import GameEventTracker from "@core/mod/utils/GameEventTracker";
 import PingTracker from "@core/mod/utils/PingTracker";
 import PacketBatcher from "@core/utils/PacketBatcher";
 import PacketTracker from "@core/utils/PacketTracker";
-import Menu from "@menu/Menu";
+import Menu, { ChatLog } from "@menu/Menu";
 import { Point } from "@mod-types/index";
 import AutoGrinder from "@placing/modules/AutoGrinder";
 import PacketMap from "@root/utils/socket/PacketMap";
@@ -432,15 +432,46 @@ export default class ModManager {
     // isolates one tick step: a throw is logged and the rest of the tick (incl. cleanup) still runs.
     // fn + thisArg instead of a closure so no function objects are allocated every tick.
     private static safe(name: string, fn: (...args: any[]) => unknown, thisArg: unknown, arg?: unknown) {
+        if (this.safeModeDisabled.has(name)) return;
+
         try {
             fn.call(thisArg, arg);
+            this.consecutiveStepErrors[name] = 0;
         } catch (error) {
             const count = (this.stepErrorCounts[name] ?? 0) + 1;
             this.stepErrorCounts[name] = count;
             // first error, then every 100th, so a broken step cannot flood the console
             if (count === 1 || count % 100 === 0)
                 console.error(`[Falcon] tick step "${name}" threw (x${count}, tick ${this.tick}):`, error);
+
+            this.checkSafeMode(name);
         }
+    }
+
+    // safe mode: an optional step that fails every tick for SAFE_MODE_THRESHOLD ticks in a row
+    // is switched off until page reload. Core steps (defense, healing, state, cleanup) never are.
+    static readonly SAFE_MODE_THRESHOLD = 50;
+    private static readonly OPTIONAL_STEPS = new Set([
+        "autoPlayMovement",
+        "AutoPusher.main",
+        "AttackManager.main",
+        "CombatController.main",
+        "AutoPlacer.preStart",
+        "PlacementSystem.main"
+    ]);
+    static readonly safeModeDisabled = new Set<string>();
+    private static consecutiveStepErrors: Record<string, number> = {};
+
+    private static checkSafeMode(name: string) {
+        const streak = (this.consecutiveStepErrors[name] ?? 0) + 1;
+        this.consecutiveStepErrors[name] = streak;
+
+        if (streak < this.SAFE_MODE_THRESHOLD || !this.OPTIONAL_STEPS.has(name)) return;
+
+        this.safeModeDisabled.add(name);
+        const msg = `Safe mode: "${name}" failed ${streak} ticks in a row and was turned off. Reload the page to retry.`;
+        console.error(`[Falcon] ${msg}`);
+        Menu.chatLogs.push(new ChatLog(msg));
     }
 
     static main() {
