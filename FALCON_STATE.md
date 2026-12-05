@@ -29,6 +29,9 @@ Same as CLAUDE.md list 1-10 (infra > placing > defense > attack core > combat mo
 - PR 11 fix/food-packet-budget: inverted check in adjustFoodAllocation; apple now reserves 5 heals (was 3). Changes packet budget.
 - PR 12 fix/socket-robustness: stale send args, reload prompt after disconnect, watchdog after disconnect, join error handling.
 - PR 13 fix/menu-ui-small: config name innerText, activity list single DOM write.
+- PR 17 fix/combat-modules: hat ownership guards (insta, one tick, turret assist), SpikeTicker flag reset.
+- PR 18 fix/autopush-pathfinding: single in-flight pathfinding request.
+- Per-feature status: FEATURES.md.
 - PR 15 fix/services-robustness: TaskScheduler catch, PacketRecorder continue.
 - PR 16 fix/attack-queue-grade (HIGH RISK): attack queue chosen by grade, not module order.
 - PR 14 fix/defense-review: AutoBreaker target dmg (autobreakspike mode), isGhost finally, projectile damage break, Set reuse.
@@ -52,6 +55,6 @@ Same as CLAUDE.md list 1-10 (infra > placing > defense > attack core > combat mo
 - No sandbox test done.
 
 ## Next suggested work
-1. Sandbox-test PRs 5, 8, 9, 10, 11, 12, 13, 14, 15, 16; merge 7 and 6.
+1. Sandbox-test PRs 5, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18; merge 7 and 6.
 2. Review AngleFinder / SpikeGrader / TrapGrader.
 3. Decide game version source, then add version check.
