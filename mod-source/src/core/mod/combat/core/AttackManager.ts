@@ -178,7 +178,12 @@ export default class AttackManager {
         }
 
         if (attackQueue.length) {
-            const bestQueue = attackQueue[0];
+            // pick the highest grade; strict > keeps module order as the tie-breaker
+            let bestQueue = attackQueue[0];
+            for (let i = 1, len = attackQueue.length; i < len; i++) {
+                if (attackQueue[i].grade > bestQueue.grade) bestQueue = attackQueue[i];
+            }
+
             AttackQueuePool.copySequenceOver(bestQueue.sequence, this._currentAttackActions)
             this.currentAttackActionHead = 0;
             bestQueue.onSelect?.();
