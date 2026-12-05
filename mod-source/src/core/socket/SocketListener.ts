@@ -204,7 +204,7 @@ export default class SocketListener {
             PingTracker.update(rawPing);
 
             Client.pingTime = Math.round(rawPing * 1e3) / 1e3;
-            pingDisplay.innerText = `Ping: ${Client.pingTime} ms | FPS: ${RendererSystem.fps} | BWin: ${PacketBatcher.effectiveBatchWindow.toFixed(1)} ms | SID: ${Client.mySID}`;
+            pingDisplay.innerText = `Ping: ${Client.pingTime} ms | FPS: ${RendererSystem.fps} | BWin: ${PacketBatcher.effectiveBatchWindow.toFixed(1)} ms`;
         });
 
         this.socket.on(PacketMap.SERVER_TO_CLIENT.ADD_ALLIANCE, (data) => {
