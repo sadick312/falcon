@@ -48,7 +48,8 @@ export default class LoadAiEvent extends MessageHandler<LoadAiPacket> {
                     }
                 }
             } else {
-                ai = new Ai(data[i + 2], data[i + 3], data[i + 4], data[i + 1]);
+                // dir arrives *100 (same as the update path below), the constructor wants radians
+                ai = new Ai(data[i + 2], data[i + 3], data[i + 4] / 100, data[i + 1]);
                 ai.lastHealth = data[i + 5];
                 ai.health = data[i + 5];
 
