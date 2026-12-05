@@ -26,10 +26,14 @@ Same as CLAUDE.md list 1-10 (infra > placing > defense > attack core > combat mo
 - PR 8 feat/config-version: settings __version, corrupt-JSON fallback, value validation.
 - PR 9 feat/safe-mode (stacked on PR 5): optional step failing 50 ticks in a row is skipped until reload.
 - PR 10 fix/placement-dead-check: PlacementSystem stops at health <= 0.
+- PR 11 fix/food-packet-budget: inverted check in adjustFoodAllocation; apple now reserves 5 heals (was 3). Changes packet budget.
+- PR 12 fix/socket-robustness: stale send args, reload prompt after disconnect, watchdog after disconnect, join error handling.
+- PR 13 fix/menu-ui-small: config name innerText, activity list single DOM write.
 
 ## Known bugs / open questions
 - Game version check skipped: code exposes no game version; README says v1.9.0, target is 1.8.2. Needs a known source for the version before adding.
 - Placement review (PlacementSystem, AutoPlacer, AutoReplacer, Placer, Angle): only the dead check was a provable bug. AngleFinder/graders not reviewed.
+- Reviewed so far: socket/packet pipeline, PacketTracker, CaptchaManager, Client, Menu settings, placement modules, AutoHealer. Not reviewed: DefenseSystem, HatSystem, AutoBreaker, combat modules, simulation, rendering.
 - macro(): one PLACE budget request covers several keys (H/Q/F/V) pressed together; possible budget overrun, not verified.
 
 ## Test status
@@ -37,6 +41,6 @@ Same as CLAUDE.md list 1-10 (infra > placing > defense > attack core > combat mo
 - No sandbox test done.
 
 ## Next suggested work
-1. Sandbox-test PRs 5, 8, 9, 10; merge 7 and 6.
+1. Sandbox-test PRs 5, 8, 9, 10, 11, 12, 13; merge 7 and 6.
 2. Review AngleFinder / SpikeGrader / TrapGrader.
 3. Decide game version source, then add version check.
