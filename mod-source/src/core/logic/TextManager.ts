@@ -78,6 +78,23 @@ export default class TextManager {
 
     static texts: Map<number, Text> = new Map();
 
+    // Stacked Text: server damage/heal texts on the same spot in one tick, merged into one number
+    private static stacked = new Map<string, { x: number, y: number, value: number, type: number }>();
+
+    static stack(x: number, y: number, value: number, type: number) {
+        const key = `${x}|${y}|${value < 0 ? "h" : "d"}`;
+        const entry = this.stacked.get(key);
+        if (entry) entry.value += value;
+        else this.stacked.set(key, { x, y, value, type });
+    }
+
+    static flushStacked() {
+        for (const entry of this.stacked.values()) {
+            this.add(entry.x, entry.y, Math.round(entry.value), entry.type);
+        }
+        this.stacked.clear();
+    }
+
     static add(x: number, y: number, text: number | string, type: number) {
         const id = Math.floor(Math.random() * 99999);
         this.texts.set(id, new Text(x, y, text, type, id));
