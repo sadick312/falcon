@@ -48,6 +48,8 @@
 
     async function fetchAsset(path: string, key: string) {
         const response = await fetch(`${baseURL}/${path}`, {
+            // always get the freshly built bundle, never a cached copy
+            cache: "no-store",
             headers: {
                 authorization: `Bearer ${key}`
             }
