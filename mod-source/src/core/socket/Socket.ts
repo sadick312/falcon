@@ -1,6 +1,7 @@
 import { deathText } from "@core/Client";
 import GameEventTracker from "@core/mod/utils/GameEventTracker";
 import CustomEncoder from "@core/socket/CustomEncoder";
+import MooModdingTranslator from "@core/socket/MooModdingTranslator";
 import PlayerUpdateEvent from "@core/socket/events/core/PlayerUpdateEvent";
 import SocketListener from "@core/socket/SocketListener";
 import { MooMooProtocol } from "@core/utils/CaptchaManager";
@@ -36,16 +37,17 @@ export default class Socket extends WebSocket {
     } = {};
 
     private manager = new PacketManager();
-    private socketProtocol: MooMooProtocol;
+    private socketProtocol?: MooMooProtocol;
 
-    isPrivateServer = false;
+    // moomodding.io uses plain msgpack [type, data], no encryption.
+    isPrivateServer = true;
 
-    constructor(url: string, socketProtocol: MooMooProtocol) {
+    constructor(url: string, socketProtocol?: MooMooProtocol) {
         super(url);
 
         this.socketProtocol = socketProtocol;
         this.binaryType = "arraybuffer";
-        this.isPrivateServer = url.includes("localhost");
+        MooModdingTranslator.reset();
 
         this.onopen = (ev) => this.onOpen(ev);
         this.onmessage = (ev) => this.onMessage(ev);
@@ -68,7 +70,7 @@ export default class Socket extends WebSocket {
         enterGameBtn.classList.remove("disabled");
         console.log(`Connected to '${this.url}'`);
 
-        if (!this.isPrivateServer) {
+        if (!this.url.includes("localhost")) {
             window.onbeforeunload = () => {
                 return "Are you sure?";
             };
@@ -94,13 +96,27 @@ export default class Socket extends WebSocket {
         const bytes = new Uint8Array(ev.data);
         this.manager.maskIncoming(bytes);
 
-        const parsed = decode(bytes) as any[];
-
-        if (parsed[0] === "io-init") {
-            const [id, seed, salt] = parsed[1] as MOOMOO_SERVER_TO_CLIENT_MAP["io-init"];
-            this.manager.init(id, seed, salt, this.socketProtocol);
+        let parsed: any[];
+        try {
+            parsed = decode(bytes) as any[];
+        } catch (err) {
+            console.error("[Falcon] Failed to decode packet:", err);
             return;
         }
+        if (!Array.isArray(parsed) || typeof parsed[0] !== "string") return;
+
+        if (parsed[0] === "io-init") {
+            // v1.8.2 sends only [socketId]; there is no seed/salt to set up.
+            if (this.socketProtocol) {
+                const [id, seed, salt] = parsed[1] as MOOMOO_SERVER_TO_CLIENT_MAP["io-init"];
+                this.manager.init(id, seed, salt, this.socketProtocol);
+            }
+            return;
+        }
+
+        const translated = MooModdingTranslator.translate(parsed[0], Array.isArray(parsed[1]) ? parsed[1] : []);
+        if (translated === null) return;
+        parsed[1] = translated;
 
         if (this.manager.tables && typeof parsed[0] === "number") {
             parsed[0] = this.manager.tables.s2c.decrypt[parsed[0]];

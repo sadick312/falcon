@@ -17,7 +17,7 @@
                 ]
             },
             condition: {
-                urlFilter: "sandbox.moomoo.io",
+                urlFilter: "sandbox.moomodding.io",
                 resourceTypes: [
                     chrome.declarativeNetRequest.ResourceType.MAIN_FRAME,
                     chrome.declarativeNetRequest.ResourceType.SUB_FRAME
@@ -77,7 +77,7 @@
     });
 
     chrome.webNavigation.onCommitted.addListener((details) => {
-        if (!details.url.includes("sandbox.moomoo.io")) return;
+        if (!details.url.includes("sandbox.moomodding.io")) return;
         if (details.frameId !== 0) return;
 
         chrome.storage.local.get(["accessToken", "versionSelection"], async (items: SettingsSchema) => {

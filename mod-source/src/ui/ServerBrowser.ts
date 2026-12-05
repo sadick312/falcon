@@ -10,29 +10,53 @@ const serverBrowserLoadingText = getElem<"div">("server-browser-loading-text");
 const cancelServerBrowser = getElem<"button">("cancel-server-browser-btn");
 
 interface MooMooPublicServer {
-    key: string;
+    key: string; // server host, e.g. "s1.moomodding.io"
     name: string;
-    playerCapacity: 40;
     playerCount: number;
     regionName: string;
-    auth: boolean;
-    region: "eu" | "sea" | "na";
-    version: string;
+    region: string;
+    url: string; // full websocket url
 }
 
-const regionDescriptions = {
-    eu: ["frank", "skibidi", "most active server somehow"],
-    na: ["we eat shit", "miami tryhards", "wtf", "A server located in usa miami florida, home to the world's most zero-latency humans alive."],
-    sea: ["no one plays here"]
+// Shape returned by https://sandbox.moomodding.io/serverData
+interface MooModdingServer {
+    ip: string;
+    port?: number;
+    scheme?: string;
+    name: string;
+    playerCount: number;
+}
+
+export const MOOMODDING_REGION = "mm";
+
+export function buildServerUrl(ip: string, port?: number, scheme = "wss") {
+    // same rule as moomodding's own client
+    return `${scheme}://${ip}${port ? ":" + port : (scheme === "wss" ? "" : ":3000")}`;
+}
+
+const regionDescriptions: Record<string, string[]> = {
+    mm: ["moomodding.io server"]
 };
 
 export default class ServerBrowser {
     private static async getData() {
-        const res = await fetch("https://api-sandbox2.moomoo.io/servers?v=1.28");
-        if (!res.ok) return [];
+        try {
+            const res = await fetch("https://sandbox.moomodding.io/serverData", { signal: AbortSignal.timeout(8e3) });
+            if (!res.ok) return [];
 
-        const data = await res.json();
-        return data as MooMooPublicServer[];
+            const data = await res.json() as { servers?: MooModdingServer[] };
+            return (data.servers ?? []).map((srv): MooMooPublicServer => ({
+                key: srv.ip,
+                name: srv.name,
+                playerCount: srv.playerCount ?? 0,
+                regionName: "",
+                region: MOOMODDING_REGION,
+                url: buildServerUrl(srv.ip, srv.port, srv.scheme)
+            }));
+        } catch (err) {
+            console.error("[Falcon] Failed to load moomodding server list:", err);
+            return [];
+        }
     }
 
     static selectedOption: MooMooPublicServer | undefined;
@@ -51,16 +75,16 @@ export default class ServerBrowser {
 
         const regionName = document.createElement("div");
         regionName.style = `color: var(--generic-white); font-size: 19px;`;
-        regionName.innerText = `${serverData.regionName} ${serverData.name}`;
+        regionName.innerText = `${serverData.regionName} ${serverData.name}`.trim();
 
         const regionDescription = document.createElement("div");
-        const descriptions = regionDescriptions[serverData.region];
+        const descriptions = regionDescriptions[serverData.region] ?? regionDescriptions.mm;
         regionDescription.style = `text-align: left; max-width: 500px; color: var(--generic-white-2); font-size: 12px;`;
         regionDescription.innerText = descriptions[Math.floor(descriptions.length * Math.random())];
 
         const playerCountLabel = document.createElement("div");
         playerCountLabel.classList.add("server-browser-option-player-count");
-        playerCountLabel.innerHTML = `<span>${serverData.playerCount}</span>/40`;
+        playerCountLabel.innerHTML = `<span>${serverData.playerCount}</span>`;
 
         labelHolder.append(regionName, regionDescription);
         button.append(icon, labelHolder, playerCountLabel);
