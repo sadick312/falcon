@@ -263,7 +263,20 @@ export default class HatSystem {
             const canUseCXWings = isWithinClosestRange && isAntiBullOn && hasAntiBullWeapon && isAntiBullable;
 
             if (isWithinRange) {
-                return canUseCXWings ? STORE_ACCESSORY_MAP.CORRUPT_X_WINGS : STORE_ACCESSORY_MAP.SHADOW_WINGS;
+                if (canUseCXWings) return STORE_ACCESSORY_MAP.CORRUPT_X_WINGS;
+
+                // Blood Wings heal 20% of damage dealt. Without a soldier helmet we can't tank a one-tick,
+                // so trading hits while healing beats shadow wings' extra speed in close range.
+                const useBloodWings = Menu.getValue("bloodWingsOptimizations") &&
+                    player.tails[STORE_ACCESSORY_MAP.BLOOD_WINGS] &&
+                    !player.skins[STORE_HAT_MAP.SOLDIER_HELMET];
+
+                if (useBloodWings) {
+                    ModManager.activityList.push("bloodWings");
+                    return STORE_ACCESSORY_MAP.BLOOD_WINGS;
+                }
+
+                return STORE_ACCESSORY_MAP.SHADOW_WINGS;
             }
         }
 

@@ -817,7 +817,7 @@ export const menuContent: IMenuContent = {
         }, {
             label: "Blood Wings Optimizations",
             id: "bloodWingsOptimizations",
-            description: "Uses blood wings for defensive purposes (e.g. no-soldier antionetick, no-shame antishamegrind, etc).",
+            description: "In close melee range, wears Blood Wings (heal 20% of damage dealt) instead of Shadow Wings when you own Blood Wings but no Soldier Helmet.",
             type: "toggle",
             icon: `
             <svg width="35px" height="35px" viewBox="0 0 122.88 57.38">
@@ -826,7 +826,7 @@ export const menuContent: IMenuContent = {
                 </g>
             </svg>
             `,
-            disabled: true
+            status: false
         }]
     }, {
         label: "Safe Walk",
