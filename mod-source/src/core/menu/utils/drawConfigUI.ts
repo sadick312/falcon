@@ -21,17 +21,8 @@ export default function drawConfigUI() {
 
     saveButton.onclick = async () => {
         if (nameInput.value) {
-            const savedCache: Record<string, any> = {};
-
-            for (const id in Menu.itemMap) {
-                const item = Menu.itemMap[id];
-                if (item.neverSave) continue;
-                if (item.type === "paragraph") continue;
-                savedCache[item.id] = item.status;
-            }
-
-            const savedConfigs = localStorage.getItem("falcon-configs") ? JSON.parse(localStorage.getItem("falcon-configs")!) : {};
-            savedConfigs[nameInput.value] = savedCache;
+            const savedConfigs = Menu.readStorageJSON("falcon-configs");
+            savedConfigs[nameInput.value] = Menu.collectSettings();
             localStorage.setItem("falcon-configs", JSON.stringify(savedConfigs));
             Menu.renderItems(menuContent.configs);
         }

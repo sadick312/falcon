@@ -8,7 +8,7 @@ const ICON = `
 `;
 
 export default async function drawSavedConfigs() {
-    const savedConfigs = localStorage.getItem("falcon-configs") ? JSON.parse(localStorage.getItem("falcon-configs")!) : {};
+    const savedConfigs = Menu.readStorageJSON("falcon-configs");
 
     for (const key in savedConfigs) {
         if (!savedConfigs[key]) continue;
