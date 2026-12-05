@@ -29,12 +29,16 @@ Same as CLAUDE.md list 1-10 (infra > placing > defense > attack core > combat mo
 - PR 11 fix/food-packet-budget: inverted check in adjustFoodAllocation; apple now reserves 5 heals (was 3). Changes packet budget.
 - PR 12 fix/socket-robustness: stale send args, reload prompt after disconnect, watchdog after disconnect, join error handling.
 - PR 13 fix/menu-ui-small: config name innerText, activity list single DOM write.
+- PR 15 fix/services-robustness: TaskScheduler catch, PacketRecorder continue.
+- PR 16 fix/attack-queue-grade (HIGH RISK): attack queue chosen by grade, not module order.
 - PR 14 fix/defense-review: AutoBreaker target dmg (autobreakspike mode), isGhost finally, projectile damage break, Set reuse.
 
 ## Known bugs / open questions
 - Game version check skipped: code exposes no game version; README says v1.9.0, target is 1.8.2. Needs a known source for the version before adding.
 - Placement review (PlacementSystem, AutoPlacer, AutoReplacer, Placer, Angle): only the dead check was a provable bug. AngleFinder/graders not reviewed.
-- Reviewed so far: socket/packet pipeline, PacketTracker, CaptchaManager, Client, Menu settings, placement modules, AutoHealer. DefenseSystem, HatSystem, AutoBreaker. Not reviewed: combat modules, simulation, rendering.
+- Reviewed so far: socket/packet pipeline, PacketTracker, CaptchaManager, Client, Menu settings, placement modules, AutoHealer. DefenseSystem, HatSystem, AutoBreaker. CombatController, AttackManager, AutoBuyer, TaskScheduler, PacketRecorder, render loop. Not reviewed in depth: each combat module body, MovementPhysicsSimulator, Pathfinder, individual render functions.
+  - Render loop: try/finally without catch, so a throw mid-frame can leave ctx.save/restore unbalanced (low risk).
+  - AutoBuyer: an id missing from the store list blocks the queue forever (ids look valid).
 - Open questions (need game knowledge, not changed):
   - HatSystem.canTick: at offset 0 with execute it sets bullTick = tick+1, so offset is 0 again next tick if called every tick.
   - DefenseSystem.resolve frees MOVE reservation when a move WAS sent; HAT is freed when NOT sent. One of them is inverted (both are conservative).
@@ -48,6 +52,6 @@ Same as CLAUDE.md list 1-10 (infra > placing > defense > attack core > combat mo
 - No sandbox test done.
 
 ## Next suggested work
-1. Sandbox-test PRs 5, 8, 9, 10, 11, 12, 13, 14; merge 7 and 6.
+1. Sandbox-test PRs 5, 8, 9, 10, 11, 12, 13, 14, 15, 16; merge 7 and 6.
 2. Review AngleFinder / SpikeGrader / TrapGrader.
 3. Decide game version source, then add version check.
