@@ -693,13 +693,13 @@ export const menuContent: IMenuContent = {
         }, {
             label: "Packet Budget Limit",
             id: "packetBudgetLimit",
-            description: "Determines the maximum capacity for packet usage.",
+            description: "Maximum packets per second. Lower it if your ping spikes in fights (the server may slow down clients that send too much).",
             type: "slider",
             icon: PACKAGE_ICON,
-            min: 100,
+            min: 40,
             max: 110,
             step: 5,
-            status: 110
+            status: 80
         }, {
             label: "Artificial Ping",
             id: "artificialPing",

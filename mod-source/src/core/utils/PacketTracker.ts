@@ -36,7 +36,7 @@ export default class PacketTracker {
 
     private static get maxCapacity() {
         const parsed = parseInt(Menu.getValue("packetBudgetLimit"));
-        return isNaN(parsed) ? 110 : parsed;
+        return isNaN(parsed) ? 80 : parsed;
     };
 
     private static preallocationPool: AllocationPool = {
