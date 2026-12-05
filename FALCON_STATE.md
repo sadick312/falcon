@@ -19,13 +19,24 @@ Same as CLAUDE.md list 1-10 (infra > placing > defense > attack core > combat mo
 - `DefenseSystem.ts` 809 lines, `Menu.ts` 1495 lines.
 - `npm audit` reports issues in dependencies (not reviewed).
 
-## Completed changes
-- fix/modmanager-isolation: each ModManager.main step wrapped in try/catch (log first + every 100th error, tick continues). Not sandbox-tested.
+## Completed changes (open PRs in sadick312/falcon, none merged, none sandbox-tested)
+- PR 5 fix/modmanager-isolation: each ModManager.main step in try/catch.
+- PR 6 docs/testing-checklist: TESTING.md + this file.
+- PR 7 fix/deps-audit: npm audit fix (2 low left in esbuild, no fix).
+- PR 8 feat/config-version: settings __version, corrupt-JSON fallback, value validation.
+- PR 9 feat/safe-mode (stacked on PR 5): optional step failing 50 ticks in a row is skipped until reload.
+- PR 10 fix/placement-dead-check: PlacementSystem stops at health <= 0.
+
+## Known bugs / open questions
+- Game version check skipped: code exposes no game version; README says v1.9.0, target is 1.8.2. Needs a known source for the version before adding.
+- Placement review (PlacementSystem, AutoPlacer, AutoReplacer, Placer, Angle): only the dead check was a provable bug. AngleFinder/graders not reviewed.
+- macro(): one PLACE budget request covers several keys (H/Q/F/V) pressed together; possible budget overrun, not verified.
 
 ## Test status
 - No automated tests. Manual checklist in `TESTING.md`.
 - No sandbox test done.
 
 ## Next suggested work
-1. Sandbox-test fix/modmanager-isolation, then merge.
-2. Config versioning.
+1. Sandbox-test PRs 5, 8, 9, 10; merge 7 and 6.
+2. Review AngleFinder / SpikeGrader / TrapGrader.
+3. Decide game version source, then add version check.
