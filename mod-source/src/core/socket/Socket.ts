@@ -60,6 +60,8 @@ export default class Socket extends WebSocket {
         gameUI.style.display = "none";
 
         disconnectedReason.innerText = ev.reason || "No reason provided";
+        // nothing left to lose once disconnected: don't block the reload with "Are you sure?"
+        window.onbeforeunload = null;
     }
 
     private onOpen(_ev: Event) {
@@ -145,12 +147,13 @@ export default class Socket extends WebSocket {
     private DATA_BUFFER: any[] = [null, null, null];
 
     private populateBuffer(arg1?: any, arg2?: any, arg3?: any) {
-        let len = 0;
+        // always overwrite every slot: a skipped (undefined) arg must not keep the previous packet's value
+        this.DATA_BUFFER.length = 3;
+        this.DATA_BUFFER[0] = arg1;
+        this.DATA_BUFFER[1] = arg2;
+        this.DATA_BUFFER[2] = arg3;
 
-        if (arg1 !== undefined) { this.DATA_BUFFER[0] = arg1; len = 1; }
-        if (arg2 !== undefined) { this.DATA_BUFFER[1] = arg2; len = 2; }
-        if (arg3 !== undefined) { this.DATA_BUFFER[2] = arg3; len = 3; }
-
+        const len = arg3 !== undefined ? 3 : arg2 !== undefined ? 2 : arg1 !== undefined ? 1 : 0;
         this.DATA_BUFFER.length = len;
         return len;
     }
