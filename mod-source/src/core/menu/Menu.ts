@@ -571,6 +571,13 @@ export const menuContent: IMenuContent = {
         type: "toggle",
         status: true
     }, {
+        label: "Speed Near Enemy",
+        id: "speedNearEnemy",
+        description: "Wears Monkey Tail (+35% speed) instead of Shadow Wings while a close enemy is still out of melee reach (250-350). Hats are not changed, so defense stays the same.",
+        type: "toggle",
+        icon: SPIEK_ICON,
+        status: true
+    }, {
         label: "Anti Bull",
         id: "antiBull",
         description: "Counters bullspamming by using Spike Gear and CX Wings. This toggle completely overrides Shadow Wings.",
