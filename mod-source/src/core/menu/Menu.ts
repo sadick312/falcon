@@ -817,7 +817,7 @@ export const menuContent: IMenuContent = {
         }, {
             label: "Blood Wings Optimizations",
             id: "bloodWingsOptimizations",
-            description: "In close melee range, wears Blood Wings (heal 20% of damage dealt) instead of Shadow Wings when you own Blood Wings but no Soldier Helmet.",
+            description: "Anti shame grind: when your shame is 4 or more and an enemy is close, wears Blood Wings so you heal by hitting (20% of damage dealt) instead of raising shame by eating.",
             type: "toggle",
             icon: `
             <svg width="35px" height="35px" viewBox="0 0 122.88 57.38">
