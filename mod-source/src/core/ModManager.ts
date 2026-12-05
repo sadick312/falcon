@@ -350,14 +350,17 @@ export default class ModManager {
     }
 
     private static updateBrainUI() {
-        activityListDisplay.innerHTML = "";
-
-        if (!Menu.getValue("showActivity"))
+        if (!Menu.getValue("showActivity")) {
+            if (activityListDisplay.innerHTML !== "") activityListDisplay.innerHTML = "";
             return;
-
-        for (let i = 0; i < this.activityList.length; i++) {
-            activityListDisplay.innerHTML += `<span>${this.activityList[i]}</span>`;
         }
+
+        // one DOM write per tick instead of re-parsing the whole list for every entry
+        let html = "";
+        for (let i = 0; i < this.activityList.length; i++) {
+            html += `<span>${this.activityList[i]}</span>`;
+        }
+        activityListDisplay.innerHTML = html;
     }
 
     private static postTick() {

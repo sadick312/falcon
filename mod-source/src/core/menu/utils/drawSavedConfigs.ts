@@ -29,7 +29,7 @@ export default async function drawSavedConfigs() {
         name.style.marginLeft = "7px";
         name.classList.add("menuItemLabel");
         labelHolder.appendChild(name);
-        name.innerHTML = `Load '${key}' Config`;
+        name.innerText = `Load '${key}' Config`;
 
         body.appendChild(labelHolder);
 
