@@ -9,6 +9,8 @@ import CombatUtils from "@core/mod/combat/utils/CombatUtils";
 import DefenseSystem from "@core/mod/defense/DefenseSystem";
 import AutoBreaker from "@core/mod/defense/modules/AutoBreaker";
 import BreakerUtils from "@core/mod/defense/utils/BreakerUtils";
+import PlayerCombatManager from "@core/logic/players/core/PlayerCombatManager";
+import PingTracker from "@core/mod/utils/PingTracker";
 import ModManager from "@core/ModManager";
 import Menu from "@menu/Menu";
 import PacketMap from "@root/utils/socket/PacketMap";
@@ -218,8 +220,20 @@ export default class HatSystem {
 
     private static readonly CLOSE_DISTANCE_SQ = 350 * 350;
     private static readonly SUPER_CLOSE_DISTANCE_SQ = 200 * 200;
-    // longest melee reach (polearm/katana) plus both player radii, with margin
-    private static readonly MELEE_REACH_SQ = 250 * 250;
+
+    // Could our primary reach the enemy now, or before Shadow Wings could be back on?
+    // Next-tick positions cover one tick; closing speed times ping covers packet delay.
+    private static canHitSoon(player: Player, enemy: Player) {
+        const range = items.weapons[PlayerCombatManager.fetch(player, 0).id].range;
+        if (CombatUtils.getCombatDistance(player, enemy, range)) return true;
+
+        const distNow = Math.sqrt(getDistSq(player.real_position, enemy.real_position));
+        const distNext = Math.sqrt(getDistSq(player.next_position, enemy.next_position));
+        const closing = Math.max(0, distNow - distNext);
+        const pingTicks = PingTracker.getAveragePing() / ScriptConfig.SERVER_UPDATE_SPEED;
+
+        return CombatUtils.getCombatDistance(player, enemy, range + closing * pingTicks, true);
+    }
 
     private static readonly BLOOD_WINGS_SHAME = 4;
 
@@ -284,7 +298,7 @@ export default class HatSystem {
 
                 // Monkey Tail only lowers damage we deal; out of melee reach we can't hit anyway,
                 // so take its extra speed (1.35 vs 1.1). Accessory only: the defensive hat is untouched.
-                if (Menu.getValue("speedNearEnemy") && distSq > this.MELEE_REACH_SQ) {
+                if (Menu.getValue("speedNearEnemy") && !this.canHitSoon(player, nearestEnemy)) {
                     ModManager.activityList.push("speedNearEnemy");
                     return STORE_ACCESSORY_MAP.MONKEY_TAIL;
                 }
