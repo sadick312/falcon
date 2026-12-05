@@ -63,7 +63,13 @@ export default class TaskScheduler {
             timer.dt -= dt;
             if (timer.dt <= threshold) {
                 timer.active = false;
-                timer.callback();
+
+                // a throwing callback must not stop the loop: isRunning would stay true and no timer would ever fire again
+                try {
+                    timer.callback();
+                } catch (error) {
+                    console.error("[Falcon] TaskScheduler callback threw:", error);
+                }
             } else {
                 activeTimers++;
             }

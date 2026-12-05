@@ -76,10 +76,10 @@ export default class PacketRecorder {
                 }
             } else if (packet.type === PacketMap.SERVER_TO_CLIENT.KILL_OBJECT) {
                 const gameObjectsMap = this.permanentData.get(PacketMap.SERVER_TO_CLIENT.LOAD_GAME_OBJECT);
-                if (!gameObjectsMap) return;
+                if (!gameObjectsMap) continue;
 
                 const packetData = gameObjectsMap.packetData!;
-                if (packetData.type !== PacketMap.SERVER_TO_CLIENT.LOAD_GAME_OBJECT) return;
+                if (packetData.type !== PacketMap.SERVER_TO_CLIENT.LOAD_GAME_OBJECT) continue;
 
                 const gameObjects = packetData.data[0];
 
@@ -91,10 +91,10 @@ export default class PacketRecorder {
                 }
             } else if (packet.type === PacketMap.SERVER_TO_CLIENT.KILL_OBJECTS) {
                 const gameObjectsMap = this.permanentData.get(PacketMap.SERVER_TO_CLIENT.LOAD_GAME_OBJECT);
-                if (!gameObjectsMap) return;
+                if (!gameObjectsMap) continue;
 
                 const packetData = gameObjectsMap.packetData!;
-                if (packetData.type !== PacketMap.SERVER_TO_CLIENT.LOAD_GAME_OBJECT) return;
+                if (packetData.type !== PacketMap.SERVER_TO_CLIENT.LOAD_GAME_OBJECT) continue;
 
                 const gameObjects = packetData.data[0];
 
