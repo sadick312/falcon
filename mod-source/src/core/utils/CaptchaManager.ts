@@ -42,20 +42,32 @@ export default class CaptchaManager {
             this.widgetId = null;
         }
 
-        const res = await fetch("https://api-sandbox2.moomoo.io/join", {
-            method: "POST",
-            headers: {
-                "Content-Type": "application/json"
-            },
-            body: JSON.stringify({
-                captcha: captchaToken,
-                did: localStorage.getItem("moo_did") ?? undefined,
-                host: wsAddress
-            }),
-            signal: AbortSignal.timeout(8e3)
-        });
+        let data: ServerJoinRequest;
 
-        const data = (await res.json()) as ServerJoinRequest;
+        // without this a timeout or server error left the player on a blank page with no message
+        try {
+            const res = await fetch("https://api-sandbox2.moomoo.io/join", {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json"
+                },
+                body: JSON.stringify({
+                    captcha: captchaToken,
+                    did: localStorage.getItem("moo_did") ?? undefined,
+                    host: wsAddress
+                }),
+                signal: AbortSignal.timeout(8e3)
+            });
+
+            if (!res.ok) throw new Error(`join request failed with HTTP ${res.status}`);
+            data = (await res.json()) as ServerJoinRequest;
+            if (!data?.ticket) throw new Error("join response has no ticket");
+        } catch (error) {
+            console.error("[Falcon] server join failed:", error);
+            alert("Could not join the server. Please reload the page.");
+            return;
+        }
+
         const ticketToken = `tk:${data.ticket}`;
         localStorage.setItem("moo_did", data.did);
 
