@@ -373,6 +373,9 @@ export default class RendererUtils {
             this.accessPointers[id] = tmpObj;
         }
 
+        // unknown id (e.g. a server-only accessory): skip instead of throwing and hiding other players
+        if (!tmpObj) return;
+
         if (tmpAccessory.isLoaded) {
             mainContext.save();
             mainContext.translate(-20 - (tmpObj.xOff ?? 0), 0);
@@ -406,6 +409,8 @@ export default class RendererUtils {
             tmpObj = store.hatMap.get(+id)!;
             this.skinPointers[id] = tmpObj;
         }
+
+        if (!tmpObj) return;
 
         if (tmpSkin.isLoaded) {
             mainContext.drawImage(tmpSkin, -tmpObj.scale / 2, -tmpObj.scale / 2, tmpObj.scale, tmpObj.scale);
