@@ -39,15 +39,12 @@ export default class LoadAiEvent extends MessageHandler<LoadAiPacket> {
                 ai.health = data[i + 5];
                 ai.deltaTime = 0;
 
-                if (stackedText && ai.forcePos) {
+                // forcePos means the ai just came into view, so its health delta is not a real hit
+                if (stackedText && !ai.forcePos) {
                     const d = ai.health - ai.lastHealth;
 
                     if (d < 0) {
                         TextManager.add(ai.real_position.x, ai.real_position.y, -(~~d), 0);
-                    }
-
-                    if (d >= 0) {
-                        TextManager.add(ai.real_position.x, ai.real_position.y, ~~d, 0);
                     }
                 }
             } else {
