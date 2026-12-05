@@ -201,15 +201,25 @@ export default class AutoPusher {
     }
 
     static currentPath: Point[] = [];
-    private static findingPath = false;
+    private static findingPath = false; // reset every tick by resetState
+    private static pathRequestPending = false; // true while a worker request is in flight
 
     private static async pathfind(start: Point, goal: Point): Promise<void> {
         const activityList = ModManager.activityList;
 
         if (!this.currentPath.length) {
+            // one request at a time: overlapping worker requests resolve with each other's paths
             this.findingPath = true;
             activityList.push("calculatingPath");
-            const path = await Pathfinder.find(start, goal);
+            if (this.pathRequestPending) return;
+            this.pathRequestPending = true;
+
+            let path: Point[] | undefined;
+            try {
+                path = await Pathfinder.find(start, goal);
+            } finally {
+                this.pathRequestPending = false;
+            }
 
             if (path) {
                 this.currentPath = path;
