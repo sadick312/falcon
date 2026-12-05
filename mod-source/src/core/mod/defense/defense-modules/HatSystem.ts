@@ -218,6 +218,8 @@ export default class HatSystem {
 
     private static readonly CLOSE_DISTANCE_SQ = 350 * 350;
     private static readonly SUPER_CLOSE_DISTANCE_SQ = 200 * 200;
+    // longest melee reach (polearm/katana) plus both player radii, with margin
+    private static readonly MELEE_REACH_SQ = 250 * 250;
 
     private static fetchBestAccessory(): STORE_ACCESSORY_ID {
         const currentKillAction = AttackManager.currentAttackAction;
@@ -263,7 +265,16 @@ export default class HatSystem {
             const canUseCXWings = isWithinClosestRange && isAntiBullOn && hasAntiBullWeapon && isAntiBullable;
 
             if (isWithinRange) {
-                return canUseCXWings ? STORE_ACCESSORY_MAP.CORRUPT_X_WINGS : STORE_ACCESSORY_MAP.SHADOW_WINGS;
+                if (canUseCXWings) return STORE_ACCESSORY_MAP.CORRUPT_X_WINGS;
+
+                // Monkey Tail only lowers damage we deal; out of melee reach we can't hit anyway,
+                // so take its extra speed (1.35 vs 1.1). Accessory only: the defensive hat is untouched.
+                if (Menu.getValue("speedNearEnemy") && distSq > this.MELEE_REACH_SQ) {
+                    ModManager.activityList.push("speedNearEnemy");
+                    return STORE_ACCESSORY_MAP.MONKEY_TAIL;
+                }
+
+                return STORE_ACCESSORY_MAP.SHADOW_WINGS;
             }
         }
 
