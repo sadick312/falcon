@@ -427,51 +427,67 @@ export default class ModManager {
     private static lastWeaponIndex = 0;
     static justAttacked: Player[] = [];
 
+    static stepErrorCounts: Record<string, number> = {};
+
+    // isolates one tick step: a throw is logged and the rest of the tick (incl. cleanup) still runs.
+    // fn + thisArg instead of a closure so no function objects are allocated every tick.
+    private static safe(name: string, fn: (...args: any[]) => unknown, thisArg: unknown, arg?: unknown) {
+        try {
+            fn.call(thisArg, arg);
+        } catch (error) {
+            const count = (this.stepErrorCounts[name] ?? 0) + 1;
+            this.stepErrorCounts[name] = count;
+            // first error, then every 100th, so a broken step cannot flood the console
+            if (count === 1 || count % 100 === 0)
+                console.error(`[Falcon] tick step "${name}" threw (x${count}, tick ${this.tick}):`, error);
+        }
+    }
+
     static main() {
         const startTime = performance.now();
 
         // prep the tick
-        this.preTick();
-        this.resolveQueuedActions();
-        this.updateStates();
-        GameEventTracker.prepare();
+        this.safe("preTick", this.preTick, this);
+        this.safe("resolveQueuedActions", this.resolveQueuedActions, this);
+        this.safe("updateStates", this.updateStates, this);
+        this.safe("GameEventTracker.prepare", GameEventTracker.prepare, GameEventTracker);
 
         // not important but "player" inputs go first
-        this.autoPlayMovement();
+        this.safe("autoPlayMovement", this.autoPlayMovement, this);
 
         // important stuff
-        AutoBreaker.preTick();
-        DefenseSystem.start();
+        this.safe("AutoBreaker.preTick", AutoBreaker.preTick, AutoBreaker);
+        this.safe("DefenseSystem.start", DefenseSystem.start, DefenseSystem);
 
         // important preprocessing
-        this.updateObjects();
-        PlacementSystem.AutoPlacer.preStart(Client.player);
+        this.safe("updateObjects", this.updateObjects, this);
+        this.safe("AutoPlacer.preStart", PlacementSystem.AutoPlacer.preStart, PlacementSystem.AutoPlacer, Client.player);
 
         // less important stuff
-        AutoPusher.main();
-        AttackManager.main();
-        CombatController.main();
+        this.safe("AutoPusher.main", AutoPusher.main, AutoPusher);
+        this.safe("AttackManager.main", AttackManager.main, AttackManager);
+        this.safe("CombatController.main", CombatController.main, CombatController);
 
         if (this.lastWeaponIndex === Client.weaponIndex) PacketTracker.free("WEAPON_SELECT", "ALL");
         this.lastWeaponIndex = Client.weaponIndex;
 
         // respond to the threats while factoring in what the other modules are trying to do
-        DefenseSystem.respond();
+        this.safe("DefenseSystem.respond", DefenseSystem.respond, DefenseSystem);
 
         // resolve all the important modules
-        DefenseSystem.resolve();
-        PlacementSystem.main();
+        this.safe("DefenseSystem.resolve", DefenseSystem.resolve, DefenseSystem);
+        this.safe("PlacementSystem.main", PlacementSystem.main, PlacementSystem);
 
         // do final actions and clean up
-        DefenseSystem.conclude();
-        CombatController.postTick();
-        this.updateDirection();
-        this.resolveAttackState();
-        this.postTick();
+        this.safe("DefenseSystem.conclude", DefenseSystem.conclude, DefenseSystem);
+        this.safe("CombatController.postTick", CombatController.postTick, CombatController);
+        this.safe("updateDirection", this.updateDirection, this);
+        this.safe("resolveAttackState", this.resolveAttackState, this);
+        this.safe("postTick", this.postTick, this);
 
         // prep the next tick
-        PacketTracker.allocate();
-        GameEventTracker.clean();
+        this.safe("PacketTracker.allocate", PacketTracker.allocate, PacketTracker);
+        this.safe("GameEventTracker.clean", GameEventTracker.clean, GameEventTracker);
         this.brainState.modBrainRuntime = performance.now() - startTime;
     }
 }
