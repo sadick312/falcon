@@ -24,6 +24,13 @@ export default class SpikeTicker extends CombatModule {
 
     consider = false;
 
+    // consider is a one-tick signal from AutoReplacer: clear it even when canExecute fails,
+    // otherwise a stale flag fires a spike tick later when no spike was placed
+    run() {
+        super.run();
+        this.consider = false;
+    }
+
     protected canExecute() {
         if (!this.consider) return false;
         if (AttackManager.isAttacking()) return false;
