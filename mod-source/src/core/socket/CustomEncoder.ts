@@ -48,9 +48,10 @@ export default class CustomEncoder {
             buf[offset++] = 0x90 | this.packetDataLength[type as keyof typeof CustomEncoder.packetDataLength];
 
             if (type === PacketMap.CLIENT_TO_SERVER.STORE) {
-                buf[offset++] = data[0] ? 0xC3 : 0xC2; // isbuy
+                // v1.8.2 client sends 0/1 ints here, not booleans
+                buf[offset++] = data[0] ? 1 : 0; // isbuy
                 buf[offset++] = data[1]; // id
-                buf[offset++] = data[2] ? 0xC3 : 0xC2; // is acc
+                buf[offset++] = data[2] ? 1 : 0; // is acc
             } else if (type === PacketMap.CLIENT_TO_SERVER.SELECT_TO_BUILD) {
                 buf[offset++] = data[0]; // id
                 buf[offset++] = data[1] ? 0xC3 : 0xC2; // weapon or not
