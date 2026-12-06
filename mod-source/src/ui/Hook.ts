@@ -117,6 +117,9 @@ gameCanvas.addEventListener("wheel", (event) => {
         RenderingConfig.maxScreenHeight /= 0.95;
     }
 
+    RenderingConfig.maxScreenWidth = Math.min(RenderingConfig.baseScreenWidth * 4, Math.max(RenderingConfig.baseScreenWidth * 0.25, RenderingConfig.maxScreenWidth));
+    RenderingConfig.maxScreenHeight = Math.min(RenderingConfig.baseScreenHeight * 4, Math.max(RenderingConfig.baseScreenHeight * 0.25, RenderingConfig.maxScreenHeight));
+
     WindowResizer.resize();
 });
 
@@ -134,7 +137,7 @@ export function isOnWindow() {
 
 window.onblur = () => {
     inWindow = false;
-    Input.keys = {};
+    resetMovementDir();
 };
 
 window.onfocus = () => {
@@ -162,18 +165,22 @@ document.addEventListener("keydown", (event) => {
             sendMoveDir();
         } else {
             if (event.code === "KeyR") {
+                if (event.repeat) return;
                 AttackManager.autoInstaToggle = !AttackManager.autoInstaToggle;
             } else if (event.code === "Equal") {
                 resetScreenSize();
             } else if (event.code === "KeyE") {
+                if (event.repeat) return;
                 Client.socket.sendMsg(
                     PacketMap.CLIENT_TO_SERVER.AUTO_GATHER,
                     1
                 );
             } else if (event.shiftKey && event.code === "KeyZ") {
+                if (event.repeat) return;
                 SpriteCache.reset();
                 SpriteCache.renderIcons();
             } else if (event.code === "KeyT" && Menu.getValue("dynamicOneTick")) {
+                if (event.repeat) return;
                 AttackManager.oneTicker.tapMode = !AttackManager.oneTicker.tapMode;
                 TextManager.add(
                     Client.player.render_position.x,
@@ -182,6 +189,7 @@ document.addEventListener("keydown", (event) => {
                     0
                 );
             } else if (event.code === "KeyZ") {
+                if (event.repeat) return;
                 AutoMiller.data.status = !AutoMiller.data.status;
             } else if (/Digit[0-9]/.test(event.code)) {
                 const player = Client.player;
@@ -201,7 +209,8 @@ document.addEventListener("keydown", (event) => {
                         false
                     );
                 }
-            } else if (event.code === "Space") {
+            } else if (event.code === "Space" && Client.mode === "replay") {
+                if (event.repeat) return;
                 PacketReplayer.isPaused = !PacketReplayer.isPaused;
 
                 const pauseMaterialIcon = pauseIcon.querySelector(".material-symbols-outlined");

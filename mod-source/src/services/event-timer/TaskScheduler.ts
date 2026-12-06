@@ -76,8 +76,17 @@ export default class TaskScheduler {
         }
 
         if (activeTimers === 0 && this.isRunning) {
-            this.isRunning = false;
-            return;
+            for (let i = 0; i < timers.length; i++) {
+                if (timers[i].active) {
+                    activeTimers++;
+                    break;
+                }
+            }
+
+            if (activeTimers === 0) {
+                this.isRunning = false;
+                return;
+            }
         }
 
         this.channel.port2.postMessage(null);

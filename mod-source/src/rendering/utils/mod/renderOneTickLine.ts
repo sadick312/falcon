@@ -12,7 +12,7 @@ export default function renderOneTickLine(xOffset: number, yOffset: number) {
     const nearestEnemy = ModManager.enemyData.nearest;
 
     if (!Menu.getValue("dynamicOneTick")) return;
-    if (!nearestEnemy) return;
+    if (!player || !nearestEnemy) return;
     if (player.health <= 0) return;
     if (player.weapons[0] !== WEAPON_ID_MAP.POLEARM) return;
     if (player.weaponData.primaryVariant < WEAPON_VARIANT_MAP.DIAMOND) return;

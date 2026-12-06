@@ -1199,7 +1199,12 @@ export default class Menu {
         const favorites = localStorage.getItem("falcon-favorites");
         if (!favorites) return;
 
-        const allFavorites = JSON.parse(favorites);
+        let allFavorites: unknown;
+        try {
+            allFavorites = JSON.parse(favorites);
+        } catch {
+            return;
+        }
         if (!Array.isArray(allFavorites)) return;
 
         for (const id in this.itemMap) {

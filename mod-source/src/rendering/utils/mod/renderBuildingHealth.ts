@@ -21,6 +21,7 @@ export default function renderBuildingHealth() {
     const alwaysShow = Menu.getValue("buildingHealthAlwaysShow");
     const healthBarWidth = RendererUtils.healthBarWidth * 1.25;
     const player = Client.player;
+    if (!player) return;
 
     renderableGameObjects.length = 0;
     ObjectManager.getObjects(CameraManager.camX, CameraManager.camY, renderableGameObjects);
@@ -46,7 +47,7 @@ export default function renderBuildingHealth() {
             mainContext.roundRect(
                 gameObject.x + gameObject.xWiggle - xOffset - healthBarWidth / 2,
                 gameObject.y + gameObject.yWiggle - yOffset,
-                healthBarWidth * (Math.max(0, gameObject.health) / gameObject.maxHealth),
+                healthBarWidth * (gameObject.maxHealth > 0 ? Math.max(0, gameObject.health) / gameObject.maxHealth : 0),
                 17 - RendererUtils.healthBarPad * 2,
                 7
             );

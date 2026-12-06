@@ -205,6 +205,16 @@ export default class PacketManager {
         } else if (type === PacketMap.CLIENT_TO_SERVER.SEND_UPGRADE) {
             if (Client.upgradesObtained.has(data[0])) return false;
             Client.upgradesObtained.add(data[0]);
+
+            const id = data[0];
+            if (id < 16) {
+                const wpn = items.weapons[id];
+                const currWpn = items.weapons[Client.weaponIndex];
+
+                if (wpn && currWpn && currWpn.type === wpn.type) {
+                    Client.weaponIndex = id;
+                }
+            }
         } else if (type === PacketMap.CLIENT_TO_SERVER.MOVE) {
             if (typeof this.data[type] == "undefined") this.data[type] = Infinity;
 
@@ -226,19 +236,6 @@ export default class PacketManager {
 
             if (this.aimDirection !== data[1]) {
                 this.aimDirection = data[1];
-            }
-        } else if (type === PacketMap.CLIENT_TO_SERVER.SEND_UPGRADE) {
-            const id = data[0];
-
-            if (id < 16) {
-                const wpn = items.weapons[id];
-
-                if (
-                    (items.weapons[Client.weaponIndex].type === 0 && wpn.type === 0) ||
-                    (items.weapons[Client.weaponIndex].type === 1 && wpn.type === 1)
-                ) {
-                    Client.weaponIndex = id;
-                }
             }
         }
 

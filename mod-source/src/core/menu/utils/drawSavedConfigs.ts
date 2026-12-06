@@ -42,7 +42,8 @@ export default async function drawSavedConfigs() {
         `;
         body.appendChild(deleteButton);
 
-        deleteButton.onclick = async () => {
+        deleteButton.onclick = async (ev) => {
+            ev.stopPropagation();
             savedConfigs[key] = undefined;
             localStorage.setItem("falcon-configs", JSON.stringify(savedConfigs));
             Menu.renderItems(menuContent.configs);

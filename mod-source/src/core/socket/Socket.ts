@@ -207,6 +207,7 @@ export default class Socket extends WebSocket {
         arg3 = this.DATA_BUFFER[2];
 
         TaskScheduler.setTimeout(() => {
+            if (this.readyState !== WebSocket.OPEN) return;
             this.populateBuffer(arg1, arg2, arg3);
             this.sendActualMsg(type);
         }, artificialPingAmt / 2);

@@ -51,14 +51,6 @@ export default class HealthUpdateEvent extends MessageHandler<HealthUpdatePacket
             }
         }
 
-        if (delta === -5) {
-            player.bullTick = tick - 1;
-
-            if (sid === Client.mySID) {
-                HatSystem.needTick = 0;
-            }
-        }
-
         const d = Math.abs(delta);
         player.hitTime = tick;
         player.damages.push(d);
