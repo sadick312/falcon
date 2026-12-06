@@ -28,6 +28,11 @@ export default class HatSystem {
 
     static canTick(execute = true) {
         const player = Client.player;
+        if (player.shameCount <= 0) {
+            this.needTick = 0;
+            return false;
+        }
+
         const tickOffset = (ModManager.tick - player.bullTick) % 9;
 
         if (DefenseSystem.state.totalDamage + 5 >= 100)
@@ -38,21 +43,17 @@ export default class HatSystem {
 
         if (tickOffset === 0 && execute) {
             Client.player.bullTick = ModManager.tick + 1;
-        }
-
-        if (tickOffset === 0 && execute && player.shameCount > 0) {
             this.needTick++;
         }
 
-        return (player.shameCount > 0 && tickOffset === 0) || this.needTick > 1;
+        return tickOffset === 0 || this.needTick > 1;
     }
+
+    private static readonly DAGGER_RANGE_SQ = Math.pow((items.weapons[WEAPON_ID_MAP.DAGGERS].range + 63) * 1.3, 2);
 
     private static isDaggerInRange(enemy: Player) {
         const player = Client.player;
-        const HITBOX_OFFSET = 63;
-        const range = (items.weapons[WEAPON_ID_MAP.DAGGERS].range + HITBOX_OFFSET) * 1.3;
-
-        const rangeSq = range * range;
+        const rangeSq = this.DAGGER_RANGE_SQ;
         const distSq = getDistSq(player.real_position, enemy.real_position);
         if (distSq <= rangeSq) return true;
 
@@ -96,7 +97,7 @@ export default class HatSystem {
         return this.isDaggerInRange(enemy);
     }
 
-    private static readonly POLEARM_SPEED = items.weapons[WEAPON_ID_MAP.POLEARM].speed;
+    private static readonly POLEARM_TICK_RELOAD = ScriptConfig.SERVER_UPDATE_SPEED / items.weapons[WEAPON_ID_MAP.POLEARM].speed;
 
     private static shouldUsePolearmSoldier(enemy: Player) {
         const player = Client.player;
@@ -110,9 +111,8 @@ export default class HatSystem {
         }
 
         if (ModManager.enemyData.nearby.length > 1) return true;
-        const speed = ScriptConfig.SERVER_UPDATE_SPEED / this.POLEARM_SPEED;
         const reload = enemy.getReload(0);
-        return reload + speed >= 1;
+        return reload + this.POLEARM_TICK_RELOAD >= 1;
     }
 
     private static shouldUseDefensiveGear(enemy: Player) {
@@ -133,7 +133,12 @@ export default class HatSystem {
         const activityList = ModManager.activityList;
         const nearestEnemy = ModManager.enemyData.nearest;
         const rangedInstaThreats = ModManager.enemyData.rangedInstaThreats;
-        const canUseSpikeGear = AttackManager.antiBuller.consider && !DefenseSystem.canPlaceOnMe && DefenseSystem.state.spikeThreats === 0 && player.tailIndex === STORE_ACCESSORY_MAP.CORRUPT_X_WINGS;
+        const canUseSpikeGear =
+            AttackManager.antiBuller.consider &&
+            !DefenseSystem.canPlaceOnMe &&
+            DefenseSystem.state.spikeThreats === 0 &&
+            player.skins[STORE_HAT_MAP.SPIKE_GEAR] &&
+            player.tailIndex === STORE_ACCESSORY_MAP.CORRUPT_X_WINGS;
 
         if (typeof Client.lastMoveDir === "number")
             this.stopMoveDuration = 0;
@@ -193,21 +198,18 @@ export default class HatSystem {
         if (canUseSpikeGear) return STORE_HAT_MAP.SPIKE_GEAR;
 
         if (nearestEnemy && this.shouldUseDefensiveGear(nearestEnemy)) {
-            if (typeof Client.lastMoveDir !== "number" && rangedInstaThreats > 0 && player.skins[STORE_HAT_MAP.EMP_HELMET])
-                return STORE_HAT_MAP.EMP_HELMET;
-
             return STORE_HAT_MAP.SOLDIER_HELMET;
         }
 
-        if (player.real_position.y >= 6850 && player.real_position.y <= 7550) {
+        if (player.real_position.y >= 6850 && player.real_position.y <= 7550 && player.skins[STORE_HAT_MAP.FLIPPER_HAT]) {
             return STORE_HAT_MAP.FLIPPER_HAT;
         }
 
-        if (player.real_position.y <= 2400) {
+        if (player.real_position.y <= 2400 && player.skins[STORE_HAT_MAP.WINTER_CAP]) {
             return STORE_HAT_MAP.WINTER_CAP;
         }
 
-        if (typeof Client.lastMoveDir === "number") {
+        if (typeof Client.lastMoveDir === "number" && player.skins[STORE_HAT_MAP.BOOSTER_HAT]) {
             return STORE_HAT_MAP.BOOSTER_HAT;
         }
 
@@ -224,13 +226,19 @@ export default class HatSystem {
     // Could our primary reach the enemy now, or before Shadow Wings could be back on?
     // Next-tick positions cover one tick; closing speed times ping covers packet delay.
     private static canHitSoon(player: Player, enemy: Player) {
-        const range = items.weapons[PlayerCombatManager.fetch(player, 0).id].range;
+        const wpn = items.weapons[PlayerCombatManager.fetch(player, 0).id];
+        if (!wpn) return false;
+        const range = wpn.range;
         if (CombatUtils.getCombatDistance(player, enemy, range)) return true;
 
-        const distNow = Math.sqrt(getDistSq(player.real_position, enemy.real_position));
-        const distNext = Math.sqrt(getDistSq(player.next_position, enemy.next_position));
-        const closing = Math.max(0, distNow - distNext);
-        const pingTicks = PingTracker.getAveragePing() / ScriptConfig.SERVER_UPDATE_SPEED;
+        const distNowSq = getDistSq(player.real_position, enemy.real_position);
+        const distNextSq = getDistSq(player.next_position, enemy.next_position);
+        if (distNextSq >= distNowSq) {
+            return CombatUtils.getCombatDistance(player, enemy, range, true);
+        }
+
+        const closing = Math.sqrt(distNowSq) - Math.sqrt(distNextSq);
+        const pingTicks = PingTracker.getSmoothedPing() / ScriptConfig.SERVER_UPDATE_SPEED;
 
         return CombatUtils.getCombatDistance(player, enemy, range + closing * pingTicks, true);
     }
@@ -291,19 +299,26 @@ export default class HatSystem {
 
             const hasAntiBullWeapon = CombatUtils.isAttackPrimary(player.weaponData.primary);
             const isAntiBullOn = Menu.getValue("antiBull");
-            const canUseCXWings = isWithinClosestRange && isAntiBullOn && hasAntiBullWeapon && isAntiBullable;
+            const canUseCXWings =
+                isWithinClosestRange &&
+                isAntiBullOn &&
+                hasAntiBullWeapon &&
+                isAntiBullable &&
+                player.tails[STORE_ACCESSORY_MAP.CORRUPT_X_WINGS];
 
             if (isWithinRange) {
                 if (canUseCXWings) return STORE_ACCESSORY_MAP.CORRUPT_X_WINGS;
 
                 // Monkey Tail only lowers damage we deal; out of melee reach we can't hit anyway,
                 // so take its extra speed (1.35 vs 1.1). Accessory only: the defensive hat is untouched.
-                if (Menu.getValue("speedNearEnemy") && !this.canHitSoon(player, nearestEnemy)) {
+                if (Menu.getValue("speedNearEnemy") && player.tails[STORE_ACCESSORY_MAP.MONKEY_TAIL] && !this.canHitSoon(player, nearestEnemy)) {
                     ModManager.activityList.push("speedNearEnemy");
                     return STORE_ACCESSORY_MAP.MONKEY_TAIL;
                 }
 
-                return STORE_ACCESSORY_MAP.SHADOW_WINGS;
+                if (player.tails[STORE_ACCESSORY_MAP.SHADOW_WINGS]) {
+                    return STORE_ACCESSORY_MAP.SHADOW_WINGS;
+                }
             }
         }
 
@@ -332,9 +347,10 @@ export default class HatSystem {
 
     static main() {
         const hatId = this.fetchBestHat();
-        const accId = this.fetchBestAccessory();
-
         if (hatId !== -1) this.storeEquip(hatId, false);
+        if (this.sentHatPacket) return;
+
+        const accId = this.fetchBestAccessory();
         if (accId !== -1) this.storeEquip(accId, true);
     }
 }
