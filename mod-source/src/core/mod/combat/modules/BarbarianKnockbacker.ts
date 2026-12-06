@@ -60,7 +60,7 @@ export default class BarbarianKnockbacker extends CombatModule {
         const nearestEnemy = ModManager.enemyData.nearest!;
 
         const wpnData = items.weapons[nearestEnemy.weaponIndex];
-        if (wpnData.projectile !== undefined) return;
+        if (!wpnData || wpnData.projectile !== undefined) return;
         if (nearestEnemy.trap) return;
 
         const wasWeaponReloaded = nearestEnemy.getLastReload(nearestEnemy.weaponIndex < 9 ? 0 : 1) === 1;

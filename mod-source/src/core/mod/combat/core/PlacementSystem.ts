@@ -56,29 +56,37 @@ export default class PlacementSystem {
             activityList.push("macroKeyK");
         }
 
-        const totalAllowedActions = PacketTracker.request("PLACE", 1);
-        if (totalAllowedActions <= 0) return;
+        const requested = (keys["KeyH"] ? 1 : 0) + (keys["KeyQ"] ? 1 : 0) + (keys["KeyF"] ? 1 : 0) + (keys["KeyV"] ? 1 : 0);
+        if (requested === 0) return;
 
-        if (keys["KeyH"]) {
+        let remaining = PacketTracker.request("PLACE", requested);
+        if (remaining <= 0) return;
+
+        if (keys["KeyH"] && remaining > 0) {
             this.checkPlace(PlacerUtils.placeSevenSlot(player), angle);
             this.totalPlacements++;
+            remaining--;
             activityList.push("macroKeyH");
         }
 
-        if (keys["KeyQ"]) {
+        if (keys["KeyQ"] && remaining > 0) {
             this.place(player.items[0], ModManager.getAttackDir());
+            this.totalPlacements++;
+            remaining--;
             activityList.push("macroKeyQ");
         }
 
-        if (keys["KeyF"]) {
+        if (keys["KeyF"] && remaining > 0) {
             this.checkPlace(player.items[4], angle);
             this.totalPlacements++;
+            remaining--;
             activityList.push("macroKeyF");
         }
 
-        if (keys["KeyV"]) {
+        if (keys["KeyV"] && remaining > 0) {
             this.checkPlace(player.items[2], angle);
             this.totalPlacements++;
+            remaining--;
             activityList.push("macroKeyV");
         }
     }

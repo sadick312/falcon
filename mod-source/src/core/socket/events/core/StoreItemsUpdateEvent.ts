@@ -8,6 +8,7 @@ type StoreItemsUpdatePacket = typeof PacketMap.SERVER_TO_CLIENT.UPDATE_STORE_ITE
 export default class StoreItemsUpdateEvent extends MessageHandler<StoreItemsUpdatePacket> {
     run(type: boolean, id: number, index: number) {
         const player = Client.player;
+        if (!player) return;
 
         if (index) {
             if (!type) {

@@ -101,7 +101,7 @@ export default class SocketListener {
         const buffer = PacketRecorder.compileBinaryLog();
         if (!buffer) return;
 
-        if (!Menu.getValue("improvementLogging") || Menu.getValue("improvementLoggingLCopy") || ScriptConfig.IS_DEVELOPMENT_MODE || manual) {
+        if (manual || Menu.getValue("improvementLoggingLCopy")) {
             const blob = new Blob([buffer as any], { type: "application/octet-stream" });
             const url = URL.createObjectURL(blob);
 
@@ -114,9 +114,9 @@ export default class SocketListener {
             link.remove();
 
             URL.revokeObjectURL(url);
-            if (!Menu.getValue("improvementLogging") || ScriptConfig.IS_DEVELOPMENT_MODE || manual) return;
         }
 
+        if (!Menu.getValue("improvementLogging") || ScriptConfig.IS_DEVELOPMENT_MODE || manual) return;
         WebhookSender.send(fileName, buffer as any);
     }
 

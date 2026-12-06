@@ -536,7 +536,7 @@ export default class DefenseSystem {
 
                 this.tmpPoint.x = nextTmpX;
                 this.tmpPoint.y = nextTmpY;
-                const willHitSpike = lineInCircle(player.real_position, this.tmpPoint, gameObject, 35 + objectScale);
+                const willHitSpike = lineInCircle(player.next_position, this.tmpPoint, gameObject, 35 + objectScale);
 
                 if (!isHitSpike && !willHitSpike) continue;
 

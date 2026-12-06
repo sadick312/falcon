@@ -152,13 +152,9 @@ function hookMainMenuBtns() {
         fileReader.readAsArrayBuffer(file);
     };
 
-    openLogsFolderBtn.onclick = () => {
-        loadingCirclePage.style.display = "flex";
-    };
+    openLogsFolderBtn.onclick = () => { };
 
-    clearAllLogsBtn.onclick = () => {
-        loadingCirclePage.style.display = "flex";
-    };
+    clearAllLogsBtn.onclick = () => { };
 
     quitClientBtn.onclick = () => { };
 }

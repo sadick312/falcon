@@ -172,6 +172,13 @@ export default class RendererSystem {
             }
 
             renderMinimap();
+        } catch (err) {
+            this.renderErrorCount++;
+            if (this.renderErrorCount === 1 || this.renderErrorCount % 120 === 0) {
+                console.error(`[Falcon] renderGame error (x${this.renderErrorCount}):`, err);
+            }
+            mainContext.setTransform(1, 0, 0, 1, 0, 0);
+            mainContext.globalAlpha = 1;
         } finally {
             if (PacketReplayer.slowTime !== 0)
                 PacketReplayer.slowTime = 0;
@@ -188,6 +195,7 @@ export default class RendererSystem {
         }
     }
 
+    private static renderErrorCount = 0;
     private static readonly boundRenderGame = () => RendererSystem.renderGame();
 
     static async init() {

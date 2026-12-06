@@ -110,7 +110,7 @@ export default class PlayerUpdateEvent extends MessageHandler<UpdatePlayerPacket
             player.clowned = player.skinIndex === STORE_HAT_MAP.SHAME;
         }
 
-        if (player.team) {
+        if (player && player.team) {
             const allianceBucket = Client.allianceMap.get(player.team);
             const len = Client.alliancePlayers.length;
             if (!allianceBucket) return;
@@ -128,6 +128,7 @@ export default class PlayerUpdateEvent extends MessageHandler<UpdatePlayerPacket
     }
 
     private postTick(hidden: number[]) {
+        if (!Client.player) return;
         let smallestDistance = Infinity;
         this.tmpSidSet.clear();
 

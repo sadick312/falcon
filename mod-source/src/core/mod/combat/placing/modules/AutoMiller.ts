@@ -2,6 +2,7 @@ import items from "@constants/items";
 import Client from "@core/Client";
 import PlacementSystem from "@core/mod/combat/core/PlacementSystem";
 import ModManager from "@core/ModManager";
+import PacketTracker from "@core/utils/PacketTracker";
 import getDistSq from "@utils/geometry/getDistSq";
 
 export default class AutoMiller {
@@ -19,13 +20,16 @@ export default class AutoMiller {
 
         if (getDistSq(this.data, playerPos) > this.DISTANCE_TO_MAINTAIN) {
             if (typeof Client.lastMoveDir == "number" && this.data.status && (player.itemCounts[3] < 299 || !player.itemCounts[3])) {
+                const allowed = PacketTracker.request("PLACE", 3);
+                if (allowed <= 0) return;
+
                 const direction = Client.lastMoveDir + Math.PI;
                 const item = items.list[player.items[3]];
                 let count = player.itemCounts[item.group.id];
 
-                count = PlacementSystem.place(player.items[3], direction, count);
-                count = PlacementSystem.place(player.items[3], direction - 1.20427718, count);
-                PlacementSystem.place(player.items[3], direction + 1.20427718, count);
+                if (allowed >= 1) count = PlacementSystem.place(player.items[3], direction, count);
+                if (allowed >= 2) count = PlacementSystem.place(player.items[3], direction - 1.20427718, count);
+                if (allowed >= 3) PlacementSystem.place(player.items[3], direction + 1.20427718, count);
 
                 ModManager.activityList.push("autoMills");
             } else if (!(player.itemCounts[3] < 299 || !player.itemCounts[3])) {
