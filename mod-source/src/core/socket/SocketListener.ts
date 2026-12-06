@@ -470,7 +470,7 @@ export default class SocketListener {
                 deathText.style.display = "none";
                 respawnMainCard.style.display = "flex";
 
-                if (Client.socket && Client.socket.readyState === WebSocket.OPEN && Menu.getValue("autoRespawn"))
+                if (Client.socket instanceof Socket && Client.socket.readyState === WebSocket.OPEN && Menu.getValue("autoRespawn"))
                     enterGameBtn.click();
             }, 2e3);
         });
