@@ -435,6 +435,17 @@ export default class ModManager {
 
     static stepErrorCounts: Record<string, number> = {};
 
+    private static runtimeHistory = new Float64Array(20);
+    private static runtimeHead = 0;
+    private static runtimeCount = 0;
+    static avgBrainRuntime = 0;
+    static maxBrainRuntime = 0;
+
+    static resetSafeMode() {
+        this.safeModeDisabled.clear();
+        this.consecutiveStepErrors = {};
+    }
+
     // isolates one tick step: a throw is logged and the rest of the tick (incl. cleanup) still runs.
     // fn + thisArg instead of a closure so no function objects are allocated every tick.
     private static safe(name: string, fn: (...args: any[]) => unknown, thisArg: unknown, arg?: unknown) {
@@ -525,6 +536,20 @@ export default class ModManager {
         // prep the next tick
         this.safe("PacketTracker.allocate", PacketTracker.allocate, PacketTracker);
         this.safe("GameEventTracker.clean", GameEventTracker.clean, GameEventTracker);
-        this.brainState.modBrainRuntime = performance.now() - startTime;
+        const runtime = performance.now() - startTime;
+        this.brainState.modBrainRuntime = runtime;
+        this.runtimeHistory[this.runtimeHead] = runtime;
+        this.runtimeHead = (this.runtimeHead + 1) % this.runtimeHistory.length;
+        this.runtimeCount = Math.min(this.runtimeCount + 1, this.runtimeHistory.length);
+
+        let sum = 0;
+        let max = 0;
+        for (let i = 0; i < this.runtimeCount; i++) {
+            const val = this.runtimeHistory[i];
+            sum += val;
+            if (val > max) max = val;
+        }
+        this.avgBrainRuntime = sum / this.runtimeCount;
+        this.maxBrainRuntime = max;
     }
 }

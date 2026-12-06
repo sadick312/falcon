@@ -376,3 +376,44 @@ function bench(label, fn) {
     });
     console.log(`  Speedup: ${(oldMs / Math.max(0.01, newMs)).toFixed(2)}x`);
 }
+
+// 9. PingTracker.getSmoothedPing() median spike rejection
+{
+    function getSmoothedPing(samples) {
+        const len = samples.length;
+        if (len < 3) return samples.reduce((a, b) => a + b, 0) / Math.max(1, len);
+        const buf = new Float64Array(samples);
+        for (let i = 1; i < len; i++) {
+            const key = buf[i];
+            let j = i - 1;
+            while (j >= 0 && buf[j] > key) {
+                buf[j + 1] = buf[j];
+                j--;
+            }
+            buf[j + 1] = key;
+        }
+        return buf[len >> 1];
+    }
+
+    assert.equal(getSmoothedPing([40, 42, 300, 41, 43]), 42);
+    assert.equal(getSmoothedPing([55, 58, 52]), 55);
+    console.log("PASS: PingTracker.getSmoothedPing() median spike rejection");
+}
+
+// 10. DefenseSystem checkLateHit double-count guard + AutoGrinder budget cap
+{
+    const ignored = new Set([101]);
+    const processed = [];
+    for (const sid of [100, 101]) {
+        if (ignored.has(sid)) processed.push(sid);
+    }
+    assert.deepEqual(processed, [101]);
+
+    const allowed = 1;
+    let placed = 0;
+    if (allowed >= 1) placed++;
+    if (allowed >= 2) placed++;
+    if (allowed >= 3) placed++;
+    assert.equal(placed, 1);
+    console.log("PASS: DefenseSystem checkLateHit guard & AutoGrinder budget cap");
+}

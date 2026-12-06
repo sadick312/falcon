@@ -309,6 +309,7 @@ export default class DefenseSystem {
             !enemy.profilingData.checkLateHit
         ) {
             sources.push(`ignoredEnemy:${enemy.sid}`);
+            this.ignoredEnemySids.add(enemy.sid);
             return { primaryDamage: 0, hasRuby: false, hasSecondaryHitRecently: false };
         }
 
@@ -365,6 +366,7 @@ export default class DefenseSystem {
 
     // reused every tick instead of allocating a new Set
     private static gameObjectSet = new Set<number>();
+    private static ignoredEnemySids = new Set<number>();
 
     private static scanEnvironment() {
         const player = Client.player;
@@ -377,6 +379,7 @@ export default class DefenseSystem {
 
         const gameObjectSet = this.gameObjectSet;
         gameObjectSet.clear();
+        this.ignoredEnemySids.clear();
         const allSpikes = ObjectManager.pool.allSpikes;
         const knockbackVectors = this.knockbackVectors;
         knockbackVectors.length = 0;
@@ -398,8 +401,11 @@ export default class DefenseSystem {
         let isSecondaryHitRecently = false;
         let highestSpikeDamage = 20;
 
-        state.totalDamage += player.turretThreats * 25;
-        if (player.turretThreats > 0) state.canEMP = false;
+        if (player.turretThreats > 0) {
+            const buildingTurretDmg = player.turretThreats * 25;
+            state.totalDamage += buildingTurretDmg;
+            state.empDamage += buildingTurretDmg;
+        }
 
         for (let i = 0, len = nearby.length; i < len; i++) {
             const enemy = nearby[i];
@@ -626,7 +632,7 @@ export default class DefenseSystem {
                         enemy.profilingData.checkLateHit = false;
                     }
 
-                    if (((enemy.profilingData.preHitAttacks < 2 && player.shameCount <= 3) || enemy.profilingData.preHitAttacks >= 2) && enemy.profilingData.latePreHitAttacks < 2 && this.oldConsiderAutoBreakHit && considerAutoBreakHit) {
+                    if (this.ignoredEnemySids.has(enemy.sid) && ((enemy.profilingData.preHitAttacks < 2 && player.shameCount <= 3) || enemy.profilingData.preHitAttacks >= 2) && enemy.profilingData.latePreHitAttacks < 2 && this.oldConsiderAutoBreakHit && considerAutoBreakHit) {
                         enemy.profilingData.checkLateHit = true;
                         sources.push(`checkLateHit:${enemy.sid}`);
                         const res = this.processEnemy(enemy, isGoingToAutoBreakHit, myPositionalSpot, knockbackVectors, len > 1, highestSpikeDamage);

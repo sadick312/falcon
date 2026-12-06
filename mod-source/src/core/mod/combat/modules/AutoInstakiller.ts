@@ -151,17 +151,18 @@ export default class AutoInstakiller extends CombatModule {
             const turretDmgAction = firstStep[0];
             const hammerDamageAction = firstStep[1];
 
-            const hammerKbAction = isFasterExecution ? sourceOneKB_1 : sourceOneKB_2;
+            const hammerKbAction = hasProjectile ? sourceOneKB_2 : (isFasterExecution ? sourceOneKB_1 : sourceOneKB_2);
             const turretKbAction = sourceTwoKB_2;
 
             turretDmgAction.damage = 25;
-            hammerDamageAction.damage = CombatUtils.getMonkeyDamage(secondary.dmg);
+            hammerDamageAction.damage = CombatUtils.getMonkeyDamage(secondary.dmg, hasProjectile);
             hammerDamageAction.dontUse = false;
 
             turretKbAction.dontUse = false;
             hammerKbAction.dontUse = false;
 
-            turretKbAction.pos = hammerKbAction.pos = player.real_position;
+            turretKbAction.pos = player.real_position;
+            hammerKbAction.pos = hasProjectile ? player.next_position : player.real_position;
             turretKbAction.knockPower = .3;
             hammerKbAction.knockPower = secondary.totalKnock;
 

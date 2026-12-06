@@ -102,7 +102,15 @@
             if (version === "latest") {
                 try {
                     version = await getLatestVersion();
-                } catch (e) { }
+                } catch (e) {
+                    if (e instanceof TypeError) {
+                        chrome.tabs.remove(details.tabId);
+                        chrome.tabs.create({
+                            url: chrome.runtime.getURL(`index.html?error=${encodeURIComponent("backend_offline")}`)
+                        });
+                        return;
+                    }
+                }
             }
 
             try {
@@ -118,9 +126,10 @@
                     args: [htmlContent, cssContent, jsContent]
                 });
             } catch (e) {
+                const errCode = e instanceof TypeError ? "backend_offline" : "invalid_access_token";
                 chrome.tabs.remove(details.tabId);
                 chrome.tabs.create({
-                    url: chrome.runtime.getURL(`index.html?error=${encodeURIComponent("invalid_access_token")}`)
+                    url: chrome.runtime.getURL(`index.html?error=${encodeURIComponent(errCode)}`)
                 });
             }
         });

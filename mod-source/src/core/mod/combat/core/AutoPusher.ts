@@ -305,6 +305,7 @@ export default class AutoPusher {
             return;
         }
 
+        if (this.currentPath.length) this.currentPath.length = 0;
         this.theSpike = closestSpike;
         this.autoPushing = true;
 

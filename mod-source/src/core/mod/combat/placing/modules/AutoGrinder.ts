@@ -6,6 +6,7 @@ import ObjectManager from "@core/logic/ObjectManager";
 import CombatController from "@core/mod/combat/core/CombatController";
 import PlacementSystem from "@core/mod/combat/core/PlacementSystem";
 import BreakerUtils from "@core/mod/defense/utils/BreakerUtils";
+import PacketTracker from "@core/utils/PacketTracker";
 import Menu from "@menu/Menu";
 import PlacerUtils from "@placing/utils/PlacerUtils";
 import { Input } from "@ui/Hook";
@@ -94,14 +95,16 @@ export default class AutoGrinder {
 
         if (tpId === LIST_ID_MAP.TURRET) {
             if (!hasTurrets) {
-                PlacementSystem.checkPlace(tpId, aimDir);
-                PlacementSystem.checkPlace(tpId, aimDir + offset);
-                PlacementSystem.checkPlace(tpId, aimDir - offset);
+                const allowed = PacketTracker.request("PLACE", 3);
+                if (allowed >= 1) PlacementSystem.checkPlace(tpId, aimDir);
+                if (allowed >= 2) PlacementSystem.checkPlace(tpId, aimDir + offset);
+                if (allowed >= 3) PlacementSystem.checkPlace(tpId, aimDir - offset);
             }
         } else {
             const Q_PI = Math.PI * .25;
-            PlacementSystem.checkPlace(tpId, aimDir + Q_PI);
-            PlacementSystem.checkPlace(tpId, aimDir - Q_PI);
+            const allowed = PacketTracker.request("PLACE", 2);
+            if (allowed >= 1) PlacementSystem.checkPlace(tpId, aimDir + Q_PI);
+            if (allowed >= 2) PlacementSystem.checkPlace(tpId, aimDir - Q_PI);
         }
 
         CombatController.selectWeapon(targetId, true);

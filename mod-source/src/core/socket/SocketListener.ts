@@ -455,6 +455,7 @@ export default class SocketListener {
 
         this.socket.on(PacketMap.SERVER_TO_CLIENT.KILL_PLAYER, () => {
             Client.upgradesObtained.clear();
+            ModManager.resetSafeMode();
             CombatController.attackState.confirm = false;
             CombatController.attackState.status = false;
 

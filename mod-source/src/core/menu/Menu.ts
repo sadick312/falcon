@@ -1182,17 +1182,23 @@ export default class Menu {
             version++;
         }
 
+        let ignoredCount = 0;
         for (const id in data) {
             const item = this.itemMap[id];
             if (!item || item.neverSave || item.type === "paragraph") continue;
 
             if (!this.isValidSetting(item, data[id])) {
                 console.warn(`[Falcon] ignored invalid saved setting "${id}":`, data[id], "kept default:", item.status);
+                ignoredCount++;
                 continue;
             }
 
             item.status = data[id];
             if (typeof item.update === "function") item.update();
+        }
+
+        if (ignoredCount > 0) {
+            this.chatLogs.push(new ChatLog(`Ignored ${ignoredCount} invalid setting(s) while loading config; defaults kept.`));
         }
 
         return true;

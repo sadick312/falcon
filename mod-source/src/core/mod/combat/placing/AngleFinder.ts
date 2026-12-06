@@ -3,6 +3,7 @@ import items, { ListItem } from "@constants/items";
 import Player from "@constants/Player";
 import Client from "@core/Client";
 import ObjectManager from "@core/logic/ObjectManager";
+import ModManager from "@core/ModManager";
 import Menu from "@core/menu/Menu";
 import { Point } from "@mod-types/index";
 import Angle from "@placing/Angle";
@@ -541,7 +542,10 @@ export default class AngleFinder {
 
     static compute(player: Player, options?: Readonly<FinderOptions>) {
         if (!options) options = AngleFinder.defaultOptions;
-        const budget = this.convertToBudget(Menu.getValue("angleFinderLevel"), options);
+        let budget = this.convertToBudget(Menu.getValue("angleFinderLevel"), options);
+        if (ModManager.enemyData.nearby.length >= 4 || ModManager.avgBrainRuntime > 4) {
+            budget = Math.max(16, (budget * 0.75) | 0);
+        }
 
         const playerPos = player.real_position;
         const playerNextPos = player.sid === Client.mySID ? player.next_state : player.next_position;

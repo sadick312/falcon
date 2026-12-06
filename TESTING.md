@@ -19,6 +19,7 @@ Beklenen sonuç: Tüm komutlar `0` çıkış kodu ile tamamlanmalı ve `tests/ve
 
 1. **Yükleme & Eklenti (`falcon-launcher`)**
    - `falcon-launcher/dist` klasörünü Chrome Eklentileri'ne yükleyin.
+   - Backend kapalıyken sayfayı açtığınızda `Yerel backend çalışmıyor (npm run dev:start ile başlatın).` uyarısının göründüğünü doğrulayın.
    - `npm run dev:start` ile yerel backend'i başlatın ve `sandbox.moomodding.io` sayfasını açın.
    - Modun sorunsuz yüklendiğini, ana menüde (spawn olmadan önce) konsolda `TypeError` olmadığını doğrulayın.
 

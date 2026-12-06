@@ -99,7 +99,9 @@
         const error = urlParams.get("error");
 
         if (error) {
-            alert(error);
+            alert(error === "backend_offline"
+                ? "Yerel backend çalışmıyor (npm run dev:start ile başlatın)."
+                : error);
         }
     });
 })();

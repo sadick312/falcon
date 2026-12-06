@@ -26,6 +26,8 @@ export default class AutoHealer {
         if (remainingHealth <= 0) return;
 
         const foodId = player.items[0];
+        if (typeof foodId !== "number" || !player.items.includes(foodId)) return;
+
         const amount = HealerUtils.getFoodValue(foodId);
         const times = Math.ceil(remainingHealth / amount);
 
