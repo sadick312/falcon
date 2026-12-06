@@ -164,7 +164,9 @@ export default class CombatController {
                 this.selectWeapon(id, true);
 
                 if (player.getReload(0) === 1) {
-                    this.skinIndex = STORE_HAT_MAP.BULL_HELMET;
+                    if (HatSystem.allowHatSwitch()) {
+                        this.skinIndex = id === WEAPON_ID_MAP.DAGGERS ? STORE_HAT_MAP.SOLDIER_HELMET : STORE_HAT_MAP.BULL_HELMET;
+                    }
                     AttackManager.prepareBullHitSequence(this.bullHitSequence);
                     AttackManager.setAttackAction(this.bullHitSequence[0]);
                     this.manageHitAction(AttackManager.currentAttackAction);

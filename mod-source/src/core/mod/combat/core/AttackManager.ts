@@ -101,7 +101,7 @@ export default class AttackManager {
     }
 
     static isAttacking() {
-        return this.currentAttackActionHead < 2;
+        return this.currentAttackActionHead < 2 && !this._currentAttackActions[this.currentAttackActionHead].dontUse;
     }
 
     static setAttackAction(action: AttackAction) {
@@ -193,6 +193,8 @@ export default class AttackManager {
             this._currentAttackAction = undefined;
         }
 
-        this.currentAttackActionHead++;
+        if (this.currentAttackActionHead < 2) {
+            this.currentAttackActionHead++;
+        }
     }
 }

@@ -15,6 +15,13 @@ export default class Pathfinder {
     private static GRID_BOUNDS_BUFFER = [0, 0, 0, 0];
 
     private static worker: Worker;
+    private static nextRequestId = 1;
+    private static pendingRequests = new Map<number, {
+        resolve: (path: Point[]) => void;
+        minX: number;
+        minY: number;
+        doubleSize: number;
+    }>();
 
     private static calculateGridBounds(start: Point, goal: Point) {
         const cellPadding = this.PADDING * this.DOUBLE_CELL_SIZE;
@@ -78,6 +85,25 @@ export default class Pathfinder {
 
     private static initWorker() {
         this.worker = new PathfindWorker();
+        this.worker.addEventListener("message", (ev) => {
+            const pathData = ev.data as { requestId: number, path: Point[], grid: Uint8Array };
+            const pending = this.pendingRequests.get(pathData.requestId);
+            if (!pending) return;
+            this.pendingRequests.delete(pathData.requestId);
+
+            const worldPath = pathData.path.map(p => ({
+                x: pending.minX + (p.x * pending.doubleSize),
+                y: pending.minY + (p.y * pending.doubleSize)
+            }));
+            pending.resolve(worldPath);
+        });
+
+        this.worker.addEventListener("error", () => {
+            for (const pending of this.pendingRequests.values()) {
+                pending.resolve([]);
+            }
+            this.pendingRequests.clear();
+        });
     }
 
     private static PARSED_START_BUFFER = { x: 0, y: 0 };
@@ -152,19 +178,16 @@ export default class Pathfinder {
         }
 
         return new Promise((res) => {
-            const worker = this.worker;
+            const requestId = this.nextRequestId++;
+            this.pendingRequests.set(requestId, {
+                resolve: res,
+                minX,
+                minY,
+                doubleSize
+            });
 
-            worker.addEventListener("message", (ev) => {
-                const pathData = ev.data as { path: Point[], grid: Uint8Array };
-                const worldPath = pathData.path.map(p => ({
-                    x: minX + (p.x * doubleSize),
-                    y: minY + (p.y * doubleSize)
-                }));
-
-                res(worldPath);
-            }, { once: true });
-
-            worker.postMessage({
+            this.worker.postMessage({
+                requestId,
                 grid,
                 xCells,
                 yCells,

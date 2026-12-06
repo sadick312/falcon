@@ -134,7 +134,7 @@ function reconstructPath(parentIdx, endIdx, xCells) {
 }
 
 self.onmessage = (ev) => {
-    const { grid, xCells, yCells, start, goal } = ev.data;
+    const { requestId, grid, xCells, yCells, start, goal } = ev.data;
     const path = findPath(grid, xCells, yCells, start, goal);
-    self.postMessage({ grid, path }, [grid.buffer]);
+    self.postMessage({ requestId, grid, path }, [grid.buffer]);
 };

@@ -27,6 +27,7 @@ export default class AutoGrinder {
         }
 
         const tpId = PlacerUtils.placeSevenSlot(player);
+        if (typeof tpId !== "number") return false;
         const offset = Math.PI * .45;
 
         const primaryLimit = parseInt(Menu.getValue("grindPrimaryLimit"));
@@ -46,6 +47,12 @@ export default class AutoGrinder {
         }
 
         let targetId = this.weaponIndex;
+
+        if (targetId < 9 && targetId !== primaryId) {
+            this.weaponIndex = targetId = primaryId;
+        } else if (haveSecondary && targetId >= 9 && targetId !== secondaryId) {
+            this.weaponIndex = targetId = secondaryId;
+        }
 
         if (this.weaponIndex < 9) {
             if (hasPrimaryReached && !hasSecondaryReached) {

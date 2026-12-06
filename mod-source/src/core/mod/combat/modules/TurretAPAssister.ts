@@ -1,5 +1,6 @@
 import OneTicker from "@combat-modules/OneTicker";
 import CombatModule from "@combat-utils/CombatModule";
+import CombatUtils from "@combat-utils/CombatUtils";
 import { STORE_HAT_MAP } from "@constants/store";
 import Client from "@core/Client";
 import ObjectManager from "@core/logic/ObjectManager";
@@ -53,8 +54,9 @@ export default class TurretAPAssister extends CombatModule {
         const maxDist = OneTicker.MAX_DIST + 45;
         const canOneTick = OneTicker.canOneTick() && inRange(getDistSq(enemy.real_position, player.real_position), minDist * minDist, maxDist * maxDist);
 
-        if (!canOneTick) return;
+        if (canOneTick) return;
         if (!withinDist(enemy.real_position, player.real_position, 300)) return;
+        if (!CombatUtils.canTurretHit(enemy)) return;
         if (turret.reload !== 1) return;
         if (AutoPusher.autoPushing && !player.trap) return;
         if (enemy.skinIndex === STORE_HAT_MAP.EMP_HELMET) return;
