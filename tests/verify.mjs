@@ -197,3 +197,83 @@ function bench(label, fn) {
     });
     console.log(`  Speedup: ${(oldMs / Math.max(0.01, newMs)).toFixed(2)}x`);
 }
+
+// 6c. Grader distance-first early-out vs team-check-first (140 angles x 20 objects x 200 ticks)
+{
+    const ANGLES = 140;
+    const OBJECTS = 20;
+    const TICKS = 200;
+    const objects = Array.from({ length: OBJECTS }, (_, i) => ({
+        x: i === 0 ? 520 : 1200 + i * 30,
+        y: i === 0 ? 520 : 1200 + i * 30,
+        scale: 35,
+        owner: i % 3
+    }));
+    const item = { x: 500, y: 500, scale: 35 };
+
+    const oldMs = bench("Grader_teamFirst (560k)", () => {
+        let count = 0;
+        for (let t = 0; t < TICKS; t++) {
+            for (let a = 0; a < ANGLES; a++) {
+                for (let j = 0; j < OBJECTS; j++) {
+                    const obj = objects[j];
+                    const isEnemy = obj.owner !== 1;
+                    const dx = item.x - obj.x;
+                    const dy = item.y - obj.y;
+                    const r = 15 + item.scale + obj.scale;
+                    if (isEnemy && (dx * dx + dy * dy) < r * r) count++;
+                }
+            }
+        }
+        return count;
+    });
+
+    const newMs = bench("Grader_distFirst (560k)", () => {
+        let count = 0;
+        for (let t = 0; t < TICKS; t++) {
+            for (let a = 0; a < ANGLES; a++) {
+                for (let j = 0; j < OBJECTS; j++) {
+                    const obj = objects[j];
+                    const dx = item.x - obj.x;
+                    const dy = item.y - obj.y;
+                    const r = 15 + item.scale + obj.scale;
+                    if ((dx * dx + dy * dy) >= r * r) continue;
+                    if (obj.owner !== 1) count++;
+                }
+            }
+        }
+        return count;
+    });
+    console.log(`  Speedup: ${(oldMs / Math.max(0.01, newMs)).toFixed(2)}x`);
+}
+
+// 6d. renderGrid modulo start vs -camX scan (50k frames)
+{
+    const FRAMES = 50_000;
+    const camX = 7200;
+    const gridSize = 1080 / 14;
+    const maxW = 1920;
+
+    const oldMs = bench("renderGrid_camScan (50k)", () => {
+        let lines = 0;
+        for (let f = 0; f < FRAMES; f++) {
+            for (let x = -camX; x < maxW; x += gridSize) {
+                if (x > 0) lines++;
+            }
+        }
+        return lines;
+    });
+
+    const newMs = bench("renderGrid_modulo  (50k)", () => {
+        let lines = 0;
+        for (let f = 0; f < FRAMES; f++) {
+            let startX = (-camX) % gridSize;
+            if (startX <= 0) startX += gridSize;
+            for (let x = startX; x < maxW; x += gridSize) {
+                lines++;
+            }
+        }
+        return lines;
+    });
+    console.log(`  Speedup: ${(oldMs / Math.max(0.01, newMs)).toFixed(2)}x`);
+}

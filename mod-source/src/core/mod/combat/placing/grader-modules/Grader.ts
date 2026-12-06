@@ -13,6 +13,8 @@ import getDist from "@utils/geometry/getDist";
 import getDistSq from "@utils/geometry/getDistSq";
 import withinDist from "@utils/geometry/withinDist";
 
+const DESERT_TOP = ScriptConfig.MAP_SIZE - ScriptConfig.SNOW_BIOME_TOP;
+
 interface GraderEnemyCache {
     directionMap: Map<number, number>;
     distanceSqMap: Map<number, number>;
@@ -177,16 +179,16 @@ export default abstract class Grader {
             for (let j = 0; j < totalLength; j++) {
                 const gameObject = allSpikes[j] ?? allTraps[j - spikesLength];
                 if (!gameObject || !gameObject.active || gameObject.isGhost) continue;
+                if (!withinDist(item, gameObject, 15 + item.scale + gameObject.scale)) continue;
 
                 const isTeam = Client.isTeam(enemy, gameObject.ownerSID ?? -1);
                 const willBreak = item.preplace && gameObject.willBreak;
                 const isTrap = gameObject.trap && !isTeam && !willBreak;
                 const isSpike = gameObject.dmg && !isTeam && !willBreak;
-                const isCactus = gameObject.type === 1 && gameObject.y >= ScriptConfig.MAP_SIZE - ScriptConfig.SNOW_BIOME_TOP;
+                const isCactus = gameObject.type === 1 && gameObject.y >= DESERT_TOP;
                 const isPointyScaryThingy = isCactus || isSpike;
 
                 if (!isPointyScaryThingy && !isTrap) continue;
-                if (!withinDist(item, gameObject, 15 + item.scale + gameObject.scale)) continue;
 
                 if (isPointyScaryThingy) {
                     spikesNear++;

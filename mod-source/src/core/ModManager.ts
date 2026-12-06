@@ -38,6 +38,7 @@ import getDir from "@utils/angle/getDir";
 import ScriptConfig from "@utils/config/ScriptConfig";
 import getElem from "@utils/dom/getElem";
 import getDist from "@utils/geometry/getDist";
+import withinDist from "@utils/geometry/withinDist";
 
 type TickTask = () => void;
 
@@ -193,6 +194,8 @@ export default class ModManager {
                     const withinPrevIntentArc = typeof aimDir === "number" && getAngleDist(aimDir, tmpDir) <= ScriptConfig.GATHER_ANGLE;
                     const withinCurrentMouseArc = getAngleDist(mouseDir, tmpDir) <= ScriptConfig.GATHER_ANGLE;
                     if (!withinPrevIntentArc && !withinCurrentMouseArc) continue;
+                } else {
+                    if (!withinDist(player.real_position, gameObject, 250 + gameObject.scale)) continue;
                 }
 
                 const primary = PlayerCombatManager.fetch(player, 0);

@@ -173,7 +173,6 @@ export default class AngleFinder {
 
         if (distanceSq > maxReach * maxReach) return index;
 
-        const distance = Math.sqrt(distanceSq);
         const isRiverObject = obj === this.riverObject;
         const riverObjectEffectiveScale = this.riverObject.scale - 20;
         const riverObjectEffectiveScaleSq = riverObjectEffectiveScale * riverObjectEffectiveScale;
@@ -189,11 +188,13 @@ export default class AngleFinder {
             }
         }
 
-        if (distance === 0 || (obj.blocker && distanceSq < AngleFinder.CLOSEST_BLOCKER_DISTANCE_SQ) || distanceSq < AngleFinder.CLOSEST_OBJ_DISTANCE_SQ || isWithinRiver) {
+        if (distanceSq === 0 || (obj.blocker && distanceSq < AngleFinder.CLOSEST_BLOCKER_DISTANCE_SQ) || distanceSq < AngleFinder.CLOSEST_OBJ_DISTANCE_SQ || isWithinRiver) {
             interval[index++] = 0;
             interval[index++] = Math.PI * 2;
             return index;
         }
+
+        const distance = Math.sqrt(distanceSq);
 
         const num = placeDistanceSq + distanceSq - totalRadiusSq;
         const den = 2 * distance * placementOffset;

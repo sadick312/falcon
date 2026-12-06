@@ -7,6 +7,7 @@ import ScriptConfig from "@utils/config/ScriptConfig";
 
 export default class PacketBatcher {
     private static buffer: IncomingServerPackets[] = [];
+    private static updateBuffer: IncomingServerPackets[] = [];
     private static lastPacketCollected = performance.now();
     private static channel = new MessageChannel();
 
@@ -30,6 +31,12 @@ export default class PacketBatcher {
     private static emptyPacketData = [[], [], []];
 
     static init(socket: Socket) {
+        if (this.watchdogTimer !== null) {
+            clearTimeout(this.watchdogTimer);
+            this.watchdogTimer = null;
+        }
+        this.buffer.length = 0;
+        this.isPolling = false;
         this.socket = socket;
         this.channel.port1.onmessage = () => this.poll();
     }
@@ -43,7 +50,25 @@ export default class PacketBatcher {
         if (!this.socket) return;
 
         let needFakeUpdate = true;
-        this.buffer.sort((a, b) => this.getPacketPriority(b.type) - this.getPacketPriority(a.type));
+        if (this.buffer.length > 1) {
+            // Move UPDATE_PLAYERS to the end without allocating a sort comparator
+            const updateType = PacketMap.SERVER_TO_CLIENT.UPDATE_PLAYERS;
+            let writeIdx = 0;
+            this.updateBuffer.length = 0;
+            for (let i = 0, len = this.buffer.length; i < len; i++) {
+                const pkt = this.buffer[i];
+                if (pkt.type === updateType) {
+                    this.updateBuffer.push(pkt);
+                } else {
+                    if (writeIdx !== i) this.buffer[writeIdx] = pkt;
+                    writeIdx++;
+                }
+            }
+            for (let i = 0, len = this.updateBuffer.length; i < len; i++) {
+                this.buffer[writeIdx + i] = this.updateBuffer[i];
+            }
+            this.updateBuffer.length = 0;
+        }
         this.realBatchWindow = now - this.lastPacketCollected;
 
         for (let i = 0, len = this.buffer.length; i < len; i++) {
