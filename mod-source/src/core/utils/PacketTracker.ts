@@ -148,7 +148,7 @@ export default class PacketTracker {
         if (!this.isInitialized) return;
 
         const now = performance.now();
-        if (now - this.history[this.head] <= 1e3) return;
+        if (this.history[this.head] > 0 && now - this.history[this.head] <= 1e3) return;
 
         this.history[this.head] = now
         this.head = (this.head + 1) % this.history.length;

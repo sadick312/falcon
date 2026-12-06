@@ -222,6 +222,9 @@ export default class Socket extends WebSocket {
         const currentSequence = ++this.manager.sequence;
         const packetData = CustomEncoder.encode(type, encryptPacketId, data, currentSequence);
         const binaryLength = PacketManager.PACKET_PADDING + packetData.length;
+        if (binaryLength > this.binaryPacketBuffer.length) {
+            this.binaryPacketBuffer = new Uint8Array(binaryLength);
+        }
         const bufferSlice = this.binaryPacketBuffer.subarray(0, binaryLength);
         const signatureBuff = this.manager.getPacketSignature(packetData as any);
 

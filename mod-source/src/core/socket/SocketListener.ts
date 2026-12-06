@@ -49,6 +49,7 @@ export default class SocketListener {
 
     private static socket: Socket | FakeSocket;
     private static lastPingSocket = 0;
+    private static pingIntervalId: ReturnType<typeof setInterval> | null = null;
 
     static pingSocket() {
         if (!this.isInitialized) return;
@@ -127,7 +128,8 @@ export default class SocketListener {
 
         if (socket instanceof Socket) {
             this.pingSocket();
-            setInterval(() => this.pingSocket(), 1e3);
+            if (this.pingIntervalId) clearInterval(this.pingIntervalId);
+            this.pingIntervalId = setInterval(() => this.pingSocket(), 1e3);
         }
 
         const playerUpdateEvent = new PlayerUpdateEvent(this.socket);
@@ -221,6 +223,7 @@ export default class SocketListener {
 
         this.socket.on(PacketMap.SERVER_TO_CLIENT.UPDATE_AGE, (xp, mxp, age) => {
             const player = Client.player;
+            if (!player) return;
 
             if (xp != undefined) player.XP = xp;
             if (mxp != undefined) player.maxXP = mxp;
@@ -228,7 +231,8 @@ export default class SocketListener {
             if (age === 1) Client.upgradesObtained.clear();
 
             ageDisplay.innerHTML = `age ${player.age}`;
-            ageBar.style.width = ((player.XP / player.maxXP) * 100) + "%";
+            const pct = player.maxXP > 0 ? (player.XP / player.maxXP) * 100 : 0;
+            ageBar.style.width = pct + "%";
         });
 
         this.socket.on(PacketMap.SERVER_TO_CLIENT.SET_INIT_DATA, (data) => {
@@ -446,10 +450,12 @@ export default class SocketListener {
             CombatController.attackState.confirm = false;
             CombatController.attackState.status = false;
 
-            Client.lastDeath = {
-                x: Client.player.render_position.x,
-                y: Client.player.render_position.y
-            };
+            if (Client.player) {
+                Client.lastDeath = {
+                    x: Client.player.render_position.x,
+                    y: Client.player.render_position.y
+                };
+            }
 
             respawnPage.style.display = "flex";
             gameUI.style.display = "none";
@@ -464,7 +470,7 @@ export default class SocketListener {
                 deathText.style.display = "none";
                 respawnMainCard.style.display = "flex";
 
-                if (Menu.getValue("autoRespawn"))
+                if (Client.socket && Client.socket.readyState === WebSocket.OPEN && Menu.getValue("autoRespawn"))
                     enterGameBtn.click();
             }, 2e3);
         });

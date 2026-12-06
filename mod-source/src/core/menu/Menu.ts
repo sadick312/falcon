@@ -1115,6 +1115,8 @@ export default class Menu {
     }
 
     static setValue(id: string, val: boolean) {
+        if (!this.itemMap[id]) return;
+
         if (typeof this.itemMap[id].status === "boolean") {
             this.itemMap[id].status = val;
             if (typeof this.itemMap[id].update === "function") this.itemMap[id].update();
@@ -1190,6 +1192,7 @@ export default class Menu {
             }
 
             item.status = data[id];
+            if (typeof item.update === "function") item.update();
         }
 
         return true;

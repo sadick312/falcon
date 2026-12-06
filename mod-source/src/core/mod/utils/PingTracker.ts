@@ -7,6 +7,8 @@ export default class PingTracker {
     private static count = 0;
 
     static update(newPing: number) {
+        if (!Number.isFinite(newPing) || newPing < 0 || newPing > 5000) return;
+
         this.instantaneousPing = newPing;
 
         this.pingHistory[this.head] = newPing;
