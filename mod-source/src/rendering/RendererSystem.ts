@@ -184,9 +184,11 @@ export default class RendererSystem {
                 if (pauseMaterialIcon) pauseMaterialIcon.innerHTML = "play_arrow";
             }
 
-            requestAnimationFrame(() => this.renderGame());
+            requestAnimationFrame(this.boundRenderGame);
         }
     }
+
+    private static readonly boundRenderGame = () => RendererSystem.renderGame();
 
     static async init() {
         drawVolcanoImages();

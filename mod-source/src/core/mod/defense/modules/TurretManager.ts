@@ -23,13 +23,31 @@ export default class TurretManager {
             return;
         }
 
-        const closestAI = ais.all.sort((a, b) => getDistSq(a.real_position, turret) - getDistSq(b.real_position, turret))[0];
-        const closestEnemy = PlayerManager.players.visible.all
-            .filter((e) => !Client.isTeam(e, turret.ownerSID ?? -1) && e.skinIndex !== STORE_HAT_MAP.EMP_HELMET)
-            .sort((a, b) => getDistSq(a.real_position, turret) - getDistSq(b.real_position, turret))[0];
+        let closestAI: (typeof ais.all)[number] | undefined;
+        let closestAiDistance = Infinity;
+        for (let i = 0, len = ais.all.length; i < len; i++) {
+            const ai = ais.all[i];
+            const dSq = getDistSq(ai.real_position, turret);
+            if (dSq < closestAiDistance) {
+                closestAiDistance = dSq;
+                closestAI = ai;
+            }
+        }
 
-        const closestEnemyDistance = closestEnemy ? getDistSq(closestEnemy.real_position, turret) : Infinity;
-        const closestAiDistance = closestAI ? getDistSq(closestAI.real_position, turret) : Infinity;
+        let closestEnemy: Player | undefined;
+        let closestEnemyDistance = Infinity;
+        const visiblePlayers = PlayerManager.players.visible.all;
+        const ownerSID = turret.ownerSID ?? -1;
+        for (let i = 0, len = visiblePlayers.length; i < len; i++) {
+            const e = visiblePlayers[i];
+            if (Client.isTeam(e, ownerSID) || e.skinIndex === STORE_HAT_MAP.EMP_HELMET) continue;
+            const dSq = getDistSq(e.real_position, turret);
+            if (dSq < closestEnemyDistance) {
+                closestEnemyDistance = dSq;
+                closestEnemy = e;
+            }
+        }
+
         const closest = !isFinite(closestAiDistance) ? closestEnemy : closestEnemyDistance <= closestAiDistance ? closestEnemy : closestAI;
 
         if (!isFinite(closestEnemyDistance) && !isFinite(closestAiDistance)) return;

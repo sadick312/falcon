@@ -1,3 +1,4 @@
+import { LIST_ID_MAP } from "@constants/items";
 import Player from "@constants/Player";
 import Client from "@core/Client";
 import PlacementSystem from "@core/mod/combat/core/PlacementSystem";
@@ -10,6 +11,7 @@ import Menu from "@menu/Menu";
 import Angle from "@placing/Angle";
 import Placer, { PlacementTypes } from "@placing/utils/Placer";
 import ScriptConfig from "@utils/config/ScriptConfig";
+import getDistSq from "@utils/geometry/getDistSq";
 
 export interface PreplacementQueue {
     count: number;
@@ -117,6 +119,21 @@ export default class AutoPlacer extends Placer {
     }
 
     preStart(player: Player) {
+        const nearestEnemy = ModManager.enemyData.nearest;
+        const placementRange = parseInt(Menu.getValue("autoPlaceRange"));
+        if (
+            !Menu.getValue("autoPlacing") ||
+            player.health <= 0 ||
+            !nearestEnemy ||
+            player.items[4] !== LIST_ID_MAP.PIT_TRAP ||
+            getDistSq(nearestEnemy.real_position, player.real_position) > placementRange * placementRange
+        ) {
+            this.cachedBestAnglesCount = 0;
+            this.potentialPreplacements.count = 0;
+            this.preComputeDuration = 0;
+            return;
+        }
+
         const now = performance.now();
         const preplacer = !!Menu.getValue("preplacer");
         this.finderOptions.preplace = preplacer;
