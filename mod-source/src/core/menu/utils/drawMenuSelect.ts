@@ -36,6 +36,10 @@ export default function drawMenuSelect(item: IMenuItem, contentElement: HTMLElem
         selector.appendChild(elem);
     }
 
+    item.update = () => {
+        selector.value = String(item.status);
+    };
+
     body.appendChild(selector);
     selector.onchange = (ev) => {
         if (ev.target === selector) {

@@ -1057,7 +1057,7 @@ export const menuContent: IMenuContent = {
         description: "Automatically saves setting configurations to local storage.",
         id: "autoSaveSettings",
         type: "toggle",
-        status: false,
+        status: true,
         icon: GEAR_ICON_2
     }, {
         label: "",
@@ -1251,8 +1251,7 @@ export default class Menu {
 
         for (const id in this.itemMap) {
             const item = this.itemMap[id];
-            if (item.neverSave) continue;
-            if (item.type === "paragraph") continue;
+            if (!item.id || item.neverSave || item.type === "paragraph") continue;
             savedCache[item.id] = item.status;
         }
 
@@ -1265,7 +1264,7 @@ export default class Menu {
         if (!items) items = Object.values(menuContent).flat() as IMenuItem[];
 
         for (const item of items) {
-            this.itemMap[item.id] = item;
+            if (item.id) this.itemMap[item.id] = item;
             if (item.settings) this.buildItemMap(item.settings);
         }
     }
@@ -1376,6 +1375,10 @@ export default class Menu {
         await this.loadSettings();
         this.loadFavorites();
         this.renderTabs();
+
+        window.addEventListener("pagehide", () => {
+            if (Menu.getValue("autoSaveSettings")) Menu.saveSettings();
+        });
     }
 
     static goToItem(stackItem: IMenuItem, items?: IMenuItem[], parentLabel: string = "", tabIndex: number = 0): boolean {

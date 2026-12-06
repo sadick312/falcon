@@ -37,6 +37,11 @@ export default function drawMenuSlider(item: IMenuItem, contentElement: HTMLElem
 
     sliderDisplay.innerText = item.status || "0";
 
+    item.update = () => {
+        slider.value = String(item.status);
+        sliderDisplay.innerText = String(item.status ?? "0");
+    };
+
     slider.addEventListener("input", () => {
         item.status = slider.value;
         sliderDisplay.innerText = item.status;

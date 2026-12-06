@@ -31,6 +31,10 @@ export default function drawNumberInput(item: IMenuItem, contentElement: HTMLEle
     if (typeof item.step === "number") input.step = String(item.step);
     if (typeof item.max === "number") input.max = String(item.max);
 
+    item.update = () => {
+        input.value = String(item.status);
+    };
+
     input.addEventListener("input", () => {
         item.status = input.value;
         Menu.saveSettings();
