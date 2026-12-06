@@ -69,34 +69,33 @@ export default abstract class Placer {
         if (speedMag >= 25) PlacementSystem.usedAnglesCount = 0;
         const currentTick = ModManager.tick;
 
-        for (let i = 0, len = candidates.length; i < len; i++) {
-            const currentAngle = candidates[i];
-            const isPreemptive = currentAngle.preplace;
+        for (let pass = 0; pass < 2; pass++) {
+            allowOverlap = pass === 1;
+            if (allowOverlap && (options.replace || bestAnglesSet.size >= 4 || bestAnglesSet.size >= totalAngles)) break;
 
-            if (PlacementSystem.totalPlacements + bestAngles.length >= 4) break;
-            if (isPreemptive && PlacerUtils.checkPreplacementOverlap(bestAngles, currentAngle)) continue;
-            if (!isPreemptive && PlacerUtils.checkForPreplacements(preplacements, currentAngle, currentTick)) continue;
-            if (bestAnglesSet.size >= totalAngles) break;
-            if (PlacerUtils.filterOverlapWithReplacements(replacements, currentAngle, currentTick)) continue;
-            if (bestAnglesSet.has(currentAngle)) continue;
-            if (allowOverlap && currentAngle.grade <= 0) continue;
-            if (options.replace && allowOverlap) break;
+            for (let i = 0, len = candidates.length; i < len; i++) {
+                const currentAngle = candidates[i];
+                const isPreemptive = currentAngle.preplace;
 
-            if (!allowOverlap) {
-                if (!PlacerUtils.filterWithoutOverlap(bestAngles, currentAngle)) {
-                    bestAngles.push(currentAngle);
-                    bestAnglesSet.add(currentAngle);
+                if (PlacementSystem.totalPlacements + bestAngles.length >= 4) break;
+                if (isPreemptive && PlacerUtils.checkPreplacementOverlap(bestAngles, currentAngle)) continue;
+                if (!isPreemptive && PlacerUtils.checkForPreplacements(preplacements, currentAngle, currentTick)) continue;
+                if (bestAnglesSet.size >= totalAngles) break;
+                if (PlacerUtils.filterOverlapWithReplacements(replacements, currentAngle, currentTick)) continue;
+                if (bestAnglesSet.has(currentAngle)) continue;
+                if (allowOverlap && currentAngle.grade <= 0) continue;
+
+                if (!allowOverlap) {
+                    if (!PlacerUtils.filterWithoutOverlap(bestAngles, currentAngle)) {
+                        bestAngles.push(currentAngle);
+                        bestAnglesSet.add(currentAngle);
+                    }
+                } else {
+                    if (!PlacerUtils.filterWithOverlap(bestAngles, currentAngle)) {
+                        bestAngles.push(currentAngle);
+                        bestAnglesSet.add(currentAngle);
+                    }
                 }
-            } else {
-                if (!PlacerUtils.filterWithOverlap(bestAngles, currentAngle)) {
-                    bestAngles.push(currentAngle);
-                    bestAnglesSet.add(currentAngle);
-                }
-            }
-
-            if (!allowOverlap && i + 1 >= len && bestAnglesSet.size < 4) {
-                allowOverlap = true;
-                i = -1;
             }
         }
 

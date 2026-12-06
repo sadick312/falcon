@@ -2,8 +2,8 @@ class MinHeap {
     constructor() { this.heap = []; }
 
     push(node) {
-        let i = this.heap.length - 1;
         this.heap.push(node);
+        let i = this.heap.length - 1;
 
         while (i > 0) {
             const p = (i - 1) >> 1;

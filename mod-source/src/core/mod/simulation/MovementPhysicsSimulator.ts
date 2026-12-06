@@ -355,6 +355,7 @@ export default class MovementPhysicsSimulator {
         const tMlt = 1 / depth;
         const totalLength = gameObjects.length;
         newState.lockMove = false;
+        this.clearCollisionMap();
 
         for (let i = 0; i < depth; i++) {
             if (newState.velX) newState.x += newState.velX * tMlt * dt;

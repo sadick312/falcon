@@ -33,7 +33,7 @@ export default class SpikeGrader extends Grader {
         if (typeof moveDir !== "number") return;
 
         const projection = MovementManager.project(player, moveDir);
-        const spikesNear = this.trapsNearMap.get(enemy.sid)!;
+        const spikesNear = this.spikesNearMap.get(enemy.sid)!;
         const isEnemyInTrap = enemy.trap && enemy.trap.active && !enemy.trap.isGhost && (!spike.preplace || !enemy.trap.willBreak);
 
         if (!withinDist(projection, spike, spike.scale + 35)) return;
@@ -91,6 +91,7 @@ export default class SpikeGrader extends Grader {
 
         if (spike.spikeTick) {
             const primary = PlayerCombatManager.fetch(player, 0);
+            damageAction.dontUse = false;
             damageAction.damage = CombatUtils.getMonkeyDamage(primary.dmg * 1.5);
 
             if (myPositionalSpot < enemyPositionalSpot) {

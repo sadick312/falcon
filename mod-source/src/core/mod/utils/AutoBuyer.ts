@@ -54,24 +54,20 @@ export default class AutoBuyer {
         if (points <= 0) return;
         if (!Menu.getValue("autoBuy")) return;
 
-        const currentItem = this.shopList[0];
-        if (!currentItem) return;
-
         const player = Client.player;
         if (!player) return;
 
-        const items = currentItem.isAccessory ? store.accessories : store.hats;
-        const item = items.find(e => e.id === currentItem.id);
-        const group = currentItem.isAccessory ? player.tails : player.skins;
+        for (let i = 0; i < this.shopList.length; i++) {
+            const entry = this.shopList[i];
+            const group = entry.isAccessory ? player.tails : player.skins;
+            if (group[entry.id]) continue;
 
-        if (item && item.price <= points) {
-            if (group[currentItem.id]) {
-                this.shopList.shift();
-                this.main(points);
-                return;
+            const items = entry.isAccessory ? store.accessories : store.hats;
+            const item = items.find(e => e.id === entry.id);
+            if (item && item.price <= points) {
+                HatSystem.storeBuy(item.id, entry.isAccessory);
             }
-
-            HatSystem.storeBuy(item.id, currentItem.isAccessory);
+            return;
         }
     }
 }

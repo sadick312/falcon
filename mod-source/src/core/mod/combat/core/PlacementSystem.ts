@@ -120,7 +120,7 @@ export default class PlacementSystem {
 
         if (typeof item.group.limit === "number" && !Client.socket.isPrivateServer) {
             const limit = item.group.sandboxLimit ?? 99;
-            count = itemCount ?? player.itemCounts[item.group.id];
+            count = itemCount ?? player.itemCounts[item.group.id] ?? 0;
             const isFull = count + 1 > limit;
 
             if (isFull) return limit;
