@@ -307,7 +307,8 @@ export default class DefenseSystem {
             return { primaryDamage: 0, hasRuby: false, hasSecondaryHitRecently: false };
         }
 
-        const longestTickSinceHit = Math.max(enemy.weaponData.lastPrimaryTickHit, enemy.weaponData.lastSecondaryTickHit, enemy.weaponData.lastTurretTickHit);
+        const lastHitTick = Math.max(enemy.weaponData.lastPrimaryTickHit, enemy.weaponData.lastSecondaryTickHit, enemy.weaponData.lastTurretTickHit);
+        const longestTickSinceHit = ModManager.tick - lastHitTick;
         const hasNotEvenAttacked = ModManager.enemyData.nearest!.sid !== enemy.sid && multipleNearbyEnemies && !primary.recentlyHit && !secondary.recentlyHit && !turret.recentlyHit;
         const hasRuby = primary.variant === 3 || (secondary.id === WEAPON_ID_MAP.GREAT_HAMMER && secondary.variant === 3);
 
@@ -699,7 +700,7 @@ export default class DefenseSystem {
 
         if (this.isBeingBowInstaed) {
             state.sources.push("preProjectileDamage");
-            state.totalDamage += 135 - totalProjDamage;
+            state.totalDamage += Math.max(0, 135 - totalProjDamage);
             totalProjDamage = 135;
         }
 
@@ -793,7 +794,7 @@ export default class DefenseSystem {
         if (!HatSystem.sentHatPacket)
             PacketTracker.free("HAT_SWITCH", "ALL");
 
-        if (MovementManager.sentMovePacket)
+        if (!MovementManager.sentMovePacket)
             PacketTracker.free("MOVE", "ALL");
     }
 

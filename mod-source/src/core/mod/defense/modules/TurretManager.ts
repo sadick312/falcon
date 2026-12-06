@@ -30,7 +30,7 @@ export default class TurretManager {
 
         const closestEnemyDistance = closestEnemy ? getDistSq(closestEnemy.real_position, turret) : Infinity;
         const closestAiDistance = closestAI ? getDistSq(closestAI.real_position, turret) : Infinity;
-        const closest = !isFinite(closestAiDistance) ? closestEnemy : closestEnemyDistance >= closestAiDistance ? closestEnemy : closestAI;
+        const closest = !isFinite(closestAiDistance) ? closestEnemy : closestEnemyDistance <= closestAiDistance ? closestEnemy : closestAI;
 
         if (!isFinite(closestEnemyDistance) && !isFinite(closestAiDistance)) return;
         if (!closest) return;

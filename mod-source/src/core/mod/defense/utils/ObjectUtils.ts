@@ -27,6 +27,11 @@ export default class ObjectUtils {
             return 0;
         }
 
+        if (dist === 0) {
+            ObjectUtils.spikeArcBufferLength = 0;
+            return 0;
+        }
+
         const num = (placementRadius * placementRadius) + (dist * dist) - (hitBoxScale * hitBoxScale);
         const den = 2 * dist * placementRadius;
 
@@ -63,6 +68,12 @@ export default class ObjectUtils {
                 const bEnd = IntervalHelper.computeBuffer[j][1];
 
                 ObjectUtils.spikeArcBufferLength = IntervalHelper.subtractInterval(currentCount, bStart, bEnd, ObjectUtils.swapBuffer);
+                const nextCount = Math.min(ObjectUtils.spikeArcBufferLength, ObjectUtils.spikeArcBuffer.length);
+                ObjectUtils.spikeArcBufferLength = nextCount;
+                for (let k = 0; k < nextCount; k++) {
+                    ObjectUtils.spikeArcBuffer[k][0] = IntervalHelper.intervalBuffer[k][0];
+                    ObjectUtils.spikeArcBuffer[k][1] = IntervalHelper.intervalBuffer[k][1];
+                }
             }
         }
 

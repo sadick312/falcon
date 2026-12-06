@@ -22,8 +22,8 @@ export default class BreakerUtils {
 
     static hitsUntilBreak(player: Player, id: number, health: number) {
         const damage = this.getObjectDamage(player, id < 9 ? 0 : 1);
-        const raw = health / damage;
-        return (raw + 1) | 0;
+        if (damage <= 0) return Infinity;
+        return Math.ceil(health / damage);
     }
 
     static getObjectAttackDistance(a: Player | Point, b: GameObject | PotentialObject, range: number) {

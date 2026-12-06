@@ -23,6 +23,7 @@ export default class AutoHealer {
 
         const player = Client.player;
         const remainingHealth = player.maxHealth - player.health;
+        if (remainingHealth <= 0) return;
 
         const foodId = player.items[0];
         const amount = HealerUtils.getFoodValue(foodId);
@@ -45,7 +46,7 @@ export default class AutoHealer {
     static main(ctx: DefenseContext) {
         const player = Client.player;
         ModManager.brainState.healingInternal.currentHealth = player.health;
-        if (player.health === 100 || player.health <= 0 || player.clowned) return;
+        if (player.health <= 0 || player.clowned) return;
 
         const healthAfterDamage = player.health - ctx.totalDamage;
         const willDieIfDoNothing = healthAfterDamage <= 0;
@@ -59,7 +60,7 @@ export default class AutoHealer {
         ModManager.brainState.healingInternal.expectedDamage = ctx.totalDamage;
 
         if (willDieIfDoNothing && alreadyForcedHat) {
-            if (DefenseSystem.skinIndex === STORE_HAT_MAP.SOLDIER_HELMET) {
+            if (DefenseSystem.skinIndex === STORE_HAT_MAP.SOLDIER_HELMET && player.skins[STORE_HAT_MAP.SOLDIER_HELMET]) {
                 if (player.health - ctx.totalDamage * .75 <= 0) {
                     this.heal();
                     ModManager.brainState.healingResponse = "instant soldier + heal";
@@ -89,6 +90,8 @@ export default class AutoHealer {
             }
         }
 
-        this.healIfNoShame();
+        if (player.health < player.maxHealth) {
+            this.healIfNoShame();
+        }
     }
 }

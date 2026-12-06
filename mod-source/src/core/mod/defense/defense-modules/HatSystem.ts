@@ -324,15 +324,6 @@ export default class HatSystem {
             else ModManager.brainState.hatUsed = id;
             return;
         }
-
-        if (pool[id]) return;
-        if (curr === 0) return;
-
-        this.sentHatPacket = true;
-        Client.socket.sendMsg(PacketMap.CLIENT_TO_SERVER.STORE, false, 0, isAccessory);
-
-        if (isAccessory) ModManager.brainState.accUsed = 0;
-        else ModManager.brainState.hatUsed = 0;
     }
 
     static storeBuy(id: number, isAccessory: boolean) {

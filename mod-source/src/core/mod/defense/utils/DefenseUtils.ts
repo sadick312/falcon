@@ -28,7 +28,7 @@ export default class DefenseUtils {
             const isInvalidPlayer = entity.isPlayer && (
                 entity.sid === enemy.sid || entity.sid === player.sid ||
                 entity.skinIndex === STORE_HAT_MAP.EMP_HELMET ||
-                Client.isTeam(entity, entity.sid)
+                Client.isTeam(entity, enemy.sid)
             );
 
             if (isInvalidPlayer) continue;
