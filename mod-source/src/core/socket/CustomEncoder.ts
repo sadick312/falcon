@@ -19,13 +19,29 @@ export default class CustomEncoder {
         [PacketMap.CLIENT_TO_SERVER.PING_MAP]: 0
     };
 
+    private static writeSmallInt(buf: Uint8Array, offset: number, val: number) {
+        if (val >= 0 && val <= 127) {
+            buf[offset++] = val;
+        } else if (val > 127 && val <= 255) {
+            buf[offset++] = 0xCC;
+            buf[offset++] = val;
+        } else if (val >= -32 && val < 0) {
+            buf[offset++] = val & 0xFF;
+        } else {
+            buf[offset++] = 0xD0;
+            buf[offset++] = val & 0xFF;
+        }
+        return offset;
+    }
+
     static encode(type: keyof MOOMOO_CLIENT_TO_SERVER_MAP, encryptType: any, data: any[], seq?: number) {
         let offset = 0;
         const isSeqDefined = typeof seq === "number";
         const buf = this.DATA_BUFFER;
         const view = this.DATA_VIEW;
+        const dataLen = this.packetDataLength[type as keyof typeof CustomEncoder.packetDataLength];
 
-        if (type in this.packetDataLength) {
+        if (dataLen !== undefined) {
             buf[offset++] = 0x90 | (isSeqDefined ? 3 : 2); // main array header
 
             // packet id
@@ -45,15 +61,15 @@ export default class CustomEncoder {
             }
 
             // data array header
-            buf[offset++] = 0x90 | this.packetDataLength[type as keyof typeof CustomEncoder.packetDataLength];
+            buf[offset++] = 0x90 | dataLen;
 
             if (type === PacketMap.CLIENT_TO_SERVER.STORE) {
                 // v1.8.2 client sends 0/1 ints here, not booleans
                 buf[offset++] = data[0] ? 1 : 0; // isbuy
-                buf[offset++] = data[1]; // id
+                offset = this.writeSmallInt(buf, offset, data[1]); // id
                 buf[offset++] = data[2] ? 1 : 0; // is acc
             } else if (type === PacketMap.CLIENT_TO_SERVER.SELECT_TO_BUILD) {
-                buf[offset++] = data[0]; // id
+                offset = this.writeSmallInt(buf, offset, data[0]); // id
                 buf[offset++] = data[1] ? 0xC3 : 0xC2; // weapon or not
             } else if (type === PacketMap.CLIENT_TO_SERVER.SEND_HIT) {
                 buf[offset++] = data[0]; // either 1 or 0

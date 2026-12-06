@@ -35,6 +35,7 @@
 - `caad20f` — **Angles & Graders:** `AngleFinder` `MAX_INTERVALS = 64`, taşma korumaları, dar aralık (`>= 0.01 rad`) orta nokta örneklemesi, `replace`/`preplace` `playerNextPos` hizalaması; `Grader` ölü `trapSpikesMap` temizliği ve erken çıkış; `SpikeGrader` tuzak erken çıkışı; `TrapGrader` `next_position` öngörü bonusu.
 - **Tick-ms & Frame-ms Azaltma:** `PacketBatcher` tahsissiz paket sıralama ve temiz `init()`, `ObjectPool` modül-seviyesi sıralayıcı ve `DESERT_TOP` sabiti, `Grader` mesafe-önce erken çıkış, `AngleFinder` ertelenmiş `Math.sqrt`, `ModManager.updateObjects()` uzak oyuncu erken çıkışı, `renderGrid` modülo başlangıç optimizasyonu.
 - **İstemci Gecikme (Ping/Latency) Azaltma:** `AutoPlacer` preplacement zamanlaması `setTimeout` → `TaskScheduler` (tarayıcı 4–15ms clamp kaldırıldı), `Socket` gönderim/alım hızlı yolu (`artificialPing` kapalıyken `parseInt` atlanır, düz sunucuda `maskIncoming` atlanır, `dispatch` callback'i `PacketRecorder`'dan önce çalışır, `this.send` `PacketTracker.add()`'den önce çağrılır).
+- **Bağlantı Yaşam Döngüsü & Protokol Optimizasyonu:** `Client.connect()` / `Socket.onClose()` / `SocketListener.unhook()` / `PacketBatcher.stop()` ile temiz kopma ve yeniden bağlanma; `MooModdingTranslator` ön-boyutlu diziler + çift tamponlu `Set`, `CustomEncoder` `writeSmallInt` msgpack koruması, `ServerBrowser` 5s önbellek.
 
 ## Test Durumu
 - `npx tsc --noEmit` (`mod-source`, `backend`): Çalıştırılıyor / doğrulandı.

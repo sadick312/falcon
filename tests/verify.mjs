@@ -277,3 +277,102 @@ function bench(label, fn) {
     });
     console.log(`  Speedup: ${(oldMs / Math.max(0.01, newMs)).toFixed(2)}x`);
 }
+
+// 7. CustomEncoder writeSmallInt msgpack encoding
+{
+    function writeSmallInt(buf, offset, val) {
+        if (val >= 0 && val <= 127) {
+            buf[offset++] = val;
+        } else if (val > 127 && val <= 255) {
+            buf[offset++] = 0xCC;
+            buf[offset++] = val;
+        } else if (val >= -32 && val < 0) {
+            buf[offset++] = val & 0xFF;
+        } else {
+            buf[offset++] = 0xD0;
+            buf[offset++] = val & 0xFF;
+        }
+        return offset;
+    }
+
+    const buf = new Uint8Array(8);
+    assert.equal(writeSmallInt(buf, 0, 0), 1);
+    assert.equal(buf[0], 0);
+    assert.equal(writeSmallInt(buf, 0, 42), 1);
+    assert.equal(buf[0], 42);
+    assert.equal(writeSmallInt(buf, 0, 127), 1);
+    assert.equal(buf[0], 127);
+    assert.equal(writeSmallInt(buf, 0, 128), 2);
+    assert.deepEqual([...buf.subarray(0, 2)], [0xCC, 128]);
+    assert.equal(writeSmallInt(buf, 0, 255), 2);
+    assert.deepEqual([...buf.subarray(0, 2)], [0xCC, 255]);
+    assert.equal(writeSmallInt(buf, 0, -1), 1);
+    assert.equal(buf[0], 0xFF);
+    console.log("PASS: CustomEncoder writeSmallInt msgpack encoding");
+}
+
+// 8. MooModdingTranslator pre-sized indexed arrays + double-buffered Set vs push + new Set
+{
+    const TICKS = 20_000;
+    const raw = Array.from({ length: 12 * 13 }, (_, i) => i);
+
+    let prevA = new Set();
+    const oldMs = bench("Translator_pushNewSet (20k)", () => {
+        let lenSum = 0;
+        for (let t = 0; t < TICKS; t++) {
+            const positions = [];
+            const attributes = [];
+            const current = new Set();
+            for (let i = 0; i + 12 < raw.length; i += 13) {
+                const sid = raw[i];
+                current.add(sid);
+                positions.push(sid, raw[i + 1], raw[i + 2], raw[i + 3] * 100);
+                attributes.push(sid, raw[i + 4], raw[i + 5], raw[i + 6], raw[i + 7], raw[i + 8], raw[i + 9], raw[i + 10], raw[i + 11], raw[i + 12]);
+            }
+            const hidden = [];
+            for (const sid of prevA) if (!current.has(sid)) hidden.push(sid);
+            prevA = current;
+            lenSum += positions.length;
+        }
+        return lenSum;
+    });
+
+    let prevB = new Set();
+    let nextB = new Set();
+    const newMs = bench("Translator_preSized   (20k)", () => {
+        let lenSum = 0;
+        for (let t = 0; t < TICKS; t++) {
+            const count = (raw.length / 13) | 0;
+            const positions = new Array(count * 4);
+            const attributes = new Array(count * 10);
+            nextB.clear();
+            let pIdx = 0, aIdx = 0;
+            for (let i = 0; i + 12 < raw.length; i += 13) {
+                const sid = raw[i];
+                nextB.add(sid);
+                positions[pIdx++] = sid;
+                positions[pIdx++] = raw[i + 1];
+                positions[pIdx++] = raw[i + 2];
+                positions[pIdx++] = raw[i + 3] * 100;
+                attributes[aIdx++] = sid;
+                attributes[aIdx++] = raw[i + 4];
+                attributes[aIdx++] = raw[i + 5];
+                attributes[aIdx++] = raw[i + 6];
+                attributes[aIdx++] = raw[i + 7];
+                attributes[aIdx++] = raw[i + 8];
+                attributes[aIdx++] = raw[i + 9];
+                attributes[aIdx++] = raw[i + 10];
+                attributes[aIdx++] = raw[i + 11];
+                attributes[aIdx++] = raw[i + 12];
+            }
+            const hidden = [];
+            for (const sid of prevB) if (!nextB.has(sid)) hidden.push(sid);
+            const tmp = prevB;
+            prevB = nextB;
+            nextB = tmp;
+            lenSum += positions.length;
+        }
+        return lenSum;
+    });
+    console.log(`  Speedup: ${(oldMs / Math.max(0.01, newMs)).toFixed(2)}x`);
+}

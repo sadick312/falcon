@@ -56,6 +56,10 @@ export default class Socket extends WebSocket {
     }
 
     private onClose(ev: CloseEvent) {
+        PacketBatcher.stop();
+        PacketRecorder.destroy();
+        SocketListener.unhook();
+
         respawnPage.style.display = "flex";
         disconnectedPage.style.display = "flex";
         respawnMainCard.style.display = "none";

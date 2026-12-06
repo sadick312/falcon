@@ -120,6 +120,14 @@ export default class SocketListener {
         WebhookSender.send(fileName, buffer as any);
     }
 
+    static unhook() {
+        if (this.pingIntervalId !== null) {
+            clearInterval(this.pingIntervalId);
+            this.pingIntervalId = null;
+        }
+        this.isInitialized = false;
+    }
+
     static hookEvents(socket: Socket | FakeSocket) {
         if (this.isInitialized) return;
 

@@ -30,13 +30,18 @@ export default class PacketBatcher {
     private static socket: Socket;
     private static emptyPacketData = [[], [], []];
 
-    static init(socket: Socket) {
+    static stop() {
         if (this.watchdogTimer !== null) {
             clearTimeout(this.watchdogTimer);
             this.watchdogTimer = null;
         }
         this.buffer.length = 0;
+        this.updateBuffer.length = 0;
         this.isPolling = false;
+    }
+
+    static init(socket: Socket) {
+        this.stop();
         this.socket = socket;
         this.channel.port1.onmessage = () => this.poll();
     }

@@ -39,13 +39,22 @@ const regionDescriptions: Record<string, string[]> = {
 };
 
 export default class ServerBrowser {
-    private static async getData() {
+    private static cachedServers: MooMooPublicServer[] = [];
+    private static cachedAt = 0;
+    private static readonly CACHE_TTL_MS = 5e3;
+
+    private static async getData(forceRefresh = false) {
+        const now = performance.now();
+        if (!forceRefresh && this.cachedServers.length > 0 && now - this.cachedAt < this.CACHE_TTL_MS) {
+            return this.cachedServers;
+        }
+
         try {
             const res = await fetch("https://sandbox.moomodding.io/serverData", { signal: AbortSignal.timeout(8e3) });
             if (!res.ok) return [];
 
             const data = await res.json() as { servers?: MooModdingServer[] };
-            return (data.servers ?? []).map((srv): MooMooPublicServer => ({
+            const servers = (data.servers ?? []).map((srv): MooMooPublicServer => ({
                 key: srv.ip,
                 name: srv.name,
                 playerCount: srv.playerCount ?? 0,
@@ -53,9 +62,12 @@ export default class ServerBrowser {
                 region: MOOMODDING_REGION,
                 url: buildServerUrl(srv.ip, srv.port, srv.scheme)
             }));
+            this.cachedServers = servers;
+            this.cachedAt = performance.now();
+            return servers;
         } catch (err) {
             console.error("[Falcon] Failed to load moomodding server list:", err);
-            return [];
+            return this.cachedServers;
         }
     }
 
@@ -112,7 +124,7 @@ export default class ServerBrowser {
 
     private static isRendering = false;
 
-    private static async render() {
+    private static async render(forceRefresh = false) {
         if (this.isRendering) return;
         this.isRendering = true;
 
@@ -127,7 +139,7 @@ export default class ServerBrowser {
                 i--;
             }
 
-            const data = await this.getData();
+            const data = (await this.getData(forceRefresh)).slice();
             data.sort((a, b) => b.playerCount - a.playerCount);
 
             for (let i = 0; i < data.length; i++) {
@@ -165,7 +177,7 @@ export default class ServerBrowser {
 
         refreshServersBtn.onclick = () => {
             refreshServersBtn.classList.add("disabled");
-            this.render();
+            this.render(true);
         };
 
         cancelServerBrowser.onclick = () => {

@@ -67,6 +67,15 @@ export default class Client {
     static upgradesObtained = new Set<number>();
 
     static async connect(key?: string, region?: string, name?: string) {
+        if (this.socket instanceof Socket && (this.socket.readyState === WebSocket.OPEN || this.socket.readyState === WebSocket.CONNECTING)) {
+            this.socket.onclose = null;
+            this.socket.close();
+        }
+        SocketListener.unhook();
+        this.allianceMap.clear();
+        this.upgradesObtained.clear();
+        this.mySID = -1;
+
         loadingCirclePage.style.display = "none";
         serverBrowserPage.style.display = "none";
         respawnPage.style.display = "flex";
