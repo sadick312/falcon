@@ -10,6 +10,7 @@ import PacketTracker from "@core/utils/PacketTracker";
 import Menu from "@menu/Menu";
 import Angle from "@placing/Angle";
 import Placer, { PlacementTypes } from "@placing/utils/Placer";
+import TaskScheduler from "@services/event-timer/TaskScheduler";
 import ScriptConfig from "@utils/config/ScriptConfig";
 import getDistSq from "@utils/geometry/getDistSq";
 
@@ -115,7 +116,9 @@ export default class AutoPlacer extends Placer {
         }
 
         PacketTracker.use("PLACE", count);
-        setTimeout(this.executePreplaceBatch, waitMs, arr, count, waitMs);
+        TaskScheduler.setTimeout(() => {
+            this.executePreplaceBatch(arr, count, waitMs);
+        }, waitMs);
     }
 
     preStart(player: Player) {

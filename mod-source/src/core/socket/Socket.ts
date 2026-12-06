@@ -81,14 +81,13 @@ export default class Socket extends WebSocket {
     }
 
     processPacket(type: any, data: any[]) {
-        const artificialPing = Menu.getValue("artificialPing");
-        const parsedAmt = parseInt(Menu.getValue("artificialPingAmt"));
-        const artificialPingAmt = isNaN(parsedAmt) ? 20 : parsedAmt;
-
-        if (!artificialPing) {
+        if (!Menu.getValue("artificialPing")) {
             this.dispatch(type, data);
             return;
         }
+
+        const parsedAmt = parseInt(Menu.getValue("artificialPingAmt"));
+        const artificialPingAmt = isNaN(parsedAmt) ? 20 : parsedAmt;
 
         TaskScheduler.setTimeout(() => {
             this.dispatch(type, data);
@@ -97,7 +96,7 @@ export default class Socket extends WebSocket {
 
     private onMessage(ev: MessageEvent) {
         const bytes = new Uint8Array(ev.data);
-        this.manager.maskIncoming(bytes);
+        if (this.manager.tables) this.manager.maskIncoming(bytes);
 
         let parsed: any[];
         try {
@@ -148,13 +147,13 @@ export default class Socket extends WebSocket {
         type: K,
         data: unknown
     ) {
-        SocketListener.logPacket(type, data as any[]);
-
         const callback = this.handlers[type];
-        if (!callback) return;
+        if (callback) {
+            const typedData = data as MOOMOO_SERVER_TO_CLIENT_MAP[K];
+            callback(...typedData);
+        }
 
-        const typedData = data as MOOMOO_SERVER_TO_CLIENT_MAP[K];
-        callback(...typedData);
+        SocketListener.logPacket(type, data as any[]);
     }
 
     on<K extends EventKey>(event: K, callback: EventCallback<K>) {
@@ -179,8 +178,8 @@ export default class Socket extends WebSocket {
         // moomodding.io (v1.8.2) has no encryption tables: send plain msgpack
         if (this.isPrivateServer || !this.manager.tables) {
             const binary = CustomEncoder.encode(type, type, this.DATA_BUFFER);
-            PacketTracker.add();
             this.send(binary);
+            PacketTracker.add();
             return;
         }
 
@@ -193,14 +192,13 @@ export default class Socket extends WebSocket {
         if (this.readyState !== WebSocket.OPEN) return;
         if (!this.manager.manage(type, this.DATA_BUFFER)) return;
 
-        const artificialPing = Menu.getValue("artificialPing");
-        const parsedAmt = parseInt(Menu.getValue("artificialPingAmt"));
-        const artificialPingAmt = isNaN(parsedAmt) ? 20 : parsedAmt;
-
-        if (!artificialPing) {
+        if (!Menu.getValue("artificialPing")) {
             this.sendActualMsg(type);
             return;
         }
+
+        const parsedAmt = parseInt(Menu.getValue("artificialPingAmt"));
+        const artificialPingAmt = isNaN(parsedAmt) ? 20 : parsedAmt;
 
         arg1 = this.DATA_BUFFER[0];
         arg2 = this.DATA_BUFFER[1];
