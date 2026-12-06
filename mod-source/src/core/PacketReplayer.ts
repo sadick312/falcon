@@ -107,7 +107,8 @@ document.addEventListener("keyup", (ev) => {
             ObjectManager.removeAll();
             ProjectileManager.projectiles.removeAll();
             ais.removeAll();
-            PacketReplayer.slowTime = PacketReplayer.currentDelta - (1e3 / RendererSystem.fps);
+            const fps = RendererSystem.fps > 0 ? RendererSystem.fps : 60;
+            PacketReplayer.slowTime = Math.max(0, PacketReplayer.currentDelta - (1e3 / fps));
             PacketReplayer.runForOneTick = true;
             PacketReplayer.currentDelta = 0;
             PacketReplayer.currentIndex = 0;
@@ -146,17 +147,20 @@ export default class PacketReplayer {
             const packetLength = viewer.getInt32(offset, true);
             offset += 4;
 
-            if (offset + packetLength > bytes.byteLength) break;
+            if (packetLength < 0 || offset + packetLength > bytes.byteLength) break;
             const packetRawBytes = new Uint8Array(bytes, offset, packetLength);
             offset += packetLength;
 
             let packetData: any = null;
-            const decoded = decode(packetRawBytes) as [string, any];
-
-            packetData = {
-                type: decoded[0],
-                data: decoded[1]
-            };
+            try {
+                const decoded = decode(packetRawBytes) as [string, any];
+                packetData = {
+                    type: decoded[0],
+                    data: decoded[1]
+                };
+            } catch {
+                break;
+            }
 
             if (offset + 4 > bytes.byteLength) break;
             const brainLength = viewer.getInt32(offset, true);
@@ -167,8 +171,14 @@ export default class PacketReplayer {
                 if (offset + brainLength > bytes.byteLength) break;
 
                 const brainRawBytes = new Uint8Array(bytes, offset, brainLength);
-                brainState = decode(brainRawBytes);
+                try {
+                    brainState = decode(brainRawBytes);
+                } catch {
+                    brainState = null;
+                }
                 offset += brainLength;
+            } else if (brainLength < 0) {
+                break;
             }
 
             this.allData.push({
@@ -235,7 +245,8 @@ export default class PacketReplayer {
             }
 
             setDurationNow(this.currentDelta);
-            durationSliderPadding.style.width = `${(this.currentDelta / this.totalDuration) * 100}%`;
+            const pct = this.totalDuration > 0 ? (this.currentDelta / this.totalDuration) * 100 : 0;
+            durationSliderPadding.style.width = `${pct}%`;
 
             for (let i = this.currentIndex; i < this.allData.length; i++) {
                 const logData = this.allData[i];
@@ -294,8 +305,10 @@ export default class PacketReplayer {
     static start(bytes: ArrayBuffer) {
         Client.mode = "replay";
         this.decompileBinaryFormat(bytes);
+        if (!this.allData.length) return;
 
-        const startTimestamp = this.allData.find(e => e.timestamp > 0)!.timestamp;
+        const firstTimed = this.allData.find(e => e.timestamp > 0);
+        const startTimestamp = firstTimed ? firstTimed.timestamp : 0;
         const endTimestamp = this.allData[this.allData.length - 1].timestamp;
         const replayStart = Math.max(startTimestamp, endTimestamp - this.MAX_DURATION);
 

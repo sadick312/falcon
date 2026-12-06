@@ -229,6 +229,7 @@ export default function renderGameObjects(delta: number, layer: number) {
                 }
 
                 mainContext.drawImage(tmpSprite, tmpX - (tmpSprite.width / 2), tmpY - (tmpSprite.height / 2));
+                if (gameObject.type === 0) mainContext.globalAlpha = 1;
             }
         }
     }

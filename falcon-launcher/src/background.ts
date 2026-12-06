@@ -132,13 +132,13 @@
         styleElement.innerHTML = cssContent;
         document.head.appendChild(styleElement);
 
-        const turnstile = document.createElement("script");
-        turnstile.src = "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit";
-        document.head.appendChild(turnstile);
+        let loaderStarted = false;
+        const runLoader = () => {
+            if (loaderStarted) return;
+            loaderStarted = true;
 
-        turnstile.onload = async () => {
             const runtimeScript = document.createElement("script");
-            runtimeScript.innerText = jsContent;
+            runtimeScript.textContent = jsContent;
             document.head.appendChild(runtimeScript);
 
             if (typeof (window as any).initFalconClient === "function") {
@@ -148,14 +148,24 @@
                 return;
             }
 
-            let interval = setInterval(() => {
+            let attempts = 0;
+            const interval = setInterval(() => {
+                attempts++;
                 if (typeof (window as any).initFalconClient === "function") {
                     clearInterval(interval);
                     (window as any).initFalconClient();
                     delete (window as any).initFalconClient;
                     runtimeScript.remove();
+                } else if (attempts >= 20) {
+                    clearInterval(interval);
                 }
             }, 500);
         };
+
+        const turnstile = document.createElement("script");
+        turnstile.src = "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit";
+        turnstile.onload = runLoader;
+        turnstile.onerror = runLoader;
+        document.head.appendChild(turnstile);
     }
 })();

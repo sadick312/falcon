@@ -4,13 +4,6 @@ import path from "path";
 
 const app = express();
 
-app.use((_req, res, next) => {
-    res.header("Access-Control-Allow-Origin", "*");
-    res.header("Access-Control-Allow-Methods", "GET, POST, PUT, DELETE, OPTIONS");
-    res.header("Access-Control-Allow-Headers", "Origin, X-Requested-With, Content-Type, Accept");
-    next();
-});
-
 app.use(cors({
     origin: "https://sandbox.moomodding.io",
     allowedHeaders: ["authorization", "hardware_fingerprint", "content-type"]

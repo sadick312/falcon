@@ -12,7 +12,7 @@ export default function renderPlacements(dt: number) {
     const xOffset = buf[0];
     const yOffset = buf[1];
 
-    if (!Menu.getValue("renderPlacements")) return;
+    const shouldDraw = !!Menu.getValue("renderPlacements");
     const markers = Client.markers;
 
     for (let i = 0, len = markers.length; i < len; i++) {
@@ -20,7 +20,12 @@ export default function renderPlacements(dt: number) {
         if (!marker || !marker.active) continue;
 
         marker.life -= dt;
-        if (marker.life <= 0) marker.active = false;
+        if (marker.life <= 0) {
+            marker.active = false;
+            continue;
+        }
+
+        if (!shouldDraw) continue;
 
         const item = items.list[marker.id];
         if (!item) continue;

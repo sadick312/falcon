@@ -141,8 +141,12 @@ function hookMainMenuBtns() {
 
             if (result instanceof ArrayBuffer) {
                 PacketReplayer.start(result);
-                loadingCirclePage.style.display = "none";
             }
+            loadingCirclePage.style.display = "none";
+        };
+
+        fileReader.onerror = () => {
+            loadingCirclePage.style.display = "none";
         };
 
         fileReader.readAsArrayBuffer(file);

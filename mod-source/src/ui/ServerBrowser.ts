@@ -110,26 +110,34 @@ export default class ServerBrowser {
         serverBrowser.appendChild(button);
     }
 
+    private static isRendering = false;
+
     private static async render() {
-        this.selectionIndex = -1;
-        this.selectedOption = undefined;
-        connectToServerBtn.classList.add("disabled");
+        if (this.isRendering) return;
+        this.isRendering = true;
 
-        serverBrowserLoadingText.style.display = "flex";
-        for (let i = 1; i < serverBrowser.children.length; i++) {
-            serverBrowser.children[i].remove();
-            i--;
+        try {
+            this.selectionIndex = -1;
+            this.selectedOption = undefined;
+            connectToServerBtn.classList.add("disabled");
+
+            serverBrowserLoadingText.style.display = "flex";
+            for (let i = 1; i < serverBrowser.children.length; i++) {
+                serverBrowser.children[i].remove();
+                i--;
+            }
+
+            const data = await this.getData();
+            data.sort((a, b) => b.playerCount - a.playerCount);
+
+            for (let i = 0; i < data.length; i++) {
+                this.appendOption(data[i], i);
+            }
+        } finally {
+            serverBrowserLoadingText.style.display = "none";
+            refreshServersBtn.classList.remove("disabled");
+            this.isRendering = false;
         }
-
-        const data = await this.getData();
-        data.sort((a, b) => b.playerCount - a.playerCount);
-
-        for (let i = 0; i < data.length; i++) {
-            this.appendOption(data[i], i);
-        }
-
-        serverBrowserLoadingText.style.display = "none";
-        refreshServersBtn.classList.remove("disabled");
     }
 
     static async getHighest(region: string) {
@@ -151,6 +159,7 @@ export default class ServerBrowser {
         this.render();
 
         connectToServerBtn.onclick = () => {
+            if (!this.selectedOption) return;
             Client.connect();
         };
 

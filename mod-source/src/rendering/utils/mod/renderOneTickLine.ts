@@ -14,8 +14,11 @@ export default function renderOneTickLine(xOffset: number, yOffset: number) {
     if (!Menu.getValue("dynamicOneTick")) return;
     if (!player || !nearestEnemy) return;
     if (player.health <= 0) return;
-    if (player.weapons[0] !== WEAPON_ID_MAP.POLEARM) return;
-    if (player.weaponData.primaryVariant < WEAPON_VARIANT_MAP.DIAMOND) return;
+    const primaryId = player.weapons[0];
+    const primaryVariant = player.weaponData.primaryVariant;
+    const canPolearm = primaryId === WEAPON_ID_MAP.POLEARM && primaryVariant >= WEAPON_VARIANT_MAP.DIAMOND;
+    const canKatana = primaryId === WEAPON_ID_MAP.KATANA && primaryVariant >= WEAPON_VARIANT_MAP.RUBY;
+    if (!canPolearm && !canKatana) return;
 
     const dir = getDirComp(player.real_position, nearestEnemy.real_position);
 
