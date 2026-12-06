@@ -3,7 +3,6 @@ import Player from "@constants/Player";
 import Client from "@core/Client";
 import ObjectManager from "@core/logic/ObjectManager";
 import PotentialObjectManager from "@core/logic/PotentialObjectManager";
-import AutoPusher from "@core/mod/combat/core/AutoPusher";
 import PlacementSystem from "@core/mod/combat/core/PlacementSystem";
 import Angle from "@core/mod/combat/placing/Angle";
 import ModManager from "@core/ModManager";
@@ -19,7 +18,6 @@ interface GraderEnemyCache {
     distanceSqMap: Map<number, number>;
     trapsNearMap: Map<number, number>;
     spikesNearMap: Map<number, number>;
-    trapSpikesMap: Map<number, number>;
 }
 
 interface GraderInternalCache {
@@ -35,8 +33,7 @@ export default abstract class Grader {
             directionMap: new Map(),
             distanceSqMap: new Map(),
             trapsNearMap: new Map(),
-            spikesNearMap: new Map(),
-            trapSpikesMap: new Map()
+            spikesNearMap: new Map()
         },
         canAbuse: false
     };
@@ -64,8 +61,10 @@ export default abstract class Grader {
         const dir = getDir(obj, item);
 
         item.grade += 1.5 * (1 - (getAngleDist(dir, item.angle) / Math.PI));
-        item.alignment = 1.5 * (1 - (dist / totalScale));
-        item.grade += item.alignment;
+        if (totalScale > 0) {
+            item.alignment = 1.5 * (1 - (dist / totalScale));
+            item.grade += item.alignment;
+        }
     }
 
     private factorPreplaceAlignment(item: Angle) {
@@ -142,17 +141,18 @@ export default abstract class Grader {
         const allTraps = ObjectManager.pool.allTraps;
         if (replaceObj) item.replace = true;
 
-        const { directionMap, distanceSqMap, trapsNearMap, spikesNearMap, trapSpikesMap } = this.internalCache.enemies;
+        const { directionMap, distanceSqMap, trapsNearMap, spikesNearMap } = this.internalCache.enemies;
 
         directionMap.clear();
         distanceSqMap.clear();
         trapsNearMap.clear();
         spikesNearMap.clear();
-        trapSpikesMap.clear();
 
         this.factorPotentialObjects(item, allowPreplace);
-        if (!item.preplace)
+        if (!item.preplace) {
             this.applyDecay(item);
+            if (item.dontUse) return;
+        }
 
         let canAbuse = true;
 
@@ -173,10 +173,9 @@ export default abstract class Grader {
 
             let trapsNear = 0;
             let spikesNear = 0;
-            let trapSpikes = 0;
 
-            for (let i = 0; i < totalLength; i++) {
-                const gameObject = allSpikes[i] ?? allTraps[i - spikesLength];
+            for (let j = 0; j < totalLength; j++) {
+                const gameObject = allSpikes[j] ?? allTraps[j - spikesLength];
                 if (!gameObject || !gameObject.active || gameObject.isGhost) continue;
 
                 const isTeam = Client.isTeam(enemy, gameObject.ownerSID ?? -1);
@@ -186,23 +185,16 @@ export default abstract class Grader {
                 const isCactus = gameObject.type === 1 && gameObject.y >= ScriptConfig.MAP_SIZE - ScriptConfig.SNOW_BIOME_TOP;
                 const isPointyScaryThingy = isCactus || isSpike;
 
-                const isInRange = withinDist(item, gameObject, 15 + item.scale + gameObject.scale);
-                const withinTrapSpikeRadius = enemy.trap && withinDist(enemy.trap, gameObject, AutoPusher.AUTO_PUSH_DISTANCE + gameObject.scale);
+                if (!isPointyScaryThingy && !isTrap) continue;
+                if (!withinDist(item, gameObject, 15 + item.scale + gameObject.scale)) continue;
 
-                if (isPointyScaryThingy && withinTrapSpikeRadius) {
-                    trapSpikes++;
-                }
-
-                if (isInRange && (isPointyScaryThingy || isTrap)) {
-                    if (isPointyScaryThingy) {
-                        spikesNear++;
-                    } else {
-                        trapsNear++;
-                    }
+                if (isPointyScaryThingy) {
+                    spikesNear++;
+                } else {
+                    trapsNear++;
                 }
             }
 
-            trapSpikesMap.set(enemy.sid, trapSpikes);
             trapsNearMap.set(enemy.sid, trapsNear);
             spikesNearMap.set(enemy.sid, spikesNear);
         }
@@ -219,7 +211,10 @@ export default abstract class Grader {
 
         if (item.preplace) {
             item.grade++;
-            if (!item.priority) item.dontUse = true;
+            if (!item.priority) {
+                item.dontUse = true;
+                return;
+            }
             this.factorPreplaceAlignment(item);
         }
 

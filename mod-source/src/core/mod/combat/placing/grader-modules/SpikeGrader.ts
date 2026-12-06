@@ -22,6 +22,7 @@ type GraderSimActions = [
 ];
 
 export default class SpikeGrader extends Grader {
+    private static readonly GOLD_HAMMER_DAMAGE = 7.5 * 3.3 * 10 * 1.1;
     private get trapsNearMap() { return this.internalCache.enemies.trapsNearMap; }
     private get spikesNearMap() { return this.internalCache.enemies.spikesNearMap; }
     private get distanceSqMap() { return this.internalCache.enemies.distanceSqMap; }
@@ -150,7 +151,6 @@ export default class SpikeGrader extends Grader {
 
         if (simResult.trapped && !isEnemyInTrap) {
             const trap = simResult.trap!;
-            const goldHammerDamage = 7.5 * 3.3 * 10 * 1.1;
             spike.grade += 1.5;
 
             for (let i = 0; i < simulationObjects.length; i++) {
@@ -166,7 +166,7 @@ export default class SpikeGrader extends Grader {
                 const isSpike = isEnemy && obj.dmg;
                 const isTrap = isEnemy && obj.trap;
 
-                if ((isTrap || isSpike) && obj.health <= goldHammerDamage) continue;
+                if ((isTrap || isSpike) && obj.health <= SpikeGrader.GOLD_HAMMER_DAMAGE) continue;
 
                 if (isSpike || isCactus) spike.grade += .5;
                 if (isTrap) spike.grade += .25;
@@ -206,17 +206,17 @@ export default class SpikeGrader extends Grader {
         if (distanceSq >= hitScale * hitScale) return;
         if (enemy.clowned) spike.grade += .25;
 
-        if (spike.replace || spike.preplace) {
-            AttackManager.spikeTicker.process(spike, enemy);
-            AttackManager.appleInstakiller.process(spike, enemy);
-        }
-
         if (isEnemyInTrap) {
             spike.pitSpike.add(enemy.sid);
             spike.grade += 2;
             spike.appleInsta = false;
             spike.spikeTick = false;
             return;
+        }
+
+        if (spike.replace || spike.preplace) {
+            AttackManager.spikeTicker.process(spike, enemy);
+            AttackManager.appleInstakiller.process(spike, enemy);
         }
 
         this.factorSpikeBounce(spike, Client.player, enemy);
