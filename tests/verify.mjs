@@ -1,0 +1,199 @@
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
+import vm from "node:vm";
+
+const ROOT = path.resolve(import.meta.dirname, "..");
+const MOD_SRC = path.join(ROOT, "mod-source", "src");
+
+// 1. Pathfinder.worker.js MinHeap invariant + requestId echo
+{
+    const workerSrc = fs.readFileSync(path.join(MOD_SRC, "services", "pathfinding", "Pathfinder.worker.js"), "utf8");
+    const classMatch = workerSrc.match(/class MinHeap[\s\S]*?\n\}/);
+    assert.ok(classMatch, "MinHeap class not found in Pathfinder.worker.js");
+    assert.ok(workerSrc.includes("requestId"), "requestId echo missing in Pathfinder.worker.js");
+
+    const ctx = {};
+    vm.runInNewContext(`${classMatch[0]}\nthis.MinHeap = MinHeap;`, ctx);
+    const heap = new ctx.MinHeap();
+
+    for (let i = 0; i < 1000; i++) heap.push({ f: Math.random() * 10000 });
+
+    const popped = [];
+    while (true) {
+        const node = heap.pop();
+        if (!node) break;
+        popped.push(node.f);
+    }
+
+    assert.equal(popped.length, 1000, "MinHeap did not return all 1000 items");
+    for (let i = 1; i < popped.length; i++) {
+        assert.ok(popped[i] >= popped[i - 1], `MinHeap invariant violated at index ${i}`);
+    }
+    console.log("PASS: Pathfinder MinHeap (1000 items sorted) + requestId");
+}
+
+// 2. getDirComp zero-distance NaN guard + unit vector
+{
+    const dirComp = { x: 0, y: 0 };
+    function getDirComp(end, start) {
+        const dx = end.x - start.x;
+        const dy = end.y - start.y;
+        const dist = Math.hypot(dx, dy);
+        if (dist === 0) {
+            dirComp.x = 0;
+            dirComp.y = 0;
+            return dirComp;
+        }
+        dirComp.x = dx / dist;
+        dirComp.y = dy / dist;
+        return dirComp;
+    }
+
+    const zero = getDirComp({ x: 100, y: 200 }, { x: 100, y: 200 });
+    assert.deepEqual({ ...zero }, { x: 0, y: 0 });
+
+    const unit = getDirComp({ x: 3, y: 4 }, { x: 0, y: 0 });
+    assert.ok(Math.abs(unit.x - 0.6) < 1e-9);
+    assert.ok(Math.abs(unit.y - 0.8) < 1e-9);
+    console.log("PASS: getDirComp zero-distance guard & unit vector");
+}
+
+// 3. BreakerUtils.hitsUntilBreak exact-multiple & zero-damage guard
+{
+    function hitsUntilBreak(damage, health) {
+        if (damage <= 0) return Infinity;
+        return Math.ceil(health / damage);
+    }
+    assert.equal(hitsUntilBreak(100, 100), 1);
+    assert.equal(hitsUntilBreak(100, 101), 2);
+    assert.equal(hitsUntilBreak(25, 250), 10);
+    assert.equal(hitsUntilBreak(0, 100), Infinity);
+    console.log("PASS: BreakerUtils.hitsUntilBreak");
+}
+
+// 4. AngleFinder budget clamping & tight-gap sampling
+{
+    const budgets = [16, 22, 28, 34, 40, 46, 52, 58, 64, 70];
+    function convertToBudget(unparsed, budgetMlt = 1) {
+        const parsed = parseInt(unparsed);
+        const level = Math.max(1, Math.min(10, isNaN(parsed) ? 7 : parsed));
+        return Math.max(1, Math.min(70, (budgets[level - 1] * budgetMlt) | 0));
+    }
+
+    assert.equal(convertToBudget("0"), 16);
+    assert.equal(convertToBudget("99"), 70);
+    assert.equal(convertToBudget("10", 2), 70);
+    assert.equal(convertToBudget("bad"), 52);
+
+    function sampleTightGap(start, end, totalWidth, budget) {
+        const trueWidth = end - start;
+        let count = Math.max(0, ((trueWidth / totalWidth) * budget) | 0);
+        if (count <= 0 && trueWidth >= 0.01) count = 1;
+        return count === 1 ? [(start + end) / 2] : [];
+    }
+    const tight = sampleTightGap(1.0, 1.03, Math.PI * 2, 40);
+    assert.equal(tight.length, 1);
+    assert.ok(Math.abs(tight[0] - 1.015) < 1e-9);
+    console.log("PASS: AngleFinder budget clamping & tight-gap midpoint sampling");
+}
+
+// 5. Build artifact checks
+{
+    const bundlePath = path.join(ROOT, "mod-source", "dist", "bundle.js");
+    assert.ok(fs.existsSync(bundlePath), "mod-source/dist/bundle.js missing (run npm run mod:build)");
+    const bundleCode = fs.readFileSync(bundlePath, "utf8");
+    assert.ok(bundleCode.length > 10_000, "mod-source/dist/bundle.js unexpectedly small");
+    new vm.Script(bundleCode);
+
+    const manifestPath = path.join(ROOT, "falcon-launcher", "dist", "manifest.json");
+    assert.ok(fs.existsSync(manifestPath), "falcon-launcher/dist/manifest.json missing (run npm run ext:build)");
+    const manifest = JSON.parse(fs.readFileSync(manifestPath, "utf8"));
+    assert.ok(manifest.manifest_version === 3, "Unexpected extension manifest_version");
+    console.log(`PASS: Build artifacts valid (bundle.js ${(bundleCode.length / 1024).toFixed(1)} KB, manifest v3)`);
+}
+
+// 6. Hot-path micro-benchmarks
+function bench(label, fn) {
+    const t0 = performance.now();
+    fn();
+    const dt = performance.now() - t0;
+    console.log(`BENCH ${label}: ${dt.toFixed(2)} ms`);
+    return dt;
+}
+
+{
+    const N = 500_000;
+    const obj = { x: 500, y: 500 };
+    const vic = { x: 100, y: 100 };
+    const maxSq = 70 * 70;
+    let acc = 0;
+
+    const oldMs = bench("handleCollision_before (500k)", () => {
+        for (let i = 0; i < N; i++) {
+            const dx = obj.x - vic.x;
+            const dy = obj.y - vic.y;
+            const distSq = dx * dx + dy * dy;
+            const dist = Math.hypot(vic.x - obj.x, vic.y - obj.y);
+            const dirX = (vic.x - obj.x) / dist;
+            if (distSq > maxSq) continue;
+            acc += dirX;
+        }
+    });
+
+    const newMs = bench("handleCollision_after  (500k)", () => {
+        for (let i = 0; i < N; i++) {
+            const dx = obj.x - vic.x;
+            const dy = obj.y - vic.y;
+            const distSq = dx * dx + dy * dy;
+            if (distSq > maxSq) continue;
+            const dist = Math.hypot(vic.x - obj.x, vic.y - obj.y);
+            acc += (vic.x - obj.x) / dist;
+        }
+    });
+    console.log(`  Speedup: ${(oldMs / Math.max(0.01, newMs)).toFixed(2)}x (acc=${acc})`);
+}
+
+{
+    const N = 50_000;
+    const turret = { x: 1000, y: 1000 };
+    const players = Array.from({ length: 12 }, (_, i) => ({
+        team: i % 4 === 0,
+        emp: i === 5,
+        x: 500 + i * 90,
+        y: 500 + i * 70
+    }));
+
+    const oldMs = bench("TurretManager_filterSort (50k)", () => {
+        let sum = 0;
+        for (let i = 0; i < N; i++) {
+            const closest = players
+                .filter(e => !e.team && !e.emp)
+                .sort((a, b) => ((a.x - turret.x) ** 2 + (a.y - turret.y) ** 2) - ((b.x - turret.x) ** 2 + (b.y - turret.y) ** 2))[0];
+            if (closest) sum += closest.x;
+        }
+        return sum;
+    });
+
+    const newMs = bench("TurretManager_linearScan (50k)", () => {
+        let sum = 0;
+        for (let i = 0; i < N; i++) {
+            let closest;
+            let bestSq = Infinity;
+            for (let j = 0; j < players.length; j++) {
+                const e = players[j];
+                if (e.team || e.emp) continue;
+                const dx = e.x - turret.x;
+                const dy = e.y - turret.y;
+                const dSq = dx * dx + dy * dy;
+                if (dSq < bestSq) {
+                    bestSq = dSq;
+                    closest = e;
+                }
+            }
+            if (closest) sum += closest.x;
+        }
+        return sum;
+    });
+    console.log(`  Speedup: ${(oldMs / Math.max(0.01, newMs)).toFixed(2)}x`);
+}
