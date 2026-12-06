@@ -30,15 +30,15 @@ export default class HatSystem {
         const player = Client.player;
         const tickOffset = (ModManager.tick - player.bullTick) % 9;
 
-        if (tickOffset === 0 && execute) {
-            Client.player.bullTick = ModManager.tick + 1;
-        }
-
         if (DefenseSystem.state.totalDamage + 5 >= 100)
             return false; // don't bTick when we can get sync'd by 100+ dmg
 
         if (!player.skins[STORE_HAT_MAP.BULL_HELMET] || player.clowned)
             return false;
+
+        if (tickOffset === 0 && execute) {
+            Client.player.bullTick = ModManager.tick + 1;
+        }
 
         if (tickOffset === 0 && execute && player.shameCount > 0) {
             this.needTick++;
@@ -192,15 +192,15 @@ export default class HatSystem {
 
         if (canUseSpikeGear) return STORE_HAT_MAP.SPIKE_GEAR;
 
-        if (player.real_position.y >= 6850 && player.real_position.y <= 7550) {
-            return STORE_HAT_MAP.FLIPPER_HAT;
-        }
-
         if (nearestEnemy && this.shouldUseDefensiveGear(nearestEnemy)) {
             if (typeof Client.lastMoveDir !== "number" && rangedInstaThreats > 0 && player.skins[STORE_HAT_MAP.EMP_HELMET])
                 return STORE_HAT_MAP.EMP_HELMET;
 
             return STORE_HAT_MAP.SOLDIER_HELMET;
+        }
+
+        if (player.real_position.y >= 6850 && player.real_position.y <= 7550) {
+            return STORE_HAT_MAP.FLIPPER_HAT;
         }
 
         if (player.real_position.y <= 2400) {

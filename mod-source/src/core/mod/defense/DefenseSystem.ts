@@ -129,8 +129,9 @@ export default class DefenseSystem {
                 data.resolveOccurances = 0;
                 data.hasOccuredBefore = false;
                 data.reset = true;
-                return true;
+                data.resetTicks = 0;
             }
+            return true;
         }
 
         if (data.resolveOccurances > 0) {
@@ -716,6 +717,7 @@ export default class DefenseSystem {
 
         const weapon = PlayerCombatManager.fetch(player, Client.weaponIndex < 9 ? 0 : 1);
         if (weapon.reload !== 1) return;
+        if (items.weapons[weapon.id]?.projectile !== undefined) return;
 
         const weaponDamage = weapon.dmg * 1.5;
         const spikeGearReflection = hats[SPIKE_GEAR_INDEX].dmg!;
@@ -725,6 +727,7 @@ export default class DefenseSystem {
 
         for (let i = 0, len = nearby.length; i < len; i++) {
             const enemy = nearby[i];
+            if (!CombatUtils.getCombatDistance(player, enemy, weapon.range)) continue;
             const tmpDir = getDir(enemy.real_position, player.real_position);
             if (getAngleDist(aimDir, tmpDir) > ScriptConfig.GATHER_ANGLE) continue;
 

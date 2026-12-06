@@ -137,6 +137,7 @@ export default class ObjectBreaker {
         const currentTarget = this.gameObjectQueue[0];
         const toTarget = getDir(currentTarget, playerPos);
 
+        this.targetObject.id = currentTarget.id;
         this.targetObject.x = currentTarget.x;
         this.targetObject.y = currentTarget.y;
         this.targetObject.scale = currentTarget.scale;

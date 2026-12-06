@@ -131,6 +131,12 @@ export default class MovementManager {
     }
 
     static main() {
+        if (!Client.player || Client.player.health <= 0) {
+            this.lastMoveDir = null;
+            this.sentMovePacket = false;
+            return;
+        }
+
         let moveDir = this.getMoveDir();
         this.sentMovePacket = false;
 

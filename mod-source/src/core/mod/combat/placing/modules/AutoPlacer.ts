@@ -149,7 +149,11 @@ export default class AutoPlacer extends Placer {
 
         for (let i = 0; i < bestAngles.length; i++) {
             const item = bestAngles[i];
-            this.cachedBestAngles[i].redefine(item.x, item.y, item.scale, item.angle, item.id, item.preplace, item.predict);
+            const cached = this.cachedBestAngles[i];
+            cached.redefine(item.x, item.y, item.scale, item.angle, item.id, item.preplace, item.predict);
+            cached.spikeTick = item.spikeTick;
+            cached.appleInsta = item.appleInsta;
+            cached.shameGrind = item.shameGrind;
             if (item.preplace || item.predict) requirePadding++;
             else if (!shouldTick) offset++;
         }
@@ -194,7 +198,9 @@ export default class AutoPlacer extends Placer {
         }
 
         const totalActions = PacketTracker.request("PLACE", bestAnglesCount - offset, requirePadding);
-        for (let i = 0, len = Math.min(bestAnglesCount, totalActions); i < len; i++) {
+        let executedCount = 0;
+        for (let i = 0; i < bestAnglesCount; i++) {
+            if (executedCount >= totalActions) break;
             const item = bestAngles[i];
             if (this.shouldSkip(item)) continue;
 
@@ -202,11 +208,14 @@ export default class AutoPlacer extends Placer {
                 hasPreplacements = true;
                 preplacementInformalCount++;
                 this.updatePreplacement(currentIndex, item);
+                executedCount++;
                 continue;
             }
 
-            if (shouldTick)
+            if (shouldTick) {
                 this.place(item);
+                executedCount++;
+            }
         }
 
         if (hasPreplacements) {
