@@ -1,3 +1,5 @@
+const NOOP = () => {};
+
 interface ITaskAction {
     dt: number;
     active: boolean;
@@ -63,10 +65,12 @@ export default class TaskScheduler {
             timer.dt -= dt;
             if (timer.dt <= threshold) {
                 timer.active = false;
+                const cb = timer.callback;
+                timer.callback = NOOP;
 
                 // a throwing callback must not stop the loop: isRunning would stay true and no timer would ever fire again
                 try {
-                    timer.callback();
+                    cb();
                 } catch (error) {
                     console.error("[Falcon] TaskScheduler callback threw:", error);
                 }

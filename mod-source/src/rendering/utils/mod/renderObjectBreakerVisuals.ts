@@ -29,8 +29,11 @@ export default function renderObjectBreakerVisuals(gameObject: GameObject, mainC
     if (Client.socket instanceof FakeSocket) return;
     if (!Client.player) return;
 
+    const wpn = items.weapons[Client.weaponIndex];
+    if (!wpn) return;
+
     const isObjectBreakingMode = isBreakingMode();
-    const isWithinRange = BreakerUtils.getObjectAttackDistance(Client.player, gameObject, items.weapons[Client.weaponIndex].range);
+    const isWithinRange = BreakerUtils.getObjectAttackDistance(Client.player, gameObject, wpn.range);
 
     if (isObjectBreakingMode && gameObject.isBreaking && isWithinRange) {
         mainContext.save();

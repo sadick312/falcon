@@ -126,7 +126,7 @@ export default class AutoBreaker {
 
         const myPositionalSpot = PlayerStateManager.placementMap.get(player.sid)!;
         const enemyPositionalSpot = PlayerStateManager.placementMap.get(nearestEnemy.sid)!;
-        const placementRadius = spikeData.scale + 30;
+        const placementRadius = 35 + spikeData.scale + (spikeData.placeOffset ?? 0);
 
         const sampleSteps = 5;
         const dt = ScriptConfig.SERVER_UPDATE_SPEED;
@@ -279,7 +279,7 @@ export default class AutoBreaker {
         }
 
         if (checkingForLatePre && this.shouldUseTankLate) {
-            this.shouldUseTankLate = false;
+            if (!peek) this.shouldUseTankLate = false;
             return false;
         }
 

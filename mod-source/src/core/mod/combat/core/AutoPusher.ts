@@ -149,7 +149,7 @@ export default class AutoPusher {
 
     private static shouldStop(playerPos: Point, enemyPos: Point, closestSpike: GameObject) {
         const nearestEnemy = ModManager.enemyData.nearest!;
-        const enemyNext = nearestEnemy.real_position;
+        const enemyNext = nearestEnemy.next_position;
         const activityList = ModManager.activityList;
 
         const realScale = 35 + closestSpike.getScale();
@@ -219,6 +219,8 @@ export default class AutoPusher {
             let path: Point[] | undefined;
             try {
                 path = await Pathfinder.find(start, goal);
+            } catch {
+                path = [];
             } finally {
                 this.pathRequestPending = false;
             }

@@ -261,7 +261,7 @@ export default class RendererUtils {
         "#bf8f54", "#cbb091", "#896c4b",
         "#fadadc", "#ececec", "#c37373",
         "#4c4c4c", "#ecaff7", "#738cc3",
-        "#8bc373"
+        "#8bc373", "#91b2db"
     ];
 
     static cowNames = [

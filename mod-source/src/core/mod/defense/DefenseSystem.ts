@@ -268,14 +268,18 @@ export default class DefenseSystem {
         let secondaryDamage = secondary.reload >= HealerUtils.RELOAD_BUFFER && this.isInRange(player, enemy, secondary) && DefenseUtils.isInLineOfSight(enemy, secondary) ? secondary.dmg : 0;
         const turretDamage = turret.reload >= HealerUtils.RELOAD_BUFFER && DefenseUtils.isInLineOfSight(enemy, turret) ? 25 : 0;
 
+        let primaryIncludesTurret = false;
         if (primaryDamage > 0 && turretDamage > 0) {
             const priTurretDamage = hasMonkeyTailOn ?
                 primary.dmg <= 31.25 ?
-                    primary.dmg :
+                    primary.dmg + turretDamage :
                     CombatUtils.getMonkeyDamage(primary.dmg) + turretDamage :
                 primary.dmg + turretDamage;
 
-            primaryDamage = Math.max(priTurretDamage, primaryDamage);
+            if (priTurretDamage >= primaryDamage) {
+                primaryIncludesTurret = true;
+                primaryDamage = priTurretDamage;
+            }
         }
 
         if (secondary.dmg > 0 && turretDamage === 0 && typeof items.weapons[secondary.id].projectile !== "number" && !hasMonkeyTailOn) {
@@ -316,6 +320,7 @@ export default class DefenseSystem {
         if (hasDamage) {
             if (effectivePrimary >= effectiveSecondary) {
                 state.totalDamage += primaryDamage * (hasNotEvenAttacked ? longestTickSinceHit > 18 ? .05 : .5 : 1);
+                if (primaryIncludesTurret) state.empDamage += 25;
                 sources.push(hasNotEvenAttacked ? longestTickSinceHit > 18 ? `superReducedPrimaryDamage` : `reducedPrimaryDamage` : `primaryDamage`);
             } else {
                 state.totalDamage += secondaryDamage * (hasNotEvenAttacked ? longestTickSinceHit > 18 ? .05 : .5 : 1);
