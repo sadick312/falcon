@@ -171,13 +171,15 @@ export default class AutoPusher {
     }
 
     private static refineTarget(playerPos: Point, enemyPos: Point, pushVector: Vec2, target: Point) {
-        const moveVector = new Vec2(target.x - playerPos.x, target.y - playerPos.y);
-        const moveAlignment = moveVector.dot(pushVector);
+        const moveDir = new Vec2(target.x - playerPos.x, target.y - playerPos.y).normalize();
+        const pushDir = pushVector.normalize();
+        const moveAlignment = moveDir.dot(pushDir);
 
         if (moveAlignment < 0) {
             const angleFromEnemyToPlayer = getDir(playerPos, enemyPos);
             const distanceToMaintain = this.DISTANCE_TO_MAINTAIN;
-            const pushDir = pushVector.normalize();
+            const origTargetX = target.x;
+            const origTargetY = target.y;
 
             let bestAlignment = moveAlignment;
 
@@ -188,13 +190,13 @@ export default class AutoPusher {
                     y: enemyPos.y + Math.sin(angle) * distanceToMaintain
                 };
 
-                const testMoveDir = new Vec2(target.x - tmp.x, target.y - tmp.y).normalize();
-                const moveAlignment = testMoveDir.dot(pushDir);
+                const testMoveDir = new Vec2(origTargetX - tmp.x, origTargetY - tmp.y).normalize();
+                const alignment = testMoveDir.dot(pushDir);
 
-                if (moveAlignment > bestAlignment) {
+                if (alignment > bestAlignment) {
                     target.x = tmp.x;
                     target.y = tmp.y;
-                    bestAlignment = moveAlignment;
+                    bestAlignment = alignment;
                 }
             }
         }

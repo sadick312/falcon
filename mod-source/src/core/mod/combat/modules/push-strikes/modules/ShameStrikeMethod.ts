@@ -31,9 +31,10 @@ export default class ShameStrikeMethod extends PushSpikeMethod {
         if (nearestEnemy.skinIndex === STORE_HAT_MAP.SHAME) return;
         if (primary.reload !== 1) return;
         if (player.getReload(2) !== 1) return;
+        if (!player.skins[STORE_HAT_MAP.TURRET_GEAR]) return;
         if (!withinDist(enemyPos, player.real_position, 100)) return;
 
-        const willHitSpike = withinDist(nearestEnemy.real_position, spike, scale);
+        const willHitSpike = withinDist(nearestEnemy.next_position, spike, scale);
         const isHittingSpike = withinDist(enemyPos, spike, scale);
 
         if (!willHitSpike && !isHittingSpike) return;

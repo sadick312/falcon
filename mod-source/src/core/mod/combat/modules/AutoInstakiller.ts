@@ -219,7 +219,7 @@ export default class AutoInstakiller extends CombatModule {
         const goldHammerDamage = 272.25;
         let isPushable = false;
 
-        if (withinDist(playerPos, simTrap, maxRange) || simTrap.health <= goldHammerDamage) return false;
+        if (!withinDist(playerPos, simTrap, maxRange) || simTrap.health <= goldHammerDamage) return false;
 
         for (let i = 0, len = closeObjects.length; i < len; i++) {
             const gameObject = closeObjects[i];
@@ -271,7 +271,7 @@ export default class AutoInstakiller extends CombatModule {
         if (!CombatUtils.getCombatDistance(player, nearestEnemy, weaponRange - 1)) return;
 
         const shouldReverseInsta = hasGreatHammer || hasSpikeGear;
-        const hasProjectile = !!items.weapons[secondary.id].projectile;
+        const hasProjectile = items.weapons[secondary.id].projectile !== undefined;
         if (!hasGreatHammer && !hasProjectile) return;
 
         this.modifySimulationActions(player, nearestEnemy, shouldReverseInsta, hasProjectile, primary, secondary);

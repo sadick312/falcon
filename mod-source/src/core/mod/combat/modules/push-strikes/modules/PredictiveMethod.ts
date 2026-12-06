@@ -73,7 +73,10 @@ export default class PredictiveMethod extends PushSpikeMethod {
         ) {
             const tickSinceReloaded = nearestEnemy.weaponIndex < 9 ? nearestEnemy.weaponData.lastTickSincePrimaryReloaded : nearestEnemy.weaponData.lastTickSinceSecondaryReloaded;
             const dt = ModManager.tick - tickSinceReloaded;
-            nearestEnemy.profilingData.tankUseHits[nearestEnemy.weaponIndex][dt]++;
+            const wpnHits = nearestEnemy.profilingData.tankUseHits[nearestEnemy.weaponIndex];
+            if (wpnHits && dt >= 0 && dt < wpnHits.length) {
+                wpnHits[dt]++;
+            }
         }
 
         GameEventTracker.track(nearestEnemy.sid, PacketMap.SERVER_TO_CLIENT.GATHER_ANIMATION);
@@ -90,6 +93,7 @@ export default class PredictiveMethod extends PushSpikeMethod {
         if (primary.reload !== 1) return;
 
         const tankUseHits = nearestEnemy.profilingData.tankUseHits[nearestEnemy.weaponIndex];
+        if (!tankUseHits) return;
         let highestHits = -Infinity;
         let highestIndex = -Infinity;
 

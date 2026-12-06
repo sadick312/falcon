@@ -1,7 +1,9 @@
 import items, { WEAPON_ID_MAP } from "@constants/items";
 import Client from "@core/Client";
 import PlayerCombatManager from "@core/logic/players/core/PlayerCombatManager";
+import AttackManager from "@core/mod/combat/core/AttackManager";
 import AutoPusher from "@core/mod/combat/core/AutoPusher";
+import HatSystem from "@core/mod/defense/defense-modules/HatSystem";
 import BullspamMethod from "@core/mod/combat/modules/push-strikes/modules/BullspamMethod";
 import PredictiveMethod from "@core/mod/combat/modules/push-strikes/modules/PredictiveMethod";
 import ShameStrikeMethod from "@core/mod/combat/modules/push-strikes/modules/ShameStrikeMethod";
@@ -23,6 +25,8 @@ export default class AutoPusherStriker extends CombatModule {
     protected canExecute() {
         if (!AutoPusher.theSpike) return false;
         if (!ModManager.enemyData.nearest) return false;
+        if (AttackManager.isAttacking()) return false;
+        if (!HatSystem.allowHatSwitch()) return false;
         return true;
     }
 

@@ -69,7 +69,7 @@ export default class TurretGearKnockbacker extends CombatModule {
         if (turret.reload !== 1) return;
         if (!withinDist(nearestEnemy.real_position, player.real_position, 700)) return;
         if (nearestEnemy.trap) return;
-        if (CombatUtils.canTurretHit(nearestEnemy)) return;
+        if (!CombatUtils.canTurretHit(nearestEnemy)) return;
 
         const kbAction = this.simActions[1][0];
         kbAction.pos.x = player.next_position.x;

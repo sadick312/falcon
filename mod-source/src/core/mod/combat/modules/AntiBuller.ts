@@ -47,7 +47,7 @@ export default class AntiBuller extends CombatModule {
         const sgReflection = hats[SPIKE_GEAR_INDEX].dmg!;
         const cxReflection = accessories[CORRUPT_X_WINGS_INDEX].dmg!;
 
-        const lowestTotalDamage = enemyPrimary.dmg * sgReflection + enemyPrimary.dmg + cxReflection;
+        const lowestTotalDamage = enemyPrimary.dmg * sgReflection + enemyPrimary.dmg * cxReflection;
 
         this.consider = false;
         if (primary.dmg * 1.5 + lowestTotalDamage >= 100 && player.health + enemyPrimary.dmg <= 100) {
@@ -61,7 +61,10 @@ export default class AntiBuller extends CombatModule {
     protected execute() {
         const player = Client.player;
 
-        if (player.shameCount >= 4) return;
+        if (player.shameCount >= 4) {
+            this.consider = false;
+            return;
+        }
         if (!Menu.getValue("antiBull")) {
             this.consider = false;
             return;
@@ -71,7 +74,10 @@ export default class AntiBuller extends CombatModule {
         const nearby = ModManager.enemyData.nearby;
         const nearestEnemy = ModManager.enemyData.nearest;
 
-        if (!CombatUtils.isAttackPrimary(player.weapons[0])) return;
+        if (!CombatUtils.isAttackPrimary(player.weapons[0])) {
+            this.consider = false;
+            return;
+        }
         if (!nearestEnemy) {
             this.consider = false;
             return;
