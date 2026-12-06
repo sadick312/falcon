@@ -95,14 +95,16 @@ export default class MovementPhysicsSimulator {
     private static internalTmpObjects: Readonly<GameObjectSimulationState>[] = [];
 
     private static collisionMap: number[] = [];
+    private static tmpCollisionMap: number[] = [];
     private static collisionMarker = 1;
 
     private static markCollision(sid: number) {
-        this.collisionMap[sid] = this.collisionMarker;
+        if (sid < 0) this.tmpCollisionMap[-sid] = this.collisionMarker;
+        else this.collisionMap[sid] = this.collisionMarker;
     }
 
     private static hasAlreadyCollided(sid: number) {
-        return this.collisionMap[sid] == this.collisionMarker;
+        return (sid < 0 ? this.tmpCollisionMap[-sid] : this.collisionMap[sid]) === this.collisionMarker;
     }
 
     private static clearCollisionMap() {
@@ -168,6 +170,8 @@ export default class MovementPhysicsSimulator {
                 const data = action.placementData!;
                 const item = items.list[data.id];
                 const gameObject = new GameObject(data.pos.x, data.pos.y, 0, item.scale, item.type!, data.id, data.ownerSID);
+                // unique synthetic SID (<= -2) so it never matches default ignoreObjectSID (-1) or real server SIDs (>= 0)
+                gameObject.sid = -(this.internalTmpObjects.length + 2);
                 this.internalTmpObjects.push(gameObject.getSimulationState());
             } else if (action.type === "damage") {
                 this.damageVictim(victim, action.damage, res, options);

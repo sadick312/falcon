@@ -27,6 +27,7 @@ export class Replacement {
         this.y = item.y;
         this.angle = item.angle;
         this.id = item.id;
+        this.scale = item.scale;
         this.tick = ModManager.tick;
     }
 }

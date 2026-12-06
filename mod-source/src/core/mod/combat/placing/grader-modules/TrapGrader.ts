@@ -19,7 +19,8 @@ export default class TrapGrader extends Grader {
         }
 
         if (distance < this.CLOSEST_OBJ_DISTANCE_SQ) trap.grade += .5;
-        if (distance <= enemy.placePotential.range + trap.scale) {
+        const placeReach = enemy.placePotential.range + trap.scale;
+        if (distance <= placeReach * placeReach) {
             if (this.internalCache.canAbuse) trap.grade++;
             else trap.grade += .5;
         }

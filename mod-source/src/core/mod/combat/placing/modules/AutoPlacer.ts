@@ -1,4 +1,5 @@
 import Player from "@constants/Player";
+import Client from "@core/Client";
 import PlacementSystem from "@core/mod/combat/core/PlacementSystem";
 import { FinderOptions } from "@core/mod/combat/placing/AngleFinder";
 import PingTracker from "@core/mod/utils/PingTracker";
@@ -80,13 +81,19 @@ export default class AutoPlacer extends Placer {
     }
 
     private executePreplaceBatch(arr: Preplacement[], count: number, originalWaitMs: number) {
+        const isAlive = !!Client.player && Client.player.health > 0;
+        let placedAny = false;
+
         for (let i = 0; i < count; i++) {
-            if (originalWaitMs > 0 && this.shouldSkip(arr[i])) continue;
-            this.place(arr[i], arr[i].predict ? PlacementTypes.PREDICTIVE : PlacementTypes.PREPLACE);
+            const skip = originalWaitMs > 0 && (!isAlive || this.shouldSkip(arr[i]));
+            if (!skip) {
+                this.place(arr[i], arr[i].predict ? PlacementTypes.PREDICTIVE : PlacementTypes.PREPLACE);
+                placedAny = true;
+            }
             if (originalWaitMs > 0) PacketTracker.freeAfterUse("PLACE", 1);
         }
 
-        ModManager.updateDirection();
+        if (placedAny) ModManager.updateDirection();
     }
 
     private placePreplacement(index: number) {
