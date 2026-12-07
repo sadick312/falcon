@@ -60,34 +60,26 @@ export default class ObjectBreaker {
         const enemyTrap = nearestEnemy.trap!;
         const trapDir = getDir(enemyTrap, player.real_position);
 
-        for (let i = 0, len = closeObjects.length; i < len; i++) {
-            const gameObject = closeObjects[i];
+        const allSpikes = ObjectManager.pool.allSpikes;
+        for (let i = 0, len = allSpikes.length; i < len; i++) {
+            const gameObject = allSpikes[i];
 
-            const isSpike = gameObject.dmg && !Client.isTeam(nearestEnemy, gameObject.ownerSID ?? -1);
-            const isCactus = gameObject.type === 1 && gameObject.y >= ScriptConfig.MAP_SIZE - ScriptConfig.SNOW_BIOME_TOP;
-            const isWithinRange = withinDist(enemyTrap, gameObject, AutoPusher.AUTO_PUSH_DISTANCE + gameObject.scale);
-
-            if (!isSpike && !isCactus) continue;
-            if (!isWithinRange) continue;
-            return;
+            if (Client.isTeam(nearestEnemy, gameObject.ownerSID ?? -1)) continue;
+            if (withinDist(enemyTrap, gameObject, AutoPusher.AUTO_PUSH_DISTANCE + gameObject.scale)) return;
         }
 
         const canAttackTrap = BreakerUtils.getObjectAttackDistance(player, enemyTrap, wpn.range - 1);
 
         for (let i = 0, len = closeObjects.length; i < len; i++) {
             const gameObject = closeObjects[i];
-            const isNearEnemyTrap = withinDist(enemyTrap, gameObject, 75 + gameObject.scale);
-            const isNotEnemyTrap = gameObject !== enemyTrap;
-            const canAttack = BreakerUtils.getObjectAttackDistance(player, gameObject, wpn.range - 1);
-            const isSpike = gameObject.dmg && !Client.isTeam(nearestEnemy, gameObject.ownerSID ?? -1);
-
+            if (gameObject === enemyTrap) continue;
+            if (!gameObject.hasHealth || !isFinite(gameObject.health) || isNaN(gameObject.health)) continue;
+            if (this.inQueueObjects.has(gameObject.sid)) continue;
+            if (gameObject.dmg && !Client.isTeam(nearestEnemy, gameObject.ownerSID ?? -1)) continue;
+            if (!withinDist(enemyTrap, gameObject, 75 + gameObject.scale)) continue;
+            if (!BreakerUtils.getObjectAttackDistance(player, gameObject, wpn.range - 1)) continue;
             if (withinDist(gameObject, player.real_position, 30 + gameObject.scale)) continue;
             if (withinDist(gameObject, player.next_position, 30 + gameObject.scale)) continue;
-            if (isSpike) continue;
-            if (!canAttack) continue;
-            if (!gameObject.hasHealth || !isFinite(gameObject.health) || isNaN(gameObject.health)) continue;
-            if (!isNearEnemyTrap || !isNotEnemyTrap) continue;
-            if (this.inQueueObjects.has(gameObject.sid)) continue;
 
             const withinArc = getAngleDist(trapDir, getDir(gameObject, player.real_position)) <= ScriptConfig.GATHER_ANGLE;
             if (canAttackTrap && withinArc) continue;
@@ -111,22 +103,15 @@ export default class ObjectBreaker {
             const gameObject = closeObjects[i];
 
             const isSpike = gameObject.dmg;
-            const isTeleport = gameObject.teleport;
-            const isBoost = gameObject.boostSpeed;
-            const isTrap = gameObject.trap;
-            const isNotFriendly = !Client.isFriendly(gameObject.ownerSID ?? -1);
+            if (!isSpike && !gameObject.teleport && !gameObject.boostSpeed && !gameObject.trap) continue;
+            if (Client.isFriendly(gameObject.ownerSID ?? -1)) continue;
+            if (!BreakerUtils.getObjectAttackDistance(player, gameObject, wpn.range - 1)) continue;
 
-            const isTarget = isSpike || isTeleport || isBoost || isTrap;
-            const canAttack = BreakerUtils.getObjectAttackDistance(player, gameObject, wpn.range - 1);
-
-            if (isTarget && isNotFriendly && canAttack) {
-                this.inQueueObjects.add(gameObject.sid);
-
-                if (isSpike) {
-                    this.gameObjectQueue.unshift(gameObject);
-                } else {
-                    this.gameObjectQueue.push(gameObject);
-                }
+            this.inQueueObjects.add(gameObject.sid);
+            if (isSpike) {
+                this.gameObjectQueue.unshift(gameObject);
+            } else {
+                this.gameObjectQueue.push(gameObject);
             }
         }
 

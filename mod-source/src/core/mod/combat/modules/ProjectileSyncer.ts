@@ -33,11 +33,12 @@ export default class ProjectileSyncer extends CombatModule {
     protected execute() {
         const myPlayer = Client.player;
         const nearestEnemy = ModManager.enemyData.nearest!;
+        if (nearestEnemy.turretThreats === 0 && nearestEnemy.projDamages.length === 0) return;
 
         const primary = PlayerCombatManager.fetch(myPlayer, 0);
-        const weaponRange = items.weapons[primary.id].range;
-
         if (primary.reload !== 1) return;
+
+        const weaponRange = items.weapons[primary.id].range;
         if (!CombatUtils.getCombatDistance(myPlayer, nearestEnemy, weaponRange)) return;
 
         let totalDamage = nearestEnemy.turretThreats * 25;

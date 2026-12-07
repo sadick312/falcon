@@ -63,12 +63,11 @@ export default class TurretGearKnockbacker extends CombatModule {
     protected execute() {
         const player = Client.player;
         const nearestEnemy = ModManager.enemyData.nearest!;
-        const turret = PlayerCombatManager.fetch(player, 2);
+        if (nearestEnemy.trap || nearestEnemy.skinIndex === STORE_HAT_MAP.EMP_HELMET) return;
 
-        if (nearestEnemy.skinIndex === STORE_HAT_MAP.EMP_HELMET) return;
+        const turret = PlayerCombatManager.fetch(player, 2);
         if (turret.reload !== 1) return;
         if (!withinDist(nearestEnemy.real_position, player.real_position, 700)) return;
-        if (nearestEnemy.trap) return;
         if (!CombatUtils.canTurretHit(nearestEnemy)) return;
 
         const kbAction = this.simActions[1][0];

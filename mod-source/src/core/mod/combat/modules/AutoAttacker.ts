@@ -80,13 +80,14 @@ export default class AutoAttacker extends CombatModule {
 
     execute() {
         const nearestEnemy = ModManager.enemyData.nearest!;
+        if (nearestEnemy.trap) return;
+
         const player = Client.player;
         const primary = PlayerCombatManager.fetch(player, 0);
         if (primary.reload !== 1) return;
 
         const primaryRange = items.weapons[primary.id].range
         if (!CombatUtils.getCombatDistance(player, nearestEnemy, primaryRange)) return;
-        if (nearestEnemy.trap) return;
 
         this.modifyActions(player, nearestEnemy, primary);
 

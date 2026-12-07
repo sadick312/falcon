@@ -58,17 +58,17 @@ export default class BarbarianKnockbacker extends CombatModule {
     protected execute() {
         const player = Client.player;
         const nearestEnemy = ModManager.enemyData.nearest!;
+        if (nearestEnemy.trap) return;
 
         const wpnData = items.weapons[nearestEnemy.weaponIndex];
         if (!wpnData || wpnData.projectile !== undefined) return;
-        if (nearestEnemy.trap) return;
 
-        const wasWeaponReloaded = nearestEnemy.getLastReload(nearestEnemy.weaponIndex < 9 ? 0 : 1) === 1;
-        const enemyWeapon = PlayerCombatManager.fetch(nearestEnemy, nearestEnemy.weaponIndex < 9 ? 0 : 1);
+        const group = nearestEnemy.weaponIndex < 9 ? 0 : 1;
+        if (nearestEnemy.getLastReload(group) === 1) return;
+        const enemyWeapon = PlayerCombatManager.fetch(nearestEnemy, group);
 
-        if (!CombatUtils.getCombatDistance(player, nearestEnemy, wpnData.range - 1)) return;
         if (enemyWeapon.reload < 1) return;
-        if (wasWeaponReloaded) return;
+        if (!CombatUtils.getCombatDistance(player, nearestEnemy, wpnData.range - 1)) return;
 
         const kbAction = this.simActions[1][0];
         kbAction.pos.x = player.next_position.x;

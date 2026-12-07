@@ -40,17 +40,18 @@ export default class VelocityAttacker extends CombatModule {
     protected execute() {
         const player = Client.player;
         const enemy = ModManager.enemyData.nearest!;
-        const allSpikes = ObjectManager.pool.allSpikes;
-        const primary = PlayerCombatManager.fetch(player, 0);
+        if (enemy.trap) return;
 
         const enemyPosition = PlayerStateManager.placementMap.get(enemy.sid)!;
         const playerPosition = PlayerStateManager.placementMap.get(player.sid)!;
-
         if (enemyPosition <= playerPosition) return;
+
+        const primary = PlayerCombatManager.fetch(player, 0);
+        if (primary.reload !== 1) return;
         if (!CombatUtils.isAttackPrimary(primary.id)) return;
         if (!CombatUtils.getCombatDistance(player, enemy, items.weapons[primary.id].range)) return;
-        if (enemy.trap) return;
-        if (primary.reload !== 1) return;
+
+        const allSpikes = ObjectManager.pool.allSpikes;
 
         let damage = primary.dmg * 1.5;
         for (let i = 0, len = allSpikes.length; i < len; i++) {
