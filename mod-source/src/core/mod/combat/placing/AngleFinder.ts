@@ -540,15 +540,32 @@ export default class AngleFinder {
         this.getSampleResponse[1] = 0;
     }
 
+    private static isItemAtCap(player: Player, item: ListItem) {
+        if (typeof item.group.limit !== "number" || Client.socket.isPrivateServer) return false;
+        const limit = item.group.sandboxLimit ?? 99;
+        return (player.itemCounts[item.group.id] ?? 0) >= limit;
+    }
+
     static compute(player: Player, options?: Readonly<FinderOptions>) {
         if (!options) options = AngleFinder.defaultOptions;
+        if (options.replace && options.preplace) return 0;
+
+        const spikeId = player.items[2];
+        const spikeItem = typeof spikeId === "number" ? items.list[spikeId] : undefined;
+        const trapItem = items.list[15];
+
+        const isOurPlayer = player.sid === Client.mySID;
+        const skipSpike = !!options.trap || !spikeItem || (isOurPlayer && this.isItemAtCap(player, spikeItem));
+        const skipTrap = !!options.spike || !trapItem || (isOurPlayer && (player.items[4] !== 15 || this.isItemAtCap(player, trapItem)));
+        if (skipSpike && skipTrap) return 0;
+
         let budget = this.convertToBudget(Menu.getValue("angleFinderLevel"), options);
         if (ModManager.enemyData.nearby.length >= 4 || ModManager.avgBrainRuntime > 4) {
             budget = Math.max(16, (budget * 0.75) | 0);
         }
 
         const playerPos = player.real_position;
-        const playerNextPos = player.sid === Client.mySID ? player.next_state : player.next_position;
+        const playerNextPos = isOurPlayer ? player.next_state : player.next_position;
         const blockableObjects = ObjectManager.pool.blockableObjects;
         const riverPos = options.replace ? playerNextPos : playerPos;
         this.riverObject.x = riverPos.x;
@@ -556,51 +573,62 @@ export default class AngleFinder {
         const ctx = this.data;
         this.resetCtx(ctx);
 
-        const spikeItem = items.list[player.items[2]];
-        const trapItem = items.list[15];
-        if (options.replace && options.preplace) return 0;
-
+        const activeSpikeItem = spikeItem ?? items.list[6];
         const maxBufLen = AngleFinder.MAX_INTERVALS * 2;
         for (let i = 0, len = blockableObjects.length; i < len; i++) {
             const gameObject = blockableObjects[i];
             if (!gameObject || !gameObject.active || gameObject.isGhost) continue;
 
             if (
-                ctx.spike.rawIndex + 4 > maxBufLen ||
-                ctx.trap.rawIndex + 4 > maxBufLen ||
-                (options.preplace && (ctx.spike.openIndex + 4 > maxBufLen || ctx.trap.openIndex + 4 > maxBufLen))
+                (!skipSpike && ctx.spike.rawIndex + 4 > maxBufLen) ||
+                (!skipTrap && ctx.trap.rawIndex + 4 > maxBufLen) ||
+                (options.preplace && ((!skipSpike && ctx.spike.openIndex + 4 > maxBufLen) || (!skipTrap && ctx.trap.openIndex + 4 > maxBufLen)))
             ) {
                 break;
             }
 
             const requireNextPosition = options.replace || (options.preplace && gameObject.willBreak);
-            this.computeAllIntervals(requireNextPosition ? playerNextPos : playerPos, gameObject, spikeItem, trapItem, ctx, player.sid === Client.mySID, options);
+            if (!skipSpike) {
+                if (gameObject.willBreak && options.preplace) {
+                    ctx.spike.openIndex = this.computeInterval(requireNextPosition ? playerNextPos : playerPos, gameObject, activeSpikeItem, ctx.spike.open, ctx.spike.openIndex, isOurPlayer, true);
+                } else {
+                    ctx.spike.rawIndex = this.computeInterval(requireNextPosition ? playerNextPos : playerPos, gameObject, activeSpikeItem, ctx.spike.raw, ctx.spike.rawIndex, isOurPlayer);
+                }
+            }
+            if (!skipTrap) {
+                if (gameObject.willBreak && options.preplace) {
+                    ctx.trap.openIndex = this.computeInterval(requireNextPosition ? playerNextPos : playerPos, gameObject, trapItem, ctx.trap.open, ctx.trap.openIndex, isOurPlayer, true);
+                } else {
+                    ctx.trap.rawIndex = this.computeInterval(requireNextPosition ? playerNextPos : playerPos, gameObject, trapItem, ctx.trap.raw, ctx.trap.rawIndex, isOurPlayer);
+                }
+            }
         }
 
-        this.computeAllIntervals(riverPos, this.riverObject, spikeItem, trapItem, ctx, player.sid === Client.mySID, options);
+        if (!skipSpike) ctx.spike.rawIndex = this.computeInterval(riverPos, this.riverObject, activeSpikeItem, ctx.spike.raw, ctx.spike.rawIndex, isOurPlayer);
+        if (!skipTrap) ctx.trap.rawIndex = this.computeInterval(riverPos, this.riverObject, trapItem, ctx.trap.raw, ctx.trap.rawIndex, isOurPlayer);
 
         if (options.preplace) {
-            if (!options.trap) this.mergeRawInterval(ctx.spike, "open", "openIndex", "open", "openIndex");
-            if (!options.spike) this.mergeRawInterval(ctx.trap, "open", "openIndex", "open", "openIndex");
+            if (!skipSpike) this.mergeRawInterval(ctx.spike, "open", "openIndex", "open", "openIndex");
+            if (!skipTrap) this.mergeRawInterval(ctx.trap, "open", "openIndex", "open", "openIndex");
         }
 
-        if (!options.trap) this.mergeRawInterval(ctx.spike, "raw", "rawIndex", "invalid", "invalidIndex");
-        if (!options.spike) this.mergeRawInterval(ctx.trap, "raw", "rawIndex", "invalid", "invalidIndex");
+        if (!skipSpike) this.mergeRawInterval(ctx.spike, "raw", "rawIndex", "invalid", "invalidIndex");
+        if (!skipTrap) this.mergeRawInterval(ctx.trap, "raw", "rawIndex", "invalid", "invalidIndex");
 
         if (options.preplace) {
-            if (!options.trap) this.shrinkInterval(ctx.spike, "open", "openIndex", "invalid", "invalidIndex");
-            if (!options.spike) this.shrinkInterval(ctx.trap, "open", "openIndex", "invalid", "invalidIndex");
+            if (!skipSpike) this.shrinkInterval(ctx.spike, "open", "openIndex", "invalid", "invalidIndex");
+            if (!skipTrap) this.shrinkInterval(ctx.trap, "open", "openIndex", "invalid", "invalidIndex");
         }
 
-        if (!options.trap)
+        if (!skipSpike)
             ctx.spike.validIndex = this.invertInterval(ctx.spike.invalid, ctx.spike.invalidIndex, ctx.spike.valid);
 
-        if (!options.spike)
+        if (!skipTrap)
             ctx.trap.validIndex = this.invertInterval(ctx.trap.invalid, ctx.trap.invalidIndex, ctx.trap.valid);
 
         if (options.preplace) {
-            if (!options.trap) this.shrinkInterval(ctx.spike, "valid", "validIndex", "open", "openIndex");
-            if (!options.spike) this.shrinkInterval(ctx.trap, "valid", "validIndex", "open", "openIndex");
+            if (!skipSpike) this.shrinkInterval(ctx.spike, "valid", "validIndex", "open", "openIndex");
+            if (!skipTrap) this.shrinkInterval(ctx.trap, "valid", "validIndex", "open", "openIndex");
         }
 
         const intervalTag = "valid";
@@ -608,7 +636,7 @@ export default class AngleFinder {
 
         this.resetSampleResponse();
 
-        if (!options.trap) this.getSamples(
+        if (!skipSpike) this.getSamples(
             ctx.samples.spikeSamples,
             ctx.spike[intervalTag],
             ctx.spike[intervalIndexTag],
@@ -623,7 +651,7 @@ export default class AngleFinder {
 
         this.resetSampleResponse();
 
-        if (!options.spike) this.getSamples(
+        if (!skipTrap) this.getSamples(
             ctx.samples.trapSamples,
             ctx.trap[intervalTag],
             ctx.trap[intervalIndexTag],
@@ -636,7 +664,7 @@ export default class AngleFinder {
         const trapSamplesIndex = this.getSampleResponse[0];
         const trapPreplaceSamplesIndex = ctx.samples.trapPreplaceSamplesIndex = this.getSampleResponse[1];
 
-        this.gradeAll(playerPos, playerNextPos, spikeItem, ctx.samples, spikeSamplesIndex, trapSamplesIndex, options);
+        this.gradeAll(playerPos, playerNextPos, activeSpikeItem, ctx.samples, spikeSamplesIndex, trapSamplesIndex, options);
         return spikeSamplesIndex + spikePreplaceSamplesIndex + trapSamplesIndex + trapPreplaceSamplesIndex;
     }
 }

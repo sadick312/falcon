@@ -108,7 +108,9 @@ export default abstract class Placer {
         PlacementSystem.usedAngles[PlacementSystem.usedAnglesHead].redefine(item.angle, ModManager.tick);
         PlacementSystem.usedAnglesHead = (PlacementSystem.usedAnglesHead + 1) % PlacementSystem.usedAngles.length;
         PlacementSystem.usedAnglesCount = Math.min(PlacementSystem.usedAnglesCount + 1, PlacementSystem.usedAngles.length);
-        if (placementType !== PlacementTypes.PREPLACE) PlacementSystem.totalPlacements++;
+        if (placementType !== PlacementTypes.PREPLACE && placementType !== PlacementTypes.PREDICTIVE) {
+            PlacementSystem.totalPlacements++;
+        }
 
         PlacementSystem.place(item.id, item.angle);
         PlacementSystem.sendMarker(item, placementType);

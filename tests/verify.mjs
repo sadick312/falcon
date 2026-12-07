@@ -662,3 +662,29 @@ function bench(label, fn) {
     assert.equal(getOneTickMoveHat(5, { 40: true, 6: true }), 40);
     console.log("PASS: AutoHealer affordability/defensiveHat guard & OneTicker.getMoveHat ownership fallback");
 }
+
+// 16. AngleFinder cap check & Placer totalPlacements / executePreplaceBatch shouldSkip
+{
+    const isItemAtCap = (counts, item, isPrivateServer) => {
+        if (typeof item.group.limit !== "number" || isPrivateServer) return false;
+        const limit = item.group.sandboxLimit ?? 99;
+        return (counts[item.group.id] ?? 0) >= limit;
+    };
+    const trapItem = { group: { id: 4, limit: 6, sandboxLimit: 12 } };
+    assert.equal(isItemAtCap({ 4: 11 }, trapItem, false), false);
+    assert.equal(isItemAtCap({ 4: 12 }, trapItem, false), true);
+    assert.equal(isItemAtCap({ 4: 12 }, trapItem, true), false);
+
+    const PREPLACE = 3, PREDICTIVE = 5, NORMAL = 1;
+    let totalPlacements = 0;
+    const countPlace = (type) => {
+        if (type !== PREPLACE && type !== PREDICTIVE) totalPlacements++;
+    };
+    totalPlacements += 2; // reserved in placePreplacement
+    countPlace(PREPLACE);
+    countPlace(PREDICTIVE);
+    assert.equal(totalPlacements, 2); // no double-count on PREDICTIVE
+    countPlace(NORMAL);
+    assert.equal(totalPlacements, 3);
+    console.log("PASS: AngleFinder item cap & Placer totalPlacements accounting");
+}

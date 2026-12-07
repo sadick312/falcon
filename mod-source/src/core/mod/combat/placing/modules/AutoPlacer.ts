@@ -88,7 +88,7 @@ export default class AutoPlacer extends Placer {
         let placedAny = false;
 
         for (let i = 0; i < count; i++) {
-            const skip = originalWaitMs > 0 && (!isAlive || this.shouldSkip(arr[i]));
+            const skip = !isAlive || this.shouldSkip(arr[i]);
             if (!skip) {
                 this.place(arr[i], arr[i].predict ? PlacementTypes.PREDICTIVE : PlacementTypes.PREPLACE);
                 placedAny = true;
@@ -227,7 +227,7 @@ export default class AutoPlacer extends Placer {
         }
 
         const took = (performance.now() - now) + this.preComputeDuration;
-        ModManager.activityList.push("autoPlace");
+        if (executedCount > 0) ModManager.activityList.push("autoPlace");
         this.preComputeDuration = 0;
         this.update(took.toFixed(2));
     }
