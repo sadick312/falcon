@@ -5,7 +5,7 @@ import path from "path";
 const app = express();
 
 app.use(cors({
-    origin: "https://sandbox.moomodding.io",
+    origin: ["https://moomodding.io", "https://sandbox.moomodding.io"],
     allowedHeaders: ["authorization", "hardware_fingerprint", "content-type"]
 }));
 

@@ -15,6 +15,7 @@
         "declarativeNetRequest"
     ],
     "host_permissions": [
+        "*://moomodding.io/*",
         "*://sandbox.moomodding.io/*",
         "http://localhost:8080/*"
     ],
@@ -24,6 +25,7 @@
                 "src/remove.js"
             ],
             "matches": [
+                "*://moomodding.io/*",
                 "*://sandbox.moomodding.io/*"
             ],
             "all_frames": true,

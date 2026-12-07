@@ -18,7 +18,7 @@ interface MooMooPublicServer {
     url: string; // full websocket url
 }
 
-// Shape returned by https://sandbox.moomodding.io/serverData
+// Shape returned by /serverData on moomodding.io or sandbox.moomodding.io
 interface MooModdingServer {
     ip: string;
     port?: number;
@@ -50,7 +50,10 @@ export default class ServerBrowser {
         }
 
         try {
-            const res = await fetch("https://sandbox.moomodding.io/serverData", { signal: AbortSignal.timeout(8e3) });
+            const serverDataBase = (window.location.hostname === "moomodding.io" || window.location.hostname === "sandbox.moomodding.io")
+                ? window.location.origin
+                : "https://moomodding.io";
+            const res = await fetch(`${serverDataBase}/serverData`, { signal: AbortSignal.timeout(8e3) });
             if (!res.ok) return [];
 
             const data = await res.json() as { servers?: MooModdingServer[] };

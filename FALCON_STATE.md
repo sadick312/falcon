@@ -40,6 +40,7 @@
 - **Son Temizlik & GC Optimizasyonu:** `DefenseSystem` primary+turret EMP hasar muhasebesi, `AutoBreaker` `placementRadius` & `peek` koruması, `AutoPusher` `next_position` & worker `catch`, `renderObjectBreakerVisuals` silah koruması, `RendererUtils` 11. ten rengi, `WebhookSender` `try/catch`, `TaskScheduler` `NOOP` closure GC temizliği.
 - **6 Fazlı Kalite Yükseltme:** `ModManager` 20-tick runtime metriği & `resetSafeMode()` (ölümde sıfırlama), `Menu.loadSettings` geçersiz ayar `ChatLog` uyarısı, `PingTracker.getSmoothedPing()` medyan filtresi + `AutoPlacer` kullanımı, `AngleFinder` 4+ düşman/yüksek ms adaptif bütçe, `DefenseSystem` bina tareti EMP uyumu & `ignoredEnemySids` ile `checkLateHit` çift sayım önleme, `AutoHealer` yemek varlık kontrolü, `AutoInstakiller` menzilli reverse insta zamanlaması, `AutoPusher` path temizliği, `AutoGrinder` `PacketTracker` bütçesi, `falcon-launcher` `backend_offline` hata ayrımı.
 - **Hat + Wing Geçiş Optimizasyonu:** `HatSystem` `shameCount === 0` iken `needTick` sıfırlama, `DAGGER_RANGE_SQ`/`POLEARM_TICK_RELOAD` sabitleri, sahip olunmayan şapka/kanatlarda temiz fallback, `canHitSoon` ertelenmiş `Math.sqrt` + `getSmoothedPing()`, şapka değiştiğinde gereksiz `fetchBestAccessory()` atlama.
+- **Çoklu Origin (`moomodding.io` + `sandbox.moomodding.io`) & Denetim Düzeltmeleri:** `public/style.css` ve `public/index.html` asset URL'leri `https://moomodding.io` tabanına taşındı; `backend/index.ts` CORS, `falcon-launcher/manifest.json`, `falcon-launcher/src/background.ts` (`||moomodding.io`) ve `ServerBrowser.ts` her iki hostu da destekleyecek şekilde güncellendi; `Menu.ts` / `drawMenuParagraph.ts` virgül operatörü hatası, `RendererSystem.ts` koşullu `nightMode` katmanı ve `backend/tsconfig.json` `include`/`exclude` ayarı düzeltildi.
 
 ## Test Durumu
 - `npx tsc --noEmit` (`mod-source`, `backend`): Çalıştırılıyor / doğrulandı.
@@ -49,5 +50,6 @@
 
 ## Teknik Borç & Sonraki İşler
 - `Menu.ts` (~1550 satır) ve `DefenseSystem.ts` (~815 satır) istenirse davranış değişmeden küçük parçalara bölünebilir.
-- Yayın öncesi `scriptConfiguration.json` içindeki `IS_DEVELOPMENT_MODE` (`true`) ve `SocketListener.ts:103` otomatik `.fpl` indirme koşulu gözden geçirilmeli.
+- Yayın öncesi `scriptConfiguration.json` içindeki `IS_DEVELOPMENT_MODE` (`true`, yalnızca boş `WebhookSender` gönderimini kısıtlar) ve `SocketListener.ts:103` otomatik `.fpl` indirme koşulu gözden geçirilmeli.
+- `Menu.ts` içindeki `shameGrind` ayarı destekleyici modülü (`ShameGrinder`) bulunmadığı için `disabled: true` olarak bırakıldı.
 - `sandbox.moomodding.io` testinden sonra `fix/audit-all-bugs` dalının `test/stable-port` / `main` ile birleştirilmesi.
