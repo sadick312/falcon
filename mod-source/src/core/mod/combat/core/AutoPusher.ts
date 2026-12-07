@@ -27,6 +27,15 @@ export default class AutoPusher {
     private static readonly VECTOR_POWER = 170;
     private static readonly DISTANCE_TO_MAINTAIN = 70;
 
+    private static pushVectorBuf = new Vec2(0, 0);
+    private static enemyToCenterBuf = new Vec2(0, 0);
+    private static spikeDirBuf = new Vec2(0, 0);
+    private static pushResultBuf: { closestSpike: GameObject; pushVector: Vec2 } = {
+        closestSpike: null as any,
+        pushVector: AutoPusher.pushVectorBuf
+    };
+    private static moveTargetBuf: Point = { x: 0, y: 0 };
+
     private static commit(playerPos: Point, target: Point) {
         this.moveDir = getDir(target, playerPos);
     }
@@ -67,8 +76,11 @@ export default class AutoPusher {
     private static calculatePushVector(playerPos: Point, enemyPos: Point, enemyTrap: GameObject, nearestEnemy: Player) {
         const directDir = getDir(enemyPos, playerPos);
 
-        const pushVector = new Vec2(Math.cos(directDir), Math.sin(directDir));
-        const enemyToCenterVector = new Vec2(enemyTrap.x - enemyPos.x, enemyTrap.y - enemyPos.y);
+        const pushVector = this.pushVectorBuf;
+        pushVector.copy(Math.cos(directDir), Math.sin(directDir));
+        const enemyToCenterVector = this.enemyToCenterBuf;
+        enemyToCenterVector.copy(enemyTrap.x - enemyPos.x, enemyTrap.y - enemyPos.y);
+        const spikeDirVec = this.spikeDirBuf;
         const allSpikes = ObjectManager.pool.allSpikes;
 
         let maxWeight = -Infinity;
@@ -92,42 +104,44 @@ export default class AutoPusher {
         for (let i = 0, len = allSpikes.length + 1; i < len; i++) {
             // closestTarget should always be processed first
             const gameObject: GameObject = (i === 0 ? target : allSpikes[i - 1]);
-            const distance = getDist(enemyTrap, gameObject);
-            const radius = this.AUTO_PUSH_DISTANCE + gameObject.getScale();
-
             if (i > 0 && target === gameObject) continue;
-            const isDangerousToEnemy = !Client.isTeam(nearestEnemy, gameObject.ownerSID ?? -1);
+            if (Client.isTeam(nearestEnemy, gameObject.ownerSID ?? -1)) continue;
 
-            if (isDangerousToEnemy && distance <= radius) {
-                const tmpDir = getDir(gameObject, enemyPos);
-                const spikeDirVec = new Vec2(Math.cos(tmpDir), Math.sin(tmpDir));
-                const alignment = spikeDirVec.dot(pushVector);
+            const radius = this.AUTO_PUSH_DISTANCE + gameObject.getScale();
+            const distSq = getDistSq(enemyTrap, gameObject);
+            if (distSq > radius * radius) continue;
 
-                if (alignment > -0.1 || !closestSpike) {
-                    const weight = this.VECTOR_POWER - distance + gameObject.scale;
+            const distance = Math.sqrt(distSq);
+            const tmpDir = getDir(gameObject, enemyPos);
+            spikeDirVec.copy(Math.cos(tmpDir), Math.sin(tmpDir));
+            const alignment = spikeDirVec.dot(pushVector);
 
-                    if (weight > maxWeight) {
-                        maxWeight = weight;
-                        closestSpike = gameObject;
-                    }
+            if (alignment > -0.1 || !closestSpike) {
+                const weight = this.VECTOR_POWER - distance + gameObject.scale;
 
-                    pushVector.add(
-                        spikeDirVec.x * weight,
-                        spikeDirVec.y * weight
-                    );
+                if (weight > maxWeight) {
+                    maxWeight = weight;
+                    closestSpike = gameObject;
                 }
 
-                const trapAlign = pushVector.dot(enemyToCenterVector);
-                if (trapAlign > 0) {
-                    pushVector.add(enemyToCenterVector.x * 2, enemyToCenterVector.y * 2);
-                }
+                pushVector.add(
+                    spikeDirVec.x * weight,
+                    spikeDirVec.y * weight
+                );
+            }
+
+            const trapAlign = pushVector.dot(enemyToCenterVector);
+            if (trapAlign > 0) {
+                pushVector.add(enemyToCenterVector.x * 2, enemyToCenterVector.y * 2);
             }
         }
 
         const minPushMagSq = 5 * 5;
         if (!closestSpike || pushVector.magSq() < minPushMagSq) return null;
 
-        return { closestSpike, pushVector };
+        this.pushResultBuf.closestSpike = closestSpike;
+        this.pushResultBuf.pushVector = pushVector;
+        return this.pushResultBuf;
     }
 
     private static calculateMoveTarget(enemyPos: Point, pushVector: Vec2, closestSpike: GameObject) {
@@ -137,12 +151,9 @@ export default class AutoPusher {
         const pushAngle = Math.atan2(pushVector.y, pushVector.x);
         const impactDist = 70 - Math.max(10, distanceFromSpike);
 
-        const target: Point = {
-            x: enemyPos.x - Math.cos(pushAngle) * impactDist,
-            y: enemyPos.y - Math.sin(pushAngle) * impactDist
-        };
-
-        return target;
+        this.moveTargetBuf.x = enemyPos.x - Math.cos(pushAngle) * impactDist;
+        this.moveTargetBuf.y = enemyPos.y - Math.sin(pushAngle) * impactDist;
+        return this.moveTargetBuf;
     }
 
     private static stopTicks = 0;

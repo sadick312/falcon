@@ -28,12 +28,14 @@ export default class SpikeGrader extends Grader {
     private get distanceSqMap() { return this.internalCache.enemies.distanceSqMap; }
     private get directionMap() { return this.internalCache.enemies.directionMap; }
 
+    private projectionBuf = { x: 0, y: 0 };
+
     private factorBlockedMovement(spike: Angle, enemy: Player) {
         const player = Client.player;
         const moveDir = MovementManager.getMoveDir(true);
         if (typeof moveDir !== "number") return;
 
-        const projection = MovementManager.project(player, moveDir);
+        const projection = MovementManager.project(player, moveDir, false, undefined, this.projectionBuf);
         const spikesNear = this.spikesNearMap.get(enemy.sid)!;
         const isEnemyInTrap = enemy.trap && enemy.trap.active && !enemy.trap.isGhost && (!spike.preplace || !enemy.trap.willBreak);
 

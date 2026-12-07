@@ -352,18 +352,26 @@ export default class ModManager {
         attackState.confirm = false;
     }
 
+    private static lastActivityHtml = "";
+
     private static updateBrainUI() {
         if (!Menu.getValue("showActivity")) {
-            if (activityListDisplay.innerHTML !== "") activityListDisplay.innerHTML = "";
+            if (this.lastActivityHtml !== "") {
+                this.lastActivityHtml = "";
+                activityListDisplay.innerHTML = "";
+            }
             return;
         }
 
-        // one DOM write per tick instead of re-parsing the whole list for every entry
+        // one DOM write per tick only when activity actually changes
         let html = "";
         for (let i = 0; i < this.activityList.length; i++) {
             html += `<span>${this.activityList[i]}</span>`;
         }
-        activityListDisplay.innerHTML = html;
+        if (html !== this.lastActivityHtml) {
+            this.lastActivityHtml = html;
+            activityListDisplay.innerHTML = html;
+        }
     }
 
     private static postTick() {

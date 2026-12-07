@@ -417,3 +417,81 @@ function bench(label, fn) {
     assert.equal(placed, 1);
     console.log("PASS: DefenseSystem checkLateHit guard & AutoGrinder budget cap");
 }
+
+// 11. AutoPusher vec2 scratch + distSq early exit & MovementManager.project out-buffer benchmarks
+{
+    const spikes = Array.from({ length: 40 }, (_, i) => ({
+        x: 500 + (i % 8) * 180,
+        y: 500 + Math.floor(i / 8) * 180,
+        scale: 45
+    }));
+    const trap = { x: 800, y: 800 };
+    const radiusSq = 115 * 115;
+
+    const oldVecMs = bench("AutoPusher_vec2_alloc (20k)", () => {
+        let sum = 0;
+        for (let k = 0; k < 20_000; k++) {
+            const pv = { x: 1, y: 0 };
+            for (let i = 0; i < spikes.length; i++) {
+                const s = spikes[i];
+                const d = Math.hypot(s.x - trap.x, s.y - trap.y);
+                if (d <= 115) {
+                    const ang = Math.atan2(s.y - trap.y, s.x - trap.x);
+                    const sv = { x: Math.cos(ang), y: Math.sin(ang) };
+                    pv.x += sv.x * (170 - d);
+                    pv.y += sv.y * (170 - d);
+                }
+            }
+            sum += pv.x;
+        }
+        return sum;
+    });
+
+    const pvScratch = { x: 0, y: 0 };
+    const svScratch = { x: 0, y: 0 };
+    const newVecMs = bench("AutoPusher_vec2_scratch (20k)", () => {
+        let sum = 0;
+        for (let k = 0; k < 20_000; k++) {
+            pvScratch.x = 1;
+            pvScratch.y = 0;
+            for (let i = 0; i < spikes.length; i++) {
+                const s = spikes[i];
+                const dx = s.x - trap.x;
+                const dy = s.y - trap.y;
+                const dSq = dx * dx + dy * dy;
+                if (dSq > radiusSq) continue;
+                const d = Math.sqrt(dSq);
+                const ang = Math.atan2(dy, dx);
+                svScratch.x = Math.cos(ang);
+                svScratch.y = Math.sin(ang);
+                pvScratch.x += svScratch.x * (170 - d);
+                pvScratch.y += svScratch.y * (170 - d);
+            }
+            sum += pvScratch.x;
+        }
+        return sum;
+    });
+    console.log(`  Speedup: ${(oldVecMs / Math.max(0.01, newVecMs)).toFixed(2)}x`);
+
+    const oldProjMs = bench("MovementManager_project_alloc (200k)", () => {
+        let sum = 0;
+        for (let i = 0; i < 200_000; i++) {
+            const cd = [undefined, undefined, undefined];
+            const out = { x: 100 + (cd[0] ?? 1) + Math.cos(0.5) * 19, y: 200 + (cd[1] ?? 2) + Math.sin(0.5) * 19 };
+            sum += out.x + out.y;
+        }
+        return sum;
+    });
+
+    const projBuf = { x: 0, y: 0 };
+    const newProjMs = bench("MovementManager_project_out (200k)", () => {
+        let sum = 0;
+        for (let i = 0; i < 200_000; i++) {
+            projBuf.x = 100 + 1 + Math.cos(0.5) * 19;
+            projBuf.y = 200 + 2 + Math.sin(0.5) * 19;
+            sum += projBuf.x + projBuf.y;
+        }
+        return sum;
+    });
+    console.log(`  Speedup: ${(oldProjMs / Math.max(0.01, newProjMs)).toFixed(2)}x`);
+}

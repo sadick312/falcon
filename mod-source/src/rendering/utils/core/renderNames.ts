@@ -25,6 +25,9 @@ export default function renderNames() {
     const renderPlacementTime = Menu.getValue("renderPlacementTime");
 
     mainContext.strokeStyle = RendererUtils.darkOutlineColor;
+    mainContext.textBaseline = "middle";
+    mainContext.textAlign = "center";
+    mainContext.lineJoin = "round";
 
     const players = PlayerManager.players.visible.all;
     const playersLen = players.length;
@@ -38,19 +41,18 @@ export default function renderNames() {
         if (entity && entity.visible) {
             const teamName = (entity as Player).team;
             const tmpName = renderNames ? `${teamName ? `[${teamName}] ` : ""}${entity.name || ""}` : "";
+            let nameWidth = -1;
 
             if (tmpName) {
                 mainContext.font = `${(entity.nameScale || 30)}px Hammersmith One`;
                 mainContext.fillStyle = "#ffffff";
-                mainContext.textBaseline = "middle";
-                mainContext.textAlign = "center";
                 mainContext.lineWidth = (entity.nameScale ? 11 : 8);
-                mainContext.lineJoin = "round";
                 mainContext.strokeText(tmpName, entity.render_position.x - xOffset, (entity.render_position.y - yOffset - entity.scale) - RendererUtils.nameY);
                 mainContext.fillText(tmpName, entity.render_position.x - xOffset, (entity.render_position.y - yOffset - entity.scale) - RendererUtils.nameY);
 
                 if (entity.isLeader && SpriteCache.iconSprites["crown"].isLoaded) {
-                    const tmpX = entity.render_position.x - xOffset - (tmpS / 2) - (mainContext.measureText(tmpName).width / 2) - crownPad;
+                    if (nameWidth < 0) nameWidth = mainContext.measureText(tmpName).width;
+                    const tmpX = entity.render_position.x - xOffset - (tmpS / 2) - (nameWidth / 2) - crownPad;
 
                     mainContext.drawImage(
                         SpriteCache.iconSprites["crown"],
@@ -62,7 +64,8 @@ export default function renderNames() {
                 }
 
                 if (entity.iconIndex == 1 && SpriteCache.iconSprites["skull"].isLoaded) {
-                    const tmpX = entity.render_position.x - xOffset - (tmpS / 2) + (mainContext.measureText(tmpName).width / 2) + crownPad;
+                    if (nameWidth < 0) nameWidth = mainContext.measureText(tmpName).width;
+                    const tmpX = entity.render_position.x - xOffset - (tmpS / 2) + (nameWidth / 2) + crownPad;
 
                     mainContext.drawImage(
                         SpriteCache.iconSprites["skull"],
@@ -97,12 +100,10 @@ export default function renderNames() {
             if (renderShameCount && entity.isPlayer) {
                 mainContext.font = (entity.nameScale || 30) + "px Hammersmith One";
                 mainContext.fillStyle = "#ff0000";
-                mainContext.textBaseline = "middle";
-                mainContext.textAlign = "center";
                 mainContext.lineWidth = entity.nameScale ? 11 : 8;
-                mainContext.lineJoin = "round";
 
-                const shameXCoords = entity.render_position.x - xOffset + (mainContext.measureText(tmpName).width / 2) + crownPad + (entity.clowned ? crownPad * .5 : 0) + (entity.iconIndex == 1 ? crownPad * 1.5 : 0)
+                if (nameWidth < 0) nameWidth = tmpName ? mainContext.measureText(tmpName).width : 0;
+                const shameXCoords = entity.render_position.x - xOffset + (nameWidth / 2) + crownPad + (entity.clowned ? crownPad * .5 : 0) + (entity.iconIndex == 1 ? crownPad * 1.5 : 0)
                 const shameYCoords = entity.render_position.y - yOffset - 35 - RendererUtils.nameY;
                 const text = entity.clowned ? (entity.shameTimer / 1e3).toFixed(1) : entity.shameCount.toString();
 
