@@ -273,7 +273,7 @@ export default class HatSystem {
         const effectiveHat = targetHat !== STORE_HAT_MAP.IGNORE ? targetHat : player.skinIndex;
         const isBullMelee =
             effectiveHat === STORE_HAT_MAP.BULL_HELMET ||
-            CombatController.currentMode === "bullspam" ||
+            (CombatController.currentMode === "bullspam" && primaryId !== WEAPON_ID_MAP.DAGGERS) ||
             (!!currentKillAction && !currentKillAction.noAttack && currentKillAction.skinData[0] === STORE_HAT_MAP.BULL_HELMET);
 
         if (currentKillAction) {

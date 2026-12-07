@@ -817,7 +817,7 @@ export const menuContent: IMenuContent = {
                 </g>
             </svg>
             `,
-            status: false
+            status: true
         }]
     }, {
         label: "Safe Walk",
