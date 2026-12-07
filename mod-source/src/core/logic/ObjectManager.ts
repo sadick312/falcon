@@ -127,11 +127,20 @@ export default class ObjectManager {
         }
     }
 
-    static checkItem(x: number, y: number, scale: number, id: number) {
-        const gameObjects = this.pool.closeObjects;
-        const pos = { x, y };
+    private static checkPosBuf = { x: 0, y: 0 };
 
-        for (const gameObject of gameObjects) {
+    static checkItem(x: number, y: number, scale: number, id: number) {
+        if (id != 18 && y >= this.riverMinY && y <= this.riverMaxY) {
+            return false;
+        }
+
+        const gameObjects = this.pool.closeObjects;
+        const pos = this.checkPosBuf;
+        pos.x = x;
+        pos.y = y;
+
+        for (let i = 0, len = gameObjects.length; i < len; i++) {
+            const gameObject = gameObjects[i];
             if (!gameObject || !gameObject.active) continue;
 
             const blockS = gameObject.blocker ? gameObject.blocker : gameObject.getScale(.6, gameObject.isItem);
@@ -140,10 +149,6 @@ export default class ObjectManager {
             if (withinDist(pos, gameObject, combinedScale)) {
                 return false;
             }
-        }
-
-        if (id != 18 && y >= this.riverMinY && y <= this.riverMaxY) {
-            return false;
         }
 
         return true;

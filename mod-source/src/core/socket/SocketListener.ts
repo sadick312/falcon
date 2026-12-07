@@ -423,7 +423,7 @@ export default class SocketListener {
 
         this.socket.on(PacketMap.SERVER_TO_CLIENT.REMOVE_PROJECTILE, (sid, range) => {
             ProjectileManager.remove(sid, range);
-            Client.buildingsHit = [];
+            Client.buildingsHit.length = 0;
         });
 
         this.socket.on(PacketMap.SERVER_TO_CLIENT.UPDATE_LEADERBOARD, (data) => {

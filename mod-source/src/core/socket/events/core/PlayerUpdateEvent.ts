@@ -26,7 +26,7 @@ export default class PlayerUpdateEvent extends MessageHandler<UpdatePlayerPacket
     static lastReceive = 0;
 
     private preTick() {
-        Client.buildingsHit = [];
+        Client.buildingsHit.length = 0;
 
         ModManager.tick++;
         ModManager.enemyData.nearest = null;
