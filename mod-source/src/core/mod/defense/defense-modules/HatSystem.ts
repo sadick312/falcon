@@ -350,13 +350,17 @@ export default class HatSystem {
 
             if (canUseCXWings) return STORE_ACCESSORY_MAP.CORRUPT_X_WINGS;
 
-            // Standard defense: Soldier + Monkey Tail out of reach, Soldier + Shadow Wings in reach
+            // Standard defense (#3): Soldier + Shadow Wings when ready to strike,
+            // Soldier + Monkey Tail when out of reach or moving mid-cooldown (Daggers stay on Shadow Wings)
+            const primaryOnCooldown =
+                typeof Client.lastMoveDir === "number" &&
+                player.getReload(0) < 0.6;
             if (
                 Menu.getValue("speedNearEnemy") &&
                 !player.trap &&
                 !isBreakingOrAttacking &&
                 player.tails[STORE_ACCESSORY_MAP.MONKEY_TAIL] &&
-                !this.canHitSoon(player, nearestEnemy)
+                (!this.canHitSoon(player, nearestEnemy) || primaryOnCooldown)
             ) {
                 ModManager.activityList.push("speedNearEnemy");
                 return STORE_ACCESSORY_MAP.MONKEY_TAIL;
@@ -371,6 +375,7 @@ export default class HatSystem {
             return this.bestCombatWing(player, hasShadowWings);
         }
 
+        // Safe idle (#16): Soldier + Angel Wings when stationary & hurt, Soldier + Monkey Tail at full HP / fallback
         if (typeof Client.lastMoveDir !== "number" && player.health < player.maxHealth && player.tails[STORE_ACCESSORY_MAP.ANGEL_WINGS]) {
             return STORE_ACCESSORY_MAP.ANGEL_WINGS;
         }
