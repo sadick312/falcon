@@ -569,11 +569,18 @@ function bench(label, fn) {
     assert.equal(chooseHat({ allowDefensiveHats: true, hasSoldier: false, hasWinter: true, hasFlipper: false, hasBooster: true, y: 1200, isMoving: true, threatNear: true }), 15);
     assert.equal(chooseHat({ allowDefensiveHats: false, hasSoldier: true, hasWinter: false, hasFlipper: true, hasBooster: true, y: 7000, isMoving: true, threatNear: true }), 31);
 
-    function chooseWing({ clowned, hurt, nearEnemy, moving, trapped, breaking, hasShadow, hasBlood, hasAngel, hasMonkey }) {
+    function chooseWing({ clowned, hurt, nearEnemy, moving, trapped, breaking, bullMelee, canHitSoon, hasShadow, hasBlood, hasAngel, hasMonkey }) {
         if (clowned && hurt) {
             if (nearEnemy && hasBlood) return 18;
             if (!moving && hasAngel) return 13;
         }
+        if (bullMelee) {
+            if (hasBlood) return 18;
+            if (hasShadow) return 19;
+            return 0;
+        }
+        if (nearEnemy && !trapped && !breaking && hasMonkey && !canHitSoon) return 11;
+        if (nearEnemy && hasShadow) return 19;
         if (trapped || breaking) {
             if (hasShadow) return 19;
             if (hasBlood) return 18;
@@ -585,10 +592,14 @@ function bench(label, fn) {
         return -1;
     }
 
-    assert.equal(chooseWing({ clowned: false, hurt: false, nearEnemy: false, moving: true, trapped: true, breaking: false, hasShadow: true, hasBlood: false, hasAngel: false, hasMonkey: true }), 19);
-    assert.equal(chooseWing({ clowned: false, hurt: false, nearEnemy: false, moving: true, trapped: true, breaking: false, hasShadow: false, hasBlood: false, hasAngel: false, hasMonkey: true }), 0);
-    assert.equal(chooseWing({ clowned: false, hurt: false, nearEnemy: false, moving: true, trapped: false, breaking: true, hasShadow: true, hasBlood: false, hasAngel: false, hasMonkey: true }), 19);
-    assert.equal(chooseWing({ clowned: true, hurt: true, nearEnemy: true, moving: true, trapped: false, breaking: false, hasShadow: true, hasBlood: true, hasAngel: true, hasMonkey: true }), 18);
-    assert.equal(chooseWing({ clowned: false, hurt: true, nearEnemy: false, moving: false, trapped: false, breaking: false, hasShadow: true, hasBlood: false, hasAngel: true, hasMonkey: true }), 13);
+    assert.equal(chooseWing({ clowned: false, hurt: false, nearEnemy: true, moving: true, trapped: false, breaking: false, bullMelee: true, canHitSoon: true, hasShadow: true, hasBlood: true, hasAngel: false, hasMonkey: true }), 18);
+    assert.equal(chooseWing({ clowned: false, hurt: false, nearEnemy: true, moving: true, trapped: false, breaking: false, bullMelee: true, canHitSoon: true, hasShadow: true, hasBlood: false, hasAngel: false, hasMonkey: true }), 19);
+    assert.equal(chooseWing({ clowned: false, hurt: false, nearEnemy: true, moving: true, trapped: false, breaking: false, bullMelee: false, canHitSoon: false, hasShadow: true, hasBlood: true, hasAngel: false, hasMonkey: true }), 11);
+    assert.equal(chooseWing({ clowned: false, hurt: false, nearEnemy: true, moving: true, trapped: false, breaking: false, bullMelee: false, canHitSoon: true, hasShadow: true, hasBlood: true, hasAngel: false, hasMonkey: true }), 19);
+    assert.equal(chooseWing({ clowned: false, hurt: false, nearEnemy: false, moving: true, trapped: true, breaking: false, bullMelee: false, canHitSoon: false, hasShadow: true, hasBlood: false, hasAngel: false, hasMonkey: true }), 19);
+    assert.equal(chooseWing({ clowned: false, hurt: false, nearEnemy: false, moving: true, trapped: true, breaking: false, bullMelee: false, canHitSoon: false, hasShadow: false, hasBlood: false, hasAngel: false, hasMonkey: true }), 0);
+    assert.equal(chooseWing({ clowned: false, hurt: false, nearEnemy: false, moving: true, trapped: false, breaking: true, bullMelee: false, canHitSoon: false, hasShadow: true, hasBlood: false, hasAngel: false, hasMonkey: true }), 19);
+    assert.equal(chooseWing({ clowned: true, hurt: true, nearEnemy: true, moving: true, trapped: false, breaking: false, bullMelee: false, canHitSoon: true, hasShadow: true, hasBlood: true, hasAngel: true, hasMonkey: true }), 18);
+    assert.equal(chooseWing({ clowned: false, hurt: true, nearEnemy: false, moving: false, trapped: false, breaking: false, bullMelee: false, canHitSoon: false, hasShadow: true, hasBlood: false, hasAngel: true, hasMonkey: true }), 13);
     console.log("PASS: HatSystem clown-guard, defensiveHatSwitching toggle, ownership fallback, & Hat+Wing synergy");
 }

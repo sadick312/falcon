@@ -12,6 +12,7 @@ import BreakerUtils from "@core/mod/defense/utils/BreakerUtils";
 import PlayerCombatManager from "@core/logic/players/core/PlayerCombatManager";
 import PingTracker from "@core/mod/utils/PingTracker";
 import ModManager from "@core/ModManager";
+import PacketTracker from "@core/utils/PacketTracker";
 import Menu from "@menu/Menu";
 import PacketMap from "@root/utils/socket/PacketMap";
 import ScriptConfig from "@utils/config/ScriptConfig";
@@ -260,14 +261,20 @@ export default class HatSystem {
         return STORE_ACCESSORY_MAP.NO_ACCESSORY;
     }
 
-    private static fetchBestAccessory(): STORE_ACCESSORY_ID {
+    private static fetchBestAccessory(targetHat: STORE_HAT_ID = STORE_HAT_MAP.IGNORE): STORE_ACCESSORY_ID {
         const currentKillAction = AttackManager.currentAttackAction;
         const player = Client.player;
         const nearestEnemy = ModManager.enemyData.nearest;
         const primaryId = player.weapons[0];
         const hasShadowWings = !!player.tails[STORE_ACCESSORY_MAP.SHADOW_WINGS];
+        const hasBloodWings = !!player.tails[STORE_ACCESSORY_MAP.BLOOD_WINGS];
         const enemyDistSq = nearestEnemy ? getDistSq(player.real_position, nearestEnemy.real_position) : Infinity;
         const isBreakingOrAttacking = CombatController.currentMode !== "none" || (!!currentKillAction && !currentKillAction.noAttack);
+        const effectiveHat = targetHat !== STORE_HAT_MAP.IGNORE ? targetHat : player.skinIndex;
+        const isBullMelee =
+            effectiveHat === STORE_HAT_MAP.BULL_HELMET ||
+            CombatController.currentMode === "bullspam" ||
+            (!!currentKillAction && !currentKillAction.noAttack && currentKillAction.skinData[0] === STORE_HAT_MAP.BULL_HELMET);
 
         if (currentKillAction) {
             const id = currentKillAction.skinData[0];
@@ -276,7 +283,7 @@ export default class HatSystem {
         }
 
         if (player.clowned && player.health < player.maxHealth) {
-            if (nearestEnemy && enemyDistSq <= this.CLOSE_DISTANCE_SQ && player.tails[STORE_ACCESSORY_MAP.BLOOD_WINGS]) {
+            if (nearestEnemy && enemyDistSq <= this.CLOSE_DISTANCE_SQ && hasBloodWings) {
                 ModManager.activityList.push("bloodWings");
                 return STORE_ACCESSORY_MAP.BLOOD_WINGS;
             }
@@ -289,13 +296,26 @@ export default class HatSystem {
             return STORE_ACCESSORY_MAP.SHADOW_WINGS;
         }
 
-        if (hasShadowWings && nearestEnemy && AutoPusher.theSpike && primaryId !== WEAPON_ID_MAP.STICK && enemyDistSq <= this.FORCE_STRIKE_WINGS_DIST_SQ) {
+        // Standard melee combo: Bull Helmet + Blood Wings (falls back to Shadow Wings if unowned)
+        if (isBullMelee) {
+            if (hasBloodWings) return STORE_ACCESSORY_MAP.BLOOD_WINGS;
+            if (hasShadowWings) return STORE_ACCESSORY_MAP.SHADOW_WINGS;
+            return STORE_ACCESSORY_MAP.NO_ACCESSORY;
+        }
+
+        if (nearestEnemy && AutoPusher.theSpike && primaryId !== WEAPON_ID_MAP.STICK && enemyDistSq <= this.FORCE_STRIKE_WINGS_DIST_SQ) {
             const isNotDaggers = primaryId !== WEAPON_ID_MAP.DAGGERS;
             const daggerBullSpam = !isNotDaggers && parseInt(Menu.getValue("attackInPush:dagger_method")) === 1;
 
             if (isNotDaggers || daggerBullSpam) {
-                ModManager.activityList.push("forceStrikeWings");
-                return STORE_ACCESSORY_MAP.SHADOW_WINGS;
+                if (hasBloodWings) {
+                    ModManager.activityList.push("forceStrikeWings");
+                    return STORE_ACCESSORY_MAP.BLOOD_WINGS;
+                }
+                if (hasShadowWings) {
+                    ModManager.activityList.push("forceStrikeWings");
+                    return STORE_ACCESSORY_MAP.SHADOW_WINGS;
+                }
             }
         }
 
@@ -304,7 +324,7 @@ export default class HatSystem {
         if (
             nearestEnemy &&
             Menu.getValue("bloodWingsOptimizations") &&
-            player.tails[STORE_ACCESSORY_MAP.BLOOD_WINGS] &&
+            hasBloodWings &&
             player.shameCount >= this.BLOOD_WINGS_SHAME &&
             enemyDistSq <= this.CLOSE_DISTANCE_SQ
         ) {
@@ -330,8 +350,7 @@ export default class HatSystem {
 
             if (canUseCXWings) return STORE_ACCESSORY_MAP.CORRUPT_X_WINGS;
 
-            // Monkey Tail only lowers damage we deal; out of melee reach we can't hit anyway,
-            // so take its extra speed (1.35 vs 1.1). Never equip it while trapped or swinging/breaking.
+            // Standard defense: Soldier + Monkey Tail out of reach, Soldier + Shadow Wings in reach
             if (
                 Menu.getValue("speedNearEnemy") &&
                 !player.trap &&
@@ -361,8 +380,8 @@ export default class HatSystem {
         return STORE_ACCESSORY_MAP.IGNORE;
     }
 
-    static storeEquip(id: number, isAccessory: boolean) {
-        if (this.sentHatPacket) return;
+    static storeEquip(id: number, isAccessory: boolean, allowExtraPacket = false) {
+        if (this.sentHatPacket && (!allowExtraPacket || PacketTracker.request("HAT_SWITCH", 1) < 1)) return;
 
         const player = Client.player;
         const pool = isAccessory ? player.tails : player.skins;
@@ -383,13 +402,15 @@ export default class HatSystem {
 
     static main() {
         // Server locks hat to Clown Hat (45) while clowned; skip hat packets so accessories can still switch
-        if (!Client.player.clowned) {
-            const hatId = this.fetchBestHat();
-            if (hatId !== -1) this.storeEquip(hatId, false);
-            if (this.sentHatPacket) return;
-        }
+        const hatId = Client.player.clowned ? STORE_HAT_MAP.IGNORE : this.fetchBestHat();
+        if (hatId !== STORE_HAT_MAP.IGNORE) this.storeEquip(hatId, false);
 
-        const accId = this.fetchBestAccessory();
-        if (accId !== -1) this.storeEquip(accId, true);
+        const accId = this.fetchBestAccessory(hatId);
+        const urgentWingSwap =
+            accId === STORE_ACCESSORY_MAP.BLOOD_WINGS ||
+            (Client.player.tailIndex === STORE_ACCESSORY_MAP.MONKEY_TAIL && accId !== STORE_ACCESSORY_MAP.MONKEY_TAIL);
+
+        if (this.sentHatPacket && !urgentWingSwap) return;
+        if (accId !== STORE_ACCESSORY_MAP.IGNORE) this.storeEquip(accId, true, urgentWingSwap);
     }
 }

@@ -40,6 +40,9 @@ export default class AutoBuyer {
         id: STORE_ACCESSORY_MAP.SHADOW_WINGS,
         isAccessory: true
     }, {
+        id: STORE_ACCESSORY_MAP.BLOOD_WINGS,
+        isAccessory: true
+    }, {
         id: STORE_HAT_MAP.SPIKE_GEAR,
         isAccessory: false
     }, {
