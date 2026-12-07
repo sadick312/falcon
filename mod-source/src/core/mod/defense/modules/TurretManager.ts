@@ -11,33 +11,28 @@ import getDistSq from "@utils/geometry/getDistSq";
 
 export default class TurretManager {
     private static readonly TURRET_RANGE_SQ = 700 * 700;
+    private static readonly ENEMY_HIT_RANGE_SQ = Math.pow(1.5 * ScriptConfig.SERVER_UPDATE_SPEED, 2);
 
-    private static updatePlayer(player: Player, turret: GameObject) {
-        if (getDistSq(player.real_position, turret) > this.TURRET_RANGE_SQ) return;
+    private static updateTurretTargets(player: Player, turret: GameObject) {
+        const ownerSID = turret.ownerSID ?? -1;
 
-        if (player.sid === Client.mySID) {
-            if (!Client.isFriendly(turret.ownerSID ?? -1)) {
-                player.turretThreats++;
-            }
-
-            return;
+        if (getDistSq(player.real_position, turret) <= this.TURRET_RANGE_SQ && !Client.isFriendly(ownerSID)) {
+            player.turretThreats++;
         }
 
-        let closestAI: (typeof ais.all)[number] | undefined;
+        if (ModManager.enemyData.nearby.length === 0) return;
+
         let closestAiDistance = Infinity;
         for (let i = 0, len = ais.all.length; i < len; i++) {
-            const ai = ais.all[i];
-            const dSq = getDistSq(ai.real_position, turret);
+            const dSq = getDistSq(ais.all[i].real_position, turret);
             if (dSq < closestAiDistance) {
                 closestAiDistance = dSq;
-                closestAI = ai;
             }
         }
 
         let closestEnemy: Player | undefined;
         let closestEnemyDistance = Infinity;
         const visiblePlayers = PlayerManager.players.visible.all;
-        const ownerSID = turret.ownerSID ?? -1;
         for (let i = 0, len = visiblePlayers.length; i < len; i++) {
             const e = visiblePlayers[i];
             if (Client.isTeam(e, ownerSID) || e.skinIndex === STORE_HAT_MAP.EMP_HELMET) continue;
@@ -48,36 +43,29 @@ export default class TurretManager {
             }
         }
 
-        const closest = !isFinite(closestAiDistance) ? closestEnemy : closestEnemyDistance <= closestAiDistance ? closestEnemy : closestAI;
-
-        if (!isFinite(closestEnemyDistance) && !isFinite(closestAiDistance)) return;
-        if (!closest) return;
-        if (closest !== player) return;
-
-        const range = 1.5 * ScriptConfig.SERVER_UPDATE_SPEED;
-        const rangeSq = range * range;
-
-        if (getDistSq(player.real_position, turret) > rangeSq) return;
-        player.turretThreats++;
+        if (
+            closestEnemy &&
+            closestEnemy.sid !== Client.mySID &&
+            closestEnemyDistance <= closestAiDistance &&
+            closestEnemyDistance <= this.ENEMY_HIT_RANGE_SQ
+        ) {
+            closestEnemy.turretThreats++;
+        }
     }
 
     static updateReloads() {
         const allTurrets = ObjectManager.allTurrets.all;
-        const nearby = ModManager.enemyData.nearby;
         const player = Client.player;
 
         for (let i = 0, len = allTurrets.length; i < len; i++) {
             const gameObject = allTurrets[i];
-            if (!gameObject) continue;
+            if (!gameObject || !gameObject.active) continue;
 
             gameObject.reload++;
             if (gameObject.reload < 20) continue;
             gameObject.reload = 0;
 
-            this.updatePlayer(player, gameObject);
-            for (let j = 0; j < nearby.length; j++) {
-                this.updatePlayer(nearby[j], gameObject);
-            }
+            this.updateTurretTargets(player, gameObject);
         }
     }
 }

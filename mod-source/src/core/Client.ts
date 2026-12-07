@@ -107,20 +107,20 @@ export default class Client {
     }
 
     static isFriendly(sid: number) {
-        return this.mySID === sid || (Client.player?.team && this.alliancePlayers.includes(sid));
+        if (this.mySID === sid) return true;
+        const team = this.player?.team;
+        if (!team) return false;
+        return this.allianceMap.get(team)?.has(sid) ?? false;
     }
 
     static isTeam(player: Player | PlayerSimulationState, sid: number) {
         if (player.sid === sid) return true;
+        if (!player.team) return false;
+
+        if (this.allianceMap.get(player.team)?.has(sid)) return true;
 
         const owner = PlayerManager.get(sid);
-
-        if (!owner) return false;
-        if (player.team === null || owner.team === null) {
-            return player.sid === owner.sid;
-        }
-
-        return this.allianceMap.get(owner.team)?.has(player.sid) ?? false;
+        return !!owner && owner.team === player.team;
     }
 
     static pingTime: number = 0;

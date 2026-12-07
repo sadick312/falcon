@@ -579,6 +579,7 @@ function bench(label, fn) {
             if (hasShadow) return 19;
             return 0;
         }
+        if ((trapped || breaking) && hasMonkey) return 11;
         if (nearEnemy && !trapped && !breaking && hasMonkey && (!canHitSoon || primaryOnCooldown)) return 11;
         if (nearEnemy && hasShadow) return 19;
         if (trapped || breaking) {
@@ -599,9 +600,12 @@ function bench(label, fn) {
     // Combo #3: in melee reach moving mid-cooldown -> Monkey Tail (11); Shadow Wings unowned -> Monkey Tail (11)
     assert.equal(chooseWing({ clowned: false, hurt: false, nearEnemy: true, moving: true, trapped: false, breaking: false, bullMelee: false, canHitSoon: true, primaryOnCooldown: true, hasShadow: true, hasBlood: true, hasAngel: false, hasMonkey: true }), 11);
     assert.equal(chooseWing({ clowned: false, hurt: false, nearEnemy: true, moving: true, trapped: false, breaking: false, bullMelee: false, canHitSoon: true, primaryOnCooldown: false, hasShadow: false, hasBlood: false, hasAngel: false, hasMonkey: true }), 11);
-    assert.equal(chooseWing({ clowned: false, hurt: false, nearEnemy: false, moving: true, trapped: true, breaking: false, bullMelee: false, canHitSoon: false, hasShadow: true, hasBlood: false, hasAngel: false, hasMonkey: true }), 19);
-    assert.equal(chooseWing({ clowned: false, hurt: false, nearEnemy: false, moving: true, trapped: true, breaking: false, bullMelee: false, canHitSoon: false, hasShadow: false, hasBlood: false, hasAngel: false, hasMonkey: true }), 0);
-    assert.equal(chooseWing({ clowned: false, hurt: false, nearEnemy: false, moving: true, trapped: false, breaking: true, bullMelee: false, canHitSoon: false, hasShadow: true, hasBlood: false, hasAngel: false, hasMonkey: true }), 19);
+    // Trapped / breaking: Monkey Tail (11) when owned, otherwise bestCombatWing (Shadow 19 -> Blood 18 -> None 0)
+    assert.equal(chooseWing({ clowned: false, hurt: false, nearEnemy: true, moving: true, trapped: true, breaking: false, bullMelee: false, canHitSoon: true, hasShadow: true, hasBlood: false, hasAngel: false, hasMonkey: true }), 11);
+    assert.equal(chooseWing({ clowned: false, hurt: false, nearEnemy: false, moving: true, trapped: true, breaking: false, bullMelee: false, canHitSoon: false, hasShadow: true, hasBlood: false, hasAngel: false, hasMonkey: false }), 19);
+    assert.equal(chooseWing({ clowned: false, hurt: false, nearEnemy: false, moving: true, trapped: true, breaking: false, bullMelee: false, canHitSoon: false, hasShadow: false, hasBlood: false, hasAngel: false, hasMonkey: false }), 0);
+    assert.equal(chooseWing({ clowned: false, hurt: false, nearEnemy: false, moving: true, trapped: false, breaking: true, bullMelee: false, canHitSoon: false, hasShadow: true, hasBlood: false, hasAngel: false, hasMonkey: true }), 11);
+    assert.equal(chooseWing({ clowned: false, hurt: false, nearEnemy: false, moving: true, trapped: false, breaking: true, bullMelee: false, canHitSoon: false, hasShadow: true, hasBlood: false, hasAngel: false, hasMonkey: false }), 19);
     assert.equal(chooseWing({ clowned: true, hurt: true, nearEnemy: true, moving: true, trapped: false, breaking: false, bullMelee: false, canHitSoon: true, hasShadow: true, hasBlood: true, hasAngel: true, hasMonkey: true }), 18);
     // Combo #16: safe idle hurt -> Angel Wings (13); full HP or Angel unowned -> Monkey Tail (11)
     assert.equal(chooseWing({ clowned: false, hurt: true, nearEnemy: false, moving: false, trapped: false, breaking: false, bullMelee: false, canHitSoon: false, hasShadow: true, hasBlood: false, hasAngel: true, hasMonkey: true }), 13);
@@ -687,4 +691,105 @@ function bench(label, fn) {
     countPlace(NORMAL);
     assert.equal(totalPlacements, 3);
     console.log("PASS: AngleFinder item cap & Placer totalPlacements accounting");
+}
+
+// 17. Clan Set O(1) lookup, spikeId/deactivate guards, GameEventTracker bit-key, Grader pre-filter, LOS hoist, & A* worker
+{
+    // 17a. Client.isFriendly & Client.isTeam off-screen teammate + solo fast-exit
+    const allianceMap = new Map([["PRO", new Set([1, 42, 77])]]);
+    const playerMap = new Map([[1, { sid: 1, team: "PRO" }], [2, { sid: 2, team: "" }]]); // 42 is off-screen
+    const isFriendly = (mySID, myTeam, sid) => mySID === sid || (!!myTeam && (allianceMap.get(myTeam)?.has(sid) ?? false));
+    const isTeam = (player, sid) => {
+        if (player.sid === sid) return true;
+        if (!player.team) return false;
+        if (allianceMap.get(player.team)?.has(sid)) return true;
+        const owner = playerMap.get(sid);
+        return !!owner && owner.team === player.team;
+    };
+    assert.equal(isFriendly(1, "PRO", 42), true);
+    assert.equal(isTeam({ sid: 1, team: "PRO" }, 42), true); // off-screen teammate recognized
+    assert.equal(isTeam({ sid: 2, team: "" }, 1), false);    // solo player immediate exit
+
+    // 17b. ObjectManager.add spikeId guard + GameObject.deactivate simulationState sync
+    const enemy = { spikeId: 8 }; // Poison Spikes
+    const onObjectAdd = (id, dmg) => { if (dmg > 0) enemy.spikeId = id; };
+    onObjectAdd(15, 0); // Pit Trap must NOT overwrite spikeId
+    assert.equal(enemy.spikeId, 8);
+    onObjectAdd(9, 45); // Spinning Spikes updates spikeId
+    assert.equal(enemy.spikeId, 9);
+
+    const gObj = { active: true, simulationState: { active: true }, deactivate() { this.active = false; this.simulationState.active = false; } };
+    gObj.deactivate();
+    assert.equal(gObj.active, false);
+    assert.equal(gObj.simulationState.active, false);
+
+    // 17c. GameEventTracker collision-free bit key
+    const getKey = (sid, isGather) => (sid << 2) | (isGather ? 1 : 2);
+    assert.notEqual(getKey(5, true), getKey(5, false));
+    assert.notEqual(getKey(5, false), getKey(6, false));
+
+    // 17d. Grader.prepare pre-filter benchmark (140 angles x 3 enemies x 28 objects x 100 ticks)
+    const objs = Array.from({ length: 28 }, (_, i) => ({
+        x: i < 2 ? 515 + i * 20 : 1400 + i * 25,
+        y: i < 2 ? 515 + i * 20 : 1400 + i * 25,
+        scale: 50,
+        owner: i % 3
+    }));
+    const enemies = [{ sid: 2 }, { sid: 3 }, { sid: 4 }];
+    const cand = { x: 500, y: 500, scale: 52 };
+    const nearBuf = [];
+
+    const oldGraderMs = bench("Grader_perEnemyScan (100t)", () => {
+        let total = 0;
+        for (let t = 0; t < 100; t++) {
+            for (let a = 0; a < 140; a++) {
+                for (let e = 0; e < enemies.length; e++) {
+                    const esid = enemies[e].sid;
+                    for (let j = 0; j < objs.length; j++) {
+                        const o = objs[j];
+                        const dx = cand.x - o.x, dy = cand.y - o.y, r = 15 + cand.scale + o.scale;
+                        if (dx * dx + dy * dy <= r * r && o.owner !== esid) total++;
+                    }
+                }
+            }
+        }
+        return total;
+    });
+
+    const newGraderMs = bench("Grader_preFiltered  (100t)", () => {
+        let total = 0;
+        for (let t = 0; t < 100; t++) {
+            for (let a = 0; a < 140; a++) {
+                let nCount = 0;
+                for (let j = 0; j < objs.length; j++) {
+                    const o = objs[j];
+                    const dx = cand.x - o.x, dy = cand.y - o.y, r = 15 + cand.scale + o.scale;
+                    if (dx * dx + dy * dy <= r * r) nearBuf[nCount++] = o;
+                }
+                for (let e = 0; e < enemies.length; e++) {
+                    const esid = enemies[e].sid;
+                    for (let j = 0; j < nCount; j++) {
+                        if (nearBuf[j].owner !== esid) total++;
+                    }
+                }
+            }
+        }
+        return total;
+    });
+    console.log(`  Speedup: ${(oldGraderMs / Math.max(0.01, newGraderMs)).toFixed(2)}x`);
+
+    // 17e. Pathfinder.worker.js full A* verification
+    const workerSrc = fs.readFileSync(path.join(MOD_SRC, "services", "pathfinding", "Pathfinder.worker.js"), "utf8");
+    const workerCtx = { self: { postMessage() {} } };
+    vm.runInNewContext(`${workerSrc}\nthis.findPath = findPath;`, workerCtx);
+    const grid = new Uint8Array(20 * 20);
+    for (let y = 0; y < 15; y++) grid[y * 20 + 10] = 1; // vertical wall with gap at y >= 15
+    const foundPath = workerCtx.findPath(grid, 20, 20, { x: 2, y: 2 }, { x: 17, y: 2 });
+    assert.ok(foundPath.length > 15, "A* failed to route around obstacle wall");
+    assert.deepEqual({ ...foundPath[0] }, { x: 2, y: 2 });
+    assert.deepEqual({ ...foundPath[foundPath.length - 1] }, { x: 17, y: 2 });
+    for (const pt of foundPath) {
+        assert.notEqual(grid[pt.y * 20 + pt.x], 1, "A* stepped onto blocked wall cell");
+    }
+    console.log("PASS: Clan Set O(1), spikeId/deactivate guards, GameEventTracker bit-key, Grader pre-filter, & A* pathfinding");
 }

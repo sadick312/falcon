@@ -115,12 +115,14 @@ export default class PlayerUpdateEvent extends MessageHandler<UpdatePlayerPacket
             const len = Client.alliancePlayers.length;
             if (!allianceBucket) return;
 
-            allianceBucket.clear();
-            allianceBucket.add(Client.mySID);
+            if (len > 0) {
+                allianceBucket.clear();
+                allianceBucket.add(Client.mySID);
 
-            for (let i = 0; i < len; i += 2) {
-                const sid = Client.alliancePlayers[i] as number;
-                allianceBucket.add(sid);
+                for (let i = 0; i < len; i += 2) {
+                    const sid = Client.alliancePlayers[i] as number;
+                    allianceBucket.add(sid);
+                }
             }
         } else {
             Client.alliancePlayers.length = 0;
@@ -169,7 +171,7 @@ export default class PlayerUpdateEvent extends MessageHandler<UpdatePlayerPacket
                 const pos = player.real_position;
                 const distanceSq = getDistSq(pos, myPos);
 
-                if (smallestDistance > getDistSq(pos, myPos)) {
+                if (distanceSq < smallestDistance) {
                     smallestDistance = distanceSq;
                     ModManager.enemyData.nearest = player;
                 }

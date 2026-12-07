@@ -67,11 +67,27 @@ interface KnockbackVector {
     canceled: boolean;
 }
 
-function calculateKnockVector(enemyPos: Point, kb: number): KnockbackVector {
-    return {
-        pos: { x: enemyPos.x, y: enemyPos.y },
-        kb, canceled: false, used: false
-    };
+function pushKnockVector(target: KnockbackVector[], pool: KnockbackVector[], enemyPos: Point, kb: number, attacker?: number) {
+    const idx = target.length;
+    let vec = pool[idx];
+    if (!vec) {
+        vec = {
+            pos: { x: enemyPos.x, y: enemyPos.y },
+            kb,
+            canceled: false,
+            used: false,
+            attacker
+        };
+        pool[idx] = vec;
+    } else {
+        vec.pos.x = enemyPos.x;
+        vec.pos.y = enemyPos.y;
+        vec.kb = kb;
+        vec.canceled = false;
+        vec.used = false;
+        vec.attacker = attacker;
+    }
+    target.push(vec);
 }
 
 export default class DefenseSystem {
@@ -101,9 +117,14 @@ export default class DefenseSystem {
 
     static skinIndex: STORE_HAT_ID = STORE_HAT_MAP.IGNORE;
     static knockbackVectors: KnockbackVector[] = [];
+    private static knockbackVectorsPool: KnockbackVector[] = [];
 
     static delayedKnockbackVectorHead = 0;
     static delayedKnockbackVectorBuffers: KnockbackVector[][] = [
+        [], [],
+        [], []
+    ];
+    private static delayedKnockbackVectorPools: KnockbackVector[][] = [
         [], [],
         [], []
     ];
@@ -341,14 +362,14 @@ export default class DefenseSystem {
 
         let kb = Math.max(primaryKB + turretKB, secondaryKB + turretKB);
         const enemyPositionalSpot = PlayerStateManager.placementMap.get(enemy.sid)!;
-        const vec1 = calculateKnockVector(enemy.real_position, kb);
-        const vec2 = calculateKnockVector(enemy.next_position, kb);
 
         if (enemyPositionalSpot > myPositionalSpot) {
-            vec1.attacker = vec2.attacker = enemy.sid;
-            this.delayedKnockbackVectors.push(vec1, vec2);
+            const delayedPool = this.delayedKnockbackVectorPools[this.delayedKnockbackVectorHead];
+            pushKnockVector(this.delayedKnockbackVectors, delayedPool, enemy.real_position, kb, enemy.sid);
+            pushKnockVector(this.delayedKnockbackVectors, delayedPool, enemy.next_position, kb, enemy.sid);
         } else {
-            knockbackVectors.push(vec1, vec2);
+            pushKnockVector(knockbackVectors, this.knockbackVectorsPool, enemy.real_position, kb);
+            pushKnockVector(knockbackVectors, this.knockbackVectorsPool, enemy.next_position, kb);
         }
 
         return {

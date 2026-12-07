@@ -35,7 +35,7 @@ export default class ObjectManager {
         if (gameObject.id === LIST_ID_MAP.TURRET) this.allTurrets.add(gameObject);
         PotentialObjectManager.update(x, y, scale);
 
-        if (owner !== undefined) {
+        if (owner !== undefined && gameObject.dmg > 0) {
             const player = PlayerManager.get(owner);
             if (player) player.spikeId = id;
         }
@@ -159,7 +159,7 @@ export default class ObjectManager {
 
         if (gameObject) {
             const playerTrap = Client.player.trap;
-            gameObject.active = false;
+            gameObject.deactivate();
             gameObjects.remove(sid);
 
             if (gameObject.id === LIST_ID_MAP.TURRET)
@@ -201,6 +201,7 @@ export default class ObjectManager {
     static removeAll(ownerSID?: number) {
         if (typeof ownerSID !== "number") {
             this.gridMap.clear();
+            this.allTurrets.removeAll();
             gameObjects.removeAll();
             return;
         }

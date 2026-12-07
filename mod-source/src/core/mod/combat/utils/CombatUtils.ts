@@ -25,21 +25,31 @@ export default class CombatUtils {
     }
 
     static canTurretHit(victim: Player) {
-        const player = Client.player;
+        const playerPos = Client.player.real_position;
+        const victimPos = victim.real_position;
+        const minX = Math.min(playerPos.x, victimPos.x);
+        const maxX = Math.max(playerPos.x, victimPos.x);
+        const minY = Math.min(playerPos.y, victimPos.y);
+        const maxY = Math.max(playerPos.y, victimPos.y);
         const closeObjects = ObjectManager.pool.closeObjects;
 
-        for (let i = 0; i < closeObjects.length; i++) {
+        for (let i = 0, len = closeObjects.length; i < len; i++) {
             const gameObject = closeObjects[i];
-            const tmpScale = gameObject.getScale();
+            if (gameObject.ignoreCollision || gameObject.layer < 1) continue;
 
-            if (gameObject.ignoreCollision) continue;
-            if (1 > gameObject.layer) continue;
+            const tmpScale = gameObject.getScale();
+            if (
+                gameObject.x + tmpScale < minX ||
+                gameObject.x - tmpScale > maxX ||
+                gameObject.y + tmpScale < minY ||
+                gameObject.y - tmpScale > maxY
+            ) continue;
 
             if (lineInRect(
                 gameObject.x - tmpScale, gameObject.y - tmpScale,
                 gameObject.x + tmpScale, gameObject.y + tmpScale,
-                player.real_position.x, player.real_position.y,
-                victim.real_position.x, victim.real_position.y
+                playerPos.x, playerPos.y,
+                victimPos.x, victimPos.y
             )) {
                 return false;
             }

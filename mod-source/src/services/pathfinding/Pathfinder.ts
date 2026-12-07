@@ -60,21 +60,17 @@ export default class Pathfinder {
     }
 
     private static OBJECT_BOUNDS_BUFFER = [0, 0, 0, 0];
+    private static CELL_WORLD_POS_BUFFER = { x: 0, y: 0 };
 
-    private static getObjectBounds(obj: GameObject | Player, gridBounds: number[]) {
+    private static getObjectBounds(objX: number, objY: number, radius: number, gridBounds: number[]) {
         const doubleSize = this.DOUBLE_CELL_SIZE;
         const minX = gridBounds[0], minY = gridBounds[1], xCells = gridBounds[2], yCells = gridBounds[3];
-        const isGameObject = obj instanceof GameObject;
 
-        const objScale = isGameObject ? obj.getScale() : obj.scale;
-        const objX = isGameObject ? obj.x : obj.real_position.x;
-        const objY = isGameObject ? obj.y : obj.real_position.y;
+        const startX = Math.max(0, Math.floor((objX - radius - minX) / doubleSize));
+        const startY = Math.max(0, Math.floor((objY - radius - minY) / doubleSize));
 
-        const startX = Math.max(0, Math.floor((objX - objScale - minX) / doubleSize));
-        const startY = Math.max(0, Math.floor((objY - objScale - minY) / doubleSize));
-
-        const endX = Math.min(xCells - 1, Math.ceil((objX + objScale - minX) / doubleSize));
-        const endY = Math.min(yCells - 1, Math.ceil((objY + objScale - minY) / doubleSize));
+        const endX = Math.min(xCells - 1, Math.ceil((objX + radius - minX) / doubleSize));
+        const endY = Math.min(yCells - 1, Math.ceil((objY + radius - minY) / doubleSize));
 
         this.OBJECT_BOUNDS_BUFFER[0] = startX;
         this.OBJECT_BOUNDS_BUFFER[1] = startY;
@@ -127,17 +123,17 @@ export default class Pathfinder {
         const minX = gridBounds[0], minY = gridBounds[1], xCells = gridBounds[2], yCells = gridBounds[3];
         const grid = new Uint8Array(xCells * yCells);
 
-        const mapBuf = this.mapPoints(parsedStart, parsedEnd, gridBounds);;
+        const mapBuf = this.mapPoints(parsedStart, parsedEnd, gridBounds);
         const localStart = mapBuf[0], localGoal = mapBuf[1];
         const closeObjects = ObjectManager.pool.closeObjects;
-        const cellWorldPos = { x: 0, y: 0 };
+        const cellWorldPos = this.CELL_WORLD_POS_BUFFER;
 
         for (let i = 0, len = closeObjects.length; i < len; i++) {
             const obj = closeObjects[i];
             if (!obj || obj.ignoreCollision) continue;
 
             const radius = obj.getScale() + this.CELL_SIZE;
-            const buf = this.getObjectBounds(obj, gridBounds);
+            const buf = this.getObjectBounds(obj.x, obj.y, radius, gridBounds);
             const startX = buf[0], startY = buf[1], endX = buf[2], endY = buf[3];
 
             for (let y = startY; y <= endY; y++) {
@@ -160,7 +156,8 @@ export default class Pathfinder {
             if (!player || player.sid === Client.mySID) continue;
 
             const radius = 35 + this.CELL_SIZE;
-            const buf = this.getObjectBounds(player, gridBounds);
+            const pos = player.real_position;
+            const buf = this.getObjectBounds(pos.x, pos.y, radius, gridBounds);
             const startX = buf[0], startY = buf[1], endX = buf[2], endY = buf[3];
 
             for (let y = startY; y <= endY; y++) {
@@ -170,12 +167,17 @@ export default class Pathfinder {
                     cellWorldPos.x = minX + x * doubleSize;
                     cellWorldPos.y = minY + y * doubleSize;
 
-                    if (withinDist(cellWorldPos, player.real_position, radius)) {
+                    if (withinDist(cellWorldPos, pos, radius)) {
                         grid[yOffset + x] = 2;
                     }
                 }
             }
         }
+
+        const startCellIdx = localStart.y * xCells + localStart.x;
+        const goalCellIdx = localGoal.y * xCells + localGoal.x;
+        if (startCellIdx >= 0 && startCellIdx < grid.length) grid[startCellIdx] = 0;
+        if (goalCellIdx >= 0 && goalCellIdx < grid.length) grid[goalCellIdx] = 0;
 
         return new Promise((res) => {
             const requestId = this.nextRequestId++;

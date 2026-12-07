@@ -48,12 +48,16 @@ export default class PlacementSystem {
         if (keys["KeyK"] && player.items.includes(20)) {
             const totalAllowedActions = PacketTracker.request("PLACE", 4);
             const len = Math.min(4, totalAllowedActions);
+            let placedK = false;
 
             for (let i = 0; i < len; i++) {
-                this.checkPlace(20, angle + (Math.PI / 2) * i);
+                if (this.checkPlace(20, angle + (Math.PI / 2) * i)) {
+                    this.totalPlacements++;
+                    placedK = true;
+                }
             }
 
-            activityList.push("macroKeyK");
+            if (placedK) activityList.push("macroKeyK");
         }
 
         const sevenSlotId = PlacerUtils.placeSevenSlot(player);
@@ -72,8 +76,7 @@ export default class PlacementSystem {
         let remaining = PacketTracker.request("PLACE", requested);
         if (remaining <= 0) return;
 
-        if (useH && remaining > 0) {
-            this.checkPlace(sevenSlotId, angle);
+        if (useH && remaining > 0 && this.checkPlace(sevenSlotId, angle)) {
             this.totalPlacements++;
             remaining--;
             activityList.push("macroKeyH");
@@ -86,15 +89,13 @@ export default class PlacementSystem {
             activityList.push("macroKeyQ");
         }
 
-        if (useF && remaining > 0) {
-            this.checkPlace(trapId, angle);
+        if (useF && remaining > 0 && this.checkPlace(trapId, angle)) {
             this.totalPlacements++;
             remaining--;
             activityList.push("macroKeyF");
         }
 
-        if (useV && remaining > 0) {
-            this.checkPlace(spikeId, angle);
+        if (useV && remaining > 0 && this.checkPlace(spikeId, angle)) {
             this.totalPlacements++;
             remaining--;
             activityList.push("macroKeyV");
@@ -110,10 +111,10 @@ export default class PlacementSystem {
 
     private static bufferAngle = new Angle(0, 0, 0, 0, 0);
 
-    static checkPlace(id: number, angle: number = Input.getAttackDir()) {
+    static checkPlace(id: number, angle: number = Input.getAttackDir()): boolean {
         const player = Client.player;
 
-        if (!player.items.includes(id)) return;
+        if (!player.items.includes(id)) return false;
 
         const item = items.list[id];
         const realPos = player.real_position;
@@ -122,11 +123,16 @@ export default class PlacementSystem {
         const tmpX = realPos.x + Math.cos(angle) * tmpScale;
         const tmpY = realPos.y + Math.sin(angle) * tmpScale;
 
-        if (!ObjectManager.checkItem(tmpX, tmpY, item.scale, id)) return;
+        if (!ObjectManager.checkItem(tmpX, tmpY, item.scale, id)) return false;
+        if (typeof item.group.limit === "number" && !Client.socket.isPrivateServer) {
+            const limit = item.group.sandboxLimit ?? 99;
+            if ((player.itemCounts[item.group.id] ?? 0) >= limit) return false;
+        }
         this.bufferAngle.redefine(tmpX, tmpY, item.scale, angle, id);
 
         this.place(id, angle);
         this.sendMarker(this.bufferAngle, PlacementTypes.NORMAL);
+        return true;
     }
 
     static place(id: number, angle: number = Input.getAttackDir(), itemCount?: number) {
@@ -205,7 +211,7 @@ export default class PlacementSystem {
         this.macro();
 
         AutoMiller.main();
-        if (AutoGrinder.main()) return;
+        if (CombatController.currentMode === "autogrind") return;
 
         if (Menu.getValue("autoPlacing") && nearestEnemy && player.items[4] === LIST_ID_MAP.PIT_TRAP) {
             const placementRange = parseInt(Menu.getValue("autoPlaceRange"));

@@ -6,9 +6,6 @@ export default class GameEventTracker {
     private static records = new Set<number>();
     private static confirmations = new Set<number>();
 
-    private static textCache: Record<string, number> = {};
-    private static textEncoder = new TextEncoder();
-
     static readonly TRACKABLE_PACKETS = new Set<TrackableGameEvents>([
         PacketMap.SERVER_TO_CLIENT.GATHER_ANIMATION,
         PacketMap.SERVER_TO_CLIENT.ADD_PROJECTILE
@@ -19,9 +16,8 @@ export default class GameEventTracker {
     }
 
     private static getKey(sid: number, eventType: TrackableGameEvents) {
-        const type = this.textCache[eventType] ?? this.textEncoder.encode(eventType)[0];
-        if (typeof this.textCache[eventType] !== "number") this.textCache[eventType] = type;
-        return (sid << 16) | (type & 0xFFFF);
+        const typeBit = eventType === PacketMap.SERVER_TO_CLIENT.GATHER_ANIMATION ? 1 : 2;
+        return (sid << 2) | typeBit;
     }
 
     static updateTracker(sid: number, eventType: TrackableGameEvents) {

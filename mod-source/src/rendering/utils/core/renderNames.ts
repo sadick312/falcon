@@ -34,6 +34,13 @@ export default function renderNames() {
     const totalLen = playersLen + ais.all.length;
     const crownPad = 35;
     const tmpS = 60;
+    let currentFont = "";
+    const setFont = (font: string) => {
+        if (font !== currentFont) {
+            currentFont = font;
+            mainContext.font = font;
+        }
+    };
 
     for (let i = 0; i < totalLen; i++) {
         const entity = players[i] || ais.all[i - playersLen];
@@ -44,7 +51,7 @@ export default function renderNames() {
             let nameWidth = -1;
 
             if (tmpName) {
-                mainContext.font = `${(entity.nameScale || 30)}px Hammersmith One`;
+                setFont(`${(entity.nameScale || 30)}px Hammersmith One`);
                 mainContext.fillStyle = "#ffffff";
                 mainContext.lineWidth = (entity.nameScale ? 11 : 8);
                 mainContext.strokeText(tmpName, entity.render_position.x - xOffset, (entity.render_position.y - yOffset - entity.scale) - RendererUtils.nameY);
@@ -98,7 +105,7 @@ export default function renderNames() {
             }
 
             if (renderShameCount && entity.isPlayer) {
-                mainContext.font = (entity.nameScale || 30) + "px Hammersmith One";
+                setFont((entity.nameScale || 30) + "px Hammersmith One");
                 mainContext.fillStyle = "#ff0000";
                 mainContext.lineWidth = entity.nameScale ? 11 : 8;
 
@@ -122,11 +129,8 @@ export default function renderNames() {
 
             if (entity.isPlayer && entity.sid === Client.mySID) {
                 if (renderPacketCounter) {
-                    mainContext.font = "13px Hammersmith One";
-                    mainContext.textBaseline = "middle";
-                    mainContext.textAlign = "center";
+                    setFont("13px Hammersmith One");
                     mainContext.lineWidth = 4;
-                    mainContext.lineJoin = "round";
 
                     const packets = PacketTracker.getCurrent();
                     const text = packets.toString();
@@ -143,12 +147,9 @@ export default function renderNames() {
                 }
 
                 if (renderPlacementTime) {
-                    mainContext.font = "13px Hammersmith One";
+                    setFont("13px Hammersmith One");
                     mainContext.fillStyle = "#fff";
-                    mainContext.textBaseline = "middle";
-                    mainContext.textAlign = "center";
                     mainContext.lineWidth = 4;
-                    mainContext.lineJoin = "round";
 
                     const text = `[${Client.placementTime.join(", ")}]`;
                     const effectiveY = entity.render_position.y - yOffset - entity.scale - (RendererUtils.nameY / 2) + 5;
@@ -159,12 +160,9 @@ export default function renderNames() {
             }
 
             if (renderOwnership && entity.isPlayer) {
-                mainContext.font = "14px Hammersmith One";
+                setFont("14px Hammersmith One");
                 mainContext.fillStyle = "#fff";
-                mainContext.textBaseline = "middle";
-                mainContext.textAlign = "center";
                 mainContext.lineWidth = 8;
-                mainContext.lineJoin = "round";
 
                 const text = entity.sid.toString();
 
@@ -194,11 +192,12 @@ export default function renderNames() {
                 );
                 mainContext.fill();
 
+                const hpRatio = entity.maxHealth > 0 ? Math.max(0, Math.min(1, entity.health / entity.maxHealth)) : 0;
                 mainContext.fillStyle = (Client.player && (entity == Client.player || (teamName && teamName == Client.player.team))) ? "#8ecc51" : "#cc5151";
                 mainContext.roundRect(
                     entity.render_position.x - xOffset - tmpWidth,
                     (entity.render_position.y - yOffset + entity.scale) + RendererUtils.nameY + RendererUtils.healthBarPad,
-                    (tmpWidth * 2) * (entity.health / entity.maxHealth),
+                    (tmpWidth * 2) * hpRatio,
                     17 - RendererUtils.healthBarPad * 2,
                     7
                 );

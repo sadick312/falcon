@@ -49,8 +49,12 @@ export default class PacketTracker {
     };
 
     static init() {
-        if (this.isInitialized) return;
         this.isInitialized = true;
+        this.head = 0;
+        this.count = 0;
+        this.reservedPackets = 0;
+        this.history.fill(0);
+        this.allocate();
     }
 
     static use(type: keyof typeof PacketAllocationPool, amount: number) {

@@ -138,10 +138,8 @@ export default class Socket extends WebSocket {
             PlayerUpdateEvent.lastReceive = performance.now();
         }
 
-        if (GameEventTracker.TRACKABLE_PACKETS.has(parsed[0])) {
-            const data = parsed[1];
-            const sid = parsed[0] === PacketMap.SERVER_TO_CLIENT.ADD_PROJECTILE ? data[7] : data[0];
-            GameEventTracker.updateTracker(sid, parsed[0]);
+        if (parsed[0] === PacketMap.SERVER_TO_CLIENT.GATHER_ANIMATION) {
+            GameEventTracker.updateTracker(parsed[1][0], parsed[0]);
         }
 
         PacketBatcher.add(parsed[0], parsed[1]);

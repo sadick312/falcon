@@ -182,13 +182,16 @@ export default class OneTicker extends CombatModule {
         const nearestEnemy = ModManager.enemyData.nearest!;
 
         const primary = PlayerCombatManager.fetch(player, 0);
-        const turretReloadPerTick = ScriptConfig.SERVER_UPDATE_SPEED / ScriptConfig.TURRET_GEAR_RELOAD;
-        const turretReloaded = player.getReload(2) + turretReloadPerTick >= 1;
-        const fullyReloaded = primary.reload === 1 && turretReloaded;
-        const isInLineOfSight = CombatUtils.canTurretHit(nearestEnemy);
+        if (primary.reload !== 1 || primary.dmg * 1.5 + 25 < 100) return false;
 
-        return fullyReloaded && isInLineOfSight && primary.dmg * 1.5 + 25 >= 100;
+        const turretReloadPerTick = ScriptConfig.SERVER_UPDATE_SPEED / ScriptConfig.TURRET_GEAR_RELOAD;
+        if (player.getReload(2) + turretReloadPerTick < 1) return false;
+
+        return CombatUtils.canTurretHit(nearestEnemy);
     }
+
+    private firstStepBuf: OneTickStep = { moveIndex: 0, state: null as any, weaponIndex: 0 };
+    private secondStepBuf: OneTickStep = { moveIndex: 0, state: null as any, weaponIndex: 0 };
 
     protected execute() {
         const player = Client.player;
@@ -196,15 +199,6 @@ export default class OneTicker extends CombatModule {
         const enemyAngle = ModManager.enemyData.angle;
 
         const primary = PlayerCombatManager.fetch(player, 0);
-        const turretReloadPerTick = ScriptConfig.SERVER_UPDATE_SPEED / ScriptConfig.TURRET_GEAR_RELOAD;
-        const turretReloaded = player.getReload(2) + turretReloadPerTick >= 1;
-        const minDistSq = this.minDist * this.minDist;
-        const distanceSq = getDistSq(nearestEnemy.real_position, player.real_position);
-
-        const isInCorrectDistance = inRange(distanceSq, OneTicker.MIN_DIST_SQ, OneTicker.MAX_DIST_SQ);
-        const fullyReloaded = primary.reload === 1 && turretReloaded;
-        const isInLineOfSight = CombatUtils.canTurretHit(nearestEnemy);
-
         const isDiamondPolearm = primary.id === WEAPON_ID_MAP.POLEARM && primary.variant >= WEAPON_VARIANT_MAP.DIAMOND;
         const isRubyKatana = primary.id === WEAPON_ID_MAP.KATANA && primary.variant >= WEAPON_VARIANT_MAP.RUBY;
         const isUsingCorrectWeapon = isDiamondPolearm || isRubyKatana;
@@ -214,7 +208,14 @@ export default class OneTicker extends CombatModule {
             return;
         }
 
-        if (!isInCorrectDistance || !fullyReloaded || !isInLineOfSight) return;
+        const turretReloadPerTick = ScriptConfig.SERVER_UPDATE_SPEED / ScriptConfig.TURRET_GEAR_RELOAD;
+        const turretReloaded = player.getReload(2) + turretReloadPerTick >= 1;
+        if (primary.reload !== 1 || !turretReloaded) return;
+
+        const minDistSq = this.minDist * this.minDist;
+        const distanceSq = getDistSq(nearestEnemy.real_position, player.real_position);
+        if (!inRange(distanceSq, OneTicker.MIN_DIST_SQ, OneTicker.MAX_DIST_SQ)) return;
+        if (!CombatUtils.canTurretHit(nearestEnemy)) return;
 
         const playerState = player.getSimulationState();
         const possibleMovements = this.possibleMovements;
@@ -234,7 +235,10 @@ export default class OneTicker extends CombatModule {
             const isTooClose = getDistSq(state, enemyState) <= minDistSq;
 
             if (isTooClose) continue;
-            firstStep = { moveIndex: i, state, weaponIndex: state.weaponIndex };
+            this.firstStepBuf.moveIndex = i;
+            this.firstStepBuf.state = state;
+            this.firstStepBuf.weaponIndex = state.weaponIndex;
+            firstStep = this.firstStepBuf;
             break;
         }
 
@@ -256,7 +260,10 @@ export default class OneTicker extends CombatModule {
             const state = MovementPhysicsSimulator.simTick(firstStepState, moveDir);
 
             if (!CombatUtils.getCombatDistance(state, enemyState, primaryRange - 2)) continue;
-            secondStep = { moveIndex: i, state, weaponIndex: state.weaponIndex };
+            this.secondStepBuf.moveIndex = i;
+            this.secondStepBuf.state = state;
+            this.secondStepBuf.weaponIndex = state.weaponIndex;
+            secondStep = this.secondStepBuf;
             break;
         }
 

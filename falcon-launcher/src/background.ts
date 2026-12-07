@@ -114,9 +114,11 @@
             }
 
             try {
-                const htmlContent = await fetchAsset(`${version}/index.html`, token);
-                const cssContent = await fetchAsset(`${version}/style.css`, token);
-                const jsContent = await fetchAsset(`${version}/bundle.js`, token);
+                const [htmlContent, cssContent, jsContent] = await Promise.all([
+                    fetchAsset(`${version}/index.html`, token),
+                    fetchAsset(`${version}/style.css`, token),
+                    fetchAsset(`${version}/bundle.js`, token)
+                ]);
 
                 chrome.scripting.executeScript({
                     target: { tabId: details.tabId, frameIds: [details.frameId] },

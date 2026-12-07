@@ -138,11 +138,18 @@ export default abstract class Grader {
         }
     }
 
+    private static nearObjectsBuf: GameObject[] = [];
+
     prepare(item: Angle, enemies: Player[], allowPreplace: boolean, replaceObj?: GameObject) {
-        const allSpikes = ObjectManager.pool.allSpikes;
-        const allTraps = ObjectManager.pool.allTraps;
         if (replaceObj) item.replace = true;
 
+        if (!item.preplace) {
+            this.applyDecay(item);
+            if (item.dontUse) return;
+        }
+
+        const allSpikes = ObjectManager.pool.allSpikes;
+        const allTraps = ObjectManager.pool.allTraps;
         const { directionMap, distanceSqMap, trapsNearMap, spikesNearMap } = this.internalCache.enemies;
 
         directionMap.clear();
@@ -151,15 +158,24 @@ export default abstract class Grader {
         spikesNearMap.clear();
 
         this.factorPotentialObjects(item, allowPreplace);
-        if (!item.preplace) {
-            this.applyDecay(item);
-            if (item.dontUse) return;
+
+        // Pre-filter objects near this candidate angle once instead of rescanning allSpikes+allTraps per enemy
+        const nearObjects = Grader.nearObjectsBuf;
+        let nearCount = 0;
+        const spikesLength = allSpikes.length;
+        const totalLength = spikesLength + allTraps.length;
+
+        if (enemies.length > 0) {
+            for (let j = 0; j < totalLength; j++) {
+                const gameObject = allSpikes[j] ?? allTraps[j - spikesLength];
+                if (!gameObject || !gameObject.active || gameObject.isGhost) continue;
+                if (item.preplace && gameObject.willBreak) continue;
+                if (!withinDist(item, gameObject, 15 + item.scale + gameObject.scale)) continue;
+                nearObjects[nearCount++] = gameObject;
+            }
         }
 
         let canAbuse = true;
-
-        const spikesLength = allSpikes.length;
-        const totalLength = allSpikes.length + allTraps.length;
 
         for (let i = 0, len = enemies.length; i < len; i++) {
             const enemy = enemies[i];
@@ -176,23 +192,16 @@ export default abstract class Grader {
             let trapsNear = 0;
             let spikesNear = 0;
 
-            for (let j = 0; j < totalLength; j++) {
-                const gameObject = allSpikes[j] ?? allTraps[j - spikesLength];
-                if (!gameObject || !gameObject.active || gameObject.isGhost) continue;
-                if (!withinDist(item, gameObject, 15 + item.scale + gameObject.scale)) continue;
-
+            for (let j = 0; j < nearCount; j++) {
+                const gameObject = nearObjects[j];
                 const isTeam = Client.isTeam(enemy, gameObject.ownerSID ?? -1);
-                const willBreak = item.preplace && gameObject.willBreak;
-                const isTrap = gameObject.trap && !isTeam && !willBreak;
-                const isSpike = gameObject.dmg && !isTeam && !willBreak;
+                const isTrap = gameObject.trap && !isTeam;
+                const isSpike = gameObject.dmg && !isTeam;
                 const isCactus = gameObject.type === 1 && gameObject.y >= DESERT_TOP;
-                const isPointyScaryThingy = isCactus || isSpike;
 
-                if (!isPointyScaryThingy && !isTrap) continue;
-
-                if (isPointyScaryThingy) {
+                if (isCactus || isSpike) {
                     spikesNear++;
-                } else {
+                } else if (isTrap) {
                     trapsNear++;
                 }
             }

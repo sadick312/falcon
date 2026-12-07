@@ -57,7 +57,7 @@ export default function renderPlacements(dt: number) {
             mainContext.drawImage(
                 sprite,
                 -sprite.width / 2,
-                -sprite.width / 2
+                -sprite.height / 2
             );
         }
 

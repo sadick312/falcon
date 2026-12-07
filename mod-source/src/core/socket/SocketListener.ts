@@ -164,6 +164,20 @@ export default class SocketListener {
 
         this.socket.on(PacketMap.SERVER_TO_CLIENT.SET_ALLIANCE_PLAYERS, (data) => {
             Client.alliancePlayers = data;
+            const team = Client.player?.team;
+            if (team) {
+                let bucket = Client.allianceMap.get(team);
+                if (!bucket) {
+                    bucket = new Set();
+                    Client.allianceMap.set(team, bucket);
+                } else {
+                    bucket.clear();
+                }
+                bucket.add(Client.mySID);
+                for (let i = 0, len = data.length; i < len; i += 2) {
+                    bucket.add(data[i] as number);
+                }
+            }
             if (allianceHolder.style.display === "flex") updateClanMenu();
         });
 
