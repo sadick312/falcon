@@ -15,6 +15,7 @@ export default class CustomEncoder {
         [PacketMap.CLIENT_TO_SERVER.SEND_HIT]: 2,
         [PacketMap.CLIENT_TO_SERVER.STORE]: 3,
         [PacketMap.CLIENT_TO_SERVER.SEND_AIM]: 1,
+        [PacketMap.CLIENT_TO_SERVER.AUTO_GATHER]: 1,
         [PacketMap.CLIENT_TO_SERVER.PING_SOCKET]: 0,
         [PacketMap.CLIENT_TO_SERVER.PING_MAP]: 0
     };
@@ -81,6 +82,8 @@ export default class CustomEncoder {
                 buf[offset++] = 0xCA;
                 view.setFloat32(offset, data[0], false);
                 offset += 4;
+            } else if (type === PacketMap.CLIENT_TO_SERVER.AUTO_GATHER) {
+                buf[offset++] = data[0] ? 1 : 0;
             } else if (type === PacketMap.CLIENT_TO_SERVER.MOVE) {
                 if (typeof data[0] === "number") {
                     buf[offset++] = 0xCA; // moveDir

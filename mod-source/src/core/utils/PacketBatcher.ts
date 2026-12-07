@@ -7,15 +7,16 @@ import ScriptConfig from "@utils/config/ScriptConfig";
 
 export default class PacketBatcher {
     private static buffer: IncomingServerPackets[] = [];
+    private static bufferCount = 0;
     private static updateBuffer: IncomingServerPackets[] = [];
     private static lastPacketCollected = performance.now();
     private static channel = new MessageChannel();
 
     private static isPolling = false;
-    static readonly BATCH_WINDOW = .5;
+    static readonly BATCH_WINDOW = .25;
 
-    static effectiveBatchWindow = .5; // relative to updatePlayers
-    static realBatchWindow = .5; // relative to the actual last packet received
+    static effectiveBatchWindow = .25; // relative to updatePlayers
+    static realBatchWindow = .25; // relative to the actual last packet received
 
     static PACKET_SCORING = new Map<string, number>([
         [PacketMap.SERVER_TO_CLIENT.UPDATE_PLAYERS, 0]
@@ -35,7 +36,10 @@ export default class PacketBatcher {
             clearTimeout(this.watchdogTimer);
             this.watchdogTimer = null;
         }
-        this.buffer.length = 0;
+        for (let i = 0; i < this.bufferCount; i++) {
+            this.buffer[i].data = null as any;
+        }
+        this.bufferCount = 0;
         this.updateBuffer.length = 0;
         this.isPolling = false;
     }
@@ -54,13 +58,14 @@ export default class PacketBatcher {
         const now = performance.now();
         if (!this.socket) return;
 
+        const count = this.bufferCount;
         let needFakeUpdate = true;
-        if (this.buffer.length > 1) {
+        if (count > 1) {
             // Move UPDATE_PLAYERS to the end without allocating a sort comparator
             const updateType = PacketMap.SERVER_TO_CLIENT.UPDATE_PLAYERS;
             let writeIdx = 0;
             this.updateBuffer.length = 0;
-            for (let i = 0, len = this.buffer.length; i < len; i++) {
+            for (let i = 0; i < count; i++) {
                 const pkt = this.buffer[i];
                 if (pkt.type === updateType) {
                     this.updateBuffer.push(pkt);
@@ -76,7 +81,7 @@ export default class PacketBatcher {
         }
         this.realBatchWindow = now - this.lastPacketCollected;
 
-        for (let i = 0, len = this.buffer.length; i < len; i++) {
+        for (let i = 0; i < count; i++) {
             const packet = this.buffer[i];
 
             try {
@@ -89,10 +94,12 @@ export default class PacketBatcher {
                 this.socket.processPacket(packet.type, packet.data);
             } catch (e) {
                 console.error(e);
+            } finally {
+                packet.data = null as any;
             }
         }
 
-        this.buffer.length = 0;
+        this.bufferCount = 0;
         if (!needFakeUpdate) {
             this.armWatchdog();
         } else {
@@ -136,7 +143,15 @@ export default class PacketBatcher {
     }
 
     static add<K extends keyof MOOMOO_SERVER_TO_CLIENT_MAP>(type: K, data: MOOMOO_SERVER_TO_CLIENT_MAP[K]) {
-        this.buffer.push({ type, data });
+        const idx = this.bufferCount++;
+        let slot = this.buffer[idx] as any;
+        if (!slot) {
+            slot = { type, data };
+            this.buffer[idx] = slot;
+        } else {
+            slot.type = type;
+            slot.data = data;
+        }
         this.lastPacketCollected = performance.now();
 
         if (!this.isPolling) {

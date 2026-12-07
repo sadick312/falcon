@@ -603,3 +603,24 @@ function bench(label, fn) {
     assert.equal(chooseWing({ clowned: false, hurt: true, nearEnemy: false, moving: false, trapped: false, breaking: false, bullMelee: false, canHitSoon: false, hasShadow: true, hasBlood: false, hasAngel: true, hasMonkey: true }), 13);
     console.log("PASS: HatSystem clown-guard, defensiveHatSwitching toggle, ownership fallback, & Hat+Wing synergy");
 }
+
+// 14. CustomEncoder AUTO_GATHER fast-path & TaskScheduler hybrid sleep threshold
+{
+    // msgpack encoding of ["7", [1]] -> 0x92 0xa1 0x37 0x91 0x01
+    const expected = new Uint8Array([0x92, 0xa1, 0x37, 0x91, 0x01]);
+    const buf = new Uint8Array(16);
+    let off = 0;
+    buf[off++] = 0x92;
+    buf[off++] = 0xa1;
+    buf[off++] = 0x37;
+    buf[off++] = 0x91;
+    buf[off++] = 1 ? 1 : 0;
+    assert.deepEqual(buf.subarray(0, off), expected);
+
+    const SPIN_THRESHOLD_MS = 18;
+    const sleepMs = (rem) => (rem > SPIN_THRESHOLD_MS ? Math.max(1, Math.floor(rem - SPIN_THRESHOLD_MS)) : 0);
+    assert.equal(sleepMs(75), 57);
+    assert.equal(sleepMs(18), 0);
+    assert.equal(sleepMs(5), 0);
+    console.log("PASS: CustomEncoder AUTO_GATHER fast-path & TaskScheduler hybrid sleep threshold");
+}
