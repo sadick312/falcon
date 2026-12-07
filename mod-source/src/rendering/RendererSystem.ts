@@ -150,11 +150,9 @@ export default class RendererSystem {
             renderPlacements(delta);
             renderMapBorders(mainContext);
 
-            if (Menu.getValue("nightMode")) {
-                mainContext.globalAlpha = 1;
-                mainContext.fillStyle = "rgba(0, 0, 70, 0.45)";
-                mainContext.fillRect(0, 0, RenderingConfig.maxScreenWidth, RenderingConfig.maxScreenHeight);
-            }
+            mainContext.globalAlpha = 1;
+            mainContext.fillStyle = `rgba(0, 0, 70, ${Menu.getValue("nightMode") ? .55 : .35})`;
+            mainContext.fillRect(0, 0, RenderingConfig.maxScreenWidth, RenderingConfig.maxScreenHeight);
 
             renderAutoPlayMovementLine();
             renderAutoPushVisuals();
