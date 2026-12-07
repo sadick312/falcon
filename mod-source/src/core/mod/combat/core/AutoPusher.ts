@@ -182,9 +182,17 @@ export default class AutoPusher {
     }
 
     private static refineTarget(playerPos: Point, enemyPos: Point, pushVector: Vec2, target: Point) {
-        const moveDir = new Vec2(target.x - playerPos.x, target.y - playerPos.y).normalize();
-        const pushDir = pushVector.normalize();
-        const moveAlignment = moveDir.dot(pushDir);
+        const pushMag = pushVector.mag();
+        const pushDirX = pushMag === 0 ? 0 : pushVector.x / pushMag;
+        const pushDirY = pushMag === 0 ? 0 : pushVector.y / pushMag;
+
+        const mdx = target.x - playerPos.x;
+        const mdy = target.y - playerPos.y;
+        const mMag = Math.hypot(mdx, mdy);
+        const moveDirX = mMag === 0 ? 0 : mdx / mMag;
+        const moveDirY = mMag === 0 ? 0 : mdy / mMag;
+
+        const moveAlignment = moveDirX * pushDirX + moveDirY * pushDirY;
 
         if (moveAlignment < 0) {
             const angleFromEnemyToPlayer = getDir(playerPos, enemyPos);
@@ -196,17 +204,17 @@ export default class AutoPusher {
 
             for (let i = -1; i <= 1; i += 2) {
                 const angle = angleFromEnemyToPlayer + Math.PI / 2 * i;
-                const tmp = {
-                    x: enemyPos.x + Math.cos(angle) * distanceToMaintain,
-                    y: enemyPos.y + Math.sin(angle) * distanceToMaintain
-                };
+                const tmpX = enemyPos.x + Math.cos(angle) * distanceToMaintain;
+                const tmpY = enemyPos.y + Math.sin(angle) * distanceToMaintain;
 
-                const testMoveDir = new Vec2(origTargetX - tmp.x, origTargetY - tmp.y).normalize();
-                const alignment = testMoveDir.dot(pushDir);
+                const tdx = origTargetX - tmpX;
+                const tdy = origTargetY - tmpY;
+                const tMag = Math.hypot(tdx, tdy);
+                const alignment = tMag === 0 ? 0 : (tdx * pushDirX + tdy * pushDirY) / tMag;
 
                 if (alignment > bestAlignment) {
-                    target.x = tmp.x;
-                    target.y = tmp.y;
+                    target.x = tmpX;
+                    target.y = tmpY;
                     bestAlignment = alignment;
                 }
             }

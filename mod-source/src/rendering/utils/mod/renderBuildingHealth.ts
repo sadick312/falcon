@@ -24,7 +24,9 @@ export default function renderBuildingHealth() {
     if (!player) return;
 
     renderableGameObjects.length = 0;
-    ObjectManager.getObjects(CameraManager.camX, CameraManager.camY, renderableGameObjects);
+    const px = player.render_position.x;
+    const py = player.render_position.y;
+    ObjectManager.getObjectsByBounds(px - 400, py - 400, px + 400, py + 400, renderableGameObjects);
 
     for (let i = 0, len = renderableGameObjects.length; i < len; i++) {
         const gameObject = renderableGameObjects[i];

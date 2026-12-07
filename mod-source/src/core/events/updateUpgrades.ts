@@ -55,7 +55,7 @@ export default function updateUpgrades(points: number, age: number) {
                 const _7thSlot = parseInt(Menu.getValue("7thSlot"));
 
                 for (const id of tmpList) {
-                    if ([17, 31, 23, _7thSlot].includes(id)) {
+                    if (id === 17 || id === 31 || id === 23 || id === _7thSlot) {
                         Client.socket.sendMsg(PacketMap.CLIENT_TO_SERVER.SEND_UPGRADE, id);
                         return;
                     }

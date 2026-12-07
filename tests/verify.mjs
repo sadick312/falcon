@@ -495,3 +495,55 @@ function bench(label, fn) {
     });
     console.log(`  Speedup: ${(oldProjMs / Math.max(0.01, newProjMs)).toFixed(2)}x`);
 }
+
+// 12. AutoPusher.refineTarget Vec2/object alloc vs pure scalar
+{
+    function makeVec(x, y) { return { x, y }; }
+    function normVec(v) {
+        const m = Math.hypot(v.x, v.y);
+        return m === 0 ? { x: 0, y: 0 } : { x: v.x / m, y: v.y / m };
+    }
+
+    const oldRefMs = bench("AutoPusher_refineTarget_alloc (100k)", () => {
+        let sum = 0;
+        for (let k = 0; k < 100_000; k++) {
+            const target = { x: 100, y: 120 };
+            const moveDir = normVec(makeVec(target.x - 150, target.y - 120));
+            const pushDir = normVec(makeVec(40, 10));
+            const align = moveDir.x * pushDir.x + moveDir.y * pushDir.y;
+            if (align < 0) {
+                for (let i = -1; i <= 1; i += 2) {
+                    const tmp = { x: 160 + Math.cos(i) * 70, y: 120 + Math.sin(i) * 70 };
+                    const testDir = normVec(makeVec(target.x - tmp.x, target.y - tmp.y));
+                    sum += testDir.x * pushDir.x + testDir.y * pushDir.y;
+                }
+            }
+            sum += align;
+        }
+        return sum;
+    });
+
+    const newRefMs = bench("AutoPusher_refineTarget_scalar (100k)", () => {
+        let sum = 0;
+        for (let k = 0; k < 100_000; k++) {
+            const tx = 100, ty = 120;
+            const pMag = Math.hypot(40, 10);
+            const pdx = 40 / pMag, pdy = 10 / pMag;
+            const mdx = tx - 150, mdy = ty - 120;
+            const mMag = Math.hypot(mdx, mdy);
+            const align = (mdx / mMag) * pdx + (mdy / mMag) * pdy;
+            if (align < 0) {
+                for (let i = -1; i <= 1; i += 2) {
+                    const tmpX = 160 + Math.cos(i) * 70;
+                    const tmpY = 120 + Math.sin(i) * 70;
+                    const tdx = tx - tmpX, tdy = ty - tmpY;
+                    const tMag = Math.hypot(tdx, tdy);
+                    sum += (tdx * pdx + tdy * pdy) / tMag;
+                }
+            }
+            sum += align;
+        }
+        return sum;
+    });
+    console.log(`  Speedup: ${(oldRefMs / Math.max(0.01, newRefMs)).toFixed(2)}x`);
+}
