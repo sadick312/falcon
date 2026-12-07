@@ -139,9 +139,9 @@ export default class OneTicker extends CombatModule {
         const goToDistance = this.minDist + 10;
         const diff = Math.abs(dist - goToDistance);
 
-        if (diff > 20) return STORE_HAT_MAP.BOOSTER_HAT;
-        if (diff <= 10) return STORE_HAT_MAP.TANK_GEAR;
-        return STORE_HAT_MAP.SOLDIER_HELMET;
+        if (diff > 20 && player.skins[STORE_HAT_MAP.BOOSTER_HAT]) return STORE_HAT_MAP.BOOSTER_HAT;
+        if (diff <= 10 && player.skins[STORE_HAT_MAP.TANK_GEAR]) return STORE_HAT_MAP.TANK_GEAR;
+        return player.skins[STORE_HAT_MAP.SOLDIER_HELMET] ? STORE_HAT_MAP.SOLDIER_HELMET : STORE_HAT_MAP.IGNORE;
     }
 
     getMoveDir(peek = false) {

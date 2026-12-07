@@ -56,35 +56,45 @@ export default class PlacementSystem {
             activityList.push("macroKeyK");
         }
 
-        const requested = (keys["KeyH"] ? 1 : 0) + (keys["KeyQ"] ? 1 : 0) + (keys["KeyF"] ? 1 : 0) + (keys["KeyV"] ? 1 : 0);
+        const sevenSlotId = PlacerUtils.placeSevenSlot(player);
+        const foodId = player.items[0];
+        const trapId = player.items[4];
+        const spikeId = player.items[2];
+
+        const useH = keys["KeyH"] && typeof sevenSlotId === "number";
+        const useQ = keys["KeyQ"] && typeof foodId === "number";
+        const useF = keys["KeyF"] && typeof trapId === "number";
+        const useV = keys["KeyV"] && typeof spikeId === "number";
+
+        const requested = (useH ? 1 : 0) + (useQ ? 1 : 0) + (useF ? 1 : 0) + (useV ? 1 : 0);
         if (requested === 0) return;
 
         let remaining = PacketTracker.request("PLACE", requested);
         if (remaining <= 0) return;
 
-        if (keys["KeyH"] && remaining > 0) {
-            this.checkPlace(PlacerUtils.placeSevenSlot(player), angle);
+        if (useH && remaining > 0) {
+            this.checkPlace(sevenSlotId, angle);
             this.totalPlacements++;
             remaining--;
             activityList.push("macroKeyH");
         }
 
-        if (keys["KeyQ"] && remaining > 0) {
-            this.place(player.items[0], ModManager.getAttackDir());
+        if (useQ && remaining > 0) {
+            this.place(foodId, ModManager.getAttackDir());
             this.totalPlacements++;
             remaining--;
             activityList.push("macroKeyQ");
         }
 
-        if (keys["KeyF"] && remaining > 0) {
-            this.checkPlace(player.items[4], angle);
+        if (useF && remaining > 0) {
+            this.checkPlace(trapId, angle);
             this.totalPlacements++;
             remaining--;
             activityList.push("macroKeyF");
         }
 
-        if (keys["KeyV"] && remaining > 0) {
-            this.checkPlace(player.items[2], angle);
+        if (useV && remaining > 0) {
+            this.checkPlace(spikeId, angle);
             this.totalPlacements++;
             remaining--;
             activityList.push("macroKeyV");

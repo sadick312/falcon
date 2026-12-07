@@ -35,11 +35,13 @@ export default class AntiBuller extends CombatModule {
     }
 
     private hasPredictedBullHit() {
+        const player = Client.player;
+        if (AttackManager.isAttacking() || !player.skins[STORE_HAT_MAP.BULL_HELMET]) return false;
+
         const nearestEnemy = ModManager.enemyData.nearest!;
 
         if (!nearestEnemy.damages.length) return false;
 
-        const player = Client.player;
         if (player.skinIndex !== STORE_HAT_MAP.SPIKE_GEAR || player.tailIndex !== STORE_ACCESSORY_MAP.CORRUPT_X_WINGS) return false;
 
         const primary = PlayerCombatManager.fetch(player, 0);

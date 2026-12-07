@@ -74,23 +74,26 @@ export default class AutoGrinder {
 
         if (shouldUseSecondaryAssist) targetId = secondaryId;
         const closeObjects = ObjectManager.pool.closeObjects;
-        const secondaryHitDamage = BreakerUtils.getObjectDamage(player, 1, !player.skins[STORE_HAT_MAP.TANK_GEAR]);
+        const secondaryHitDamage = haveSecondary
+            ? BreakerUtils.getObjectDamage(player, 1, !player.skins[STORE_HAT_MAP.TANK_GEAR])
+            : 0;
         const wpnRange = items.weapons[primaryId].range - 1;
         let hasTurrets = false;
 
-        for (let i = 0, len = closeObjects.length; i < len; i++) {
-            const gameObject = closeObjects[i];
-            if (tpId !== LIST_ID_MAP.TURRET) break;
-            if (!gameObject || gameObject.id !== LIST_ID_MAP.TURRET) continue;
+        if (tpId === LIST_ID_MAP.TURRET) {
+            for (let i = 0, len = closeObjects.length; i < len; i++) {
+                const gameObject = closeObjects[i];
+                if (!gameObject || gameObject.id !== LIST_ID_MAP.TURRET) continue;
 
-            const tmpDir = getDir(gameObject, player.real_position);
-            if (getAngleDist(aimDir, tmpDir) > ScriptConfig.GATHER_ANGLE) continue;
-            if (gameObject.health > secondaryHitDamage) continue;
-            if (!BreakerUtils.getObjectAttackDistance(player, gameObject, wpnRange)) continue;
+                const tmpDir = getDir(gameObject, player.real_position);
+                if (getAngleDist(aimDir, tmpDir) > ScriptConfig.GATHER_ANGLE) continue;
+                if (gameObject.health > secondaryHitDamage) continue;
+                if (!BreakerUtils.getObjectAttackDistance(player, gameObject, wpnRange)) continue;
 
-            if (shouldUseSecondaryAssist) targetId = primaryId;
-            hasTurrets = true;
-            break;
+                if (shouldUseSecondaryAssist) targetId = primaryId;
+                hasTurrets = true;
+                break;
+            }
         }
 
         if (tpId === LIST_ID_MAP.TURRET) {
@@ -109,7 +112,9 @@ export default class AutoGrinder {
 
         CombatController.selectWeapon(targetId, true);
         if (player.getReload(targetId < 9 ? 0 : 1) === 1) {
-            CombatController.skinIndex = STORE_HAT_MAP.TANK_GEAR;
+            if (player.skins[STORE_HAT_MAP.TANK_GEAR]) {
+                CombatController.skinIndex = STORE_HAT_MAP.TANK_GEAR;
+            }
             CombatController.hitOnce();
         }
         return true;

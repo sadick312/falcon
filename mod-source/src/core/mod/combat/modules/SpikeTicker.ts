@@ -1,5 +1,5 @@
 import Player from "@constants/Player";
-import { STORE_ACCESSORY_MAP } from "@constants/store";
+import { STORE_ACCESSORY_MAP, STORE_HAT_MAP } from "@constants/store";
 import Client from "@core/Client";
 import AttackManager from "@core/mod/combat/core/AttackManager";
 import AttackQueuePool, { AttackQueue } from "@core/mod/combat/core/AttackQueuePool";
@@ -37,6 +37,7 @@ export default class SpikeTicker extends CombatModule {
         if (!HatSystem.allowHatSwitch()) return false;
         if (!ModManager.enemyData.nearest) return false;
         if (Client.player.tailIndex === STORE_ACCESSORY_MAP.MONKEY_TAIL) return false;
+        if (!Client.player.skins[STORE_HAT_MAP.BULL_HELMET]) return false;
         if (!Menu.getValue("autoPlacing")) return false;
         if (!Menu.getValue("replacer")) return false;
         if (!Menu.getValue("spikeTick")) return false;

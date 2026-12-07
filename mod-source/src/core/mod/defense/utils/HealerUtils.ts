@@ -6,4 +6,10 @@ export default class HealerUtils {
         if (foodId === 1) return 40;
         return 30;
     }
+
+    static getFoodCost(foodId: number) {
+        if (foodId === 0) return 10;
+        if (foodId === 1) return 15;
+        return 25;
+    }
 }

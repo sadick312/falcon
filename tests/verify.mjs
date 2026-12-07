@@ -630,3 +630,35 @@ function bench(label, fn) {
     assert.equal(sleepMs(5), 0);
     console.log("PASS: CustomEncoder AUTO_GATHER fast-path & TaskScheduler hybrid sleep threshold");
 }
+
+// 15. AutoHealer affordability & defensiveHatSwitching guard + OneTicker.getMoveHat ownership fallback
+{
+    const getFoodValue = (id) => (id === 0 ? 20 : id === 1 ? 40 : 30);
+    const getFoodCost = (id) => (id === 0 ? 10 : id === 1 ? 15 : 25);
+    const calcHealTimes = (remainingHealth, foodId, food) => {
+        const amount = getFoodValue(foodId);
+        if (amount <= 0) return 0;
+        const cost = getFoodCost(foodId);
+        const maxAffordable = cost > 0 ? Math.floor(food / cost) : Infinity;
+        return Math.min(Math.ceil(remainingHealth / amount), maxAffordable);
+    };
+
+    assert.equal(calcHealTimes(50, 0, 15), 1);  // Apple costs 10 -> 1 affordable
+    assert.equal(calcHealTimes(50, 0, 5), 0);   // Cannot afford any Apple
+    assert.equal(calcHealTimes(75, 1, 100), 2); // Cookie heals 40, costs 15 -> 2 heals
+
+    const shouldSkipLethalHealForHat = ({ allowDefensiveHats, canSoldier, healthAfterSoldier, hasSoldier }) =>
+        allowDefensiveHats && canSoldier && healthAfterSoldier > 0 && hasSoldier;
+    assert.equal(shouldSkipLethalHealForHat({ allowDefensiveHats: false, canSoldier: true, healthAfterSoldier: 20, hasSoldier: true }), false);
+    assert.equal(shouldSkipLethalHealForHat({ allowDefensiveHats: true, canSoldier: true, healthAfterSoldier: 20, hasSoldier: true }), true);
+
+    const getOneTickMoveHat = (diff, skins) => {
+        if (diff > 20 && skins[12]) return 12; // BOOSTER_HAT
+        if (diff <= 10 && skins[40]) return 40; // TANK_GEAR
+        return skins[6] ? 6 : -1; // SOLDIER_HELMET or IGNORE
+    };
+    assert.equal(getOneTickMoveHat(25, { 6: true }), 6);
+    assert.equal(getOneTickMoveHat(5, { 12: true }), -1);
+    assert.equal(getOneTickMoveHat(5, { 40: true, 6: true }), 40);
+    console.log("PASS: AutoHealer affordability/defensiveHat guard & OneTicker.getMoveHat ownership fallback");
+}

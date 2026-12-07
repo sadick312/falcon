@@ -44,6 +44,7 @@ export default class AppleInstakiller extends CombatModule {
         if (!enemy) return false;
         if (AttackManager.isAttacking()) return false;
         if (!HatSystem.allowHatSwitch()) return false;
+        if (!Client.player.skins[STORE_HAT_MAP.TANK_GEAR] || !Client.player.skins[STORE_HAT_MAP.BULL_HELMET]) return false;
         if (!Menu.getValue("autoPlacing")) return false;
         if (!Menu.getValue("replacer")) return false;
         if (!Menu.getValue("appleInsta")) return false;
@@ -93,8 +94,8 @@ export default class AppleInstakiller extends CombatModule {
         const primary = PlayerCombatManager.fetch(player, 0);
         const secondary = PlayerCombatManager.fetch(player, 1);
 
-        const enemyTrap = nearestEnemy.trap!;
-        if (!AttackManager.placeIntent.appleInstaIntent) return;
+        const enemyTrap = nearestEnemy.trap;
+        if (!enemyTrap || !AttackManager.placeIntent.appleInstaIntent) return;
 
         const attackAction = this.attackAction;
         attackAction.sequence[0].wpnId = secondary.id;
