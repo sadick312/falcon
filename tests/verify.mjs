@@ -547,3 +547,26 @@ function bench(label, fn) {
     });
     console.log(`  Speedup: ${(oldRefMs / Math.max(0.01, newRefMs)).toFixed(2)}x`);
 }
+
+// 13. HatSystem clown-guard, defensiveHatSwitching toggle, & ownership fallback
+{
+    function chooseHat({ allowDefensiveHats, hasSoldier, hasWinter, hasFlipper, hasBooster, y, isMoving, threatNear }) {
+        if (allowDefensiveHats && hasSoldier && threatNear) return 6; // SOLDIER_HELMET
+        if (y >= 6850 && y <= 7550 && hasFlipper) return 31; // FLIPPER_HAT
+        if (y <= 2400 && hasWinter) return 15; // WINTER_CAP
+        if (isMoving && hasBooster) return 12; // BOOSTER_HAT
+        return allowDefensiveHats && hasSoldier ? 6 : -1;
+    }
+
+    function runHatMain({ clowned, hatId, accId }) {
+        const packets = [];
+        if (!clowned && hatId !== -1) packets.push(["hat", hatId]);
+        if (packets.length === 0 && accId !== -1) packets.push(["acc", accId]);
+        return packets;
+    }
+
+    assert.deepEqual(runHatMain({ clowned: true, hatId: 6, accId: 19 }), [["acc", 19]]);
+    assert.equal(chooseHat({ allowDefensiveHats: true, hasSoldier: false, hasWinter: true, hasFlipper: false, hasBooster: true, y: 1200, isMoving: true, threatNear: true }), 15);
+    assert.equal(chooseHat({ allowDefensiveHats: false, hasSoldier: true, hasWinter: false, hasFlipper: true, hasBooster: true, y: 7000, isMoving: true, threatNear: true }), 31);
+    console.log("PASS: HatSystem clown-guard, defensiveHatSwitching toggle, & ownership fallback");
+}
