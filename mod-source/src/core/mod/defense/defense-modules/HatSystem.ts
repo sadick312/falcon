@@ -254,6 +254,12 @@ export default class HatSystem {
 
     private static readonly BLOOD_WINGS_SHAME = 4;
 
+    private static bestCombatWing(player: Player, hasShadowWings: boolean): STORE_ACCESSORY_ID {
+        if (hasShadowWings) return STORE_ACCESSORY_MAP.SHADOW_WINGS;
+        if (player.tails[STORE_ACCESSORY_MAP.BLOOD_WINGS]) return STORE_ACCESSORY_MAP.BLOOD_WINGS;
+        return STORE_ACCESSORY_MAP.NO_ACCESSORY;
+    }
+
     private static fetchBestAccessory(): STORE_ACCESSORY_ID {
         const currentKillAction = AttackManager.currentAttackAction;
         const player = Client.player;
@@ -261,11 +267,22 @@ export default class HatSystem {
         const primaryId = player.weapons[0];
         const hasShadowWings = !!player.tails[STORE_ACCESSORY_MAP.SHADOW_WINGS];
         const enemyDistSq = nearestEnemy ? getDistSq(player.real_position, nearestEnemy.real_position) : Infinity;
+        const isBreakingOrAttacking = CombatController.currentMode !== "none" || (!!currentKillAction && !currentKillAction.noAttack);
 
         if (currentKillAction) {
             const id = currentKillAction.skinData[0];
             const isAccessory = currentKillAction.skinData[1];
             if (isAccessory) return id as STORE_ACCESSORY_ID;
+        }
+
+        if (player.clowned && player.health < player.maxHealth) {
+            if (nearestEnemy && enemyDistSq <= this.CLOSE_DISTANCE_SQ && player.tails[STORE_ACCESSORY_MAP.BLOOD_WINGS]) {
+                ModManager.activityList.push("bloodWings");
+                return STORE_ACCESSORY_MAP.BLOOD_WINGS;
+            }
+            if (typeof Client.lastMoveDir !== "number" && player.tails[STORE_ACCESSORY_MAP.ANGEL_WINGS]) {
+                return STORE_ACCESSORY_MAP.ANGEL_WINGS;
+            }
         }
 
         if (hasShadowWings && AttackManager.currentAttackAction?.tickMode) {
@@ -314,8 +331,14 @@ export default class HatSystem {
             if (canUseCXWings) return STORE_ACCESSORY_MAP.CORRUPT_X_WINGS;
 
             // Monkey Tail only lowers damage we deal; out of melee reach we can't hit anyway,
-            // so take its extra speed (1.35 vs 1.1). Accessory only: the defensive hat is untouched.
-            if (Menu.getValue("speedNearEnemy") && player.tails[STORE_ACCESSORY_MAP.MONKEY_TAIL] && !this.canHitSoon(player, nearestEnemy)) {
+            // so take its extra speed (1.35 vs 1.1). Never equip it while trapped or swinging/breaking.
+            if (
+                Menu.getValue("speedNearEnemy") &&
+                !player.trap &&
+                !isBreakingOrAttacking &&
+                player.tails[STORE_ACCESSORY_MAP.MONKEY_TAIL] &&
+                !this.canHitSoon(player, nearestEnemy)
+            ) {
                 ModManager.activityList.push("speedNearEnemy");
                 return STORE_ACCESSORY_MAP.MONKEY_TAIL;
             }
@@ -323,6 +346,14 @@ export default class HatSystem {
             if (hasShadowWings) {
                 return STORE_ACCESSORY_MAP.SHADOW_WINGS;
             }
+        }
+
+        if (player.trap || isBreakingOrAttacking) {
+            return this.bestCombatWing(player, hasShadowWings);
+        }
+
+        if (typeof Client.lastMoveDir !== "number" && player.health < player.maxHealth && player.tails[STORE_ACCESSORY_MAP.ANGEL_WINGS]) {
+            return STORE_ACCESSORY_MAP.ANGEL_WINGS;
         }
 
         if (player.tails[STORE_ACCESSORY_MAP.MONKEY_TAIL]) return STORE_ACCESSORY_MAP.MONKEY_TAIL;
