@@ -29,7 +29,6 @@ export default function renderPlacements(dt: number) {
 
         const item = items.list[marker.id];
         if (!item) continue;
-        const sprite = SpriteCache.getItemSprite(item);
 
         mainContext.save();
         mainContext.translate(marker.x - xOffset, marker.y - yOffset);
@@ -54,6 +53,7 @@ export default function renderPlacements(dt: number) {
 
             RendererUtils.drawCircle(0, 0, mainContext, item.scale);
         } else {
+            const sprite = SpriteCache.getItemSprite(item);
             mainContext.drawImage(
                 sprite,
                 -sprite.width / 2,

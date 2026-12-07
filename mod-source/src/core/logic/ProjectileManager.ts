@@ -87,7 +87,7 @@ export default class ProjectileManager {
             } else {
                 const weaponID = speed == 1.6 ? 9 : speed == 2.5 ? 12 : speed == 2 ? 13 : 15;
 
-                if (!Client.isFriendly(source.sid)) {
+                if (Client.player && !Client.isFriendly(source.sid)) {
                     const isDiaPolearm = source.weaponData.primary === WEAPON_ID_MAP.POLEARM && source.weaponData.primaryVariant >= WEAPON_VARIANT_MAP.DIAMOND;
                     const isUsingOneTickSecondary = weaponID === WEAPON_ID_MAP.CROSSBOW || weaponID === WEAPON_ID_MAP.REPEATER_CROSSBOW;
                     const distanceSq = getDistSq(source.real_position, Client.player.real_position);

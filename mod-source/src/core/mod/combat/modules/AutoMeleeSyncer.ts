@@ -40,17 +40,8 @@ export default class AutoMeleeSyncer extends CombatModule {
         const meleeSyncTarget = parseInt(Menu.getValue("meleeSyncTarget"));
         if (isNaN(meleeSyncTarget) || meleeSyncTarget === -1 || meleeSyncTarget === Client.mySID) return;
 
-        let partner: Player | undefined = undefined;
-        const players = PlayerManager.players.visible.all;
-
-        for (let i = 0; i < players.length; i++) {
-            if (players[i].sid === meleeSyncTarget) {
-                partner = players[i];
-                break;
-            }
-        }
-
-        if (!partner) return;
+        const partner = PlayerManager.get(meleeSyncTarget);
+        if (!partner || !partner.visible) return;
 
         const ourPrimary = PlayerCombatManager.fetch(player, 0);
         const partnerPrimary = PlayerCombatManager.fetch(partner, 0);
