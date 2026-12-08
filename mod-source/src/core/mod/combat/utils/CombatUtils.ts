@@ -3,6 +3,7 @@ import Player from "@constants/Player";
 import { STORE_ACCESSORY_MAP, STORE_HAT_MAP } from "@constants/store";
 import Client from "@core/Client";
 import ObjectManager from "@core/logic/ObjectManager";
+import HatSystem from "@core/mod/defense/defense-modules/HatSystem";
 import MovementUtils from "@core/mod/defense/utils/MovementUtils";
 import { Point } from "@mod-types/index";
 import { PlayerSimulationState } from "@simulation/SimulationStates";
@@ -21,7 +22,7 @@ export default class CombatUtils {
 
     static getMonkeyDamage(dmg: number, isProjectile: boolean = false) {
         if (isProjectile) return dmg;
-        return dmg * (Client.player.tailIndex === STORE_ACCESSORY_MAP.MONKEY_TAIL ? .2 : 1);
+        return dmg * (HatSystem.wornTail() === STORE_ACCESSORY_MAP.MONKEY_TAIL ? .2 : 1);
     }
 
     static canTurretHit(victim: Player) {

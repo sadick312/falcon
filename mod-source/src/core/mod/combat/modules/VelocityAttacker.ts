@@ -31,7 +31,7 @@ export default class VelocityAttacker extends CombatModule {
         if (!HatSystem.allowHatSwitch()) return false;
         if (!ModManager.enemyData.nearest) return false;
         if (!Menu.getValue("velocityHits")) return false;
-        if (Client.player.tailIndex === STORE_ACCESSORY_MAP.MONKEY_TAIL) return false;
+        if (HatSystem.wornTail() === STORE_ACCESSORY_MAP.MONKEY_TAIL) return false;
         if (DefenseSystem.canPlaceOnMe) return false;
         if (AutoBreaker.allSpikesBuffer.length) return false;
         return true;

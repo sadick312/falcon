@@ -283,7 +283,7 @@ export default class HatSystem {
         const enemyDistSq = nearestEnemy ? getDistSq(player.real_position, nearestEnemy.real_position) : Infinity;
         const isBreaking = this.isBreakingMode();
         const isBreakingOrAttacking = CombatController.currentMode !== "none" || (!!currentKillAction && !currentKillAction.noAttack);
-        const effectiveHat = targetHat !== STORE_HAT_MAP.IGNORE ? targetHat : player.skinIndex;
+        const effectiveHat = targetHat !== STORE_HAT_MAP.IGNORE ? targetHat : this.wornId(false);
         const isBullMelee =
             effectiveHat === STORE_HAT_MAP.BULL_HELMET ||
             (CombatController.currentMode === "bullspam" && primaryId !== WEAPON_ID_MAP.DAGGERS) ||
@@ -424,6 +424,11 @@ export default class HatSystem {
         return pending;
     }
 
+    /** Accessory the server will have when our next packets land (unconfirmed equip, else server value). */
+    static wornTail() {
+        return this.wornId(true);
+    }
+
     static storeEquip(id: number, isAccessory: boolean, allowExtraPacket = false) {
         const player = Client.player;
         const pool = isAccessory ? player.tails : player.skins;
@@ -456,7 +461,7 @@ export default class HatSystem {
         const urgentWingSwap =
             accId === STORE_ACCESSORY_MAP.BLOOD_WINGS ||
             (accId === STORE_ACCESSORY_MAP.MONKEY_TAIL && (!!Client.player.trap || this.isBreakingMode())) ||
-            (Client.player.tailIndex === STORE_ACCESSORY_MAP.MONKEY_TAIL && accId !== STORE_ACCESSORY_MAP.MONKEY_TAIL);
+            (this.wornTail() === STORE_ACCESSORY_MAP.MONKEY_TAIL && accId !== STORE_ACCESSORY_MAP.MONKEY_TAIL);
 
         if (this.sentHatPacket && !urgentWingSwap) return;
         if (accId !== STORE_ACCESSORY_MAP.IGNORE) this.storeEquip(accId, true, urgentWingSwap);

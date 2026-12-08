@@ -836,3 +836,26 @@ function bench(label, fn) {
     assert.equal(simulate(hold, 1, true).sends, simulate(hold, 1, false).sends);
     console.log("PASS: HatSystem pending equip (no duplicate swaps, no skipped swap-back at 2-tick echo)");
 }
+
+// 19. Monkey Tail gates use the worn (pending-aware) tail; our tail never shrinks enemy damage
+{
+    const MONKEY = 11, SHADOW = 19;
+    // Mirrors HatSystem.wornId(true): pending equip wins until the server echoes it or it is overdue
+    function wornTail(serverTail, pending, ticksSincePending, echoTicks = 3) {
+        if (pending === -1 || serverTail === pending || ticksSincePending > echoTicks) return serverTail;
+        return pending;
+    }
+    const syncerAllowed = (serverTail, pending, age) => wornTail(serverTail, pending, age) !== MONKEY;
+
+    // Swapped off Monkey last tick, server still shows it: syncers may fire (old code blocked 2 ticks)
+    assert.equal(syncerAllowed(MONKEY, SHADOW, 1), true);
+    // Just put Monkey on, server still shows Shadow: hit would land at 20%, so block
+    assert.equal(syncerAllowed(SHADOW, MONKEY, 1), false);
+    // Lost/rejected equip: trust the server again after the echo window
+    assert.equal(syncerAllowed(MONKEY, SHADOW, 4), false);
+
+    // DefenseSystem primary+turret threat for a Monkey-tailed enemy must not depend on our tail
+    const priTurretDamage = (primaryDmg, turretDmg) => primaryDmg + turretDmg;
+    assert.equal(priTurretDamage(45, 25), 70);
+    console.log("PASS: Monkey Tail gates use worn tail; enemy threat ignores our tail");
+}

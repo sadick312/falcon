@@ -291,11 +291,8 @@ export default class DefenseSystem {
 
         let primaryIncludesTurret = false;
         if (primaryDamage > 0 && turretDamage > 0) {
-            const priTurretDamage = hasMonkeyTailOn ?
-                primary.dmg <= 31.25 ?
-                    primary.dmg + turretDamage :
-                    CombatUtils.getMonkeyDamage(primary.dmg) + turretDamage :
-                primary.dmg + turretDamage;
+            // getMonkeyDamage() read OUR tail, so wearing Monkey Tail (Speed Near Enemy) cut this enemy's damage to 20%
+            const priTurretDamage = primary.dmg + turretDamage;
 
             if (priTurretDamage >= primaryDamage) {
                 primaryIncludesTurret = true;
