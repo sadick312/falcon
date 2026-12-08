@@ -12,15 +12,36 @@ import getDistSq from "@utils/geometry/getDistSq";
 export default class TurretManager {
     private static readonly TURRET_RANGE_SQ = 700 * 700;
     private static readonly ENEMY_HIT_RANGE_SQ = Math.pow(1.5 * ScriptConfig.SERVER_UPDATE_SPEED, 2);
+    // positions are a tick old: on a near tie keep assuming the turret shoots us
+    private static readonly CLOSER_MARGIN = 30;
 
     private static updateTurretTargets(player: Player, turret: GameObject) {
         const ownerSID = turret.ownerSID ?? -1;
+        const myDistSq = getDistSq(player.real_position, turret);
+        const inMyRange = myDistSq <= this.TURRET_RANGE_SQ && !Client.isFriendly(ownerSID);
+        const checkEnemies = ModManager.enemyData.nearby.length > 0;
+        if (!inMyRange && !checkEnemies) return;
 
-        if (getDistSq(player.real_position, turret) <= this.TURRET_RANGE_SQ && !Client.isFriendly(ownerSID)) {
-            player.turretThreats++;
+        const visiblePlayers = PlayerManager.players.visible.all;
+        if (inMyRange) {
+            // turret shoots its closest valid player: another player clearly closer takes the shot, not us.
+            // Our own EMP is ignored here (else EMP on -> no threat -> EMP off -> flip-flop); animals never
+            // clear our threat (unverified whether turrets target them), so defense only drops on a clear case
+            const maxOtherDist = Math.sqrt(myDistSq) - this.CLOSER_MARGIN;
+            const maxOtherDistSq = maxOtherDist > 0 ? maxOtherDist * maxOtherDist : -1;
+            let someoneCloser = false;
+            for (let i = 0, len = visiblePlayers.length; i < len; i++) {
+                const e = visiblePlayers[i];
+                if (e === player || Client.isTeam(e, ownerSID) || e.skinIndex === STORE_HAT_MAP.EMP_HELMET) continue;
+                if (getDistSq(e.real_position, turret) < maxOtherDistSq) {
+                    someoneCloser = true;
+                    break;
+                }
+            }
+            if (!someoneCloser) player.turretThreats++;
         }
 
-        if (ModManager.enemyData.nearby.length === 0) return;
+        if (!checkEnemies) return;
 
         let closestAiDistance = Infinity;
         for (let i = 0, len = ais.all.length; i < len; i++) {
@@ -34,7 +55,6 @@ export default class TurretManager {
 
         let closestEnemy: Player | undefined;
         let closestEnemyDistance = Infinity;
-        const visiblePlayers = PlayerManager.players.visible.all;
         for (let i = 0, len = visiblePlayers.length; i < len; i++) {
             const e = visiblePlayers[i];
             if (Client.isTeam(e, ownerSID) || e.skinIndex === STORE_HAT_MAP.EMP_HELMET) continue;

@@ -931,3 +931,26 @@ function bench(label, fn) {
     assert.equal(isReloadThreat(0.95, undefined), true);            // unknown speed falls back to 0.9
     console.log("PASS: reload threat is per weapon (ready by next tick, never later than 0.9)");
 }
+
+// 25. TurretManager: our turret threat is dropped only when another valid player is clearly closer to the turret
+{
+    const RANGE_SQ = 700 * 700, MARGIN = 30, EMP = 22;
+    const d2 = (a, b) => (a.x - b.x) ** 2 + (a.y - b.y) ** 2;
+    const myThreat = (me, turret, others, friendlyTurret = false) => {
+        const myDistSq = d2(me, turret);
+        if (myDistSq > RANGE_SQ || friendlyTurret) return false;
+        const maxOther = Math.sqrt(myDistSq) - MARGIN;
+        const maxOtherSq = maxOther > 0 ? maxOther * maxOther : -1;
+        return !others.some(e => !e.ownerTeam && e.skin !== EMP && d2(e, turret) < maxOtherSq);
+    };
+    const turret = { x: 0, y: 0 };
+    const me = { x: 300, y: 0, skin: EMP }; // our own EMP must not matter
+    assert.equal(myThreat(me, turret, []), true);
+    assert.equal(myThreat(me, turret, [{ x: 100, y: 0 }]), false);               // clearly closer player takes the shot
+    assert.equal(myThreat(me, turret, [{ x: 280, y: 0 }]), true);                // near tie: keep the threat
+    assert.equal(myThreat(me, turret, [{ x: 100, y: 0, skin: EMP }]), true);     // EMP player is not a target
+    assert.equal(myThreat(me, turret, [{ x: 100, y: 0, ownerTeam: true }]), true); // turret owner's clan is not a target
+    assert.equal(myThreat({ x: 20, y: 0 }, turret, [{ x: 0, y: 1 }]), true);     // we are within the margin: no one can be "clearly closer"
+    assert.equal(myThreat({ x: 800, y: 0 }, turret, []), false);                 // out of range
+    console.log("PASS: turret threat on us dropped only when another valid player is clearly closer");
+}

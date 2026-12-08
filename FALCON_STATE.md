@@ -78,8 +78,7 @@
   - ORTA: ölümde `enemyData`, `AutoPusher` yolu, `bullTick` hâlâ sıfırlanmaz. `player.damages` müttefiklerde sınırsız büyür (`HealthUpdateEvent.ts:56`). `AutoPusher.pathRequestPending` için worker hata/zaman aşımı yok.
   - (Bull ×1.5 sahiplik hatası düzeltildi: `AttackManager.getBullHitDamage()` — Bull alınmamışsa veya Daggers (Soldier) ise ×1; AutoAttacker, AutoMeleeSyncer, ProjectileSyncer, VelocityAttacker, PredictiveMethod, SpikeGrader, AntiBuller kullanır. Kullanıcı onayı 2026-12-08.)
   - (Silah başına reload tehdidi: `HealerUtils.isReloadThreat(reload, speed)` — eşik `min(0.9, 1 - 111/speed)`; sabit 0.9 katana/kılıç/sopa (300 ms) ve balyoz/baltalar (400 ms) için bir tick geç tehdit sayıyordu. Yavaş silah/taret 0.9'da kalır (defans düşmez). Kullanıcı onayı 2026-12-08.)
-  - Tasarım (kullanıcı kararı bekliyor): `TurretManager` taret tehdidinde en yakın hedef kontrolü yok.
-  - Sıcak yol (ölçülmedi, düşük değer): `renderWillBreakVisuals` her karede `makeDarker`; `SpriteCache` anahtar string'i; `DefenseSystem.processEnemy` düşman başına nesne.
+  - (Taret hedefi: bize taret tehdidi artık sadece turete başka geçerli oyuncu (sahibin klanı değil, EMP'siz) en az 30 px daha yakın değilse sayılır; kendi EMP'miz yok sayılır (aç/kapa döngüsü olmasın), hayvanlar tehdidi silmez. Sunucu taret hedefleme kodu elde yok (`moo.umd.js` sadece eşya verisi); kural modun düşmanlar için kullandığı "en yakın oyuncu" kuralı. Kullanıcı onayı 2026-12-08.)  - Sıcak yol (ölçülmedi, düşük değer): `renderWillBreakVisuals` her karede `makeDarker`; `SpriteCache` anahtar string'i; `DefenseSystem.processEnemy` düşman başına nesne.
 - **Shame Grind:** çalışan sürüm `fe8cbb7` ("Build Shame Grind (B2)", `ShameGrinder.ts` 136 satır + test) uzak dallarda var (`origin/improve/master`, `origin/classic-upgrades` vb.), HEAD'de yok; taşımak uyarlama ister.
 - **Development Analytics:** `WebhookSender` URL boş → hiçbir şey gönderilmez; ayar varsayılan açık ama etkisiz.
 
