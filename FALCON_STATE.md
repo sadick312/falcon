@@ -78,6 +78,9 @@
   - `Hook.ts` (`sendMoveDir`/`resetMovementDir` + `keydown` `event.repeat` koruması) → `MovementManager.onInputChange()` ile manuel `MOVE` paketini tick beklemeden anında gönderir (Safe Walk ve otomatik hareket geçersiz kılmaları korunur).
   - `ModManager.onDeath()` artık `MovementManager.reset()` çağırır.
   - `CameraManager.lerpEntities()` varlıkları kameradan önce günceller (1 karelik kamera gecikmesi kaldırıldı). tsc 0, build OK, verify 27/27 PASS.
+- **tankSpam & Hareket İnterpolasyonu (`fix/hat-pending-angle-budget`):**
+  - `m_log_2026-12-08_00-48-56.fpl` doğrulaması: `CombatController.tankSpam` açıkken boş alanda bile her 4 tick'te Tank Gear (`spdMult = 0.3`) + vuruş yapıp hızı `41 → 25 → 41 px/tick` dalgalandırıyordu. Artık `scanTankSpamTargets()` menzilde hedef yoksa saldırmaz ve yalnızca `obj.hasHealth` bina varken Tank Gear takar; `ModManager.onDeath()` `tankSpam`'i sıfırlar.
+  - `CameraManager.lerpEntities()` dururken `1`, hareketliyken orijinal `1.7` üst sınırını kullanır (`198–207 ms` ağ spike'larında akıcı geçiş). tsc 0, build OK, verify 28/28 PASS.
 ## Bilinen Hatalar (açık, 2026-12-08 moomodding denetimi)
 - **`B` (kick sebebi) işleyicisi yok.**
 - **Sunucu ip'sinde `:` olursa** `localStorage` `key:region:name` biçimi bozulur (bugünkü iki sunucuda yok).

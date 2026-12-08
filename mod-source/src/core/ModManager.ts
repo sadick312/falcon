@@ -271,6 +271,7 @@ export default class ModManager {
     static onDeath() {
         this.tickQueue.length = 0;
         AttackManager.stopAttackAction();
+        CombatController.tankSpam = false;
         HatSystem.reset();
         MovementManager.reset();
     }

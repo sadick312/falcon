@@ -1,6 +1,8 @@
+import { ais } from "@constants/Ai";
 import items, { WEAPON_ID_MAP } from "@constants/items";
 import { STORE_ACCESSORY_ID, STORE_ACCESSORY_MAP, STORE_HAT_ID, STORE_HAT_MAP } from "@constants/store";
 import Client from "@core/Client";
+import ObjectManager from "@core/logic/ObjectManager";
 import AttackManager from "@core/mod/combat/core/AttackManager";
 import AttackQueuePool, { AttackAction } from "@core/mod/combat/core/AttackQueuePool";
 import HatSystem from "@core/mod/defense/defense-modules/HatSystem";
@@ -11,6 +13,7 @@ import Menu from "@menu/Menu";
 import AutoGrinder from "@placing/modules/AutoGrinder";
 import PacketMap from "@root/utils/socket/PacketMap";
 import { Input } from "@ui/Hook";
+import withinDist from "@utils/geometry/withinDist";
 
 type CombatControllerMode = "autobreak" | "tankspam" | "autobreakspike" | "bullspam" | "autogrind" | "object breaking" | "pit object breaking" | "none";
 
@@ -121,6 +124,49 @@ export default class CombatController {
         return false;
     };
 
+    private static tankSpamTargetBuf = { hasAny: false, hasBuilding: false };
+
+    private static scanTankSpamTargets(weaponId: number) {
+        const res = this.tankSpamTargetBuf;
+        res.hasAny = false;
+        res.hasBuilding = false;
+
+        const player = Client.player;
+        const range = (items.weapons[weaponId]?.range ?? 65) + 45;
+        const closeObjects = ObjectManager.pool.closeObjects;
+
+        for (let i = 0, len = closeObjects.length; i < len; i++) {
+            const obj = closeObjects[i];
+            if (!obj.active) continue;
+            const hitDist = range + obj.scale;
+            if (!withinDist(player.real_position, obj, hitDist) && !withinDist(player.next_position, obj, hitDist)) continue;
+            res.hasAny = true;
+            if (obj.hasHealth) {
+                res.hasBuilding = true;
+                return res;
+            }
+        }
+
+        if (res.hasAny) return res;
+
+        const nearestEnemy = ModManager.enemyData.nearest;
+        if (nearestEnemy && withinDist(player.real_position, nearestEnemy.real_position, range + nearestEnemy.scale)) {
+            res.hasAny = true;
+            return res;
+        }
+
+        const aiList = ais.all;
+        for (let i = 0, len = aiList.length; i < len; i++) {
+            const ai = aiList[i];
+            if (ai.visible && withinDist(player.real_position, ai.real_position, range + ai.scale)) {
+                res.hasAny = true;
+                return res;
+            }
+        }
+
+        return res;
+    }
+
     static main() {
         try {
             const player = Client.player;
@@ -139,16 +185,21 @@ export default class CombatController {
             }
 
             if (this.tankSpam) {
-                this.currentMode = "tankspam";
-                const bestId = Input.keys["ShiftLeft"] ? player.weapons[0] : this.bestWeaponForBreak();
-                this.selectWeapon(bestId, true);
                 activityList.push("tankSpam");
+                const bestId = Input.keys["ShiftLeft"] ? player.weapons[0] : this.bestWeaponForBreak();
+                const targets = this.scanTankSpamTargets(bestId);
 
-                if (player.getReload(bestId < 9 ? 0 : 1) === 1) {
-                    this.skinIndex = STORE_HAT_MAP.TANK_GEAR;
-                    this.hitOnce();
+                // Don't equip Tank Gear (spdMult 0.3) or swing at empty air while walking
+                if (targets.hasAny) {
+                    this.currentMode = "tankspam";
+                    this.selectWeapon(bestId, true);
+
+                    if (player.getReload(bestId < 9 ? 0 : 1) === 1) {
+                        if (targets.hasBuilding) this.skinIndex = STORE_HAT_MAP.TANK_GEAR;
+                        this.hitOnce();
+                    }
+                    return;
                 }
-                return;
             }
 
             if (AutoGrinder.main()) {

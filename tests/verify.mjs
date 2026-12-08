@@ -964,14 +964,13 @@ function bench(label, fn) {
     assert.ok(!postTickMatch[0].includes("deltaTime = 0"), "postTick must not reset deltaTime");
 
     const cameraSrc = fs.readFileSync(path.join(MOD_SRC, "rendering", "core", "CameraManager.ts"), "utf8");
-    assert.ok(cameraSrc.includes("Math.min(1, entity.deltaTime / 170)"), "CameraManager must clamp lerp t to 1");
-    assert.ok(!cameraSrc.includes("1.7"), "CameraManager must not extrapolate with 1.7");
+    assert.ok(cameraSrc.includes("Math.min(entity.still ? 1 : 1.7, entity.deltaTime / 170)"), "CameraManager must clamp still to 1 and allow 1.7 when moving");
 
     const batcherSrc = fs.readFileSync(path.join(MOD_SRC, "core", "utils", "PacketBatcher.ts"), "utf8");
     const marginMatch = batcherSrc.match(/WATCHDOG_MARGIN\s*=\s*(\d+)/);
     assert.ok(marginMatch && Number(marginMatch[1]) >= 30, "PacketBatcher WATCHDOG_MARGIN must be >= 30ms");
 
-    // Simulate a delayed/empty tick: progress should advance monotonically to real_position and never overshoot
+    // Simulate a delayed/empty tick when stopped (still = true): never overshoots past real_position
     const lerp = (a, b, t) => a + (b - a) * t;
     let lastRenderX = 0, realX = 100, renderX = 0, dt = 0;
     for (let frame = 0; frame < 15; frame++) {
@@ -982,7 +981,7 @@ function bench(label, fn) {
         renderX = nextRenderX;
     }
     assert.equal(renderX, realX);
-    console.log("PASS: movement interpolation clamps at 1, postTick preserves lerp, watchdog margin >= 30ms");
+    console.log("PASS: movement interpolation clamps still at 1, postTick preserves lerp, watchdog margin >= 30ms");
 }
 
 // 27. Immediate MOVE on input, camera follows current frame render_position, and death resets MovementManager
@@ -1004,4 +1003,16 @@ function bench(label, fn) {
     const onDeathMatch = modMgrSrc.match(/static onDeath\(\)[\s\S]*?\n    \}/);
     assert.ok(onDeathMatch && onDeathMatch[0].includes("MovementManager.reset()"), "ModManager.onDeath() must call MovementManager.reset()");
     console.log("PASS: immediate MOVE on input, camera sync order, and MovementManager death reset");
+}
+
+// 28. tankSpam only equips Tank Gear / swings when a valid target is in range, and resets on death
+{
+    const ccSrc = fs.readFileSync(path.join(MOD_SRC, "core", "mod", "combat", "core", "CombatController.ts"), "utf8");
+    assert.ok(ccSrc.includes("scanTankSpamTargets"), "CombatController must scan for targets before tankSpam swings");
+    assert.ok(ccSrc.includes("if (targets.hasBuilding) this.skinIndex = STORE_HAT_MAP.TANK_GEAR;"), "tankSpam must equip Tank Gear only when a building is in range");
+
+    const modMgrSrc = fs.readFileSync(path.join(MOD_SRC, "core", "ModManager.ts"), "utf8");
+    const onDeathMatch = modMgrSrc.match(/static onDeath\(\)[\s\S]*?\n    \}/);
+    assert.ok(onDeathMatch && onDeathMatch[0].includes("CombatController.tankSpam = false"), "ModManager.onDeath() must reset CombatController.tankSpam");
+    console.log("PASS: tankSpam skips Tank Gear / swinging in empty air and resets on death");
 }
