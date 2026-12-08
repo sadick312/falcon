@@ -466,21 +466,6 @@ export default class AngleFinder {
         }
     }
 
-    private static computeAllIntervals(
-        playerPos: Point, gameObject: GameObject,
-        spikeItem: ListItem, trapItem: ListItem,
-        ctx: FinderComputeContext, isOurPlayer: boolean, options: Readonly<FinderOptions>
-    ) {
-        if (gameObject.willBreak && options.preplace) {
-            if (!options.trap) ctx.spike.openIndex = this.computeInterval(playerPos, gameObject, spikeItem, ctx.spike.open, ctx.spike.openIndex, isOurPlayer, true);
-            if (!options.spike) ctx.trap.openIndex = this.computeInterval(playerPos, gameObject, trapItem, ctx.trap.open, ctx.trap.openIndex, isOurPlayer, true);
-            return;
-        }
-
-        if (!options.trap) ctx.spike.rawIndex = this.computeInterval(playerPos, gameObject, spikeItem, ctx.spike.raw, ctx.spike.rawIndex, isOurPlayer);
-        if (!options.spike) ctx.trap.rawIndex = this.computeInterval(playerPos, gameObject, trapItem, ctx.trap.raw, ctx.trap.rawIndex, isOurPlayer);
-    }
-
     private static shrinkInterval(
         ctx: AngleItemContext,
         shrinkenInterval: AngleItemContextIntervals, shrinkenIntervalIndex: AngleItemContextIndexs,

@@ -8,7 +8,6 @@ import SocketListener from "@core/socket/SocketListener";
 import PacketTracker from "@core/utils/PacketTracker";
 import Menu from "@menu/Menu";
 import Angle from "@placing/Angle";
-import AutoGrinder from "@placing/modules/AutoGrinder";
 import AutoMiller from "@placing/modules/AutoMiller";
 import AutoPlacer, { Preplacement } from "@placing/modules/AutoPlacer";
 import AutoReplacer, { Replacement } from "@placing/modules/AutoReplacer";

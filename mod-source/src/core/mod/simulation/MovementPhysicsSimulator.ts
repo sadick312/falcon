@@ -1,4 +1,3 @@
-import GameObject from "@constants/GameObject";
 import items from "@constants/items";
 import Player from "@constants/Player";
 import { accessoryMap, hatMap, STORE_HAT_MAP } from "@constants/store";

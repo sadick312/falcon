@@ -18,10 +18,6 @@ export default class PacketBatcher {
     static effectiveBatchWindow = .25; // relative to updatePlayers
     static realBatchWindow = .25; // relative to the actual last packet received
 
-    static PACKET_SCORING = new Map<string, number>([
-        [PacketMap.SERVER_TO_CLIENT.UPDATE_PLAYERS, 0]
-    ]);
-
     static UI_PACKETS = new Set([
         PacketMap.SERVER_TO_CLIENT.PING_RESPONSE, PacketMap.SERVER_TO_CLIENT.PING_MAP,
         PacketMap.SERVER_TO_CLIENT.UPDATE_MINIMAP, PacketMap.SERVER_TO_CLIENT.UPDATE_LEADERBOARD
@@ -48,10 +44,6 @@ export default class PacketBatcher {
         this.stop();
         this.socket = socket;
         this.channel.port1.onmessage = () => this.poll();
-    }
-
-    private static getPacketPriority(type: string) {
-        return this.PACKET_SCORING.get(type) ?? 100;
     }
 
     private static flush() {
