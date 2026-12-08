@@ -3,7 +3,6 @@ export interface ItemGroup {
     name: string;
     place?: boolean;
     limit?: number;
-    sandboxLimit?: number;
     layer: number;
 }
 
@@ -114,7 +113,6 @@ const groups: ItemGroup[] = [{
 }, {
     id: 3,
     name: "mill",
-    sandboxLimit: 299,
     place: true,
     limit: 7,
     layer: 1
@@ -134,7 +132,6 @@ const groups: ItemGroup[] = [{
     id: 6,
     name: "booster",
     place: true,
-    sandboxLimit: 299,
     limit: 12,
     layer: -1
 }, {
@@ -177,7 +174,6 @@ const groups: ItemGroup[] = [{
     id: 13,
     name: "teleporter",
     place: true,
-    sandboxLimit: 299,
     limit: 2,
     layer: -1
 }];

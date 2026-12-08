@@ -123,10 +123,7 @@ export default class PlacementSystem {
         const tmpY = realPos.y + Math.sin(angle) * tmpScale;
 
         if (!ObjectManager.checkItem(tmpX, tmpY, item.scale, id)) return false;
-        if (typeof item.group.limit === "number" && !Client.socket.isPrivateServer) {
-            const limit = item.group.sandboxLimit ?? 99;
-            if ((player.itemCounts[item.group.id] ?? 0) >= limit) return false;
-        }
+        if ((player.itemCounts[item.group.id] ?? 0) >= Client.getItemLimit(item.group)) return false;
         this.bufferAngle.redefine(tmpX, tmpY, item.scale, angle, id);
 
         this.place(id, angle);
@@ -141,8 +138,8 @@ export default class PlacementSystem {
         const item = items.list[id];
         let count = 0;
 
-        if (typeof item.group.limit === "number" && !Client.socket.isPrivateServer) {
-            const limit = item.group.sandboxLimit ?? 99;
+        const limit = Client.getItemLimit(item.group);
+        if (limit !== Infinity) {
             count = itemCount ?? player.itemCounts[item.group.id] ?? 0;
             const isFull = count + 1 > limit;
 

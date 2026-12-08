@@ -161,10 +161,10 @@ export default class ServerBrowser {
         return filtered.sort((a, b) => b.playerCount - a.playerCount)[0];
     }
 
-    static async doesExist(serverKey: string) {
+    static async find(serverKey: string) {
         const [key, region] = serverKey.split(":");
         const data = await this.getData();
-        return data.some(e => e.key === key && e.region === region);
+        return data.find(e => e.key === key && e.region === region);
     }
 
     static async start() {

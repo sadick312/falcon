@@ -1,3 +1,4 @@
+import items from "@constants/items";
 import Player, { ChatMessage } from "@constants/Player";
 import Client, { deathText, pingDisplay } from "@core/Client";
 import updateClanMenu, { allianceHolder } from "@core/events/updateClanMenu";
@@ -43,6 +44,23 @@ import * as emojione from "emojione";
 const ageBar = getElem("age-bar");
 const ageDisplay = getElem("age-display");
 const leaderboardData = getElem("leaderboard");
+
+// item group id -> hotbar item ids whose "item-count-<id>" label shows that group's count
+const ITEM_COUNT_ELEMENTS: Record<number, readonly number[]> = {
+    1: [19, 20, 21],
+    2: [22, 23, 24, 25],
+    3: [26, 27, 28],
+    4: [29],
+    5: [31],
+    6: [32],
+    7: [33],
+    8: [34],
+    9: [35],
+    10: [36],
+    11: [30],
+    12: [37],
+    13: [38]
+};
 
 export default class SocketListener {
     static isInitialized = false;
@@ -385,27 +403,14 @@ export default class SocketListener {
         this.socket.on(PacketMap.SERVER_TO_CLIENT.UPDATE_ITEM_COUNTS, (index, value) => {
             Client.player.itemCounts[index] = value;
 
-            const itemMapping = {
-                1: [19, 20, 21],
-                2: [22, 23, 24, 25],
-                3: [26, 27, 28],
-                4: [29],
-                5: [31],
-                6: [32],
-                7: [33],
-                8: [34],
-                9: [35],
-                10: [36],
-                11: [30],
-                12: [37],
-                13: [38]
-            };
+            const limit = items.groups[index]?.limit;
+            if (typeof limit === "number" && value > limit) Client.unlimitedBuilds = true;
 
-            const itemRanges = itemMapping[index as keyof typeof itemMapping];
+            const itemRanges = ITEM_COUNT_ELEMENTS[index];
             if (itemRanges) {
-                itemRanges.forEach(itemId => {
-                    getElem(`item-count-${itemId}`).innerHTML = `${value}`;
-                });
+                for (let i = 0; i < itemRanges.length; i++) {
+                    getElem(`item-count-${itemRanges[i]}`).innerHTML = `${value}`;
+                }
             }
         });
 
@@ -503,6 +508,8 @@ export default class SocketListener {
         });
 
         this.socket.on(PacketMap.CUSTOM_PACKETS.SERVER_TO_CLIENT.ADD_PLACEMENT_MARKER, (x, y, angle, id, placementType) => {
+            // "Z" is also the server's restart notice; recorded markers only matter in replays (live ones are added directly)
+            if (Client.mode !== "replay") return;
             PlacementSystem.addMarkerRaw(x, y, angle, id, placementType);
         });
 

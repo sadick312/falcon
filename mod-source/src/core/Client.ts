@@ -1,5 +1,6 @@
 import GameObject from "@constants/GameObject";
 import Player from "@constants/Player";
+import type { ItemGroup } from "@constants/items";
 import PlayerManager from "@core/logic/players/PlayerManager";
 import { PlayerSimulationState } from "@core/mod/simulation/SimulationStates";
 import FakeSocket from "@core/socket/FakeSocket";
@@ -66,6 +67,14 @@ export default class Client {
     static mode: "replay" | "normal" = "normal";
     static upgradesObtained = new Set<number>();
 
+    // moomodding "mm_exp" servers ignore building caps (server canBuild() returns true); detected when a count passes its cap
+    static unlimitedBuilds = false;
+
+    /** moomodding.io building cap for a group (moo.umd.js `groups`), Infinity if uncapped. */
+    static getItemLimit(group: ItemGroup) {
+        return typeof group.limit === "number" && !this.unlimitedBuilds ? group.limit : Infinity;
+    }
+
     static async connect(key?: string, region?: string, name?: string) {
         if (this.socket instanceof Socket && (this.socket.readyState === WebSocket.OPEN || this.socket.readyState === WebSocket.CONNECTING)) {
             this.socket.onclose = null;
@@ -74,6 +83,7 @@ export default class Client {
         SocketListener.unhook();
         this.allianceMap.clear();
         this.upgradesObtained.clear();
+        this.unlimitedBuilds = false;
         this.mySID = -1;
 
         loadingCirclePage.style.display = "none";
@@ -90,8 +100,9 @@ export default class Client {
 
         const selection = ServerBrowser.selectedOption;
         // moomodding.io: plain websocket, no captcha or join ticket
+        // reuse the list-built url so the server's port/scheme survive
         const wsAddress = key ?
-            buildServerUrl(key) :
+            (selection?.key === key ? selection.url : buildServerUrl(key)) :
             typeof selection === "undefined" ?
                 "ws://localhost:1234" :
                 selection.url;

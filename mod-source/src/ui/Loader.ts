@@ -66,6 +66,7 @@ const largestRecentMultiplayerBtn = getElem<"button">("largest-recent-multiplaye
 function hookMainMenuBtns() {
     singleplayerBtn.onclick = () => {
         loadingCirclePage.style.display = "flex";
+        ServerBrowser.selectedOption = undefined; // a stale multiplayer pick would override localhost
         Client.connect();
     };
 
@@ -97,9 +98,11 @@ function hookMainMenuBtns() {
         const serverKey = localStorage.getItem("falcon-recent-server")!;
         loadingCirclePage.style.display = "flex";
 
-        if (await ServerBrowser.doesExist(serverKey)) {
-            const [key, region, name] = serverKey.split(":");
-            Client.connect(key, region, name);
+        const server = await ServerBrowser.find(serverKey);
+        if (server) {
+            const [, region, name] = serverKey.split(":");
+            ServerBrowser.selectedOption = server;
+            Client.connect(server.key, region, name);
         } else {
             loadingCirclePage.style.display = "none";
             recentMultiplayerBtn.style.display = "none";

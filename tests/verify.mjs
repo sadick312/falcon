@@ -669,15 +669,18 @@ function bench(label, fn) {
 
 // 16. AngleFinder cap check & Placer totalPlacements / executePreplaceBatch shouldSkip
 {
-    const isItemAtCap = (counts, item, isPrivateServer) => {
-        if (typeof item.group.limit !== "number" || isPrivateServer) return false;
-        const limit = item.group.sandboxLimit ?? 99;
-        return (counts[item.group.id] ?? 0) >= limit;
-    };
-    const trapItem = { group: { id: 4, limit: 6, sandboxLimit: 12 } };
-    assert.equal(isItemAtCap({ 4: 11 }, trapItem, false), false);
-    assert.equal(isItemAtCap({ 4: 12 }, trapItem, false), true);
-    assert.equal(isItemAtCap({ 4: 12 }, trapItem, true), false);
+    // mirrors Client.getItemLimit + AngleFinder.isItemAtCap: real moomodding cap, Infinity on unlimited (mm_exp) servers
+    const getItemLimit = (group, unlimited) => typeof group.limit === "number" && !unlimited ? group.limit : Infinity;
+    const isItemAtCap = (counts, item, unlimited) => (counts[item.group.id] ?? 0) >= getItemLimit(item.group, unlimited);
+    const trapItem = { group: { id: 5, limit: 6 } };
+    assert.equal(isItemAtCap({ 5: 5 }, trapItem, false), false);
+    assert.equal(isItemAtCap({ 5: 6 }, trapItem, false), true);
+    assert.equal(isItemAtCap({ 5: 6 }, trapItem, true), false);
+    assert.equal(isItemAtCap({ 0: 50 }, { group: { id: 0 } }, false), false); // food: no cap
+    // unlimited detection: server reported a count above the cap
+    const detectUnlimited = (groups, index, value) => typeof groups[index]?.limit === "number" && value > groups[index].limit;
+    assert.equal(detectUnlimited([{ id: 0 }, { id: 1, limit: 30 }], 1, 30), false);
+    assert.equal(detectUnlimited([{ id: 0 }, { id: 1, limit: 30 }], 1, 31), true);
 
     const PREPLACE = 3, PREDICTIVE = 5, NORMAL = 1;
     let totalPlacements = 0;

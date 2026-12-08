@@ -526,9 +526,7 @@ export default class AngleFinder {
     }
 
     private static isItemAtCap(player: Player, item: ListItem) {
-        if (typeof item.group.limit !== "number" || Client.socket.isPrivateServer) return false;
-        const limit = item.group.sandboxLimit ?? 99;
-        return (player.itemCounts[item.group.id] ?? 0) >= limit;
+        return (player.itemCounts[item.group.id] ?? 0) >= Client.getItemLimit(item.group);
     }
 
     static compute(player: Player, options?: Readonly<FinderOptions>) {

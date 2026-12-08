@@ -30,7 +30,8 @@ export default class AutoMiller {
         const playerPos = player.real_position;
 
         if (getDistSq(this.data, playerPos) > this.DISTANCE_TO_MAINTAIN) {
-            if (typeof Client.lastMoveDir == "number" && this.data.status && (player.itemCounts[3] < 299 || !player.itemCounts[3])) {
+            const belowCap = (player.itemCounts[item.group.id] ?? 0) < Client.getItemLimit(item.group);
+            if (typeof Client.lastMoveDir == "number" && this.data.status && belowCap) {
                 const allowed = PacketTracker.request("PLACE", 3);
                 if (allowed <= 0) return;
 
@@ -42,7 +43,7 @@ export default class AutoMiller {
                 if (allowed >= 3) PlacementSystem.place(millId, direction + 1.20427718, count);
 
                 ModManager.activityList.push("autoMills");
-            } else if (!(player.itemCounts[3] < 299 || !player.itemCounts[3])) {
+            } else if (!belowCap) {
                 this.data.status = false;
             }
 
