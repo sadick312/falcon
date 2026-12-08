@@ -24,6 +24,7 @@ export default class PacketBatcher {
     ]);
 
     private static watchdogTimer: number | null = null;
+    private static readonly WATCHDOG_MARGIN = 35;
     private static socket: Socket;
     private static emptyPacketData = [[], [], []];
 
@@ -107,7 +108,7 @@ export default class PacketBatcher {
 
         if (!Client.player) return;
 
-        const interval = ScriptConfig.SERVER_UPDATE_SPEED + 5;
+        const interval = ScriptConfig.SERVER_UPDATE_SPEED + this.WATCHDOG_MARGIN;
         this.watchdogTimer = setTimeout(() => {
             this.checkAndEmitFakeUpdate(performance.now());
         }, interval);
@@ -119,10 +120,10 @@ export default class PacketBatcher {
         if (this.socket.readyState !== WebSocket.OPEN) return;
 
         const timeSinceLast = now - PlayerUpdateEvent.lastReceive;
-        const threshold = ScriptConfig.SERVER_UPDATE_SPEED + 5;
+        const threshold = ScriptConfig.SERVER_UPDATE_SPEED + this.WATCHDOG_MARGIN;
 
         if (timeSinceLast >= threshold) {
-            PlayerUpdateEvent.lastReceive = now - 5;
+            PlayerUpdateEvent.lastReceive = now - this.WATCHDOG_MARGIN;
 
             try {
                 this.socket.processPacket(PacketMap.SERVER_TO_CLIENT.UPDATE_PLAYERS, this.emptyPacketData);

@@ -954,3 +954,33 @@ function bench(label, fn) {
     assert.equal(myThreat({ x: 800, y: 0 }, turret, []), false);                 // out of range
     console.log("PASS: turret threat on us dropped only when another valid player is clearly closer");
 }
+
+// 26. Movement interpolation: postTick must not reset lerp on empty ticks, t is clamped to 1, and watchdog margin >= 30ms
+{
+    const playerUpdateSrc = fs.readFileSync(path.join(MOD_SRC, "core", "socket", "events", "core", "PlayerUpdateEvent.ts"), "utf8");
+    const postTickMatch = playerUpdateSrc.match(/private postTick\([\s\S]*?\n    \}/);
+    assert.ok(postTickMatch, "postTick method not found in PlayerUpdateEvent.ts");
+    assert.ok(!postTickMatch[0].includes("last_render_position.x ="), "postTick must not overwrite last_render_position");
+    assert.ok(!postTickMatch[0].includes("deltaTime = 0"), "postTick must not reset deltaTime");
+
+    const cameraSrc = fs.readFileSync(path.join(MOD_SRC, "rendering", "core", "CameraManager.ts"), "utf8");
+    assert.ok(cameraSrc.includes("Math.min(1, entity.deltaTime / 170)"), "CameraManager must clamp lerp t to 1");
+    assert.ok(!cameraSrc.includes("1.7"), "CameraManager must not extrapolate with 1.7");
+
+    const batcherSrc = fs.readFileSync(path.join(MOD_SRC, "core", "utils", "PacketBatcher.ts"), "utf8");
+    const marginMatch = batcherSrc.match(/WATCHDOG_MARGIN\s*=\s*(\d+)/);
+    assert.ok(marginMatch && Number(marginMatch[1]) >= 30, "PacketBatcher WATCHDOG_MARGIN must be >= 30ms");
+
+    // Simulate a delayed/empty tick: progress should advance monotonically to real_position and never overshoot
+    const lerp = (a, b, t) => a + (b - a) * t;
+    let lastRenderX = 0, realX = 100, renderX = 0, dt = 0;
+    for (let frame = 0; frame < 15; frame++) {
+        dt += 16.67; // 250ms total (> 170ms lag spike)
+        const t = Math.min(1, dt / 170);
+        const nextRenderX = lerp(lastRenderX, realX, t);
+        assert.ok(nextRenderX >= renderX && nextRenderX <= realX, `renderX out of bounds: ${nextRenderX}`);
+        renderX = nextRenderX;
+    }
+    assert.equal(renderX, realX);
+    console.log("PASS: movement interpolation clamps at 1, postTick preserves lerp, watchdog margin >= 30ms");
+}

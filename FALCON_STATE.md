@@ -70,6 +70,10 @@
   - `c592586` menü: `Menu.addChatLog` en yeni 500 kaydı tutar (tüm üreticiler); `TextManager` sayaç id (rastgele id çakışınca canlı yazı siliniyordu); kayıtlı config yüklenince kaydedilir; slider sadece bırakınca kaydeder.
   - tsc 0, `--noUnusedLocals` temiz, build OK, verify 18/18 PASS (Bull/reload/taret sonrası 21/21). Oyunda denenmedi.
   - PR: https://github.com/sadick312/falcon/pull/32 (`fix/hat-pending-angle-budget` → `fix/dead-code-cleanup`, PR #31'in üstünde; yerel `feat/moomodding-only`'nin 5 commit'ini de taşır).
+- **Hareket/Dash-Teleport Düzeltmesi (`fix/hat-pending-angle-budget`):**
+  - `PlayerUpdateEvent.postTick()` sahte/boş watchdog tick'lerinde `last_render_position` ve `deltaTime`'ı sıfırlamıyor (`onTick()` gerçek konum geldiğinde zaten güncelliyor; sahte tick'te sıfırlamak hareketi frenleyip sonraki tick'te öne fırlatıyordu).
+  - `PacketBatcher` watchdog eşiği `111 + 5 ms` (116 ms) → `111 + 35 ms` (`WATCHDOG_MARGIN = 35`, 146 ms) yapılarak normal ağ jitter'ında sahte tick üretimi önlendi.
+  - `CameraManager.lerpEntities()` interpolasyon oranı `1.7` yerine `1` ile sınırlandı (lag spike'larda `real_position` ötesine taşıp geri sıçrama önlendi). tsc 0, build OK, verify 26/26 PASS. Oyunda denenmedi.
 ## Bilinen Hatalar (açık, 2026-12-08 moomodding denetimi)
 - **`B` (kick sebebi) işleyicisi yok.**
 - **Sunucu ip'sinde `:` olursa** `localStorage` `key:region:name` biçimi bozulur (bugünkü iki sunucuda yok).

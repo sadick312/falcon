@@ -52,7 +52,7 @@ export default class CameraManager {
                 entity.dir = entity.d2;
             } else {
                 entity.deltaTime += delta;
-                const t = Math.min(entity.still ? 1 : 1.7, entity.deltaTime / 170);
+                const t = Math.min(1, entity.deltaTime / 170);
 
                 entity.render_position.x = lerp(entity.last_render_position.x, entity.real_position.x, t);
                 entity.render_position.y = lerp(entity.last_render_position.y, entity.real_position.y, t);

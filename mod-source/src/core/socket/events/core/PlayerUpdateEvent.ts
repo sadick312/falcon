@@ -51,8 +51,8 @@ export default class PlayerUpdateEvent extends MessageHandler<UpdatePlayerPacket
             const lastX = player.last_position.x = player.real_position.x;
             const lastY = player.last_position.y = player.real_position.y;
 
-            player.last_render_position.x = player.render_position.x;
-            player.last_render_position.y = player.render_position.y;
+            // Do not reset last_render_position or deltaTime here: onTick already updates them
+            // when real positions arrive, and resetting them on empty watchdog ticks brakes interpolation.
 
             player.still = player.real_position.x == positions[i + 1] && player.real_position.y == positions[i + 2];
             player.real_position.x = positions[i + 1];
@@ -154,8 +154,8 @@ export default class PlayerUpdateEvent extends MessageHandler<UpdatePlayerPacket
             if (player.clowned && player.skinIndex === STORE_HAT_MAP.SHAME)
                 player.shameTimer -= ScriptConfig.SERVER_UPDATE_SPEED;
 
-            player.last_render_position.x = player.render_position.x;
-            player.last_render_position.y = player.render_position.y;
+            // Do not reset last_render_position or deltaTime here: onTick already updates them
+            // when real positions arrive, and resetting them on empty watchdog ticks brakes interpolation.
 
             if (!player.stateUpdate.attribute) {
                 if (player.skinIndex !== STORE_HAT_MAP.SHAME) player.lastSkinIndex = player.skinIndex;
@@ -218,7 +218,6 @@ export default class PlayerUpdateEvent extends MessageHandler<UpdatePlayerPacket
                 }
             }
 
-            player.deltaTime = 0;
             player.stateUpdate.attribute = false;
             player.stateUpdate.position = false;
             this.tmpSidSet.add(player.sid);
