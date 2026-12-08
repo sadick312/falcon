@@ -68,7 +68,8 @@
   - `6811a4f` yerleştirme: `Grader.applyDecay` kullanılmış açıları yazma başından (en yeni önce) okur; Placer hızlı harekette sayacı sıfırlayıp başı oynatmadığı için 0..count-1 bayat açılardı → aynı açıya tekrar yerleştirme.
   - `afbc653` savunma: `MovementManager.project` (sadece biz), `checkAngleCollision`, `AntiBuller`, `canUseSpikeGear` artık `HatSystem.wornHat()/wornTail()` kullanır; `TurretManager` ve `DefenseUtils` görünmeyen hayvanları saymaz.
   - `c592586` menü: `Menu.addChatLog` en yeni 500 kaydı tutar (tüm üreticiler); `TextManager` sayaç id (rastgele id çakışınca canlı yazı siliniyordu); kayıtlı config yüklenince kaydedilir; slider sadece bırakınca kaydeder.
-  - tsc 0, `--noUnusedLocals` temiz, build OK, verify 18/18 PASS. Oyunda denenmedi.
+  - tsc 0, `--noUnusedLocals` temiz, build OK, verify 18/18 PASS (Bull/reload/taret sonrası 21/21). Oyunda denenmedi.
+  - PR: https://github.com/sadick312/falcon/pull/32 (`fix/hat-pending-angle-budget` → `fix/dead-code-cleanup`, PR #31'in üstünde; yerel `feat/moomodding-only`'nin 5 commit'ini de taşır).
 ## Bilinen Hatalar (açık, 2026-12-08 moomodding denetimi)
 - **`B` (kick sebebi) işleyicisi yok.**
 - **Sunucu ip'sinde `:` olursa** `localStorage` `key:region:name` biçimi bozulur (bugünkü iki sunucuda yok).
