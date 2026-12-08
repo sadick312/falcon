@@ -255,18 +255,6 @@ export default class HatSystem {
 
     private static readonly BLOOD_WINGS_SHAME = 4;
 
-    private static isBreakingMode() {
-        const mode = CombatController.currentMode;
-        return (
-            mode === "autobreak" ||
-            mode === "autobreakspike" ||
-            mode === "tankspam" ||
-            mode === "autogrind" ||
-            mode === "object breaking" ||
-            mode === "pit object breaking"
-        );
-    }
-
     private static bestCombatWing(player: Player, hasShadowWings: boolean): STORE_ACCESSORY_ID {
         if (hasShadowWings) return STORE_ACCESSORY_MAP.SHADOW_WINGS;
         if (player.tails[STORE_ACCESSORY_MAP.BLOOD_WINGS]) return STORE_ACCESSORY_MAP.BLOOD_WINGS;
@@ -281,7 +269,6 @@ export default class HatSystem {
         const hasShadowWings = !!player.tails[STORE_ACCESSORY_MAP.SHADOW_WINGS];
         const hasBloodWings = !!player.tails[STORE_ACCESSORY_MAP.BLOOD_WINGS];
         const enemyDistSq = nearestEnemy ? getDistSq(player.real_position, nearestEnemy.real_position) : Infinity;
-        const isBreaking = this.isBreakingMode();
         const isBreakingOrAttacking = CombatController.currentMode !== "none" || (!!currentKillAction && !currentKillAction.noAttack);
         const effectiveHat = targetHat !== STORE_HAT_MAP.IGNORE ? targetHat : this.wornId(false);
         const isBullMelee =
@@ -307,10 +294,6 @@ export default class HatSystem {
 
         if (hasShadowWings && AttackManager.currentAttackAction?.tickMode) {
             return STORE_ACCESSORY_MAP.SHADOW_WINGS;
-        }
-
-        if ((player.trap || isBreaking) && player.tails[STORE_ACCESSORY_MAP.MONKEY_TAIL]) {
-            return STORE_ACCESSORY_MAP.MONKEY_TAIL;
         }
 
         // Standard melee combo: Bull Helmet + Blood Wings (falls back to Shadow Wings if unowned)
@@ -460,7 +443,6 @@ export default class HatSystem {
         const accId = this.fetchBestAccessory(hatId);
         const urgentWingSwap =
             accId === STORE_ACCESSORY_MAP.BLOOD_WINGS ||
-            (accId === STORE_ACCESSORY_MAP.MONKEY_TAIL && (!!Client.player.trap || this.isBreakingMode())) ||
             (this.wornTail() === STORE_ACCESSORY_MAP.MONKEY_TAIL && accId !== STORE_ACCESSORY_MAP.MONKEY_TAIL);
 
         if (this.sentHatPacket && !urgentWingSwap) return;
