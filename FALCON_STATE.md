@@ -58,12 +58,22 @@
 - **Ölü Kod Temizliği (`fix/dead-code-cleanup`):** `5d44f93` diff'i incelendi (Client/Turret/Grader/DefenseSystem havuzu/PlacementSystem sırası doğru, hata bulunmadı). Kaldırılanlar: kullanılmayan `AngleFinder.computeAllIntervals`, `PacketBatcher.getPacketPriority` + `PACKET_SCORING`, `RendererUtils.buildingHealthRenders` (boş render tablosu), `Hook.isOnWindow`/`inWindow` (hiç okunmuyordu; `onblur` hareket sıfırlama korundu), `ReplacementQueue`, `ListId`, `WeaponId` tipleri ve 5 kullanılmayan import. `tsc --noUnusedLocals` artık 0 uyarı. PR: https://github.com/sadick312/falcon/pull/31 (taban `fix/audit-all-bugs`).
 
 - **moomodding Düzeltmeleri (`feat/moomodding-only`, `ef47683`):** Bina limiti artık gerçek moomodding değerleri (`Client.getItemLimit`, `moo.umd.js` `groups` ile doğrulandı) — `PlacementSystem.checkPlace/place`, `AngleFinder.isItemAtCap`, `AutoMiller` (299 → 7); `sandboxLimit` kaldırıldı; sınırsız (`mm_exp`) sunucu `itemCounts > limit` ile algılanır, `connect()`'te sıfırlanır. Son sunucu butonu listedeki url'yi kullanır (port/şema korunur), Singleplayer eski seçimi temizler. Sunucu `Z` (restart) replay dışında marker üretmez. `UPDATE_ITEM_COUNTS` etiket haritası modül sabiti oldu. Test 16 yeni kuralla güncellendi; tsc 0 hata, build OK, 13/13 PASS.
+- **Resmi moomoo.io kodu kaldırıldı (`feat/moomodding-only`, kullanıcı kararı):** `Socket` artık sadece düz msgpack (şifre/xor/mixKey/`io-init` anahtar kurulumu, `sendEncrypted`, `isPrivateServer`, protokol parametresi yok); `PacketManager` sadece `manage()` filtreleri + küfür listesi; `CustomEncoder.encode(type, data)` seq dalı yok; `CaptchaManager.ts` silindi, `Client.connect()` doğrudan `new Socket(url)`; `PacketMap`'ten `T/R/A/V` (istemci) ve `W/F` (sunucu) çıkarıldı; launcher Cloudflare Turnstile yüklemesi ve `public/index.html` `#turnstile-holder` kaldırıldı (launcher artık beklemeden açılır); kullanılmayan `@noble/hashes` bağımlılığı kaldırıldı. tsc 0 hata, `--noUnusedLocals` 0, mod+ext build OK, 13/13 PASS.
 
 ## Bilinen Hatalar (açık, 2026-12-08 moomodding denetimi)
 - **`B` (kick sebebi) işleyicisi yok.**
 - **Sunucu ip'sinde `:` olursa** `localStorage` `key:region:name` biçimi bozulur (bugünkü iki sunucuda yok).
 - **Sınırsız sunucu algılama** sadece elle (oyunun kendi tuşlarıyla) limit üstü yerleştirmede tetiklenir; mod kendisi limitte durur.
-- **Ölü resmi-site kodu:** şifre/xor/mixKey/captcha (`Socket.ts`, `PacketManager.ts`, `CustomEncoder.ts`, `CaptchaManager.ts`), `PacketMap` `T/R/A/V/W/F`, launcher Turnstile (`background.ts:178-182`), `public/index.html` `#turnstile-holder`. Kullanıcı kararı: kaldırılacak.
+- **Hata/sızıntı taraması (2026-12-08, kod okuma, oyunda denenmedi):**
+  - YÜKSEK: REMOVE_PLAYER oyuncuyu `PlayerManager.players.visible`'dan silmez → hayalet oyuncu hedeflenir, sid tekrar kullanılınca yeni oyuncu reddedilir (`PlayerUpdateEvent.ts:142-148`, `SocketListener.ts:230-242`).
+  - YÜKSEK: `ObjectManager.add` tekrar sid'de nesneyi `gameObjects`'e eklemez ama `gridMap`'e ekler → silinemeyen hayalet bina.
+  - YÜKSEK: `Client.connect()` oyuncu/nesne/ai/mermi/marker durumunu temizlemez → yeniden bağlanınca eski sunucu varlıkları kalır.
+  - ORTA: ölümde `enemyData`/`tickQueue`/`AttackManager`/`AutoPusher` yol/`HatSystem` ve `Player.spawn()` `damages`/`clowned`/`bullTick` sıfırlanmaz.
+  - ORTA: `player.damages` müttefik/ekran dışı oyuncularda sınırsız büyür (`HealthUpdateEvent.ts:56`); `Menu.chatLogs` giriş/ölüm kayıtları sınırsız ve her olayda tüm DOM yeniden çizilir.
+  - ORTA: `PacketRecorder.destroy()` `timeSlots`'u temizlemez → yeniden bağlanınca ilk `.fpl` eski oturum içerir. `AutoPusher.pathRequestPending` zaman aşımı yok.
+  - DÜŞÜK-ORTA: `AngleFinder` bütçe `Math.max(16, …)` 16 altını yükseltir; `ais.all` görünmez hayvanları da tarar (`TurretManager`, `DefenseUtils`); kayıtlı config yüklenince kaydedilmez; `RendererSystem` catch `save()` yığınını kapatmaz; `UPDATE_ITEM_COUNTS` `Client.player` null kontrolü yok.
+  - Sıcak yol: `renderWillBreakVisuals` her karede `makeDarker` (regex); `SpriteCache` anahtar string'i her karede; `renderNames`/`TextManager` font/string şablonları; `DefenseSystem.processEnemy` düşman başına nesne; `drawMenuSlider` her `input`'ta `saveSettings()`.
+- **Shame Grind:** çalışan sürüm `fe8cbb7` ("Build Shame Grind (B2)", `ShameGrinder.ts` 136 satır + test) uzak dallarda var (`origin/improve/master`, `origin/classic-upgrades` vb.), HEAD'de yok; taşımak uyarlama ister.
 - **Development Analytics:** `WebhookSender` URL boş → hiçbir şey gönderilmez; ayar varsayılan açık ama etkisiz.
 
 ## Test Durumu

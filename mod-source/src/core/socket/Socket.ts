@@ -4,7 +4,6 @@ import CustomEncoder from "@core/socket/CustomEncoder";
 import MooModdingTranslator from "@core/socket/MooModdingTranslator";
 import PlayerUpdateEvent from "@core/socket/events/core/PlayerUpdateEvent";
 import SocketListener from "@core/socket/SocketListener";
-import { MooMooProtocol } from "@core/utils/CaptchaManager";
 import PacketBatcher from "@core/utils/PacketBatcher";
 import PacketManager from "@core/utils/PacketManager";
 import PacketTracker from "@core/utils/PacketTracker";
@@ -29,25 +28,18 @@ const disconnectedPage = getElem("disconnected-page");
 const disconnectedReason = getElem("disconnected-reason");
 export const respawnMainCard = getElem("respawn-page-main-card");
 
-export type MixKeyFunc = (key: Uint8Array, offset: number) => Uint8Array;
-
+// moomodding.io (MooMoo v1.8.2): plain msgpack both ways, no encryption, captcha or join ticket
 export default class Socket extends WebSocket {
     private handlers: {
         [K in EventKey]?: EventCallback<K>
     } = {};
 
     private manager = new PacketManager();
-    private socketProtocol?: MooMooProtocol;
 
-    // only a local dev server; moomodding.io is public but uses plain packets (see sendActualMsg)
-    isPrivateServer = false;
-
-    constructor(url: string, socketProtocol?: MooMooProtocol) {
+    constructor(url: string) {
         super(url);
 
-        this.socketProtocol = socketProtocol;
         this.binaryType = "arraybuffer";
-        this.isPrivateServer = url.includes("localhost");
         MooModdingTranslator.reset();
 
         this.onopen = (ev) => this.onOpen(ev);
@@ -100,7 +92,6 @@ export default class Socket extends WebSocket {
 
     private onMessage(ev: MessageEvent) {
         const bytes = new Uint8Array(ev.data);
-        if (this.manager.tables) this.manager.maskIncoming(bytes);
 
         let parsed: any[];
         try {
@@ -111,38 +102,27 @@ export default class Socket extends WebSocket {
         }
         if (!Array.isArray(parsed) || typeof parsed[0] !== "string") return;
 
-        if (parsed[0] === "io-init") {
-            // v1.8.2 sends only [socketId]; there is no seed/salt to set up.
-            if (this.socketProtocol) {
-                const [id, seed, salt] = parsed[1] as MOOMOO_SERVER_TO_CLIENT_MAP["io-init"];
-                this.manager.init(id, seed, salt, this.socketProtocol);
-            }
+        const type: any = parsed[0];
+        // v1.8.2 sends only [socketId]; nothing to set up
+        if (type === "io-init") return;
+
+        const data = MooModdingTranslator.translate(type, Array.isArray(parsed[1]) ? parsed[1] : []);
+        if (data === null) return;
+
+        if (PacketBatcher.UI_PACKETS.has(type)) {
+            this.processPacket(type, data);
             return;
         }
 
-        const translated = MooModdingTranslator.translate(parsed[0], Array.isArray(parsed[1]) ? parsed[1] : []);
-        if (translated === null) return;
-        parsed[1] = translated;
-
-        if (this.manager.tables && typeof parsed[0] === "number") {
-            parsed[0] = this.manager.tables.s2c.decrypt[parsed[0]];
-            if (parsed[0] === undefined) return;
-        }
-
-        if (PacketBatcher.UI_PACKETS.has(parsed[0])) {
-            this.processPacket(parsed[0], parsed[1]);
-            return;
-        }
-
-        if (parsed[0] === PacketMap.SERVER_TO_CLIENT.UPDATE_PLAYERS) {
+        if (type === PacketMap.SERVER_TO_CLIENT.UPDATE_PLAYERS) {
             PlayerUpdateEvent.lastReceive = performance.now();
         }
 
-        if (parsed[0] === PacketMap.SERVER_TO_CLIENT.GATHER_ANIMATION) {
-            GameEventTracker.updateTracker(parsed[1][0], parsed[0]);
+        if (type === PacketMap.SERVER_TO_CLIENT.GATHER_ANIMATION) {
+            GameEventTracker.updateTracker(data[0], type);
         }
 
-        PacketBatcher.add(parsed[0], parsed[1]);
+        PacketBatcher.add(type, data);
     }
 
     private dispatch<K extends keyof MOOMOO_SERVER_TO_CLIENT_MAP>(
@@ -177,15 +157,8 @@ export default class Socket extends WebSocket {
     }
 
     private sendActualMsg(type: any) {
-        // moomodding.io (v1.8.2) has no encryption tables: send plain msgpack
-        if (this.isPrivateServer || !this.manager.tables) {
-            const binary = CustomEncoder.encode(type, type, this.DATA_BUFFER);
-            this.send(binary);
-            PacketTracker.add();
-            return;
-        }
-
-        this.sendEncrypted(type, this.DATA_BUFFER);
+        this.send(CustomEncoder.encode(type, this.DATA_BUFFER));
+        PacketTracker.add();
     }
 
     sendMsg: SendMsgSignature = (type: any, arg1?: any, arg2?: any, arg3?: any) => {
@@ -213,29 +186,4 @@ export default class Socket extends WebSocket {
         }, artificialPingAmt / 2);
     }
 
-    private binaryPacketBuffer = new Uint8Array(1024);
-
-    private sendEncrypted(type: any, data: any[]) {
-        const encryptPacketId = this.manager.tables?.c2s.encrypt[type];
-        if (encryptPacketId === undefined) return;
-
-        const currentSequence = ++this.manager.sequence;
-        const packetData = CustomEncoder.encode(type, encryptPacketId, data, currentSequence);
-        const binaryLength = PacketManager.PACKET_PADDING + packetData.length;
-        if (binaryLength > this.binaryPacketBuffer.length) {
-            this.binaryPacketBuffer = new Uint8Array(binaryLength);
-        }
-        const bufferSlice = this.binaryPacketBuffer.subarray(0, binaryLength);
-        const signatureBuff = this.manager.getPacketSignature(packetData as any);
-
-        const signature = signatureBuff[0];
-        const signatureUint = signatureBuff[1];
-
-        bufferSlice.set(signature, 0);
-        bufferSlice.set(packetData, PacketManager.PACKET_PADDING);
-        this.manager.maskOutcoming(bufferSlice, signatureUint);
-
-        this.send(bufferSlice);
-        PacketTracker.add();
-    }
 }

@@ -6,7 +6,6 @@ import { PlayerSimulationState } from "@core/mod/simulation/SimulationStates";
 import FakeSocket from "@core/socket/FakeSocket";
 import Socket from "@core/socket/Socket";
 import SocketListener from "@core/socket/SocketListener";
-import CaptchaManager from "@core/utils/CaptchaManager";
 import PacketTracker from "@core/utils/PacketTracker";
 import { AllianceDataType, AllianceNotifi, Point } from "@mod-types/index";
 import { PlacementType } from "@placing/utils/Placer";
@@ -114,7 +113,11 @@ export default class Client {
         gameInformationMetadata.innerText = `region: ${region ?? selection?.region ?? "local"} | NAME: ${name ?? selection?.name ?? "n/a"}`;
         PacketTracker.init();
         TaskScheduler.init();
-        CaptchaManager.connect(wsAddress);
+
+        // moomodding.io: plain websocket, no captcha or join ticket
+        console.log(`[Falcon] Connecting to '${wsAddress}'`);
+        this.socket = new Socket(wsAddress);
+        SocketListener.hookEvents(this.socket);
     }
 
     static isFriendly(sid: number) {

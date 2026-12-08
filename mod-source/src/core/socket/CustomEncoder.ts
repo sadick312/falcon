@@ -5,7 +5,7 @@ export default class CustomEncoder {
     private static DATA_BUFFER = new Uint8Array(256);
     private static DATA_VIEW = new DataView(CustomEncoder.DATA_BUFFER.buffer);
 
-    private static TEMP_ARRAY: any[] = [null, null, null];
+    private static TEMP_ARRAY: any[] = [null, null];
     private static textEncoder = new TextEncoder();
 
     private static stringByteCache: Record<string, Uint8Array> = {};
@@ -35,31 +35,25 @@ export default class CustomEncoder {
         return offset;
     }
 
-    static encode(type: keyof MOOMOO_CLIENT_TO_SERVER_MAP, encryptType: any, data: any[], seq?: number) {
+    static encode(type: keyof MOOMOO_CLIENT_TO_SERVER_MAP, data: any[]) {
         let offset = 0;
-        const isSeqDefined = typeof seq === "number";
         const buf = this.DATA_BUFFER;
         const view = this.DATA_VIEW;
         const dataLen = this.packetDataLength[type as keyof typeof CustomEncoder.packetDataLength];
 
         if (dataLen !== undefined) {
-            buf[offset++] = 0x90 | (isSeqDefined ? 3 : 2); // main array header
+            buf[offset++] = 0x92; // main array header: [type, data]
 
-            // packet id
-            if (typeof encryptType === "number") {
-                buf[offset++] = encryptType;
-            } else {
-                let bytes = this.stringByteCache[encryptType];
-
-                if (!bytes) {
-                    bytes = this.textEncoder.encode(encryptType);
-                    this.stringByteCache[encryptType] = bytes;
-                }
-
-                buf[offset++] = 0xA0 | bytes.length;
-                buf.set(bytes, offset);
-                offset += bytes.length;
+            // packet id (fixstr)
+            let bytes = this.stringByteCache[type];
+            if (!bytes) {
+                bytes = this.textEncoder.encode(type);
+                this.stringByteCache[type] = bytes;
             }
+
+            buf[offset++] = 0xA0 | bytes.length;
+            buf.set(bytes, offset);
+            offset += bytes.length;
 
             // data array header
             buf[offset++] = 0x90 | dataLen;
@@ -94,25 +88,11 @@ export default class CustomEncoder {
                 }
             }
 
-            if (isSeqDefined) {
-                buf[offset++] = 0xCE;
-                view.setUint32(offset, seq, false);
-                offset += 4;
-            }
-
             return buf.subarray(0, offset);
         }
 
-        this.TEMP_ARRAY[0] = encryptType;
+        this.TEMP_ARRAY[0] = type;
         this.TEMP_ARRAY[1] = data;
-
-        if (isSeqDefined) {
-            this.TEMP_ARRAY[2] = seq;
-            this.TEMP_ARRAY.length = 3;
-        } else {
-            this.TEMP_ARRAY.length = 2;
-        }
-
         return encode(this.TEMP_ARRAY);
     }
 }

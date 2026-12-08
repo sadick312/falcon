@@ -175,10 +175,7 @@
             }, 500);
         };
 
-        const turnstile = document.createElement("script");
-        turnstile.src = "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit";
-        turnstile.onload = runLoader;
-        turnstile.onerror = runLoader;
-        document.head.appendChild(turnstile);
+        // moomodding.io has no captcha: start right away (no Cloudflare Turnstile fetch)
+        runLoader();
     }
 })();
