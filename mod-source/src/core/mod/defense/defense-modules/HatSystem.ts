@@ -155,7 +155,7 @@ export default class HatSystem {
             !DefenseSystem.canPlaceOnMe &&
             DefenseSystem.state.spikeThreats === 0 &&
             player.skins[STORE_HAT_MAP.SPIKE_GEAR] &&
-            player.tailIndex === STORE_ACCESSORY_MAP.CORRUPT_X_WINGS;
+            this.wornTail() === STORE_ACCESSORY_MAP.CORRUPT_X_WINGS;
 
         if (typeof Client.lastMoveDir === "number")
             this.stopMoveDuration = 0;
@@ -418,6 +418,11 @@ export default class HatSystem {
     /** Accessory the server will have when our next packets land (unconfirmed equip, else server value). */
     static wornTail() {
         return this.wornId(true);
+    }
+
+    /** Hat the server will have when our next packets land (unconfirmed equip, else server value). */
+    static wornHat() {
+        return this.wornId(false);
     }
 
     static storeEquip(id: number, isAccessory: boolean, allowExtraPacket = false) {

@@ -24,6 +24,8 @@ export default class TurretManager {
 
         let closestAiDistance = Infinity;
         for (let i = 0, len = ais.all.length; i < len; i++) {
+            // out-of-view animals keep their last position: they are not turret targets
+            if (!ais.all[i].visible) continue;
             const dSq = getDistSq(ais.all[i].real_position, turret);
             if (dSq < closestAiDistance) {
                 closestAiDistance = dSq;

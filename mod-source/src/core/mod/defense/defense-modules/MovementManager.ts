@@ -2,6 +2,7 @@ import items from "@constants/items";
 import Player from "@constants/Player";
 import { accessoryMap, hatMap, STORE_HAT_MAP } from "@constants/store";
 import Client from "@core/Client";
+import HatSystem from "@core/mod/defense/defense-modules/HatSystem";
 import ObjectManager from "@core/logic/ObjectManager";
 import AttackManager from "@core/mod/combat/core/AttackManager";
 import AutoPusher from "@core/mod/combat/core/AutoPusher";
@@ -36,8 +37,10 @@ export default class MovementManager {
         customData?: [skinIndex: number | undefined, tailIndex: number | undefined, weaponIndex: number | undefined],
         out?: Point
     ) {
-        const skinIndex = customData?.[0] ?? player.skinIndex;
-        const tailIndex = customData?.[1] ?? player.tailIndex;
+        // Our own speed next tick follows the equips we already sent, not the 1-2 tick old server echo
+        const isMe = player === Client.player;
+        const skinIndex = customData?.[0] ?? (isMe ? HatSystem.wornHat() : player.skinIndex);
+        const tailIndex = customData?.[1] ?? (isMe ? HatSystem.wornTail() : player.tailIndex);
         const weaponIndex = customData?.[2] ?? player.weaponIndex;
         const delta = ScriptConfig.SERVER_UPDATE_SPEED;
 
@@ -104,7 +107,7 @@ export default class MovementManager {
         const player = Client.player;
 
         const decentGear = this.decentGearBuf;
-        decentGear[1] = player.tailIndex;
+        decentGear[1] = HatSystem.wornTail();
         decentGear[2] = player.weaponIndex;
 
         const realPos = player.real_position;

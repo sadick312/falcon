@@ -1,6 +1,7 @@
 import CombatUtils from "@combat-utils/CombatUtils";
 import { accessories, CORRUPT_X_WINGS_INDEX, hats, SPIKE_GEAR_INDEX, STORE_ACCESSORY_MAP, STORE_HAT_MAP } from "@constants/store";
 import Client from "@core/Client";
+import HatSystem from "@core/mod/defense/defense-modules/HatSystem";
 import ObjectManager from "@core/logic/ObjectManager";
 import PlayerCombatManager from "@core/logic/players/core/PlayerCombatManager";
 import AttackManager from "@core/mod/combat/core/AttackManager";
@@ -42,7 +43,7 @@ export default class AntiBuller extends CombatModule {
 
         if (!nearestEnemy.damages.length) return false;
 
-        if (player.skinIndex !== STORE_HAT_MAP.SPIKE_GEAR || player.tailIndex !== STORE_ACCESSORY_MAP.CORRUPT_X_WINGS) return false;
+        if (HatSystem.wornHat() !== STORE_HAT_MAP.SPIKE_GEAR || HatSystem.wornTail() !== STORE_ACCESSORY_MAP.CORRUPT_X_WINGS) return false;
 
         const primary = PlayerCombatManager.fetch(player, 0);
         const enemyPrimary = PlayerCombatManager.fetch(nearestEnemy, 0);
