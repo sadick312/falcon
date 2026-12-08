@@ -64,6 +64,8 @@ export default class Socket extends WebSocket {
     }
 
     private onOpen(_ev: Event) {
+        // Client.connect() nulls the old socket's onclose, so destroy() may not have run: start a clean recording
+        PacketRecorder.destroy();
         PacketRecorder.init();
         PacketBatcher.init(this);
         enterGameBtn.classList.remove("disabled");

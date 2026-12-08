@@ -28,7 +28,11 @@ export default class WindowResizer {
             0, scaleFillNative,
             transformX, transformY
         );
+        this.screenTransform = mainContext.getTransform();
     }
+
+    /** Screen scale transform every frame relies on (only set here, on resize). */
+    static screenTransform: DOMMatrix | null = null;
     static init() {
         window.addEventListener("resize", () => this.resize());
         this.resize();

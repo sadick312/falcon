@@ -325,6 +325,9 @@ export default class Player implements Entity {
 
         this.chatMessages.length = 0;
         this.shameCount = 0;
+        // shame and damage history belong to the previous life
+        this.clowned = false;
+        this.damages.length = 0;
 
         for (let i = 0; i < this.weaponXP.length; i++) {
             this.weaponXP[i] = 0;

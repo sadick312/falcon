@@ -333,6 +333,7 @@ export default class SocketListener {
                 Client.upgradesObtained.clear();
                 Client.mySID = tmpPlayer.sid;
                 Client.player = tmpPlayer;
+                Client.alive = true;
                 CameraManager.camX = tmpPlayer.render_position.x;
                 CameraManager.camY = tmpPlayer.render_position.y;
 
@@ -415,6 +416,7 @@ export default class SocketListener {
         });
 
         this.socket.on(PacketMap.SERVER_TO_CLIENT.UPDATE_ITEM_COUNTS, (index, value) => {
+            if (!Client.player) return;
             Client.player.itemCounts[index] = value;
 
             const limit = items.groups[index]?.limit;
@@ -487,6 +489,8 @@ export default class SocketListener {
         });
 
         this.socket.on(PacketMap.SERVER_TO_CLIENT.KILL_PLAYER, () => {
+            Client.alive = false;
+            ModManager.onDeath();
             Client.upgradesObtained.clear();
             ModManager.resetSafeMode();
             CombatController.attackState.confirm = false;

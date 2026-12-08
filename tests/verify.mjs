@@ -859,3 +859,24 @@ function bench(label, fn) {
     assert.equal(priTurretDamage(45, 25), 70);
     console.log("PASS: Monkey Tail gates use worn tail; enemy threat ignores our tail");
 }
+
+// 20. ModManager.resolveQueuedActions: a throwing action can't jam the queue; actions queued while running wait a tick
+{
+    const queue = [];
+    const ran = [];
+    function resolve() {
+        const len = queue.length;
+        for (let i = 0; i < len; i++) {
+            try { queue[i](); } catch { /* logged in production */ }
+        }
+        queue.splice(0, len);
+    }
+    queue.push(() => { throw new Error("boom"); }, () => { ran.push("a"); queue.push(() => ran.push("late")); });
+    resolve();
+    assert.deepEqual(ran, ["a"]);
+    assert.equal(queue.length, 1); // "late" kept for next tick, the throwing action is gone
+    resolve();
+    assert.deepEqual(ran, ["a", "late"]);
+    assert.equal(queue.length, 0);
+    console.log("PASS: tick queue survives a throwing action and keeps late-queued actions");
+}

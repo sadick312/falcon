@@ -23,6 +23,14 @@ export default class HatSystem {
     static sentHatPacket = false;
     private static stopMoveDuration = 0;
 
+    /** Death: forget bull-tick timing and unconfirmed equips from the old life. */
+    static reset() {
+        this.needTick = 0;
+        this.stopMoveDuration = 0;
+        this.pendingId[0] = -1;
+        this.pendingId[1] = -1;
+    }
+
     static allowHatSwitch() {
         return DefenseSystem.skinIndex === STORE_HAT_MAP.IGNORE;
     }

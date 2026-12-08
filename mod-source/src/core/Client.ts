@@ -50,6 +50,8 @@ export default class Client {
     static player: Player;
 
     static mySID: number = -1;
+    /** True from our spawn (ADD_PLAYER isYou) until KILL_PLAYER or reconnect. */
+    static alive = false;
 
     static lastDeath: Point;
     static lastMoveDir: number | null;
@@ -77,6 +79,8 @@ export default class Client {
     static async connect(key?: string, region?: string, name?: string) {
         if (this.socket instanceof Socket && (this.socket.readyState === WebSocket.OPEN || this.socket.readyState === WebSocket.CONNECTING)) {
             this.socket.onclose = null;
+            // the closing socket can still deliver packets from the old server
+            this.socket.onmessage = null;
             this.socket.close();
         }
         SocketListener.unhook();
@@ -85,6 +89,7 @@ export default class Client {
         this.upgradesObtained.clear();
         this.unlimitedBuilds = false;
         this.mySID = -1;
+        this.alive = false;
 
         loadingCirclePage.style.display = "none";
         serverBrowserPage.style.display = "none";

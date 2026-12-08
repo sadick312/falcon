@@ -177,7 +177,11 @@ export default class RendererSystem {
             if (this.renderErrorCount === 1 || this.renderErrorCount % 120 === 0) {
                 console.error(`[Falcon] renderGame error (x${this.renderErrorCount}):`, err);
             }
-            mainContext.setTransform(1, 0, 0, 1, 0, 0);
+            // A throw can skip restore(): unwind leaked save()s (restore on an empty stack is a no-op) and put the
+            // screen transform back; identity here left the whole game mis-scaled until the window was resized
+            for (let i = 0; i < 32; i++) mainContext.restore();
+            if (WindowResizer.screenTransform) mainContext.setTransform(WindowResizer.screenTransform);
+            else mainContext.setTransform(1, 0, 0, 1, 0, 0);
             mainContext.globalAlpha = 1;
         } finally {
             if (PacketReplayer.slowTime !== 0)

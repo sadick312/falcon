@@ -254,8 +254,24 @@ export default class ModManager {
 
     private static resolveQueuedActions() {
         const queue = this.tickQueue;
-        for (let i = 0, len = queue.length; i < len; i++) queue[i]();
+        // Run what was queued before this tick; one throwing action must not jam the queue for every later tick,
+        // and actions queued while running stay for the next tick
+        const len = queue.length;
+        for (let i = 0; i < len; i++) {
+            try {
+                queue[i]();
+            } catch (err) {
+                console.error("[Falcon] queued tick action failed:", err);
+            }
+        }
+        queue.splice(0, len);
+    }
+
+    /** Our player died: drop per-life state so nothing from the old life runs after respawn. */
+    static onDeath() {
         this.tickQueue.length = 0;
+        AttackManager.stopAttackAction();
+        HatSystem.reset();
     }
 
     private static updatePlacementAngles() {
@@ -500,6 +516,9 @@ export default class ModManager {
     }
 
     static main() {
+        // Dead: modules would only waste packets (watchdog fake ticks keep coming) and carry state into the next life
+        if (!Client.alive) return;
+
         const startTime = performance.now();
 
         // prep the tick

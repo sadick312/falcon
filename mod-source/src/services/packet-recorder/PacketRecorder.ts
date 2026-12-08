@@ -57,6 +57,9 @@ export default class PacketRecorder {
         this.permanentData.clear();
         this.idToSidMap = {};
         this.sidToIdMap = {};
+        // the 15 s ring buffer too, or the next session's .fpl starts with the old server's packets
+        for (let i = 0; i < this.timeSlots.length; i++) this.timeSlots[i].length = 0;
+        this.slotIndex = 0;
     }
 
     private static updatePermanentData(packetData: PacketLog[]) {
