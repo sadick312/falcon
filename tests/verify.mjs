@@ -958,6 +958,12 @@ function bench(label, fn) {
 // 26. Movement interpolation: postTick must not reset lerp on empty ticks, t is clamped to 1, and watchdog margin >= 30ms
 {
     const playerUpdateSrc = fs.readFileSync(path.join(MOD_SRC, "core", "socket", "events", "core", "PlayerUpdateEvent.ts"), "utf8");
+    const onTickMatch = playerUpdateSrc.match(/private onTick\([\s\S]*?\n    \}/);
+    assert.ok(onTickMatch, "onTick method not found in PlayerUpdateEvent.ts");
+    assert.ok(onTickMatch[0].includes("player.last_render_position.x = player.render_position.x;"), "onTick must update last_render_position.x");
+    assert.ok(onTickMatch[0].includes("player.last_render_position.y = player.render_position.y;"), "onTick must update last_render_position.y");
+    assert.ok(onTickMatch[0].includes("player.deltaTime = 0;"), "onTick must reset deltaTime");
+
     const postTickMatch = playerUpdateSrc.match(/private postTick\([\s\S]*?\n    \}/);
     assert.ok(postTickMatch, "postTick method not found in PlayerUpdateEvent.ts");
     assert.ok(!postTickMatch[0].includes("last_render_position.x ="), "postTick must not overwrite last_render_position");

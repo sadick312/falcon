@@ -51,8 +51,8 @@ export default class PlayerUpdateEvent extends MessageHandler<UpdatePlayerPacket
             const lastX = player.last_position.x = player.real_position.x;
             const lastY = player.last_position.y = player.real_position.y;
 
-            // Do not reset last_render_position or deltaTime here: onTick already updates them
-            // when real positions arrive, and resetting them on empty watchdog ticks brakes interpolation.
+            player.last_render_position.x = player.render_position.x;
+            player.last_render_position.y = player.render_position.y;
 
             player.still = player.real_position.x == positions[i + 1] && player.real_position.y == positions[i + 2];
             player.real_position.x = positions[i + 1];

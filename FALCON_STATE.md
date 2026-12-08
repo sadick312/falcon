@@ -81,6 +81,7 @@
 - **tankSpam & Hareket İnterpolasyonu (`fix/hat-pending-angle-budget`):**
   - `m_log_2026-12-08_00-48-56.fpl` doğrulaması: `CombatController.tankSpam` açıkken boş alanda bile her 4 tick'te Tank Gear (`spdMult = 0.3`) + vuruş yapıp hızı `41 → 25 → 41 px/tick` dalgalandırıyordu. Artık `scanTankSpamTargets()` menzilde hedef yoksa saldırmaz ve yalnızca `obj.hasHealth` bina varken Tank Gear takar; `ModManager.onDeath()` `tankSpam`'i sıfırlar.
   - `CameraManager.lerpEntities()` dururken `1`, hareketliyken orijinal `1.7` üst sınırını kullanır (`198–207 ms` ağ spike'larında akıcı geçiş). tsc 0, build OK, verify 28/28 PASS.
+- **`PlayerUpdateEvent.onTick` Geri Yüklemesi (`fix/hat-pending-angle-budget`):** `c699b41`'de `postTick` düzenlenirken `onTick` içindeki `player.last_render_position` güncellemesi de yanlışlıkla silinmişti (`last_render_position` spawn noktasında kalıp her tick'te geri sıçratıyordu). `onTick` güncellemesi geri konuldu ve `verify.mjs` #26 artık hem `onTick`'in güncellediğini hem `postTick`'in sıfırlamadığını doğrular. tsc 0, build OK, verify 28/28 PASS.
 ## Bilinen Hatalar (açık, 2026-12-08 moomodding denetimi)
 - **`B` (kick sebebi) işleyicisi yok.**
 - **Sunucu ip'sinde `:` olursa** `localStorage` `key:region:name` biçimi bozulur (bugünkü iki sunucuda yok).
