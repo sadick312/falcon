@@ -796,3 +796,43 @@ function bench(label, fn) {
     }
     console.log("PASS: Clan Set O(1), spikeId/deactivate guards, GameEventTracker bit-key, Grader pre-filter, & A* pathfinding");
 }
+
+// 18. HatSystem pending-equip tracking under 2-tick echo lag (ping > ~111 ms)
+{
+    // Mirrors HatSystem.wornId/storeEquip: a packet sent at tick t is visible from the server at t + lag.
+    function simulate(wants, lag, usePending) {
+        let server = 6, pending = -1, pendingTick = 0, sends = 0;
+        const applyAt = new Map();
+        const seen = [];
+        for (let t = 0; t < wants.length; t++) {
+            if (applyAt.has(t)) server = applyAt.get(t);
+            seen.push(server);
+            let worn = server;
+            if (usePending && pending !== -1) {
+                if (server === pending || t - pendingTick > lag + 1) pending = -1;
+                else worn = pending;
+            }
+            if (wants[t] !== worn) {
+                sends++;
+                applyAt.set(t + lag, wants[t]);
+                pending = wants[t];
+                pendingTick = t;
+            }
+        }
+        return { sends, bullTicks: seen.filter(id => id === 7).length };
+    }
+
+    // Bull tick for one tick, then Soldier: old logic left Bull on for 2 server ticks
+    const tick = [6, 6, 7, 6, 6, 6, 6, 6];
+    assert.equal(simulate(tick, 2, false).bullTicks, 2);
+    assert.equal(simulate(tick, 2, true).bullTicks, 1);
+
+    // Hold Bull for 4 ticks: old logic sent every swap twice
+    const hold = [6, 6, 7, 7, 7, 7, 6, 6, 6, 6];
+    assert.equal(simulate(hold, 2, false).sends, 4);
+    assert.equal(simulate(hold, 2, true).sends, 2);
+
+    // Low ping (1-tick echo): no behaviour change
+    assert.equal(simulate(hold, 1, true).sends, simulate(hold, 1, false).sends);
+    console.log("PASS: HatSystem pending equip (no duplicate swaps, no skipped swap-back at 2-tick echo)");
+}

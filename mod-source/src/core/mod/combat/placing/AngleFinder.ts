@@ -544,7 +544,8 @@ export default class AngleFinder {
 
         let budget = this.convertToBudget(Menu.getValue("angleFinderLevel"), options);
         if (ModManager.enemyData.nearby.length >= 4 || ModManager.avgBrainRuntime > 4) {
-            budget = Math.max(16, (budget * 0.75) | 0);
+            // Under load only shrink: a budget already below 16 (AutoBreaker budgetMlt) must not be raised
+            budget = Math.min(budget, Math.max(16, (budget * 0.75) | 0));
         }
 
         const playerPos = player.real_position;

@@ -402,20 +402,42 @@ export default class HatSystem {
         return STORE_ACCESSORY_MAP.IGNORE;
     }
 
-    static storeEquip(id: number, isAccessory: boolean, allowExtraPacket = false) {
-        if (this.sentHatPacket && (!allowExtraPacket || PacketTracker.request("HAT_SWITCH", 1) < 1)) return;
+    // Equips we sent that the server has not echoed back yet, per slot [hat, accessory].
+    // The echo takes one RTT: 2 ticks once ping > ~111 ms. Reading only the server value meant every
+    // swap was sent twice and a fast swap back (Bull tick -> Soldier) was skipped for a tick.
+    private static readonly pendingId = [-1, -1];
+    private static readonly pendingTick = [0, 0];
 
+    private static wornId(isAccessory: boolean) {
+        const slot = isAccessory ? 1 : 0;
+        const player = Client.player;
+        const serverId = isAccessory ? player.tailIndex : player.skinIndex;
+        const pending = this.pendingId[slot];
+        if (pending === -1) return serverId;
+
+        // Clear once the server shows it, or after the echo is overdue (lost/rejected: trust the server again)
+        const echoTicks = Math.ceil(PingTracker.getSmoothedPing() / ScriptConfig.SERVER_UPDATE_SPEED) + 1;
+        if (serverId === pending || ModManager.tick - this.pendingTick[slot] > echoTicks) {
+            this.pendingId[slot] = -1;
+            return serverId;
+        }
+        return pending;
+    }
+
+    static storeEquip(id: number, isAccessory: boolean, allowExtraPacket = false) {
         const player = Client.player;
         const pool = isAccessory ? player.tails : player.skins;
-        const curr = isAccessory ? player.tailIndex : player.skinIndex;
+        if ((id !== 0 && !pool[id]) || this.wornId(isAccessory) === id) return;
 
-        if ((id === 0 || pool[id]) && curr !== id) {
-            this.sentHatPacket = true;
-            Client.socket.sendMsg(PacketMap.CLIENT_TO_SERVER.STORE, false, id, isAccessory);
-            if (isAccessory) ModManager.brainState.accUsed = id;
-            else ModManager.brainState.hatUsed = id;
-            return;
-        }
+        if (this.sentHatPacket && (!allowExtraPacket || PacketTracker.request("HAT_SWITCH", 1) < 1)) return;
+
+        this.sentHatPacket = true;
+        Client.socket.sendMsg(PacketMap.CLIENT_TO_SERVER.STORE, false, id, isAccessory);
+        const slot = isAccessory ? 1 : 0;
+        this.pendingId[slot] = id;
+        this.pendingTick[slot] = ModManager.tick;
+        if (isAccessory) ModManager.brainState.accUsed = id;
+        else ModManager.brainState.hatUsed = id;
     }
 
     static storeBuy(id: number, isAccessory: boolean) {
@@ -423,6 +445,9 @@ export default class HatSystem {
     }
 
     static main() {
+        // Dead (we left the update list): equips are pointless and only burn packets
+        if (!Client.player.visible) return;
+
         // Server locks hat to Clown Hat (45) while clowned; skip hat packets so accessories can still switch
         const hatId = Client.player.clowned ? STORE_HAT_MAP.IGNORE : this.fetchBestHat();
         if (hatId !== STORE_HAT_MAP.IGNORE) this.storeEquip(hatId, false);
