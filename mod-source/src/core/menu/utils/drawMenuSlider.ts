@@ -45,8 +45,9 @@ export default function drawMenuSlider(item: IMenuItem, contentElement: HTMLElem
     slider.addEventListener("input", () => {
         item.status = slider.value;
         sliderDisplay.innerText = item.status;
-        Menu.saveSettings();
     });
+    // save once on release, not on every drag step (each save serializes all settings)
+    slider.addEventListener("change", () => Menu.saveSettings());
 
     contentElement.appendChild(body);
 }

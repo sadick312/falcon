@@ -1097,6 +1097,12 @@ export const menuContent: IMenuContent = {
 export default class Menu {
     static chatLogs: ChatLog[] = [new ChatLog("Loaded Falcon Mod")];
 
+    /** Encounter/leave/death logs never stop coming: drop the oldest past 500 so memory and redraws stay bounded. */
+    static addChatLog(log: ChatLog) {
+        if (this.chatLogs.length >= 500) this.chatLogs.splice(0, this.chatLogs.length - 499);
+        this.chatLogs.push(log);
+    }
+
     static tabHolder: HTMLDivElement;
     static contentElement: HTMLDivElement;
     static menuElement: HTMLDivElement;
@@ -1198,7 +1204,7 @@ export default class Menu {
         }
 
         if (ignoredCount > 0) {
-            this.chatLogs.push(new ChatLog(`Ignored ${ignoredCount} invalid setting(s) while loading config; defaults kept.`));
+            this.addChatLog(new ChatLog(`Ignored ${ignoredCount} invalid setting(s) while loading config; defaults kept.`));
         }
 
         return true;

@@ -95,8 +95,11 @@ export default class TextManager {
         this.stacked.clear();
     }
 
+    // counter, not random: a repeated random id overwrote a live text in the map
+    private static nextId = 0;
+
     static add(x: number, y: number, text: number | string, type: number) {
-        const id = Math.floor(Math.random() * 99999);
+        const id = this.nextId++;
         this.texts.set(id, new Text(x, y, text, type, id));
     }
 }

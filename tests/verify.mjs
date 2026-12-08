@@ -894,3 +894,14 @@ function bench(label, fn) {
     assert.deepEqual(newestFirst(), [6]); // old reader (slots 0..count-1) returned 5, a stale angle
     console.log("PASS: placement decay reads newest angles from the ring-buffer head");
 }
+
+// 22. Menu.addChatLog keeps the newest 500 logs (all producers go through it)
+{
+    const logs = [];
+    const addChatLog = (log) => { if (logs.length >= 500) logs.splice(0, logs.length - 499); logs.push(log); };
+    for (let i = 0; i < 1200; i++) addChatLog(i);
+    assert.equal(logs.length, 500);
+    assert.equal(logs[0], 700);
+    assert.equal(logs[499], 1199);
+    console.log("PASS: chat log capped at the newest 500 entries");
+}

@@ -60,8 +60,10 @@ export default async function drawSavedConfigs() {
         `;
         body.appendChild(settingButton);
 
-        body.onclick = () => {
-            Menu.loadSettings(savedConfigs[key]);
+        body.onclick = async () => {
+            await Menu.loadSettings(savedConfigs[key]);
+            // persist it, otherwise a page reload brings the previous settings back
+            Menu.saveSettings();
         };
 
         Menu.contentElement.appendChild(body);

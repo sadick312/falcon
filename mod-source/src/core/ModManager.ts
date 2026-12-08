@@ -512,7 +512,7 @@ export default class ModManager {
         this.safeModeDisabled.add(name);
         const msg = `Safe mode: "${name}" failed ${streak} ticks in a row and was turned off. Reload the page to retry.`;
         console.error(`[Falcon] ${msg}`);
-        Menu.chatLogs.push(new ChatLog(msg));
+        Menu.addChatLog(new ChatLog(msg));
     }
 
     static main() {
