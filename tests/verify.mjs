@@ -984,3 +984,24 @@ function bench(label, fn) {
     assert.equal(renderX, realX);
     console.log("PASS: movement interpolation clamps at 1, postTick preserves lerp, watchdog margin >= 30ms");
 }
+
+// 27. Immediate MOVE on input, camera follows current frame render_position, and death resets MovementManager
+{
+    const cameraSrc = fs.readFileSync(path.join(MOD_SRC, "rendering", "core", "CameraManager.ts"), "utf8");
+    const lerpIdx = cameraSrc.indexOf("entity.render_position.x = lerp");
+    const camIdx = cameraSrc.indexOf("this.camX +=");
+    assert.ok(lerpIdx !== -1 && camIdx !== -1 && lerpIdx < camIdx, "CameraManager must lerp entities before updating camX/camY");
+
+    const mmSrc = fs.readFileSync(path.join(MOD_SRC, "core", "mod", "defense", "defense-modules", "MovementManager.ts"), "utf8");
+    assert.ok(mmSrc.includes("static onInputChange()"), "MovementManager.onInputChange() missing");
+    assert.ok(mmSrc.includes("static reset()"), "MovementManager.reset() missing");
+
+    const hookSrc = fs.readFileSync(path.join(MOD_SRC, "ui", "Hook.ts"), "utf8");
+    assert.ok(hookSrc.includes("MovementManager.onInputChange()"), "Hook.ts must send MOVE immediately via MovementManager.onInputChange()");
+    assert.ok(hookSrc.includes("if (!event.repeat) sendMoveDir()"), "Hook.ts must ignore keydown repeat for moveKeys");
+
+    const modMgrSrc = fs.readFileSync(path.join(MOD_SRC, "core", "ModManager.ts"), "utf8");
+    const onDeathMatch = modMgrSrc.match(/static onDeath\(\)[\s\S]*?\n    \}/);
+    assert.ok(onDeathMatch && onDeathMatch[0].includes("MovementManager.reset()"), "ModManager.onDeath() must call MovementManager.reset()");
+    console.log("PASS: immediate MOVE on input, camera sync order, and MovementManager death reset");
+}

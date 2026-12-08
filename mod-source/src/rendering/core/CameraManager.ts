@@ -23,22 +23,6 @@ export default class CameraManager {
     }
 
     static lerpEntities(delta: number) {
-        const player = Client.player;
-
-        if (player) {
-            const dx = player.render_position.x - this.camX;
-            const dy = player.render_position.y - this.camY;
-
-            if (dx * dx + dy * dy > 0.0025) {
-                const step = Math.min(0.01 * delta, 1);
-                this.camX += dx * step;
-                this.camY += dy * step;
-            } else {
-                this.camX = player.render_position.x;
-                this.camY = player.render_position.y;
-            }
-        }
-
         const players = PlayerManager.players.visible.all;
         const playersLen = players.length;
         const totalLen = playersLen + ais.all.length;
@@ -57,6 +41,22 @@ export default class CameraManager {
                 entity.render_position.x = lerp(entity.last_render_position.x, entity.real_position.x, t);
                 entity.render_position.y = lerp(entity.last_render_position.y, entity.real_position.y, t);
                 entity.dir = lerpAngle(entity.d1, entity.d2, t);
+            }
+        }
+
+        const player = Client.player;
+
+        if (player) {
+            const dx = player.render_position.x - this.camX;
+            const dy = player.render_position.y - this.camY;
+
+            if (dx * dx + dy * dy > 0.0025) {
+                const step = Math.min(0.01 * delta, 1);
+                this.camX += dx * step;
+                this.camY += dy * step;
+            } else {
+                this.camX = player.render_position.x;
+                this.camY = player.render_position.y;
             }
         }
     }

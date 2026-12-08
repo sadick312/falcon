@@ -272,6 +272,7 @@ export default class ModManager {
         this.tickQueue.length = 0;
         AttackManager.stopAttackAction();
         HatSystem.reset();
+        MovementManager.reset();
     }
 
     private static updatePlacementAngles() {

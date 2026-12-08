@@ -2,6 +2,7 @@ import items from "@constants/items";
 import Player from "@constants/Player";
 import { accessoryMap, hatMap, STORE_HAT_MAP } from "@constants/store";
 import Client from "@core/Client";
+import Socket from "@core/socket/Socket";
 import HatSystem from "@core/mod/defense/defense-modules/HatSystem";
 import ObjectManager from "@core/logic/ObjectManager";
 import AttackManager from "@core/mod/combat/core/AttackManager";
@@ -140,6 +141,34 @@ export default class MovementManager {
         }
 
         return false;
+    }
+
+    static reset() {
+        this.lastMoveDir = null;
+        this.sentMovePacket = false;
+    }
+
+    static onInputChange() {
+        if (!Client.alive || !Client.player || Client.player.health <= 0) return;
+        if (!(Client.socket instanceof Socket) || Client.socket.readyState !== WebSocket.OPEN) return;
+
+        if (
+            AttackManager.currentAttackAction?.reason === "oneTick" ||
+            AttackManager.oneTicker.tapMode ||
+            AutoPusher.autoPushing ||
+            Menu.getValue("autoPlay")
+        ) {
+            return;
+        }
+
+        let moveDir = Client.lastMoveDir;
+        if (typeof moveDir === "number" && Menu.getValue("safeWalk") && !Input.keys["ShiftLeft"]) {
+            if (this.checkAngleCollision(moveDir)) {
+                moveDir = null;
+            }
+        }
+
+        this.move(moveDir);
     }
 
     static main() {

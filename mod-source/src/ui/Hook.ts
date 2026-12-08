@@ -3,6 +3,7 @@ import updateClanMenu, { allianceHolder } from "@core/events/updateClanMenu";
 import TextManager from "@core/logic/TextManager";
 import AttackManager from "@core/mod/combat/core/AttackManager";
 import CombatController from "@core/mod/combat/core/CombatController";
+import MovementManager from "@core/mod/defense/defense-modules/MovementManager";
 import PacketReplayer from "@core/PacketReplayer";
 import Menu from "@menu/Menu";
 import AutoGrinder from "@placing/modules/AutoGrinder";
@@ -71,6 +72,7 @@ Input.init();
 function sendMoveDir() {
     const moveDir = getMoveDir();
     Client.lastMoveDir = moveDir;
+    MovementManager.onInputChange();
 }
 
 document.addEventListener("contextmenu", (event) => event.preventDefault());
@@ -78,6 +80,7 @@ document.addEventListener("contextmenu", (event) => event.preventDefault());
 function resetMovementDir() {
     Input.keys = {};
     Client.lastMoveDir = null;
+    MovementManager.onInputChange();
 }
 
 function toggleChat() {
@@ -146,7 +149,7 @@ document.addEventListener("keydown", (event) => {
         Input.keys[event.key] = true;
 
         if (moveKeys[event.keyCode]) {
-            sendMoveDir();
+            if (!event.repeat) sendMoveDir();
         } else {
             if (event.code === "KeyR") {
                 if (event.repeat) return;

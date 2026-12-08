@@ -74,6 +74,10 @@
   - `PlayerUpdateEvent.postTick()` sahte/boş watchdog tick'lerinde `last_render_position` ve `deltaTime`'ı sıfırlamıyor (`onTick()` gerçek konum geldiğinde zaten güncelliyor; sahte tick'te sıfırlamak hareketi frenleyip sonraki tick'te öne fırlatıyordu).
   - `PacketBatcher` watchdog eşiği `111 + 5 ms` (116 ms) → `111 + 35 ms` (`WATCHDOG_MARGIN = 35`, 146 ms) yapılarak normal ağ jitter'ında sahte tick üretimi önlendi.
   - `CameraManager.lerpEntities()` interpolasyon oranı `1.7` yerine `1` ile sınırlandı (lag spike'larda `real_position` ötesine taşıp geri sıçrama önlendi). tsc 0, build OK, verify 26/26 PASS. Oyunda denenmedi.
+- **Anlık MOVE + Kamera Senkronu (`fix/hat-pending-angle-budget`):**
+  - `Hook.ts` (`sendMoveDir`/`resetMovementDir` + `keydown` `event.repeat` koruması) → `MovementManager.onInputChange()` ile manuel `MOVE` paketini tick beklemeden anında gönderir (Safe Walk ve otomatik hareket geçersiz kılmaları korunur).
+  - `ModManager.onDeath()` artık `MovementManager.reset()` çağırır.
+  - `CameraManager.lerpEntities()` varlıkları kameradan önce günceller (1 karelik kamera gecikmesi kaldırıldı). tsc 0, build OK, verify 27/27 PASS.
 ## Bilinen Hatalar (açık, 2026-12-08 moomodding denetimi)
 - **`B` (kick sebebi) işleyicisi yok.**
 - **Sunucu ip'sinde `:` olursa** `localStorage` `key:region:name` biçimi bozulur (bugünkü iki sunucuda yok).
