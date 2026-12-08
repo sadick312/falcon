@@ -53,7 +53,7 @@ export default class VelocityAttacker extends CombatModule {
 
         const allSpikes = ObjectManager.pool.allSpikes;
 
-        let damage = primary.dmg * 1.5;
+        let damage = AttackManager.getBullHitDamage(primary.dmg);
         for (let i = 0, len = allSpikes.length; i < len; i++) {
             const gameObj = allSpikes[i];
             if (!gameObj) continue;

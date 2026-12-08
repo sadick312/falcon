@@ -65,7 +65,7 @@ export default class PredictiveMethod extends PushSpikeMethod {
         if (!willHitSpike && !isHittingSpike) return;
 
         const myPrimary = PlayerCombatManager.fetch(player, 0);
-        if (myPrimary.reload !== 1 || myPrimary.dmg * 1.5 + spike.dmg < 100) return;
+        if (myPrimary.reload !== 1 || AttackManager.getBullHitDamage(myPrimary.dmg) + spike.dmg < 100) return;
 
         if (
             nearestEnemy.skinIndex === STORE_HAT_MAP.TANK_GEAR &&

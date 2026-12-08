@@ -53,7 +53,7 @@ export default class AntiBuller extends CombatModule {
         const lowestTotalDamage = enemyPrimary.dmg * sgReflection + enemyPrimary.dmg * cxReflection;
 
         this.consider = false;
-        if (primary.dmg * 1.5 + lowestTotalDamage >= 100 && player.health + enemyPrimary.dmg <= 100) {
+        if (AttackManager.getBullHitDamage(primary.dmg) + lowestTotalDamage >= 100 && player.health + enemyPrimary.dmg <= 100) {
             this.commit();
             return true;
         }

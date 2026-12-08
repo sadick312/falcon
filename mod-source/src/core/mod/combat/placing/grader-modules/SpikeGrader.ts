@@ -95,7 +95,7 @@ export default class SpikeGrader extends Grader {
         if (spike.spikeTick) {
             const primary = PlayerCombatManager.fetch(player, 0);
             damageAction.dontUse = false;
-            damageAction.damage = CombatUtils.getMonkeyDamage(primary.dmg * 1.5);
+            damageAction.damage = CombatUtils.getMonkeyDamage(AttackManager.getBullHitDamage(primary.dmg));
 
             if (myPositionalSpot < enemyPositionalSpot) {
                 sameTickKbAction.dontUse = false;

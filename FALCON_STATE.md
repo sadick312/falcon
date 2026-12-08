@@ -76,7 +76,8 @@
 - **Hata/sızıntı taraması (2026-12-08, kod okuma, oyunda denenmedi):**
   - (YÜKSEK hayalet oyuncu/bina/yeniden bağlanma `0dc4c25`'te; ölüm sıfırlama, chat log, recorder, görünmez ai, config kaydı, render catch, item-count null `3c97f93`/`afbc653`/`c592586`'da düzeltildi.)
   - ORTA: ölümde `enemyData`, `AutoPusher` yolu, `bullTick` hâlâ sıfırlanmaz. `player.damages` müttefiklerde sınırsız büyür (`HealthUpdateEvent.ts:56`). `AutoPusher.pathRequestPending` için worker hata/zaman aşımı yok.
-  - Tasarım (kullanıcı kararı bekliyor): saldırı modülleri (AutoAttacker, ProjectileSyncer, AutoMeleeSyncer, VelocityAttacker, Bullspam) Bull Helmet sahipliğini kontrol etmeden hasar ×1.5 sayar; `HealerUtils.RELOAD_BUFFER = 0.9` silaha göre değil sabit; `TurretManager` taret tehdidinde en yakın hedef kontrolü yok.
+  - (Bull ×1.5 sahiplik hatası düzeltildi: `AttackManager.getBullHitDamage()` — Bull alınmamışsa veya Daggers (Soldier) ise ×1; AutoAttacker, AutoMeleeSyncer, ProjectileSyncer, VelocityAttacker, PredictiveMethod, SpikeGrader, AntiBuller kullanır. Kullanıcı onayı 2026-12-08.)
+  - Tasarım (kullanıcı kararı bekliyor): `HealerUtils.RELOAD_BUFFER = 0.9` silaha göre değil sabit; `TurretManager` taret tehdidinde en yakın hedef kontrolü yok.
   - Sıcak yol (ölçülmedi, düşük değer): `renderWillBreakVisuals` her karede `makeDarker`; `SpriteCache` anahtar string'i; `DefenseSystem.processEnemy` düşman başına nesne.
 - **Shame Grind:** çalışan sürüm `fe8cbb7` ("Build Shame Grind (B2)", `ShameGrinder.ts` 136 satır + test) uzak dallarda var (`origin/improve/master`, `origin/classic-upgrades` vb.), HEAD'de yok; taşımak uyarlama ister.
 - **Development Analytics:** `WebhookSender` URL boş → hiçbir şey gönderilmez; ayar varsayılan açık ama etkisiz.

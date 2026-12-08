@@ -65,7 +65,7 @@ export default class AutoAttacker extends CombatModule {
         const sameTickKbAction = firstActions[1];
         const nextTickKbAction = secondActions[0];
 
-        damageAction.damage = CombatUtils.getMonkeyDamage(primary.dmg * 1.5);
+        damageAction.damage = CombatUtils.getMonkeyDamage(AttackManager.getBullHitDamage(primary.dmg));
         sameTickKbAction.knockPower = nextTickKbAction.knockPower = primary.totalKnock;
         sameTickKbAction.pos = nextTickKbAction.pos = player.real_position;
 

@@ -82,10 +82,22 @@ export default class AttackManager {
         this.attackQueue.push(queue);
     }
 
+    /** Hat our bull hit wears: Soldier with daggers, else Bull. */
+    static getBullHitHat(primaryId: number) {
+        return primaryId === WEAPON_ID_MAP.DAGGERS ? STORE_HAT_MAP.SOLDIER_HELMET : STORE_HAT_MAP.BULL_HELMET;
+    }
+
+    /** Melee damage of our bull hit: x1.5 only when Bull is really worn (storeEquip skips unowned hats; Soldier has no bonus). */
+    static getBullHitDamage(dmg: number) {
+        const player = Client.player;
+        const wearsBull = this.getBullHitHat(player.weapons[0]) === STORE_HAT_MAP.BULL_HELMET && !!player.skins[STORE_HAT_MAP.BULL_HELMET];
+        return wearsBull ? dmg * 1.5 : dmg;
+    }
+
     static prepareBullHitSequence(seq: AttackAction[], reason?: string) {
         const player = Client.player;
         const primaryId = player.weapons[0];
-        const attackHat = primaryId === WEAPON_ID_MAP.DAGGERS ? STORE_HAT_MAP.SOLDIER_HELMET : STORE_HAT_MAP.BULL_HELMET;
+        const attackHat = this.getBullHitHat(primaryId);
 
         const firstAction = seq[0];
         const secondAction = seq[1];

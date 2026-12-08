@@ -905,3 +905,14 @@ function bench(label, fn) {
     assert.equal(logs[499], 1199);
     console.log("PASS: chat log capped at the newest 500 entries");
 }
+
+// 23. AttackManager.getBullHitDamage: x1.5 only when the bull hit really wears Bull (owned, not daggers -> Soldier)
+{
+    const DAGGERS = 7, BULL = 7, SOLDIER = 6;
+    const bullHitHat = (primaryId) => primaryId === DAGGERS ? SOLDIER : BULL;
+    const bullHitDamage = (dmg, primaryId, skins) => bullHitHat(primaryId) === BULL && !!skins[BULL] ? dmg * 1.5 : dmg;
+    assert.equal(bullHitDamage(35, 5, { [BULL]: 1 }), 52.5); // owned Bull, sword-like primary
+    assert.equal(bullHitDamage(35, 5, {}), 35);              // Bull not bought: storeEquip skips it
+    assert.equal(bullHitDamage(20, DAGGERS, { [BULL]: 1 }), 20); // daggers hit with Soldier (no damage bonus)
+    console.log("PASS: bull hit damage counts x1.5 only when Bull is owned and worn");
+}

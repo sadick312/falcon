@@ -46,7 +46,7 @@ export default class ProjectileSyncer extends CombatModule {
             totalDamage += nearestEnemy.projDamages[i];
         }
 
-        if (primary.dmg * 1.5 + totalDamage < 100) return;
+        if (AttackManager.getBullHitDamage(primary.dmg) + totalDamage < 100) return;
 
         const attackAction = this.attackAction;
         AttackManager.prepareBullHitSequence(attackAction.sequence, "projSync");
