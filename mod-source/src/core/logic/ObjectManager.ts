@@ -28,6 +28,15 @@ export default class ObjectManager {
     private static chunkSize = 1440;
 
     static add(sid: number, x: number, y: number, dir: number, scale: number, type: number, id: number, setSID: boolean, owner?: number) {
+        // game client re-inits an existing sid in place; drop the old copy everywhere, else gridMap keeps a ghost
+        const existing = setSID ? gameObjects.get(sid) : undefined;
+        if (existing) {
+            existing.deactivate();
+            this.removeObjectFromChunks(existing);
+            gameObjects.remove(sid);
+            if (existing.id === LIST_ID_MAP.TURRET) this.allTurrets.remove(sid);
+        }
+
         const gameObject = new GameObject(x, y, dir, scale, type, id, owner);
         if (setSID) gameObject.sid = sid;
 

@@ -1,3 +1,4 @@
+import { ais } from "@constants/Ai";
 import items from "@constants/items";
 import Player, { ChatMessage } from "@constants/Player";
 import Client, { deathText, pingDisplay } from "@core/Client";
@@ -136,6 +137,19 @@ export default class SocketListener {
 
         if (!Menu.getValue("improvementLogging") || ScriptConfig.IS_DEVELOPMENT_MODE || manual) return;
         WebhookSender.send(fileName, buffer as any);
+    }
+
+    /** Drops every entity of the previous session (players, objects, ais, projectiles, texts, markers); the server re-sends what is in view. */
+    static resetWorld() {
+        PlayerManager.removeAll();
+        ObjectManager.removeAll();
+        PotentialObjectManager.allObjects.length = 0;
+        ProjectileManager.projectiles.removeAll();
+        ProjectileManager.simulationProjectiles.removeAll();
+        ais.removeAll();
+        TextManager.texts.clear();
+        Client.markers.length = 0;
+        Client.buildingsHit.length = 0;
     }
 
     static unhook() {

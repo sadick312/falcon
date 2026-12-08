@@ -80,6 +80,7 @@ export default class Client {
             this.socket.close();
         }
         SocketListener.unhook();
+        SocketListener.resetWorld();
         this.allianceMap.clear();
         this.upgradesObtained.clear();
         this.unlimitedBuilds = false;
@@ -98,7 +99,6 @@ export default class Client {
         }
 
         const selection = ServerBrowser.selectedOption;
-        // moomodding.io: plain websocket, no captcha or join ticket
         // reuse the list-built url so the server's port/scheme survive
         const wsAddress = key ?
             (selection?.key === key ? selection.url : buildServerUrl(key)) :
