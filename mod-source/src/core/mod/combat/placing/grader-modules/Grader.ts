@@ -103,9 +103,13 @@ export default abstract class Grader {
         if (usedAnglesCount === 0) return;
 
         const tick = ModManager.tick;
+        const len = usedAngles.length;
+        const head = PlacementSystem.usedAnglesHead;
 
         for (let i = 0; i < usedAnglesCount; i++) {
-            const used = usedAngles[i];
+            // Newest first from the write head: Placer resets the count (fast movement) without moving the head,
+            // so slots 0..count-1 were often stale and the same angle got placed again
+            const used = usedAngles[(head - 1 - i + len) % len];
 
             const tickOffset = tick - used.tick;
             if (tickOffset > 18) continue;

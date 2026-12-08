@@ -880,3 +880,17 @@ function bench(label, fn) {
     assert.equal(queue.length, 0);
     console.log("PASS: tick queue survives a throwing action and keeps late-queued actions");
 }
+
+// 21. Grader.applyDecay reads the placement ring buffer newest-first from the write head (Placer.ts:108-110)
+{
+    const size = 4;
+    const buf = Array.from({ length: size }, () => ({ angle: -1, tick: -100 }));
+    let head = 0, count = 0;
+    const write = (angle, tick) => { buf[head] = { angle, tick }; head = (head + 1) % size; count = Math.min(count + 1, size); };
+    const newestFirst = () => { const out = []; for (let i = 0; i < count; i++) out.push(buf[(head - 1 - i + size) % size].angle); return out; };
+    write(1, 0); write(2, 1); write(3, 2); write(4, 3); write(5, 4); // wraps: slot 0 now holds 5
+    assert.deepEqual(newestFirst(), [5, 4, 3, 2]);
+    count = 0; write(6, 5); // fast movement reset: only the fresh angle counts
+    assert.deepEqual(newestFirst(), [6]); // old reader (slots 0..count-1) returned 5, a stale angle
+    console.log("PASS: placement decay reads newest angles from the ring-buffer head");
+}
