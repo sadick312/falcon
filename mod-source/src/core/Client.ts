@@ -68,7 +68,7 @@ export default class Client {
     static mode: "replay" | "normal" = "normal";
     static upgradesObtained = new Set<number>();
 
-    // moomodding "mm_exp" servers ignore building caps (server canBuild() returns true); detected when a count passes its cap
+    // moomodding "mm_exp" sandbox servers ignore building caps (server canBuild() returns true)
     static unlimitedBuilds = false;
 
     /** moomodding.io building cap for a group (moo.umd.js `groups`), Infinity if uncapped. */
@@ -87,7 +87,7 @@ export default class Client {
         SocketListener.resetWorld();
         this.allianceMap.clear();
         this.upgradesObtained.clear();
-        this.unlimitedBuilds = false;
+        this.unlimitedBuilds = typeof window !== "undefined" && window.location.hostname === "sandbox.moomodding.io";
         this.mySID = -1;
         this.alive = false;
 

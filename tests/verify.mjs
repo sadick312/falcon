@@ -1022,3 +1022,58 @@ function bench(label, fn) {
     assert.ok(onDeathMatch && onDeathMatch[0].includes("CombatController.tankSpam = false"), "ModManager.onDeath() must reset CombatController.tankSpam");
     console.log("PASS: tankSpam skips Tank Gear / swinging in empty air and resets on death");
 }
+
+// 29. Sandbox (mm_exp) spawn detection unlocks trap (6) and spike (15) caps without affecting normal servers
+{
+    const clientSrc = fs.readFileSync(path.join(MOD_SRC, "core", "Client.ts"), "utf8");
+    assert.ok(clientSrc.includes('window.location.hostname === "sandbox.moomodding.io"'), "Client.connect() must enable unlimitedBuilds on sandbox.moomodding.io");
+
+    const slSrc = fs.readFileSync(path.join(MOD_SRC, "core", "socket", "SocketListener.ts"), "utf8");
+    assert.ok(slSrc.includes("points - Client.player.upgradePoints > 1"), "SocketListener UPDATE_UPGRADES must detect sandbox upgrade jump");
+    assert.ok(slSrc.includes("age - player.age > 1"), "SocketListener UPDATE_AGE must detect sandbox age jump");
+
+    const trapGroup = { id: 5, limit: 6 };
+    const spikeGroup = { id: 2, limit: 15 };
+    const getItemLimit = (group, unlimited) => (typeof group.limit === "number" && !unlimited ? group.limit : Infinity);
+
+    const simulateSession = (hostname, packets) => {
+        let unlimitedBuilds = hostname === "sandbox.moomodding.io";
+        const player = { age: 1, upgradePoints: 0, upgrAge: 2 };
+        for (const [type, data] of packets) {
+            if (type === "T") {
+                const [, , age] = data;
+                if (age != undefined) {
+                    if (age - player.age > 1) unlimitedBuilds = true;
+                    player.age = age;
+                }
+            } else if (type === "U") {
+                const [points, upgrAge] = data;
+                if (points - player.upgradePoints > 1) unlimitedBuilds = true;
+                player.upgradePoints = points;
+                player.upgrAge = upgrAge;
+            }
+        }
+        return unlimitedBuilds;
+    };
+
+    // Normal server: player levels up 1 -> 2 -> 3 -> 4 even without spending upgrade points (0 -> 1 -> 2 -> 3 at upgrAge 2)
+    const normalUnlimited = simulateSession("moomodding.io", [
+        ["T", [0, 400, 2]], ["U", [1, 2]],
+        ["T", [0, 550, 3]], ["U", [2, 2]],
+        ["T", [0, 750, 4]], ["U", [3, 2]]
+    ]);
+    assert.equal(normalUnlimited, false, "Normal server level-ups must NOT trigger unlimitedBuilds");
+    assert.equal(getItemLimit(trapGroup, normalUnlimited), 6);
+    assert.equal(getItemLimit(spikeGroup, normalUnlimited), 15);
+
+    // Sandbox server accessed from moomodding.io: spawn sends T:[0, 300, 10] and U:[10, 2]
+    const sandboxViaT = simulateSession("moomodding.io", [["T", [0, 300, 10]]]);
+    const sandboxViaU = simulateSession("moomodding.io", [["U", [10, 2]]]);
+    const sandboxViaHost = simulateSession("sandbox.moomodding.io", []);
+    assert.equal(sandboxViaT, true);
+    assert.equal(sandboxViaU, true);
+    assert.equal(sandboxViaHost, true);
+    assert.equal(getItemLimit(trapGroup, sandboxViaT), Infinity);
+    assert.equal(getItemLimit(spikeGroup, sandboxViaT), Infinity);
+    console.log("PASS: sandbox spawn detection unlocks trap/spike caps while preserving normal server limits");
+}

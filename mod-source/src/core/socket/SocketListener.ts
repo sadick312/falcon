@@ -191,6 +191,9 @@ export default class SocketListener {
         this.socket.on(PacketMap.SERVER_TO_CLIENT.ANIMATE_AI, (sid) => animateAiEvent.run(sid));
 
         this.socket.on(PacketMap.SERVER_TO_CLIENT.UPDATE_UPGRADES, (points, age) => {
+            if (!Client.player) return;
+            // mm_exp sandbox grants all upgrade points at once on spawn (0 -> 10); normal servers increment by 1
+            if (points - Client.player.upgradePoints > 1) Client.unlimitedBuilds = true;
             updateUpgrades(points, age);
         });
 
@@ -281,7 +284,11 @@ export default class SocketListener {
 
             if (xp != undefined) player.XP = xp;
             if (mxp != undefined) player.maxXP = mxp;
-            if (age != undefined) player.age = age;
+            if (age != undefined) {
+                // mm_exp sandbox jumps age 1 -> 10 on spawn; normal servers increment by 1
+                if (age - player.age > 1) Client.unlimitedBuilds = true;
+                player.age = age;
+            }
             if (age === 1) Client.upgradesObtained.clear();
 
             ageDisplay.innerHTML = `age ${player.age}`;
