@@ -916,3 +916,18 @@ function bench(label, fn) {
     assert.equal(bullHitDamage(20, DAGGERS, { [BULL]: 1 }), 20); // daggers hit with Soldier (no damage bonus)
     console.log("PASS: bull hit damage counts x1.5 only when Bull is owned and worn");
 }
+
+// 24. HealerUtils.isReloadThreat: threat once ready by next tick; never later than the old flat 0.9
+{
+    const TICK = 111, BUFFER = 0.9;
+    const isReloadThreat = (reload, speed) => !(speed > 0) ? reload >= BUFFER : reload >= Math.min(BUFFER, 1 - TICK / speed - 1e-6);
+    const reloadAfter = (ticks, speed) => { let r = 0; for (let i = 0; i < ticks; i++) r = Math.min(1, r + TICK / speed); return r; };
+    assert.equal(isReloadThreat(reloadAfter(2, 300), 300), true);   // katana .74 -> hits next tick (old 0.9 missed it)
+    assert.equal(isReloadThreat(reloadAfter(1, 300), 300), false);  // .37 -> 2 ticks away
+    assert.equal(isReloadThreat(reloadAfter(3, 400), 400), true);   // great hammer .83 (old 0.9 missed it)
+    assert.equal(isReloadThreat(reloadAfter(5, 700), 700), false);  // polearm .79: same as before
+    assert.equal(isReloadThreat(reloadAfter(6, 700), 700), true);   // polearm .95: same as before
+    assert.equal(isReloadThreat(0.91, 2500), true);                 // turret keeps the 0.9 lead
+    assert.equal(isReloadThreat(0.95, undefined), true);            // unknown speed falls back to 0.9
+    console.log("PASS: reload threat is per weapon (ready by next tick, never later than 0.9)");
+}

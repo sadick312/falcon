@@ -274,7 +274,7 @@ export default class DefenseSystem {
         const secondary = PlayerCombatManager.fetch(enemy, 1);
         const turret = PlayerCombatManager.fetch(enemy, 2);
 
-        if (turret.reload < HealerUtils.RELOAD_BUFFER) {
+        if (!HealerUtils.isReloadThreat(turret.reload, ScriptConfig.TURRET_GEAR_RELOAD)) {
             state.canEMP = false;
         }
 
@@ -285,9 +285,9 @@ export default class DefenseSystem {
         const hasMonkeyTailOn = enemy.skinIndex !== STORE_HAT_MAP.BULL_HELMET && enemy.tailIndex === STORE_ACCESSORY_MAP.MONKEY_TAIL;
         const canThisEnemyPlaceOnMe = enemy.placePotential.onMeBufferIndex > 0;
 
-        let primaryDamage = primary.reload >= HealerUtils.RELOAD_BUFFER && this.isInRange(player, enemy, primary) ? (hasMonkeyTailOn ? primary.dmg : primary.dmg * 1.5) : 0;
-        let secondaryDamage = secondary.reload >= HealerUtils.RELOAD_BUFFER && this.isInRange(player, enemy, secondary) && DefenseUtils.isInLineOfSight(enemy, secondary) ? secondary.dmg : 0;
-        const turretDamage = turret.reload >= HealerUtils.RELOAD_BUFFER && DefenseUtils.isInLineOfSight(enemy, turret) ? 25 : 0;
+        let primaryDamage = HealerUtils.isReloadThreat(primary.reload, items.weapons[primary.id].speed) && this.isInRange(player, enemy, primary) ? (hasMonkeyTailOn ? primary.dmg : primary.dmg * 1.5) : 0;
+        let secondaryDamage = HealerUtils.isReloadThreat(secondary.reload, items.weapons[secondary.id].speed) && this.isInRange(player, enemy, secondary) && DefenseUtils.isInLineOfSight(enemy, secondary) ? secondary.dmg : 0;
+        const turretDamage = HealerUtils.isReloadThreat(turret.reload, ScriptConfig.TURRET_GEAR_RELOAD) && DefenseUtils.isInLineOfSight(enemy, turret) ? 25 : 0;
 
         let primaryIncludesTurret = false;
         if (primaryDamage > 0 && turretDamage > 0) {
