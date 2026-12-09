@@ -26,4 +26,9 @@ app.get("/deployments/dev/bundle.js", (_, res) => {
     res.sendFile(path.join(__dirname, "..", "mod-source", "dist", "bundle.js"));
 });
 
-app.listen(8080, () => console.log("Listening to 8080"));
+// Loopback only: the launcher uses http://localhost:8080; nothing else on the network should reach this dev server.
+// Express 5 passes listen errors (e.g. EADDRINUSE) to this callback instead of throwing.
+app.listen(8080, "127.0.0.1", (error?: Error) => {
+    if (error) throw error;
+    console.log("Listening on http://127.0.0.1:8080");
+});

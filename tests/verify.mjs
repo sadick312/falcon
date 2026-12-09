@@ -1154,3 +1154,12 @@ function bench(label, fn) {
     assert.ok(hosts.every(h => /^\*:\/\/(\*\.)?moomodding\.io\/\*$/.test(h) || h.startsWith("http://localhost")), "manifest may only target moomodding.io (+ localhost backend)");
     console.log("PASS: moomodding.io-only targets (CORS, launcher gate, manifest, server list)");
 }
+
+// 33. Local backend must listen on loopback only (not every network interface)
+{
+    const backendSrc = fs.readFileSync(path.join(ROOT, "backend", "index.ts"), "utf8");
+    const listens = [...backendSrc.matchAll(/\.listen\(([^)]*)/g)].map(m => m[1]);
+    assert.ok(listens.length === 1, "backend must call listen exactly once");
+    assert.ok(/^\s*8080\s*,\s*"127\.0\.0\.1"/.test(listens[0]), `backend must bind 127.0.0.1, got listen(${listens[0]})`);
+    console.log("PASS: backend listens on 127.0.0.1 only");
+}
