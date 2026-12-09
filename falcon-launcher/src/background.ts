@@ -81,7 +81,7 @@
     chrome.webNavigation.onCommitted.addListener((details) => {
         let hostname = "";
         try { hostname = new URL(details.url).hostname; } catch { return; }
-        if (hostname !== "moomodding.io" && hostname !== "sandbox.moomodding.io") return;
+        if (hostname !== "moomodding.io" && !hostname.endsWith(".moomodding.io")) return;
         if (details.frameId !== 0) return;
 
         chrome.storage.local.get(["accessToken", "versionSelection"], async (items: SettingsSchema) => {
