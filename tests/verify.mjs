@@ -1261,3 +1261,42 @@ ${methods}
     assert.ok(resolveSrc && !resolveSrc.includes("HatSystem.main()") && !resolveSrc.includes("MovementManager.main()"), "DefenseSystem.resolve must not run hat/movement itself (they are separate safe steps)");
     console.log("PASS: combat modules are isolated per module; hat, movement and resolve are separate tick steps");
 }
+
+// 36. Every menu toggle has an explicit boolean default (status), so fresh installs/resets get a typed, visible value
+{
+    const menuSrc = fs.readFileSync(path.join(MOD_SRC, "core", "menu", "Menu.ts"), "utf8");
+    // blank out template literals (SVG icons) so only object braces are counted
+    const masked = menuSrc.replace(/`[^`]*`/g, m => "`" + " ".repeat(m.length - 2) + "`");
+    const enclosingObject = pos => {
+        let depth = 0, start = -1;
+        for (let i = pos; i >= 0; i--) {
+            if (masked[i] === "}") depth++;
+            else if (masked[i] === "{") { if (depth === 0) { start = i; break; } depth--; }
+        }
+        let text = "";
+        depth = 0;
+        let brackets = 0;
+        for (let i = start + 1; i < masked.length; i++) {
+            const c = masked[i];
+            if (c === "{") depth++;
+            else if (c === "}") { if (depth === 0) break; depth--; }
+            else if (c === "[") brackets++;
+            else if (c === "]") brackets--;
+            if (depth === 0 && brackets === 0) text += c; // top-level keys only, not nested settings
+        }
+        return text;
+    };
+    const toggles = [], missing = [];
+    for (const m of masked.matchAll(/type:\s*"toggle"\s*[,\n}]/g)) {
+        const own = enclosingObject(m.index);
+        const id = own.match(/id:\s*"(\w+)"/)?.[1];
+        const status = own.match(/status:\s*(\w+)/)?.[1];
+        toggles.push(id);
+        if (status !== "true" && status !== "false") missing.push(id);
+    }
+    assert.ok(toggles.length >= 60, `expected the menu's ~67 toggles, found ${toggles.length}`);
+    assert.deepEqual(missing, [], `toggles without a boolean default: ${missing.join(", ")}`);
+    for (const id of ["autoPlacing", "autoGrind", "autoRespawn", "buildingHealthAlwaysShow", "renderTurretReload", "stackedText", "improvementLoggingLCopy"])
+        assert.ok(new RegExp(`id: "${id}",\\s*status: false,`).test(menuSrc), `${id} must default to false (user decision 2026-12-09)`);
+    console.log(`PASS: all ${toggles.length} menu toggles have a boolean default`);
+}

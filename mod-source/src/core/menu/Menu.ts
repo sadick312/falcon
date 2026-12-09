@@ -479,6 +479,7 @@ export const menuContent: IMenuContent = {
     }, {
         label: "Auto Place",
         id: "autoPlacing",
+        status: false,
         description: "Automatically places buildings quickly and efficiently.",
         icon: BUILDING_ICON,
         type: "toggle",
@@ -610,6 +611,7 @@ export const menuContent: IMenuContent = {
         settings: [{
             label: "Auto Grinding",
             id: "autoGrind",
+            status: false,
             neverSave: true,
             description: "Helps with leveling up weapons to higher variants.",
             icon: `
@@ -739,6 +741,7 @@ export const menuContent: IMenuContent = {
         status: true
     }, {
         id: "autoRespawn",
+        status: false,
         label: "Auto Respawn",
         icon: TOMBSTONE_ICON,
         description: "Automatically respawns when you die.",
@@ -906,6 +909,7 @@ export const menuContent: IMenuContent = {
                 label: "Always Show",
                 type: "toggle",
                 id: "buildingHealthAlwaysShow",
+                status: false,
                 description: "Render health bars regardless if the object has taken damage or not."
             }],
             type: "toggle",
@@ -1008,6 +1012,7 @@ export const menuContent: IMenuContent = {
         `,
         settings: [{
             id: "renderTurretReload",
+            status: false,
             label: "Render Turret Gear Reload",
             type: "toggle"
         }],
@@ -1024,6 +1029,7 @@ export const menuContent: IMenuContent = {
         type: "toggle",
         label: "Stacked Text",
         id: "stackedText",
+        status: false,
         description: "Damage and healing text are merged.",
         icon: STACKED_ICON
     }, {
@@ -1049,6 +1055,7 @@ export const menuContent: IMenuContent = {
             label: "Download Local Copy",
             description: "Downloads a local FPL file as well upon death instead of only sending it to the webhook.",
             id: "improvementLoggingLCopy",
+            status: false,
             type: "toggle"
         }],
         status: true
