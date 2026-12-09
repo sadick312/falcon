@@ -1639,3 +1639,36 @@ ${requestBlock}
     assert.ok(/if \(!PlayerStateManager\.updatesBefore\(playerPosition, enemyPosition\)\) return;/.test(velSrc), "VelocityAttacker must skip unless the enemy is known to update after us");
     console.log("PASS: updatesBefore matches the old comparisons; no placementMap.get(...)! left; VelocityAttacker skips unknown order");
 }
+
+// 45. moomodding's account-login packets are dropped quietly (Falcon stays guest) and no login ticket is ever sent
+{
+    const { transformSync } = await import("esbuild");
+    const src = fs.readFileSync(path.join(MOD_SRC, "core", "socket", "MooModdingTranslator.ts"), "utf8")
+        .replace(/^import .*$/m, "")
+        .replace("export default class", "class");
+    const warns = [];
+    const ctx = {
+        Set, Array, Object,
+        PacketMap: { SERVER_TO_CLIENT: { UPDATE_PLAYERS: "a", LOAD_AI: "b" }, CUSTOM_PACKETS: { SERVER_TO_CLIENT: {} } },
+        console: { warn: msg => warns.push(msg) }
+    };
+    vm.runInNewContext(transformSync(`${src}\nthis.T = MooModdingTranslator;`, { loader: "ts" }).code, ctx);
+    for (const type of ["auth_challenge", "auth_success", "auth_failed"]) {
+        assert.equal(ctx.T.translate(type, [{ username: "x" }]), null, `${type} must be dropped (not dispatched or recorded)`);
+    }
+    assert.equal(warns.length, 0, "auth packets must not warn as unknown");
+    assert.equal(ctx.T.translate("zzz", []), null);
+    assert.equal(warns.length, 1, "other unknown packets still warn");
+
+    const offenders = [];
+    const walk = dir => {
+        for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
+            const p = path.join(dir, e.name);
+            if (e.isDirectory()) { walk(p); continue; }
+            if (p.endsWith(".ts") && /auth_ticket|moo_game_ticket/.test(fs.readFileSync(p, "utf8"))) offenders.push(path.relative(MOD_SRC, p));
+        }
+    };
+    walk(MOD_SRC);
+    assert.deepEqual(offenders, [], "Falcon must not read or send the moomodding login ticket (user chose guest)");
+    console.log("PASS: auth_challenge/auth_success/auth_failed dropped quietly; no login ticket read or sent");
+}

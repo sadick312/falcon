@@ -16,6 +16,8 @@ export default class MooModdingTranslator {
         ...Object.values(PacketMap.CUSTOM_PACKETS.SERVER_TO_CLIENT)
     ]);
     private static warned = new Set<string>();
+    // moomodding's optional account login (official accountSystem.js); Falcon plays as guest, so these are dropped on purpose
+    private static readonly AUTH = new Set<string>(["auth_challenge", "auth_success", "auth_failed"]);
 
     static reset() {
         this.visiblePlayers.clear();
@@ -26,6 +28,7 @@ export default class MooModdingTranslator {
 
     /** Returns the translated data array, or null to drop the packet. */
     static translate(type: string, data: any[]): any[] | null {
+        if (this.AUTH.has(type)) return null;
         if (!this.KNOWN.has(type)) {
             if (!this.warned.has(type)) {
                 this.warned.add(type);
