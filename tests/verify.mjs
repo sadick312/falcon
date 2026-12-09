@@ -1531,3 +1531,37 @@ ${requestBlock}
     assert.ok(!/split\(":"\)/.test(sbSrc.replace(/    static readRecent\(\)[\s\S]*?\n    \}/, "")), "only the legacy reader may split on ':'");
     console.log("PASS: recent server saved as JSON (':' in names ok); old saves still load");
 }
+
+// 42. A partial player/AI record from the server is reported once instead of dropped silently
+{
+    const { transformSync } = await import("esbuild");
+    const src = fs.readFileSync(path.join(MOD_SRC, "core", "socket", "MooModdingTranslator.ts"), "utf8")
+        .replace(/^import .*$/m, "")
+        .replace("export default class", "class");
+    const warns = [];
+    const ctx = {
+        Set, Array, Object,
+        PacketMap: { SERVER_TO_CLIENT: { UPDATE_PLAYERS: "a", LOAD_AI: "b", OTHER: "c" }, CUSTOM_PACKETS: { SERVER_TO_CLIENT: {} } },
+        console: { warn: msg => warns.push(msg) }
+    };
+    vm.runInNewContext(transformSync(`${src}\nthis.T = MooModdingTranslator;`, { loader: "ts" }).code, ctx);
+    const T = ctx.T;
+    const seq = n => Array.from({ length: n }, (_, i) => i + 1);
+
+    assert.equal(T.translate("a", [seq(26)])[0].length, 8, "two whole player records -> two positions");
+    T.translate("a", [[]]); T.translate("a", []); T.translate("b", [seq(14)]);
+    assert.equal(warns.length, 0, "whole records and empty updates do not warn");
+
+    assert.equal(T.translate("a", [seq(13 + 5)])[0].length, 4, "a partial tail is still dropped (behavior unchanged)");
+    assert.equal(warns.length, 1, "a partial player record warns");
+    assert.ok(warns[0].includes("'a' has 18 values, not a multiple of 13; dropping the last 5"), `warning must say what was dropped, got: ${warns[0]}`);
+    T.translate("a", [seq(13 + 2)]);
+    assert.equal(warns.length, 1, "the player warning is printed once");
+
+    assert.equal(T.translate("b", [seq(7 + 3)])[0].length, 8, "a partial AI tail is dropped");
+    assert.equal(warns.length, 2, "a partial AI record warns separately");
+    T.reset();
+    T.translate("b", [seq(7 + 1)]);
+    assert.equal(warns.length, 2, "reset (new socket) does not repeat the warning");
+    console.log("PASS: partial updatePlayers/loadAI records warn once and parsing is unchanged");
+}
