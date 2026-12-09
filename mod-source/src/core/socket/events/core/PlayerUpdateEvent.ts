@@ -37,7 +37,8 @@ export default class PlayerUpdateEvent extends MessageHandler<UpdatePlayerPacket
 
     private onTick(positions: any[], attributes: any[]) {
         const player = Client.player;
-        PlayerStateManager.placementMap.clear();
+        // The lag watchdog (PacketBatcher) replays an empty update; keep the last gold order so that tick's gold-index reads still work
+        if (positions.length > 0) PlayerStateManager.placementMap.clear();
 
         let placement = 0;
 

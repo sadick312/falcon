@@ -1163,3 +1163,30 @@ function bench(label, fn) {
     assert.ok(/^\s*8080\s*,\s*"127\.0\.0\.1"/.test(listens[0]), `backend must bind 127.0.0.1, got listen(${listens[0]})`);
     console.log("PASS: backend listens on 127.0.0.1 only");
 }
+
+// 34. Lag watchdog's empty UPDATE_PLAYERS must not wipe the gold index (placementMap) for that tick
+{
+    const batcherSrc = fs.readFileSync(path.join(MOD_SRC, "core", "utils", "PacketBatcher.ts"), "utf8");
+    assert.ok(/emptyPacketData\s*=\s*\[\[\],\s*\[\],\s*\[\]\]/.test(batcherSrc), "watchdog fake update is expected to carry empty positions");
+
+    const playerUpdateSrc = fs.readFileSync(path.join(MOD_SRC, "core", "socket", "events", "core", "PlayerUpdateEvent.ts"), "utf8");
+    const onTickSrc = playerUpdateSrc.match(/private onTick\([\s\S]*?\n    \}/)?.[0];
+    assert.ok(onTickSrc, "onTick method not found in PlayerUpdateEvent.ts");
+    const clears = onTickSrc.split("\n").filter(l => l.includes("placementMap.clear()"));
+    assert.equal(clears.length, 1, "onTick must clear placementMap in exactly one place");
+    assert.ok(clears[0].includes("positions.length > 0"), `placementMap.clear() must be skipped on empty updates, got: ${clears[0].trim()}`);
+
+    // Run the real guard line, then the refill loop as onTick does it (sid at stride 4, place counts known players only)
+    const tick = (map, positions, known) => {
+        vm.runInNewContext(clears[0], { positions, PlayerStateManager: { placementMap: map } });
+        let place = 0;
+        for (let i = 0; i < positions.length; i += 4) if (known.has(positions[i])) map.set(positions[i], place++);
+    };
+    const map = new Map([[7, 0], [3, 1], [9, 2]]);
+    const known = new Set([3, 7, 9]);
+    tick(map, [], known);
+    assert.deepEqual([...map], [[7, 0], [3, 1], [9, 2]], "fake (empty) tick must keep the last gold order");
+    tick(map, [3, 0, 0, 0, 42, 0, 0, 0, 7, 0, 0, 0], known);
+    assert.deepEqual([...map], [[3, 0], [7, 1]], "a real update must replace the gold order (unknown sid skipped, gone player dropped)");
+    console.log("PASS: watchdog empty update keeps the gold index; real updates rebuild it");
+}
