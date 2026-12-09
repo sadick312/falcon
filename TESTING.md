@@ -22,6 +22,10 @@ Beklenen sonuç: Tüm komutlar `0` çıkış kodu ile tamamlanmalı ve `tests/ve
    - Backend kapalıyken sayfayı açtığınızda `Yerel backend çalışmıyor (npm run dev:start ile başlatın).` uyarısının göründüğünü doğrulayın.
    - `npm run dev:start` ile yerel backend'i başlatın ve `sandbox.moomodding.io` sayfasını açın.
    - Modun sorunsuz yüklendiğini, ana menüde (spawn olmadan önce) konsolda `TypeError` olmadığını doğrulayın.
+   - **Sadece moomodding.io (`chore/moomodding-only`):** Eklentiyi yeniden yükleyin (`npm run ext:build` sonrası Chrome'da "Yenile").
+     - `sandbox.moomodding.io` ve `moomodding.io`: Falcon yükleniyor, menü açılıyor, birkaç toggle açılıp kapanıyor, sayfa yenilenince ayarlar korunuyor.
+     - Sunucu listesi moomodding.io sunucularını gösteriyor ve birine bağlanılabiliyor.
+     - `moomoo.io` sayfası: Falcon yüklenmiyor (menü yok, konsolda `[Falcon]` logu yok).
 
 2. **Yerleştirme (Placer / Preplacer / Replacer / AngleFinder)**
    - **AutoPlace:** Kalabalık yapıların arasındaki dar boşluklarda spike/tuzak yerleştirildiğini kontrol edin.
