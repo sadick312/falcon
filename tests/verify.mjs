@@ -1107,3 +1107,27 @@ function bench(label, fn) {
     assert.equal(forcedDefenseHat(SOLDIER, true, {}), IGNORE);                 // fetchBestHat falls through to Bull/EMP
     console.log("PASS: unwearable defense hat no longer locks attacks; dead hasDoneHatResponse removed");
 }
+
+// 31. Clowned: probe a hat equip ~once a second so a stale hat 45 (seen after respawn) can't lock hats + AutoHealer all life
+{
+    const hatSrc = fs.readFileSync(path.join(MOD_SRC, "core", "mod", "defense", "defense-modules", "HatSystem.ts"), "utf8");
+    assert.ok(hatSrc.includes("const probeClown = clowned && ModManager.tick - this.lastClownProbeTick >= this.CLOWN_PROBE_TICKS;"), "HatSystem.main must probe while clowned");
+    assert.ok(/static reset\(\)[\s\S]*?this\.lastClownProbeTick = -Infinity;/.test(hatSrc), "death must reset the clown probe so respawn probes at once");
+
+    // Mirrors HatSystem.main: ticks on which a hat may be sent
+    function hatTicks(clownedTicks, totalTicks, probeEvery = 9) {
+        let last = -Infinity;
+        const sent = [];
+        for (let t = 0; t < totalTicks; t++) {
+            const clowned = t < clownedTicks;
+            const probe = clowned && t - last >= probeEvery;
+            if (probe) last = t;
+            if (!clowned || probe) sent.push(t);
+        }
+        return sent;
+    }
+    assert.equal(hatTicks(270, 270).length, 30);   // real 30 s clown: ~1 probe per second, not every tick
+    assert.equal(hatTicks(270, 270)[0], 0);        // respawn wearing hat 45: first probe right away
+    assert.equal(hatTicks(0, 10).length, 10);      // not clowned: normal hat logic every tick
+    console.log("PASS: clowned hat probe (~1/s) so a stale hat 45 after respawn clears");
+}

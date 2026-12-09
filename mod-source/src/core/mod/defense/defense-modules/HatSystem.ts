@@ -22,11 +22,14 @@ export default class HatSystem {
     static needTick = 0;
     static sentHatPacket = false;
     private static stopMoveDuration = 0;
+    private static readonly CLOWN_PROBE_TICKS = 9; // ~1 s
+    private static lastClownProbeTick = -Infinity;
 
     /** Death: forget bull-tick timing and unconfirmed equips from the old life. */
     static reset() {
         this.needTick = 0;
         this.stopMoveDuration = 0;
+        this.lastClownProbeTick = -Infinity; // probe right away if we respawn wearing hat 45
         this.pendingId[0] = -1;
         this.pendingId[1] = -1;
     }
@@ -447,9 +450,17 @@ export default class HatSystem {
         // Dead (we left the update list): equips are pointless and only burn packets
         if (!Client.player.visible) return;
 
-        // Server locks hat to Clown Hat (45) while clowned; skip hat packets so accessories can still switch
-        const hatId = Client.player.clowned ? STORE_HAT_MAP.IGNORE : this.fetchBestHat();
-        if (hatId !== STORE_HAT_MAP.IGNORE) this.storeEquip(hatId, false);
+        // Server locks hat to Clown Hat (45) while clowned, so hat packets are mostly wasted (accessories still switch).
+        // But hat 45 can outlive the clown (seen right after respawn): `clowned` comes only from hat 45, and with no hat
+        // ever sent we stayed "clowned" all life (no hats, no AutoHealer). Probe once a second: a real clown ignores
+        // the equip, an expired one takes it and clears `clowned`.
+        const clowned = Client.player.clowned;
+        const probeClown = clowned && ModManager.tick - this.lastClownProbeTick >= this.CLOWN_PROBE_TICKS;
+        const hatId = clowned && !probeClown ? STORE_HAT_MAP.IGNORE : this.fetchBestHat();
+        if (hatId !== STORE_HAT_MAP.IGNORE) {
+            if (probeClown) this.lastClownProbeTick = ModManager.tick;
+            this.storeEquip(hatId, false);
+        }
 
         const accId = this.fetchBestAccessory(hatId);
         const urgentWingSwap =
