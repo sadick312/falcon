@@ -1704,3 +1704,22 @@ ${requestBlock}
     assert.deepEqual(offenders, [], "Falcon must not read or send the moomodding login ticket (user chose guest)");
     console.log("PASS: auth_challenge/auth_success/auth_failed dropped quietly; no login ticket read or sent");
 }
+
+// 46. Bull tick recognition uses the accessory's regen; damage lists clear for every player; bTick threat reads wornHat()
+{
+    // Mirrors HealthUpdateEvent.onDamage: Bull -5 plus accessory healthRegen in one health change
+    const regen = { 13: 3, 17: 1 }; // Angel Wings, Apple Basket (store.ts)
+    const isBullTick = (tailIndex, delta) => delta === -5 + (regen[tailIndex] ?? 0);
+    assert.equal(isBullTick(0, -5), true);
+    assert.equal(isBullTick(13, -2), true);
+    assert.equal(isBullTick(17, -4), true);   // old code missed this (only -5 / -2)
+    assert.equal(isBullTick(17, -5), false);
+
+    const src = (p) => fs.readFileSync(path.join(MOD_SRC, ...p.split("/")), "utf8");
+    const health = src("core/socket/events/core/HealthUpdateEvent.ts");
+    assert.ok(health.includes("accessoryMap.get(player.tailIndex)?.healthRegen"), "bull tick delta must come from the accessory regen");
+    assert.ok(!/tailIndex === 13/.test(health), "no hard-coded Angel Wings check");
+    assert.ok(src("core/socket/events/core/PlayerUpdateEvent.ts").includes("for (const p of PlayerManager.players.handler.all) p.damages.length = 0;"), "damages must clear for every player each tick");
+    assert.ok(src("core/mod/defense/DefenseSystem.ts").includes("HatSystem.wornHat() === STORE_HAT_MAP.BULL_HELMET"), "bTick threat must read the pending-aware hat");
+    console.log("PASS: bull tick with any accessory regen, damages cleared for all players, bTick threat uses wornHat()");
+}

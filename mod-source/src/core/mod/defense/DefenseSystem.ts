@@ -794,7 +794,7 @@ export default class DefenseSystem {
         const highestPrimaryDamage = this.scanEnvironment();
         this.considerProjectiles(highestPrimaryDamage);
 
-        if (HatSystem.canTick(false) || Client.player.skinIndex === STORE_HAT_MAP.BULL_HELMET) {
+        if (HatSystem.canTick(false) || HatSystem.wornHat() === STORE_HAT_MAP.BULL_HELMET) {
             this.state.totalDamage += 5;
             ModManager.brainState.sources.push(`bTick`);
         }

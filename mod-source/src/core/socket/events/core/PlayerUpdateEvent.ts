@@ -254,6 +254,7 @@ export default class PlayerUpdateEvent extends MessageHandler<UpdatePlayerPacket
         if (Client.socket instanceof FakeSocket)
             console.log(ModManager.brainState);
 
-        for (const e of ModManager.enemyData.all) e.damages.length = 0;
+        // Every player, not only visible enemies: a teammate's damage list otherwise grew for its whole life
+        for (const p of PlayerManager.players.handler.all) p.damages.length = 0;
     }
 }
