@@ -1131,3 +1131,26 @@ function bench(label, fn) {
     assert.equal(hatTicks(0, 10).length, 10);      // not clowned: normal hat logic every tick
     console.log("PASS: clowned hat probe (~1/s) so a stale hat 45 after respawn clears");
 }
+
+// 32. moomodding.io only: backend CORS, launcher and server list accept moomodding.io + subdomains, nothing else
+{
+    const backendSrc = fs.readFileSync(path.join(ROOT, "backend", "index.ts"), "utf8");
+    const m = backendSrc.match(/origin: \["https:\/\/moomodding\.io", \/(.+)\/\]/);
+    assert.ok(m, "backend CORS must allow https://moomodding.io plus a subdomain RegExp");
+    const sub = new RegExp(m[1]);
+    const allowed = (o) => o === "https://moomodding.io" || sub.test(o);
+    for (const o of ["https://moomodding.io", "https://sandbox.moomodding.io", "https://a.b.moomodding.io"])
+        assert.ok(allowed(o), `CORS must allow ${o}`);
+    for (const o of ["https://moomoo.io", "https://sandbox.moomoo.io", "https://evilmoomodding.io", "http://sandbox.moomodding.io",
+        "https://moomodding.io.evil.com", "https://sandbox.moomodding.io.evil.com"])
+        assert.ok(!allowed(o), `CORS must reject ${o}`);
+
+    const bgSrc = fs.readFileSync(path.join(ROOT, "falcon-launcher", "src", "background.ts"), "utf8");
+    const sbSrc = fs.readFileSync(path.join(MOD_SRC, "ui", "ServerBrowser.ts"), "utf8");
+    assert.ok(bgSrc.includes('hostname !== "moomodding.io" && !hostname.endsWith(".moomodding.io")'), "launcher must gate on moomodding.io + subdomains");
+    assert.ok(sbSrc.includes('host === "moomodding.io" || host.endsWith(".moomodding.io")'), "server list must use own origin on any moomodding subdomain");
+    const manifest = JSON.parse(fs.readFileSync(path.join(ROOT, "falcon-launcher", "manifest.json"), "utf8"));
+    const hosts = [...manifest.host_permissions, ...manifest.content_scripts.flatMap(c => c.matches)];
+    assert.ok(hosts.every(h => /^\*:\/\/(\*\.)?moomodding\.io\/\*$/.test(h) || h.startsWith("http://localhost")), "manifest may only target moomodding.io (+ localhost backend)");
+    console.log("PASS: moomodding.io-only targets (CORS, launcher gate, manifest, server list)");
+}

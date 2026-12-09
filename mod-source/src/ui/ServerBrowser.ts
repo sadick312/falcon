@@ -50,7 +50,8 @@ export default class ServerBrowser {
         }
 
         try {
-            const serverDataBase = (window.location.hostname === "moomodding.io" || window.location.hostname === "sandbox.moomodding.io")
+            const host = window.location.hostname;
+            const serverDataBase = (host === "moomodding.io" || host.endsWith(".moomodding.io"))
                 ? window.location.origin
                 : "https://moomodding.io";
             const res = await fetch(`${serverDataBase}/serverData`, { signal: AbortSignal.timeout(8e3) });
