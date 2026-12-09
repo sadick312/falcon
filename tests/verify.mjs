@@ -1077,3 +1077,26 @@ function bench(label, fn) {
     assert.equal(getItemLimit(spikeGroup, sandboxViaT), Infinity);
     console.log("PASS: sandbox spawn detection unlocks trap/spike caps while preserving normal server limits");
 }
+
+// 30. An unwearable defense hat (not owned / Hat Switching off) must not lock attacks or block Bull/EMP
+{
+    const hatSrc = fs.readFileSync(path.join(MOD_SRC, "core", "mod", "defense", "defense-modules", "HatSystem.ts"), "utf8");
+    assert.ok(hatSrc.includes("return this.forcedDefenseHat() === STORE_HAT_MAP.IGNORE;"), "allowHatSwitch must use forcedDefenseHat");
+    assert.ok(hatSrc.includes('!Menu.getValue("defensiveHatSwitching") || !Client.player.skins[id]'), "forcedDefenseHat must check the toggle and ownership");
+    assert.ok(hatSrc.includes("const forcedHat = this.forcedDefenseHat();"), "fetchBestHat must use forcedDefenseHat");
+    const modMgrSrc = fs.readFileSync(path.join(MOD_SRC, "core", "ModManager.ts"), "utf8");
+    assert.ok(!modMgrSrc.includes("hasDoneHatResponse"), "dead ModManager.hasDoneHatResponse must stay removed");
+
+    // Mirrors HatSystem.forcedDefenseHat / allowHatSwitch
+    const IGNORE = -1, SOLDIER = 6;
+    const forcedDefenseHat = (defenseHat, hatSwitching, skins) =>
+        defenseHat === IGNORE || !hatSwitching || !skins[defenseHat] ? IGNORE : defenseHat;
+    const allowHatSwitch = (...args) => forcedDefenseHat(...args) === IGNORE;
+
+    assert.equal(allowHatSwitch(SOLDIER, true, { [SOLDIER]: true }), false);  // owned + on: defense wins, attacks wait
+    assert.equal(allowHatSwitch(SOLDIER, true, {}), true);                     // not owned: attacks continue
+    assert.equal(allowHatSwitch(SOLDIER, false, { [SOLDIER]: true }), true);   // Hat Switching off: attacks continue
+    assert.equal(allowHatSwitch(IGNORE, true, { [SOLDIER]: true }), true);     // no defense request
+    assert.equal(forcedDefenseHat(SOLDIER, true, {}), IGNORE);                 // fetchBestHat falls through to Bull/EMP
+    console.log("PASS: unwearable defense hat no longer locks attacks; dead hasDoneHatResponse removed");
+}

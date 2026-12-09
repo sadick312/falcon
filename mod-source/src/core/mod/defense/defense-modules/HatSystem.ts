@@ -31,8 +31,20 @@ export default class HatSystem {
         this.pendingId[1] = -1;
     }
 
+    /**
+     * Hat the defense wants this tick, only if we can actually wear it.
+     * DefenseSystem asks for Soldier without checking ownership or the Hat Switching toggle;
+     * an unwearable request must not block attacks or Bull/EMP.
+     */
+    static forcedDefenseHat(): STORE_HAT_ID {
+        const id = DefenseSystem.skinIndex;
+        if (id === STORE_HAT_MAP.IGNORE || !Menu.getValue("defensiveHatSwitching") || !Client.player.skins[id])
+            return STORE_HAT_MAP.IGNORE;
+        return id;
+    }
+
     static allowHatSwitch() {
-        return DefenseSystem.skinIndex === STORE_HAT_MAP.IGNORE;
+        return this.forcedDefenseHat() === STORE_HAT_MAP.IGNORE;
     }
 
     static canTick(execute = true) {
@@ -160,12 +172,10 @@ export default class HatSystem {
         if (typeof Client.lastMoveDir === "number")
             this.stopMoveDuration = 0;
 
-        if (allowDefensiveHats && DefenseSystem.skinIndex !== STORE_HAT_MAP.IGNORE) {
-            activityList.push(
-                DefenseSystem.skinIndex === STORE_HAT_MAP.SOLDIER_HELMET ?
-                    "forceSoldier" : "forceEMP"
-            );
-            return DefenseSystem.skinIndex;
+        const forcedHat = this.forcedDefenseHat();
+        if (forcedHat !== STORE_HAT_MAP.IGNORE) {
+            activityList.push(forcedHat === STORE_HAT_MAP.SOLDIER_HELMET ? "forceSoldier" : "forceEMP");
+            return forcedHat;
         }
 
         if (currentKillAction) {
