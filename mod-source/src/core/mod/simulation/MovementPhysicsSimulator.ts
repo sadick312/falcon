@@ -350,6 +350,27 @@ export default class MovementPhysicsSimulator {
         victim.velY += yVel * spdMag;
     }
 
+    private static laterPlayers: Player[] = [];
+
+    // Visible players the server updates after `sid` (higher gold index, see GOLD_TECH.md); only those
+    // are collided with. visible.all is in first-seen order, not gold order, so each player's own index
+    // is compared. Unknown victim index: no player collisions (same as before). Reused scratch array.
+    private static collectLaterPlayers(sid: number): readonly Player[] {
+        const out = this.laterPlayers;
+        out.length = 0;
+
+        const placementMap = PlayerStateManager.placementMap;
+        const victimPlace = placementMap.get(sid);
+        if (victimPlace === undefined) return out;
+
+        const players = PlayerManager.players.visible.all;
+        for (let i = 0, len = players.length; i < len; i++) {
+            const place = placementMap.get(players[i].sid);
+            if (place !== undefined && place > victimPlace) out.push(players[i]);
+        }
+        return out;
+    }
+
     private static checkPlayerCollision(victim: PlayerSimulationState, other: Player) {
         const dx = victim.x - other.real_position.x;
         const dy = victim.y - other.real_position.y;
@@ -403,11 +424,8 @@ export default class MovementPhysicsSimulator {
             }
         }
 
-        const index = PlayerStateManager.placementMap.get(newState.sid)! + 1;
-        const players = PlayerManager.players.visible.all;
-        const playersLength = players.length;
-
-        for (let i = index; i < playersLength; i++) {
+        const players = this.collectLaterPlayers(newState.sid);
+        for (let i = 0, len = players.length; i < len; i++) {
             this.checkPlayerCollision(newState, players[i]);
         }
 
@@ -434,8 +452,7 @@ export default class MovementPhysicsSimulator {
         let currentSpikeHits = 0;
         const dt = ScriptConfig.SERVER_UPDATE_SPEED;
 
-        const index = PlayerStateManager.placementMap.get(victim.sid)! + 1;
-        const players = PlayerManager.players.visible.all;
+        const players = this.collectLaterPlayers(victim.sid);
         const playersLength = players.length;
 
         if (options.clearVelocity) {
@@ -477,7 +494,7 @@ export default class MovementPhysicsSimulator {
                 }
             }
 
-            for (let i = index; i < playersLength; i++) {
+            for (let i = 0; i < playersLength; i++) {
                 this.checkPlayerCollision(victim, players[i]);
             }
 

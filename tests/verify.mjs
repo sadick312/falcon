@@ -1300,3 +1300,34 @@ ${methods}
         assert.ok(new RegExp(`id: "${id}",\\s*status: false,`).test(menuSrc), `${id} must default to false (user decision 2026-12-09)`);
     console.log(`PASS: all ${toggles.length} menu toggles have a boolean default`);
 }
+
+// 37. Simulator collides the victim only with players updated after it (higher gold index), not by visible.all position
+{
+    const { transformSync } = await import("esbuild");
+    const simSrc = fs.readFileSync(path.join(MOD_SRC, "core", "mod", "simulation", "MovementPhysicsSimulator.ts"), "utf8");
+    assert.ok(!/placementMap\.get\([^)]*\)!\s*\+\s*1/.test(simSrc), "simulator must not use the gold index as an offset into visible.all");
+    for (const fn of ["static simTick(", "static simulate("]) {
+        const body = simSrc.slice(simSrc.indexOf(fn), simSrc.indexOf("\n    }", simSrc.indexOf(fn)));
+        assert.ok(body.includes("this.collectLaterPlayers("), `${fn} must pick collision players with collectLaterPlayers`);
+    }
+
+    const field = simSrc.match(/    private static laterPlayers: Player\[\] = \[\];/)?.[0];
+    const method = simSrc.match(/    private static collectLaterPlayers\([\s\S]*?\n    \}/)?.[0];
+    assert.ok(field && method, "collectLaterPlayers not found in MovementPhysicsSimulator.ts");
+    const js = transformSync(`class Sim {\n${field}\n${method}\n}\nthis.Sim = Sim;`, { loader: "ts" }).code;
+
+    // first-seen (visible.all) order A, B, C, D; server/gold order C, A, B; D has no index this tick
+    const [A, B, C, D] = [1, 2, 3, 4].map(sid => ({ sid }));
+    const ctx = {
+        PlayerStateManager: { placementMap: new Map([[3, 0], [1, 1], [2, 2]]) },
+        PlayerManager: { players: { visible: { all: [A, B, C, D] } } }
+    };
+    vm.runInNewContext(js, ctx);
+    const later = sid => Array.from(ctx.Sim.collectLaterPlayers(sid), p => p.sid); // copy out of the vm realm for deepStrictEqual
+    assert.deepEqual(later(1), [2], "victim A (gold 1) collides only with B (gold 2); the old offset picked C, which updates before A");
+    assert.deepEqual(later(3), [1, 2], "victim C (gold 0) collides with A and B");
+    assert.deepEqual(later(2), [], "the last-updated player collides with nobody");
+    assert.deepEqual(later(9), [], "unknown victim index: no player collisions");
+    assert.ok(ctx.Sim.collectLaterPlayers(1) === ctx.Sim.collectLaterPlayers(3), "scratch array is reused (no per-call allocation)");
+    console.log("PASS: simulator player collisions follow gold order, not visible.all order");
+}
