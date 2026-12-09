@@ -108,7 +108,13 @@ export default class Socket extends WebSocket {
         // v1.8.2 sends only [socketId]; nothing to set up
         if (type === "io-init") return;
 
-        const data = MooModdingTranslator.translate(type, Array.isArray(parsed[1]) ? parsed[1] : []);
+        let data: any[] | null;
+        try {
+            data = MooModdingTranslator.translate(type, Array.isArray(parsed[1]) ? parsed[1] : []);
+        } catch (err) {
+            console.error(`[Falcon] Failed to translate packet "${type}":`, err);
+            return;
+        }
         if (data === null) return;
 
         if (PacketBatcher.UI_PACKETS.has(type)) {
@@ -127,6 +133,10 @@ export default class Socket extends WebSocket {
         PacketBatcher.add(type, data);
     }
 
+    // per packet type: log the first error and every 100th, so one broken handler can't flood the console
+    private handlerErrorCounts: Record<string, number> = {};
+
+    // every handler call passes here (direct, batched, artificial-ping delayed, UI packets)
     private dispatch<K extends keyof MOOMOO_SERVER_TO_CLIENT_MAP>(
         type: K,
         data: unknown
@@ -134,7 +144,15 @@ export default class Socket extends WebSocket {
         const callback = this.handlers[type];
         if (callback) {
             const typedData = data as MOOMOO_SERVER_TO_CLIENT_MAP[K];
-            callback(...typedData);
+            // a throwing handler must not stop the packet pipeline; the packet is still recorded below for replay
+            try {
+                callback(...typedData);
+            } catch (error) {
+                const count = (this.handlerErrorCounts[type] ?? 0) + 1;
+                this.handlerErrorCounts[type] = count;
+                if (count === 1 || count % 100 === 0)
+                    console.error(`[Falcon] packet "${String(type)}" handler threw (x${count}):`, error);
+            }
         }
 
         SocketListener.logPacket(type, data as any[]);

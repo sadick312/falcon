@@ -86,7 +86,7 @@ export default class PacketBatcher {
 
                 this.socket.processPacket(packet.type, packet.data);
             } catch (e) {
-                console.error(e);
+                console.error(`[Falcon] processing packet "${String(packet.type)}" threw:`, e);
             } finally {
                 packet.data = null as any;
             }
@@ -128,7 +128,7 @@ export default class PacketBatcher {
             try {
                 this.socket.processPacket(PacketMap.SERVER_TO_CLIENT.UPDATE_PLAYERS, this.emptyPacketData);
             } catch (e) {
-                console.error(e);
+                console.error("[Falcon] watchdog fake UPDATE_PLAYERS threw:", e);
             }
         }
 

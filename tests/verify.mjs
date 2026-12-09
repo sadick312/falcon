@@ -1460,3 +1460,35 @@ ${requestBlock}
     assert.ok(!timers.has(timerC) && warns.length === 1, "a worker error clears timeouts without extra warnings");
     console.log("PASS: damage texts capped at 200; pathfinder requests time out after 2 s and clear on answer/error");
 }
+
+// 40. Packet errors are contained and name the packet; translate/handler errors can't escape the socket
+{
+    const { transformSync } = await import("esbuild");
+    const socketSrc = fs.readFileSync(path.join(MOD_SRC, "core", "socket", "Socket.ts"), "utf8");
+    assert.ok(/try \{\s*data = MooModdingTranslator\.translate\(/.test(socketSrc), "onMessage must catch translate errors");
+    const batcherSrc = fs.readFileSync(path.join(MOD_SRC, "core", "utils", "PacketBatcher.ts"), "utf8");
+    assert.ok(!/console\.error\(e\);/.test(batcherSrc), "PacketBatcher errors must say which packet threw");
+    assert.ok(batcherSrc.includes('processing packet "${String(packet.type)}" threw') && batcherSrc.includes("watchdog fake UPDATE_PLAYERS threw"), "PacketBatcher logs must carry context");
+
+    const field = socketSrc.match(/    private handlerErrorCounts: Record<string, number> = \{\};/)?.[0];
+    const dispatch = socketSrc.match(/    private dispatch<[\s\S]*?\n    \}/)?.[0];
+    assert.ok(field && dispatch, "Socket.dispatch / handlerErrorCounts not found");
+    const js = transformSync(`class S {\n    handlers: any = {};\n${field}\n${dispatch}\n}\nthis.S = S;`, { loader: "ts" }).code;
+    const errors = [], logged = [];
+    let okCalls = 0;
+    const ctx = { SocketListener: { logPacket: type => logged.push(type) }, console: { error: msg => errors.push(msg) } };
+    vm.runInNewContext(js, ctx);
+    const s = new ctx.S();
+    s.handlers.bad = () => { throw new Error("boom"); };
+    s.handlers.ok = (a, b) => { okCalls += a + b; };
+
+    for (let i = 0; i < 150; i++) s.dispatch("bad", []);
+    s.dispatch("ok", [1, 2]);
+    s.dispatch("none", []);
+    assert.equal(errors.length, 2, "a handler failing every packet logs only the 1st and 100th error");
+    assert.ok(errors[0].includes('packet "bad" handler threw (x1)') && errors[1].includes("(x100)"), `log must name the packet, got: ${errors[0]}`);
+    assert.equal(okCalls, 3, "other handlers keep working after one throws");
+    assert.equal(logged.filter(t => t === "bad").length, 150, "a packet whose handler threw is still recorded for replay");
+    assert.ok(logged.includes("none"), "packets without a handler are still recorded");
+    console.log("PASS: packet handler/translate errors are contained, throttled and name the packet");
+}
