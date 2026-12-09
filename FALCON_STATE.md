@@ -71,6 +71,7 @@
 - `npm run mod:build` & `npm run ext:build`: Çalıştırılıyor / doğrulandı.
 - `node tests/verify.mjs`: Otomatik birim testleri + bundle geçerlilik + benchmarklar.
 - `sandbox.moomodding.io` canlı oyun testi: Kullanıcı tarafından elle doğrulama bekliyor (`TESTING.md`).
+- Otomatik canlı test 2026-12-09 (`fix/tankspam-standing` = #31–#53 yığınının tepesi, Virginia 1, 0 oyuncu, ~4 dk, yerleşik tarayıcı + giden/gelen paket kancası): yükleme/bağlanma/spawn hatasız; boşta Soldier+Monkey (6/11, sunucu onaylı); tank spam dururken 40/6 dönüşümlü + Monkey, her Tank tick'inde sunucu `K` vuruş animasyonu; yürürken Booster+Monkey (12/11), Tank yok, vuruş yok; tank spam kapalı 20 s: 1 paket/s, 9 güncelleme/s, JS hatası yok. Test EDİLEMEYEN (rakip/shame gerekli): #51 saldırı tick'i Shadow Wings, #52 Apple Basket bull tick.
 - Baseline 2026-12-09 (`fix/clown-respawn-stuck`; `main`'den 126 commit ileri, 30 açık PR): `npm install` ok; `npm audit` 9 açık (critical: proxy-addr; high: axios, body-parser, follow-redirects, source-map-js, vite; moderate: qs; low: esbuild, esbuild-plugin-inline-worker); `ext:build`, `mod:build` ok; `tsc --noEmit` backend / falcon-launcher / mod-source / packaging 0 hata; `node tests/verify.mjs` exit 0.
 
 ## Teknik Borç & Sonraki İşler
