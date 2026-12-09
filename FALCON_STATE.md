@@ -42,6 +42,7 @@
   - `DefenseSystem.start` bTick hasarında bayat `Client.player.skinIndex` okuyor (kural: `HatSystem.wornHat()`).
   - (Silindi: hiç çağrılmayan `ModManager.hasDoneHatResponse`.)
   - (Kombo sırası eski Falcon'a döndü, `feat/hat-combos-old-falcon`: Bull + Shadow Wings, push strike Shadow önce; Angel Wings bekleme ve clown iyileşme kanatları kaldırıldı, AutoBuyer artık Angel Wings almaz. Şapkalar değişmedi. Speed Near Enemy aynen. Test #13 güncellendi. Kullanıcı onayı 2026-12-09.)
+  - (Breaker kanadı: tuzakta veya AutoBreaker/ObjectBreaker modunda 350 px içinde düşman yoksa Monkey Tail; düşman yakınsa Shadow/CX/Blood. Kullanıcı onayı 2026-12-09.)
   - Açık, kullanıcı şimdilik seçmedi: bull tick tanıma (Apple Basket -4, bTick hasarında `wornHat()`), Medic Gear güvenli bekleme.
   - Medic Gear (+3 HP/s), Samurai Armor (atkSpd 0.78), Bloodthirster, Dark Knight, Apple Basket `store.ts` dışında hiç kullanılmıyor.
 - **Shame Grind:** çalışan sürüm `fe8cbb7` ("Build Shame Grind (B2)", `ShameGrinder.ts` 136 satır + test) uzak dallarda var (`origin/improve/master`, `origin/classic-upgrades` vb.), HEAD'de yok; taşımak uyarlama ister.

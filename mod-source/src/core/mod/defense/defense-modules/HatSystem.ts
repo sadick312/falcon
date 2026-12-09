@@ -372,6 +372,15 @@ export default class HatSystem {
             }
         }
 
+        // Breaker with no enemy close (user choice 2026-12-09): Monkey Tail for speed. Break damage has no tail
+        // factor (BreakerUtils.getObjectDamage); its 20% player hits and sync lock cost nothing with no one in reach.
+        const mode = CombatController.currentMode;
+        const isBreaking = !!player.trap || mode === "autobreak" || mode === "autobreakspike" || mode === "object breaking" || mode === "pit object breaking";
+        if (isBreaking && enemyDistSq > this.CLOSE_DISTANCE_SQ && player.tails[STORE_ACCESSORY_MAP.MONKEY_TAIL]) {
+            ModManager.activityList.push("breakerMonkeyTail");
+            return STORE_ACCESSORY_MAP.MONKEY_TAIL;
+        }
+
         if (player.trap || isBreakingOrAttacking) {
             return this.bestCombatWing(player, hasShadowWings);
         }
