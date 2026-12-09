@@ -9,6 +9,11 @@ import withinDist from "@utils/geometry/withinDist";
 export default class PlayerStateManager {
     static placementMap = new Map<number, number>();
 
+    /** Gold-index order: true only when both players were in the last update and `a` is updated first. */
+    static updatesBefore(a: number | undefined, b: number | undefined): boolean {
+        return a !== undefined && b !== undefined && a < b;
+    }
+
     static trackPlacement(sid: number, place: number) {
         this.placementMap.set(sid, place);
     }

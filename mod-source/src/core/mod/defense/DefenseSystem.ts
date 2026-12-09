@@ -257,7 +257,7 @@ export default class DefenseSystem {
     private static processEnemy(
         enemy: Player,
         isGoingToAutoBreakHit: boolean,
-        myPositionalSpot: number,
+        myPositionalSpot: number | undefined,
         knockbackVectors: KnockbackVector[],
         multipleNearbyEnemies: boolean,
         highestSpikeDamage: number
@@ -359,9 +359,9 @@ export default class DefenseSystem {
         const turretKB = turret.recentlyHit || turretDamage > 0 ? .3 : 0;
 
         let kb = Math.max(primaryKB + turretKB, secondaryKB + turretKB);
-        const enemyPositionalSpot = PlayerStateManager.placementMap.get(enemy.sid)!;
+        const enemyPositionalSpot = PlayerStateManager.placementMap.get(enemy.sid);
 
-        if (enemyPositionalSpot > myPositionalSpot) {
+        if (PlayerStateManager.updatesBefore(myPositionalSpot, enemyPositionalSpot)) {
             const delayedPool = this.delayedKnockbackVectorPools[this.delayedKnockbackVectorHead];
             pushKnockVector(this.delayedKnockbackVectors, delayedPool, enemy.real_position, kb, enemy.sid);
             pushKnockVector(this.delayedKnockbackVectors, delayedPool, enemy.next_position, kb, enemy.sid);
@@ -403,7 +403,7 @@ export default class DefenseSystem {
         const knockbackVectors = this.knockbackVectors;
         knockbackVectors.length = 0;
 
-        const myPositionalSpot = PlayerStateManager.placementMap.get(player.sid)!;
+        const myPositionalSpot = PlayerStateManager.placementMap.get(player.sid);
         const additionalKnockbackVectors = this.delayedKnockbackVectorBuffers[this.delayedKnockbackVectorHead];
         const isAutoBreakableWeaponReloaded = player.getReload(AutoBreaker.currentBestGroup) === 1;
         const considerAutoBreakHit = isAutoBreakableWeaponReloaded;

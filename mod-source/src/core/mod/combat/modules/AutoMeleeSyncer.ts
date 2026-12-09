@@ -48,8 +48,8 @@ export default class AutoMeleeSyncer extends CombatModule {
         if (AttackManager.getBullHitDamage(ourPrimary.dmg) + partnerPrimary.dmg * 1.5 < 100) return;
 
         const allEnemies = ModManager.enemyData.all;
-        const myPositionalSpot = PlayerStateManager.placementMap.get(player.sid)!;
-        const partnerPositionalSpot = PlayerStateManager.placementMap.get(partner.sid)!;
+        const myPositionalSpot = PlayerStateManager.placementMap.get(player.sid);
+        const partnerPositionalSpot = PlayerStateManager.placementMap.get(partner.sid);
 
         let angleX = 0;
         let angleY = 0;
@@ -59,12 +59,12 @@ export default class AutoMeleeSyncer extends CombatModule {
             const enemy = allEnemies[i];
             if (enemy.sid === meleeSyncTarget) continue;
 
-            const enemyPositionalSpot = PlayerStateManager.placementMap.get(enemy.sid)!;
+            const enemyPositionalSpot = PlayerStateManager.placementMap.get(enemy.sid);
             let allyRangeDecrement = 1;
             let myRangeDecrement = 1;
 
-            const canPartnerHit = CombatUtils.getCombatDistance(partner, enemy, items.weapons[partnerPrimary.id].range - allyRangeDecrement, partnerPositionalSpot < enemyPositionalSpot);
-            const canWeHit = CombatUtils.getCombatDistance(player, enemy, items.weapons[ourPrimary.id].range - myRangeDecrement, myPositionalSpot < enemyPositionalSpot);
+            const canPartnerHit = CombatUtils.getCombatDistance(partner, enemy, items.weapons[partnerPrimary.id].range - allyRangeDecrement, PlayerStateManager.updatesBefore(partnerPositionalSpot, enemyPositionalSpot));
+            const canWeHit = CombatUtils.getCombatDistance(player, enemy, items.weapons[ourPrimary.id].range - myRangeDecrement, PlayerStateManager.updatesBefore(myPositionalSpot, enemyPositionalSpot));
 
             if (canPartnerHit && canWeHit) {
                 const angleTo = getDir(enemy.next_position, player.next_position);

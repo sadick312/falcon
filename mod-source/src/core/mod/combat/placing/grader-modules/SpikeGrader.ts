@@ -83,8 +83,8 @@ export default class SpikeGrader extends Grader {
         const nextTickKbAction = secondActions[0];
 
         const simulationObjects = ObjectManager.pool.simObjects;
-        const myPositionalSpot = PlayerStateManager.placementMap.get(player.sid)!;
-        const enemyPositionalSpot = PlayerStateManager.placementMap.get(enemy.sid)!;
+        const myPositionalSpot = PlayerStateManager.placementMap.get(player.sid);
+        const enemyPositionalSpot = PlayerStateManager.placementMap.get(enemy.sid);
         const isEnemyInTrap = enemy.trap && enemy.trap.active && !enemy.trap.isGhost && (!spike.preplace || !enemy.trap.willBreak);
 
         placementAction.placementData.pos.x = spike.x;
@@ -98,7 +98,7 @@ export default class SpikeGrader extends Grader {
             damageAction.dontUse = false;
             damageAction.damage = CombatUtils.getMonkeyDamage(AttackManager.getBullHitDamage(primary.dmg));
 
-            if (myPositionalSpot < enemyPositionalSpot) {
+            if (PlayerStateManager.updatesBefore(myPositionalSpot, enemyPositionalSpot)) {
                 sameTickKbAction.dontUse = false;
                 nextTickKbAction.dontUse = true;
             } else {

@@ -269,9 +269,9 @@ export default class OneTicker extends CombatModule {
 
         if (!secondStep) return;
 
-        const myPositionalSpot = PlayerStateManager.placementMap.get(player.sid)!;
-        const enemyPositionalSpot = PlayerStateManager.placementMap.get(nearestEnemy.sid)!;
-        const isFasterExecution = myPositionalSpot < enemyPositionalSpot;
+        const myPositionalSpot = PlayerStateManager.placementMap.get(player.sid);
+        const enemyPositionalSpot = PlayerStateManager.placementMap.get(nearestEnemy.sid);
+        const isFasterExecution = PlayerStateManager.updatesBefore(myPositionalSpot, enemyPositionalSpot);
 
         let totalDmg = 25 + primary.dmg * 1.5;
         const bTickOffset = ModManager.tick - nearestEnemy.bullTick;

@@ -54,8 +54,8 @@ export default class AutoAttacker extends CombatModule {
     ];
 
     private modifyActions(player: Player, nearestEnemy: Player, primary: WeaponFetchData) {
-        const myPositionalSpot = PlayerStateManager.placementMap.get(player.sid)!;
-        const enemyPositionalSpot = PlayerStateManager.placementMap.get(nearestEnemy.sid)!;
+        const myPositionalSpot = PlayerStateManager.placementMap.get(player.sid);
+        const enemyPositionalSpot = PlayerStateManager.placementMap.get(nearestEnemy.sid);
         const actions = this.simulationActions;
 
         const firstActions = actions[0];
@@ -69,7 +69,7 @@ export default class AutoAttacker extends CombatModule {
         sameTickKbAction.knockPower = nextTickKbAction.knockPower = primary.totalKnock;
         sameTickKbAction.pos = nextTickKbAction.pos = player.real_position;
 
-        if (myPositionalSpot < enemyPositionalSpot) {
+        if (PlayerStateManager.updatesBefore(myPositionalSpot, enemyPositionalSpot)) {
             sameTickKbAction.dontUse = false;
             nextTickKbAction.dontUse = true;
         } else {

@@ -42,9 +42,10 @@ export default class VelocityAttacker extends CombatModule {
         const enemy = ModManager.enemyData.nearest!;
         if (enemy.trap) return;
 
-        const enemyPosition = PlayerStateManager.placementMap.get(enemy.sid)!;
-        const playerPosition = PlayerStateManager.placementMap.get(player.sid)!;
-        if (enemyPosition <= playerPosition) return;
+        const enemyPosition = PlayerStateManager.placementMap.get(enemy.sid);
+        const playerPosition = PlayerStateManager.placementMap.get(player.sid);
+        // only when the enemy is updated after us; an unknown order is skipped (it used to fall through)
+        if (!PlayerStateManager.updatesBefore(playerPosition, enemyPosition)) return;
 
         const primary = PlayerCombatManager.fetch(player, 0);
         if (primary.reload !== 1) return;

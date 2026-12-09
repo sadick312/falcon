@@ -125,8 +125,8 @@ export default class AutoBreaker {
         const enemyPos = nearestEnemy.real_position;
         const playerPos = player.real_position;
 
-        const myPositionalSpot = PlayerStateManager.placementMap.get(player.sid)!;
-        const enemyPositionalSpot = PlayerStateManager.placementMap.get(nearestEnemy.sid)!;
+        const myPositionalSpot = PlayerStateManager.placementMap.get(player.sid);
+        const enemyPositionalSpot = PlayerStateManager.placementMap.get(nearestEnemy.sid);
         const placementRadius = placeDistance(spikeData);
 
         const sampleSteps = 5;
@@ -164,7 +164,7 @@ export default class AutoBreaker {
                     let projX = playerPos.x + kbVelX * dt;
                     let projY = playerPos.y + kbVelY * dt;
 
-                    if (myPositionalSpot > enemyPositionalSpot) {
+                    if (PlayerStateManager.updatesBefore(enemyPositionalSpot, myPositionalSpot)) {
                         projX += enemyToPlayerCos * enemyPrimary.totalKnock * dt;
                         projY += enemyToPlayerSin * enemyPrimary.totalKnock * dt;
                     }

@@ -296,7 +296,7 @@ export default class ModManager {
         const player = Client.player;
         if (!player) return;
 
-        const myPositionalSpot = PlayerStateManager.placementMap.get(player.sid)!;
+        const myPositionalSpot = PlayerStateManager.placementMap.get(player.sid);
         const justAttacked = this.justAttacked;
         const nearbyEnemies = this.enemyData.nearby;
 
@@ -309,7 +309,7 @@ export default class ModManager {
             const tmpDir = getDir(player.real_position, otherPlayer.real_position);
 
             if (!CombatUtils.getCombatDistance(otherPlayer, player, wpn.range - 1)) continue;
-            if (myPositionalSpot < PlayerStateManager.placementMap.get(otherPlayer.sid)!) continue;
+            if (PlayerStateManager.updatesBefore(myPositionalSpot, PlayerStateManager.placementMap.get(otherPlayer.sid))) continue;
 
             const wpnGroup = wpnId < 9 ? 0 : 1;
             const isReloaded = otherPlayer.getReload(wpnGroup) === 1;
@@ -328,7 +328,7 @@ export default class ModManager {
             const tmpDir = getDir(player.real_position, otherPlayer.real_position);
 
             if (!CombatUtils.getCombatDistance(otherPlayer, player, wpn.range - 1)) continue;
-            if (myPositionalSpot > PlayerStateManager.placementMap.get(otherPlayer.sid)!) continue;
+            if (PlayerStateManager.updatesBefore(PlayerStateManager.placementMap.get(otherPlayer.sid), myPositionalSpot)) continue;
             if (getAngleDist(otherPlayer.d2, tmpDir) > ScriptConfig.GATHER_ANGLE) continue;
             this.applyKnockbackOnState(tmpDir, wpn.knock ?? 0);
         }

@@ -1604,3 +1604,38 @@ ${requestBlock}
     assert.deepEqual(offenders, [], "the place-distance formula and the player radius + scale literal must not be copied again");
     console.log("PASS: placeDistance()/PLAYER_RADIUS give the same values; no copied formula or bare 35 + scale left");
 }
+
+// 44. Update-order comparisons go through PlayerStateManager.updatesBefore; a missing player is never "before"
+{
+    const { transformSync } = await import("esbuild");
+    const psmSrc = fs.readFileSync(path.join(MOD_SRC, "core", "logic", "players", "core", "PlayerStateManager.ts"), "utf8");
+    const method = psmSrc.match(/    static updatesBefore\([\s\S]*?\n    \}/)?.[0];
+    assert.ok(method, "PlayerStateManager.updatesBefore not found");
+    const ctx = {};
+    vm.runInNewContext(transformSync(`class PSM {\n${method}\n}\nthis.PSM = PSM;`, { loader: "ts" }).code, ctx);
+    const before = (a, b) => ctx.PSM.updatesBefore(a, b);
+
+    // same answers as the old `a < b` / `a > b` on (number | undefined), so the converted sites keep their behavior
+    const values = [0, 1, 2, undefined];
+    for (const a of values) for (const b of values) {
+        assert.equal(before(a, b), a < b, `updatesBefore(${a}, ${b}) must equal ${a} < ${b}`);
+        assert.equal(before(b, a), a > b, `updatesBefore(${b}, ${a}) must equal ${a} > ${b}`);
+    }
+
+    const offenders = [];
+    const walk = dir => {
+        for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
+            const p = path.join(dir, e.name);
+            if (e.isDirectory()) { walk(p); continue; }
+            if (!p.endsWith(".ts")) continue;
+            const src = fs.readFileSync(p, "utf8");
+            if (/placementMap\.get\([^)]*\)!/.test(src) || /PositionalSpot [<>]=? \w/.test(src)) offenders.push(path.relative(MOD_SRC, p));
+        }
+    };
+    walk(MOD_SRC);
+    assert.deepEqual(offenders, [], "no non-null placementMap reads or raw update-order comparisons may remain");
+
+    const velSrc = fs.readFileSync(path.join(MOD_SRC, "core", "mod", "combat", "modules", "VelocityAttacker.ts"), "utf8");
+    assert.ok(/if \(!PlayerStateManager\.updatesBefore\(playerPosition, enemyPosition\)\) return;/.test(velSrc), "VelocityAttacker must skip unless the enemy is known to update after us");
+    console.log("PASS: updatesBefore matches the old comparisons; no placementMap.get(...)! left; VelocityAttacker skips unknown order");
+}
