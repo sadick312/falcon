@@ -25,6 +25,7 @@
 10. Arayüz & Çevre (`Menu`, `ServerBrowser`, `Hook`, `Loader`, `falcon-launcher`, `backend`)
 
 ## Tamamlanan Değişiklikler
+- 2026-12-09: `main` güncellendi: #54 (merge commit `b5bb2ba`) ile `fix/tankspam-standing` yığını (#31–#53, #9) ve içerdiği #5, #8, #10–#30 `main`'de; GitHub #5/#8/#10–#30'u kendisi "merged" yaptı, #9 ve #31–#53 "Included in main via #54" notuyla kapatıldı (dallar duruyor). Açık kalan: #1–#4 (dependabot), #7 (`npm audit fix`), #6 (eski dokümanlar). Yeni işler `main`'den yeni dalla.
 - Eski kayıt `FALCON_HISTORY.md` dosyasında (her turda yüklenmez). Yeni biten iş: buraya en fazla 1 satır özet, ayrıntı HISTORY'ye.
 - 2026-12-09 `chore/moomodding-only` (`fix/clown-respawn-stuck` üstünde): launcher manifest + host kapısı, backend CORS (anchored RegExp) ve sunucu listesi artık moomodding.io + tüm alt alan adları (`cb5a9a8`, `b2e8b26`, test #32); başlık/README/açıklamalar moomodding.io (`633c6ec`). Kalan "moomoo.io" sadece `GOLD_TECH.md` (oyunun kendi sunucu kodu, KEEP) ve `MOOMOO_*` protokol tipleri. Oyunda denenmedi (TESTING.md §2.1).
 
