@@ -1,5 +1,4 @@
 import items from "@constants/items";
-import { STORE_ACCESSORY_MAP } from "@constants/store";
 import Client from "@core/Client";
 import PlayerCombatManager from "@core/logic/players/core/PlayerCombatManager";
 import AttackManager from "@core/mod/combat/core/AttackManager";
@@ -25,7 +24,7 @@ export default class ProjectileSyncer extends CombatModule {
         if (AttackManager.isAttacking()) return false;
         if (!HatSystem.allowHatSwitch()) return false;
         if (!ModManager.enemyData.nearest) return false;
-        if (HatSystem.wornTail() === STORE_ACCESSORY_MAP.MONKEY_TAIL) return false;
+        if (HatSystem.hitsWithMonkeyTail()) return false;
         if (!Menu.getValue("projectileSync")) return false;
         return true;
     }

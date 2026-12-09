@@ -1,7 +1,6 @@
 import CombatModule from "@combat-utils/CombatModule";
 import CombatUtils from "@combat-utils/CombatUtils";
 import items from "@constants/items";
-import { STORE_ACCESSORY_MAP } from "@constants/store";
 import Client from "@core/Client";
 import ObjectManager from "@core/logic/ObjectManager";
 import PlayerCombatManager from "@core/logic/players/core/PlayerCombatManager";
@@ -31,7 +30,7 @@ export default class VelocityAttacker extends CombatModule {
         if (!HatSystem.allowHatSwitch()) return false;
         if (!ModManager.enemyData.nearest) return false;
         if (!Menu.getValue("velocityHits")) return false;
-        if (HatSystem.wornTail() === STORE_ACCESSORY_MAP.MONKEY_TAIL) return false;
+        if (HatSystem.hitsWithMonkeyTail()) return false;
         if (DefenseSystem.canPlaceOnMe) return false;
         if (AutoBreaker.allSpikesBuffer.length) return false;
         return true;

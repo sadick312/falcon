@@ -1,7 +1,6 @@
 import CombatModule from "@combat-utils/CombatModule";
 import CombatUtils from "@combat-utils/CombatUtils";
 import items from "@constants/items";
-import { STORE_ACCESSORY_MAP } from "@constants/store";
 import Client from "@core/Client";
 import PlayerCombatManager from "@core/logic/players/core/PlayerCombatManager";
 import PlayerStateManager from "@core/logic/players/core/PlayerStateManager";
@@ -28,7 +27,7 @@ export default class AutoMeleeSyncer extends CombatModule {
         if (!ModManager.enemyData.all.length) return false;
         if (AttackManager.isAttacking()) return false;
         if (!HatSystem.allowHatSwitch()) return false;
-        if (HatSystem.wornTail() === STORE_ACCESSORY_MAP.MONKEY_TAIL) return false;
+        if (HatSystem.hitsWithMonkeyTail()) return false;
         if (!Menu.getValue("meleeSync")) return false;
         return true;
     }

@@ -290,9 +290,11 @@ export default class HatSystem {
         const hasShadowWings = !!player.tails[STORE_ACCESSORY_MAP.SHADOW_WINGS];
         const hasBloodWings = !!player.tails[STORE_ACCESSORY_MAP.BLOOD_WINGS];
         const enemyDistSq = nearestEnemy ? getDistSq(player.real_position, nearestEnemy.real_position) : Infinity;
-        const isBreakingOrAttacking = CombatController.currentMode !== "none" || (!!currentKillAction && !currentKillAction.noAttack);
+        const hasHitAction = !!currentKillAction && !currentKillAction.noAttack;
+        const isBreakingOrAttacking = CombatController.currentMode !== "none" || hasHitAction;
         const mode = CombatController.currentMode;
-        const isBreaking = !!player.trap || mode === "autobreak" || mode === "autobreakspike" || mode === "object breaking" || mode === "pit object breaking";
+        // A real hit never rides Monkey Tail (20% damage): it swaps to a combat wing this tick, even trapped or breaking
+        const isBreaking = !hasHitAction && (!!player.trap || mode === "autobreak" || mode === "autobreakspike" || mode === "object breaking" || mode === "pit object breaking");
         const isAttacking = isBreakingOrAttacking && !isBreaking;
         const effectiveHat = targetHat !== STORE_HAT_MAP.IGNORE ? targetHat : this.wornId(false);
         const isBullMelee =
@@ -427,6 +429,14 @@ export default class HatSystem {
     /** Accessory the server will have when our next packets land (unconfirmed equip, else server value). */
     static wornTail() {
         return this.wornId(true);
+    }
+
+    /**
+     * Would our hit this tick land with Monkey Tail (20% damage)? A hit action swaps off it in the same tick
+     * (fetchBestAccessory + urgentWingSwap in main, sent before the attack packet); only a full packet budget stops that.
+     */
+    static hitsWithMonkeyTail() {
+        return this.wornTail() === STORE_ACCESSORY_MAP.MONKEY_TAIL && PacketTracker.request("HAT_SWITCH", 1) < 1;
     }
 
     /** Hat the server will have when our next packets land (unconfirmed equip, else server value). */
