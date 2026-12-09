@@ -3,7 +3,7 @@
 ## Mimari Özeti
 - `mod-source/` — Ana mod (TypeScript + esbuild → `mod-source/dist/bundle.js`).
   - `src/core/ModManager.ts` — Tick döngüsü, hata yalıtımı (`safe()`) ve Safe Mode.
-  - `src/core/socket/` & `src/core/utils/` — WebSocket, `MooModdingTranslator` (v1.8.2), `PacketBatcher`, `PacketTracker`, `PacketManager`, `CaptchaManager`.
+  - `src/core/socket/` & `src/core/utils/` — WebSocket, `MooModdingTranslator` (v1.8.2), `PacketBatcher`, `PacketTracker`, `PacketManager`.
   - `src/core/mod/combat/placing/` — `AutoPlacer`, `AutoReplacer`, `AutoGrinder`, `AutoMiller`, `Placer`, `AngleFinder`, `AngleGrader`, `SpikeGrader`, `TrapGrader`.
   - `src/core/mod/defense/` — `DefenseSystem`, `AutoHealer`, `HatSystem`, `MovementManager`, `AutoBreaker`, `ObjectBreaker`, `TurretManager`, `DefensiveKnockbacker`.
   - `src/core/mod/combat/` — `CombatController`, `AttackManager`, `AutoPusher`, savaş modülleri (`OneTicker`, `SpikeTicker`, `AutoInstakiller`, `AntiBuller`, `AutoPushStriker`, vb.).
@@ -26,6 +26,7 @@
 
 ## Tamamlanan Değişiklikler
 - Eski kayıt `FALCON_HISTORY.md` dosyasında (her turda yüklenmez). Yeni biten iş: buraya en fazla 1 satır özet, ayrıntı HISTORY'ye.
+- 2026-12-09 `chore/moomodding-only` (`fix/clown-respawn-stuck` üstünde): launcher manifest + host kapısı, backend CORS (anchored RegExp) ve sunucu listesi artık moomodding.io + tüm alt alan adları (`cb5a9a8`, `b2e8b26`, test #32); başlık/README/açıklamalar moomodding.io (`633c6ec`). Kalan "moomoo.io" sadece `GOLD_TECH.md` (oyunun kendi sunucu kodu, KEEP) ve `MOOMOO_*` protokol tipleri. Oyunda denenmedi (TESTING.md §2.1).
 
 ## Bilinen Hatalar (açık, 2026-12-08 moomodding denetimi)
 - **`B` (kick sebebi) işleyicisi yok.**
@@ -54,6 +55,7 @@
 - `npm run mod:build` & `npm run ext:build`: Çalıştırılıyor / doğrulandı.
 - `node tests/verify.mjs`: Otomatik birim testleri + bundle geçerlilik + benchmarklar.
 - `sandbox.moomodding.io` canlı oyun testi: Kullanıcı tarafından elle doğrulama bekliyor (`TESTING.md`).
+- Baseline 2026-12-09 (`fix/clown-respawn-stuck`; `main`'den 126 commit ileri, 30 açık PR): `npm install` ok; `npm audit` 9 açık (critical: proxy-addr; high: axios, body-parser, follow-redirects, source-map-js, vite; moderate: qs; low: esbuild, esbuild-plugin-inline-worker); `ext:build`, `mod:build` ok; `tsc --noEmit` backend / falcon-launcher / mod-source / packaging 0 hata; `node tests/verify.mjs` exit 0.
 
 ## Teknik Borç & Sonraki İşler
 - `Menu.ts` (~1550 satır) ve `DefenseSystem.ts` (~815 satır) istenirse davranış değişmeden küçük parçalara bölünebilir.
