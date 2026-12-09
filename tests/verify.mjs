@@ -1050,16 +1050,28 @@ function bench(label, fn) {
     console.log("PASS: immediate MOVE on input, camera sync order, and MovementManager death reset");
 }
 
-// 28. tankSpam only equips Tank Gear / swings when a valid target is in range, and resets on death
+// 28. tankSpam: standing still it swings every reload with Tank Gear on the hit tick (Soldier between, Monkey Tail);
+// walking it swings / equips Tank Gear only with a target in range; resets on death
 {
+    // Mirror of CombatController.main tankSpam: [swings, tankGearOnHit]
+    const tankSpam = ({ still, hasAny, hasBuilding }) => [hasAny || still, (hasAny || still) && (hasBuilding || still)];
+    assert.deepEqual(tankSpam({ still: true, hasAny: false, hasBuilding: false }), [true, true]);   // video case: alone, standing
+    assert.deepEqual(tankSpam({ still: false, hasAny: false, hasBuilding: false }), [false, false]); // walking in empty air: no brake
+    assert.deepEqual(tankSpam({ still: false, hasAny: true, hasBuilding: false }), [true, false]);
+    assert.deepEqual(tankSpam({ still: false, hasAny: true, hasBuilding: true }), [true, true]);
+
     const ccSrc = fs.readFileSync(path.join(MOD_SRC, "core", "mod", "combat", "core", "CombatController.ts"), "utf8");
     assert.ok(ccSrc.includes("scanTankSpamTargets"), "CombatController must scan for targets before tankSpam swings");
-    assert.ok(ccSrc.includes("if (targets.hasBuilding) this.skinIndex = STORE_HAT_MAP.TANK_GEAR;"), "tankSpam must equip Tank Gear only when a building is in range");
+    assert.ok(ccSrc.includes('const isStill = typeof Client.lastMoveDir !== "number";'), "tankSpam must know when the player stands still");
+    assert.ok(ccSrc.includes("if (targets.hasAny || isStill) {"), "tankSpam swings with a target, or every reload while standing still");
+    assert.ok(ccSrc.includes("if (targets.hasBuilding || isStill) this.skinIndex = STORE_HAT_MAP.TANK_GEAR;"), "Tank Gear on the hit tick: building in range, or standing still");
+    const hatSrc = fs.readFileSync(path.join(MOD_SRC, "core", "mod", "defense", "defense-modules", "HatSystem.ts"), "utf8");
+    assert.ok(hatSrc.includes('mode === "pit object breaking" || mode === "tankspam");'), "tankSpam counts as breaking, so it keeps Monkey Tail");
 
     const modMgrSrc = fs.readFileSync(path.join(MOD_SRC, "core", "ModManager.ts"), "utf8");
     const onDeathMatch = modMgrSrc.match(/static onDeath\(\)[\s\S]*?\n    \}/);
     assert.ok(onDeathMatch && onDeathMatch[0].includes("CombatController.tankSpam = false"), "ModManager.onDeath() must reset CombatController.tankSpam");
-    console.log("PASS: tankSpam skips Tank Gear / swinging in empty air and resets on death");
+    console.log("PASS: tankSpam standing = Soldier/Tank flip + Monkey Tail; walking skips empty air; resets on death");
 }
 
 // 29. Sandbox (mm_exp) spawn detection unlocks trap (6) and spike (15) caps without affecting normal servers

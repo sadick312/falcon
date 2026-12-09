@@ -273,7 +273,7 @@ export default class HatSystem {
         const hasHitAction = !!currentKillAction && !currentKillAction.noAttack;
         const mode = CombatController.currentMode;
         // A real hit never rides Monkey Tail: it swaps to a combat wing this tick, even trapped or breaking
-        const isBreaking = !hasHitAction && (!!player.trap || mode === "autobreak" || mode === "autobreakspike" || mode === "object breaking" || mode === "pit object breaking");
+        const isBreaking = !hasHitAction && (!!player.trap || mode === "autobreak" || mode === "autobreakspike" || mode === "object breaking" || mode === "pit object breaking" || mode === "tankspam");
         const isAttacking = hasHitAction || (mode !== "none" && !isBreaking);
         const isBullMelee =
             (mode === "bullspam" && primaryId !== WEAPON_ID_MAP.DAGGERS) ||

@@ -189,13 +189,15 @@ export default class CombatController {
                 const bestId = Input.keys["ShiftLeft"] ? player.weapons[0] : this.bestWeaponForBreak();
                 const targets = this.scanTankSpamTargets(bestId);
 
-                // Don't equip Tank Gear (spdMult 0.3) or swing at empty air while walking
-                if (targets.hasAny) {
+                // Standing still: spam every reload, Tank Gear on the hit tick, Soldier between (user rule 2026-12-09).
+                // Walking: only with a target, so Tank Gear (spdMult 0.3) doesn't brake the walk.
+                const isStill = typeof Client.lastMoveDir !== "number";
+                if (targets.hasAny || isStill) {
                     this.currentMode = "tankspam";
                     this.selectWeapon(bestId, true);
 
                     if (player.getReload(bestId < 9 ? 0 : 1) === 1) {
-                        if (targets.hasBuilding) this.skinIndex = STORE_HAT_MAP.TANK_GEAR;
+                        if (targets.hasBuilding || isStill) this.skinIndex = STORE_HAT_MAP.TANK_GEAR;
                         this.hitOnce();
                     }
                     return;
