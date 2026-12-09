@@ -3,7 +3,6 @@ import Player from "@constants/Player";
 import { STORE_HAT_MAP } from "@constants/store";
 import Client from "@core/Client";
 import ObjectManager from "@core/logic/ObjectManager";
-import HatSystem from "@core/mod/defense/defense-modules/HatSystem";
 import MovementUtils from "@core/mod/defense/utils/MovementUtils";
 import { Point } from "@mod-types/index";
 import { PlayerSimulationState } from "@simulation/SimulationStates";
@@ -18,11 +17,6 @@ export default class CombatUtils {
 
     static isAntiBullablePrimary(id: number) {
         return WEAPON_ID_MAP.KATANA === id || WEAPON_ID_MAP.POLEARM === id;
-    }
-
-    static getMonkeyDamage(dmg: number, isProjectile: boolean = false) {
-        if (isProjectile) return dmg;
-        return dmg * (HatSystem.hitsWithMonkeyTail() ? .2 : 1);
     }
 
     static canTurretHit(victim: Player) {

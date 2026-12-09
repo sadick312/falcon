@@ -24,7 +24,6 @@ export default class ProjectileSyncer extends CombatModule {
         if (AttackManager.isAttacking()) return false;
         if (!HatSystem.allowHatSwitch()) return false;
         if (!ModManager.enemyData.nearest) return false;
-        if (HatSystem.hitsWithMonkeyTail()) return false;
         if (!Menu.getValue("projectileSync")) return false;
         return true;
     }

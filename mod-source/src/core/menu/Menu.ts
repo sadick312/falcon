@@ -574,7 +574,7 @@ export const menuContent: IMenuContent = {
     }, {
         label: "Speed Near Enemy",
         id: "speedNearEnemy",
-        description: "Wears Monkey Tail (+35% speed) instead of Shadow Wings while a close enemy is still out of melee reach (250-350). Hats are not changed, so defense stays the same.",
+        description: "Wears Monkey Tail (+35% speed) near enemies when not attacking; each hit swaps to Shadow Wings in the same tick, so hits do full damage. Off: Shadow Wings whenever an enemy is close.",
         type: "toggle",
         icon: SPIEK_ICON,
         status: true

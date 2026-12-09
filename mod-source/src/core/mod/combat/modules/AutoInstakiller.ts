@@ -155,7 +155,7 @@ export default class AutoInstakiller extends CombatModule {
             const turretKbAction = sourceTwoKB_2;
 
             turretDmgAction.damage = 25;
-            hammerDamageAction.damage = CombatUtils.getMonkeyDamage(secondary.dmg, hasProjectile);
+            hammerDamageAction.damage = secondary.dmg;
             hammerDamageAction.dontUse = false;
 
             turretKbAction.dontUse = false;
@@ -169,7 +169,7 @@ export default class AutoInstakiller extends CombatModule {
             // second tick
             const primaryDmgAction = secondStep[0];
             const primaryKbAction = isFasterExecution ? sourceOneKB_2 : sourceOneKB_3;
-            primaryDmgAction.damage = CombatUtils.getMonkeyDamage(primary.dmg * 1.5);
+            primaryDmgAction.damage = primary.dmg * 1.5;
             primaryKbAction.dontUse = false;
 
             primaryKbAction.pos = player.next_position;
@@ -178,7 +178,7 @@ export default class AutoInstakiller extends CombatModule {
             // first tick
             const primaryDmgAction = firstStep[0];
             const primaryKbAction = isFasterExecution ? sourceOneKB_1 : sourceOneKB_2;
-            primaryDmgAction.damage = CombatUtils.getMonkeyDamage(primary.dmg * 1.5);
+            primaryDmgAction.damage = primary.dmg * 1.5;
             primaryKbAction.dontUse = false;
 
             primaryKbAction.pos = player.real_position;
@@ -191,7 +191,7 @@ export default class AutoInstakiller extends CombatModule {
             const secondaryKbAction = isFasterExecution ? sourceTwoKB_2 : sourceTwoKB_3;
 
             turretDmgAction.damage = 25;
-            secondaryDamageAction.damage = CombatUtils.getMonkeyDamage(secondary.dmg, hasProjectile);
+            secondaryDamageAction.damage = secondary.dmg;
             secondaryDamageAction.dontUse = false;
 
             turretKbAction.dontUse = false;

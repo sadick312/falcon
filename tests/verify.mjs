@@ -570,21 +570,21 @@ function bench(label, fn) {
     assert.equal(chooseHat({ allowDefensiveHats: false, hasSoldier: true, hasWinter: false, hasFlipper: true, hasBooster: true, y: 7000, isMoving: true, threatNear: true }), 31);
 
     // Old Falcon order (user choice 2026-12-09): Bull + Shadow Wings, no Angel/clowned heal wings
-    function chooseWing({ nearEnemy, trapped, breaking, bullMelee, canHitSoon, primaryOnCooldown = false, hitAction = false, hasShadow, hasBlood, hasMonkey }) {
+    // User rule 2026-12-09: Shadow Wings only while attacking, Monkey Tail otherwise (hits swap off it in their own tick)
+    function chooseWing({ nearEnemy, trapped, breaking, bullMelee, hitAction = false, attacking = false, speedNearEnemy = true, hasShadow, hasBlood, hasMonkey }) {
         if (bullMelee) {
             if (hasShadow) return 19;
             if (hasBlood) return 18;
             return 0;
         }
         const isBreaking = (trapped || breaking) && !hitAction; // a real hit swaps off Monkey Tail even trapped/breaking
-        if (isBreaking && hasMonkey) return 11; // trapped/breaking: Monkey Tail even with enemy close (user choice 2026-12-09)
-        if (nearEnemy && !trapped && !breaking && !hitAction && hasMonkey && (!canHitSoon || primaryOnCooldown)) return 11;
-        if (nearEnemy && hasShadow) return 19;
-        if (isBreaking || hitAction) {
+        if (isBreaking && hasMonkey) return 11; // trapped/breaking: Monkey Tail even with enemy close
+        if (isBreaking || hitAction || attacking) {
             if (hasShadow) return 19;
             if (hasBlood) return 18;
             return 0;
         }
+        if (nearEnemy && hasShadow && !speedNearEnemy) return 19; // toggle off: old Shadow-near-enemy
         if (hasMonkey) return 11;
         if (hasShadow) return 19;
         return -1;
@@ -595,7 +595,12 @@ function bench(label, fn) {
     assert.equal(chooseWing({ clowned: false, hurt: false, nearEnemy: true, moving: true, trapped: false, breaking: false, bullMelee: true, canHitSoon: true, hasShadow: true, hasBlood: false, hasAngel: false, hasMonkey: true }), 19);
     assert.equal(chooseWing({ clowned: false, hurt: false, nearEnemy: true, moving: true, trapped: false, breaking: false, bullMelee: true, canHitSoon: true, hasShadow: false, hasBlood: true, hasAngel: false, hasMonkey: true }), 18);
     assert.equal(chooseWing({ clowned: false, hurt: false, nearEnemy: true, moving: true, trapped: false, breaking: false, bullMelee: false, canHitSoon: false, hasShadow: true, hasBlood: true, hasAngel: false, hasMonkey: true }), 11);
-    assert.equal(chooseWing({ clowned: false, hurt: false, nearEnemy: true, moving: true, trapped: false, breaking: false, bullMelee: false, canHitSoon: true, hasShadow: true, hasBlood: true, hasAngel: false, hasMonkey: true }), 19);
+    // Enemy in reach but we are not attacking: Monkey Tail (11); old rule pre-equipped Shadow Wings here
+    assert.equal(chooseWing({ clowned: false, hurt: false, nearEnemy: true, moving: true, trapped: false, breaking: false, bullMelee: false, canHitSoon: true, hasShadow: true, hasBlood: true, hasAngel: false, hasMonkey: true }), 11);
+    // Attacking (non-Bull hit or combat mode): Shadow Wings (19); Speed Near Enemy off: Shadow near enemy (19)
+    assert.equal(chooseWing({ nearEnemy: true, trapped: false, breaking: false, bullMelee: false, hitAction: true, hasShadow: true, hasBlood: true, hasMonkey: true }), 19);
+    assert.equal(chooseWing({ nearEnemy: true, trapped: false, breaking: false, bullMelee: false, attacking: true, hasShadow: true, hasBlood: true, hasMonkey: true }), 19);
+    assert.equal(chooseWing({ nearEnemy: true, trapped: false, breaking: false, bullMelee: false, speedNearEnemy: false, hasShadow: true, hasBlood: true, hasMonkey: true }), 19);
     // Combo #3: in melee reach moving mid-cooldown -> Monkey Tail (11); Shadow Wings unowned -> Monkey Tail (11)
     assert.equal(chooseWing({ clowned: false, hurt: false, nearEnemy: true, moving: true, trapped: false, breaking: false, bullMelee: false, canHitSoon: true, primaryOnCooldown: true, hasShadow: true, hasBlood: true, hasAngel: false, hasMonkey: true }), 11);
     assert.equal(chooseWing({ clowned: false, hurt: false, nearEnemy: true, moving: true, trapped: false, breaking: false, bullMelee: false, canHitSoon: true, primaryOnCooldown: false, hasShadow: false, hasBlood: false, hasAngel: false, hasMonkey: true }), 11);
@@ -611,8 +616,8 @@ function bench(label, fn) {
     assert.equal(chooseWing({ clowned: false, hurt: false, nearEnemy: false, moving: true, trapped: true, breaking: false, bullMelee: false, canHitSoon: false, hasShadow: false, hasBlood: false, hasAngel: false, hasMonkey: false }), 0);
     assert.equal(chooseWing({ clowned: false, hurt: false, nearEnemy: false, moving: true, trapped: false, breaking: true, bullMelee: false, canHitSoon: false, hasShadow: true, hasBlood: false, hasAngel: false, hasMonkey: true }), 11);
     assert.equal(chooseWing({ clowned: false, hurt: false, nearEnemy: false, moving: true, trapped: false, breaking: true, bullMelee: false, canHitSoon: false, hasShadow: true, hasBlood: false, hasAngel: false, hasMonkey: false }), 19);
-    // Clowned & hurt no longer forces heal wings: normal close-enemy rule -> Shadow Wings (19)
-    assert.equal(chooseWing({ clowned: true, hurt: true, nearEnemy: true, moving: true, trapped: false, breaking: false, bullMelee: false, canHitSoon: true, hasShadow: true, hasBlood: true, hasAngel: true, hasMonkey: true }), 19);
+    // Clowned & hurt no longer forces heal wings: normal rule, not attacking -> Monkey Tail (11)
+    assert.equal(chooseWing({ clowned: true, hurt: true, nearEnemy: true, moving: true, trapped: false, breaking: false, bullMelee: false, canHitSoon: true, hasShadow: true, hasBlood: true, hasAngel: true, hasMonkey: true }), 11);
     // Idle hurt: Angel Wings removed, Monkey Tail (11) like old Falcon
     assert.equal(chooseWing({ clowned: false, hurt: true, nearEnemy: false, moving: false, trapped: false, breaking: false, bullMelee: false, canHitSoon: false, hasShadow: true, hasBlood: false, hasAngel: true, hasMonkey: true }), 11);
     assert.equal(chooseWing({ clowned: false, hurt: false, nearEnemy: false, moving: false, trapped: false, breaking: false, bullMelee: false, canHitSoon: false, hasShadow: true, hasBlood: false, hasAngel: true, hasMonkey: true }), 11);
@@ -621,7 +626,7 @@ function bench(label, fn) {
     assert.ok(hatSysSrc.includes("if (isBullMelee) return this.bestCombatWing(player, hasShadowWings);"), "Bull melee must pick Shadow -> Blood -> none");
     assert.ok(!hatSysSrc.includes("ANGEL_WINGS"), "Angel Wings combos were removed (old Falcon order)");
     assert.ok(!hatSysSrc.includes("isBreaking && enemyDistSq > this.CLOSE_DISTANCE_SQ"), "Breaker Monkey Tail must not depend on enemy distance");
-    assert.ok(hatSysSrc.includes("const isAttacking = isBreakingOrAttacking && !isBreaking;"), "Shadow Wings only for attacking, not breaking");
+    assert.ok(hatSysSrc.includes('const isAttacking = hasHitAction || (mode !== "none" && !isBreaking);'), "Shadow Wings only for attacking, not breaking");
     const buyerSrc = fs.readFileSync(path.join(MOD_SRC, "core", "mod", "utils", "AutoBuyer.ts"), "utf8");
     assert.ok(!buyerSrc.includes("ANGEL_WINGS"), "AutoBuyer must not buy Angel Wings nobody wears");
     console.log("PASS: HatSystem clown-guard, defensiveHatSwitching toggle, ownership fallback, & Hat+Wing synergy");
@@ -850,37 +855,48 @@ function bench(label, fn) {
     console.log("PASS: HatSystem pending equip (no duplicate swaps, no skipped swap-back at 2-tick echo)");
 }
 
-// 19. Monkey Tail gates use the worn (pending-aware) tail; our tail never shrinks enemy damage
+// 19. Hits always land at 100%: leaving Monkey Tail takes the tick's equip slot before the hat; our tail never shrinks enemy damage
 {
-    const MONKEY = 11, SHADOW = 19;
-    // Mirrors HatSystem.wornId(true): pending equip wins until the server echoes it or it is overdue
-    function wornTail(serverTail, pending, ticksSincePending, echoTicks = 3) {
-        if (pending === -1 || serverTail === pending || ticksSincePending > echoTicks) return serverTail;
-        return pending;
+    const MONKEY = 11, SHADOW = 19, BULL = 7, SOLDIER = 6, IGNORE = -1;
+    // Mirrors HatSystem.main equip order. One equip per tick is free; a second needs packet budget.
+    function equips({ wornTail, wornHat, acc, hat, budget }) {
+        const sent = [];
+        let used = false;
+        const equip = (kind, id, extra) => {
+            if (used && (!extra || budget < 1)) return;
+            used = true; sent.push([kind, id]);
+        };
+        const leaveMonkey = acc !== IGNORE && acc !== MONKEY && wornTail === MONKEY;
+        if (leaveMonkey) equip("acc", acc, false);
+        if (hat !== IGNORE && hat !== wornHat) equip("hat", hat, leaveMonkey);
+        if (leaveMonkey) return sent;
+        if (used) return sent;
+        if (acc !== IGNORE && acc !== wornTail) equip("acc", acc, false);
+        return sent;
     }
-    // Mirrors HatSystem.hitsWithMonkeyTail: the hit swaps off Monkey in its own tick unless the packet budget is full
-    const syncerAllowed = (serverTail, pending, age, budget = 0) => !(wornTail(serverTail, pending, age) === MONKEY && budget < 1);
 
-    // Swapped off Monkey last tick, server still shows it: syncers may fire (old code blocked 2 ticks)
-    assert.equal(syncerAllowed(MONKEY, SHADOW, 1), true);
-    // Just put Monkey on, no budget for the swap back: hit would land at 20%, so block
-    assert.equal(syncerAllowed(SHADOW, MONKEY, 1), false);
-    // Lost/rejected equip: trust the server again after the echo window
-    assert.equal(syncerAllowed(MONKEY, SHADOW, 4), false);
-    // Trapped/breaking on Monkey Tail with budget for the extra swap: syncers fire, the hit lands off Monkey
-    assert.equal(syncerAllowed(MONKEY, -1, 0, 1), true);
+    // Bull hit while on Monkey Tail, no spare budget: the wing swap wins, the hit lands at 100% (old order: 20%)
+    assert.deepEqual(equips({ wornTail: MONKEY, wornHat: SOLDIER, acc: SHADOW, hat: BULL, budget: 0 }), [["acc", SHADOW]]);
+    // Spare budget: both, wing first
+    assert.deepEqual(equips({ wornTail: MONKEY, wornHat: SOLDIER, acc: SHADOW, hat: BULL, budget: 1 }), [["acc", SHADOW], ["hat", BULL]]);
+    // Back to Monkey after the hit: normal order, hat first
+    assert.deepEqual(equips({ wornTail: SHADOW, wornHat: BULL, acc: MONKEY, hat: SOLDIER, budget: 0 }), [["hat", SOLDIER]]);
 
     const hatSrc19 = fs.readFileSync(path.join(MOD_SRC, "core", "mod", "defense", "defense-modules", "HatSystem.ts"), "utf8");
     assert.ok(hatSrc19.includes('const isBreaking = !hasHitAction && ('), "a hit action must not count as breaking (no Monkey Tail on hits)");
+    assert.ok(hatSrc19.includes("if (leaveMonkey) this.storeEquip(accId, true);"), "leaving Monkey Tail must be sent before the hat");
+    const walk19 = dir => fs.readdirSync(dir, { withFileTypes: true }).flatMap(e => e.isDirectory() ? walk19(path.join(dir, e.name)) : [path.join(dir, e.name)]);
+    const monkeyMath = walk19(MOD_SRC).filter(p => p.endsWith(".ts") && /CombatUtils\.getMonkeyDamage\(|static getMonkeyDamage|hitsWithMonkeyTail\(/.test(fs.readFileSync(p, "utf8")));
+    assert.deepEqual(monkeyMath, [], "our hits are 100%: no 20% Monkey damage math or Monkey gates");
     for (const m of ["AutoMeleeSyncer", "OneTicker", "ProjectileSyncer", "SpikeTicker", "VelocityAttacker"]) {
         const s = fs.readFileSync(path.join(MOD_SRC, "core", "mod", "combat", "modules", m + ".ts"), "utf8");
-        assert.ok(s.includes("HatSystem.hitsWithMonkeyTail()") && !s.includes("wornTail() === STORE_ACCESSORY_MAP.MONKEY_TAIL"), m + " must gate on hitsWithMonkeyTail");
+        assert.ok(!s.includes("MONKEY_TAIL"), m + " must not skip because of Monkey Tail");
     }
 
     // DefenseSystem primary+turret threat for a Monkey-tailed enemy must not depend on our tail
     const priTurretDamage = (primaryDmg, turretDmg) => primaryDmg + turretDmg;
     assert.equal(priTurretDamage(45, 25), 70);
-    console.log("PASS: Monkey Tail gates use worn tail; enemy threat ignores our tail");
+    console.log("PASS: hits land at 100% (wing swap off Monkey Tail goes first); enemy threat ignores our tail");
 }
 
 // 20. ModManager.resolveQueuedActions: a throwing action can't jam the queue; actions queued while running wait a tick
