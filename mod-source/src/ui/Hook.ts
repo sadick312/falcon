@@ -3,6 +3,7 @@ import updateClanMenu, { allianceHolder } from "@core/events/updateClanMenu";
 import TextManager from "@core/logic/TextManager";
 import AttackManager from "@core/mod/combat/core/AttackManager";
 import CombatController from "@core/mod/combat/core/CombatController";
+import MovementManager from "@core/mod/defense/defense-modules/MovementManager";
 import PacketReplayer from "@core/PacketReplayer";
 import Menu from "@menu/Menu";
 import AutoGrinder from "@placing/modules/AutoGrinder";
@@ -71,6 +72,7 @@ Input.init();
 function sendMoveDir() {
     const moveDir = getMoveDir();
     Client.lastMoveDir = moveDir;
+    MovementManager.onInputChange();
 }
 
 document.addEventListener("contextmenu", (event) => event.preventDefault());
@@ -78,6 +80,7 @@ document.addEventListener("contextmenu", (event) => event.preventDefault());
 function resetMovementDir() {
     Input.keys = {};
     Client.lastMoveDir = null;
+    MovementManager.onInputChange();
 }
 
 function toggleChat() {
@@ -101,10 +104,6 @@ gameCanvas.addEventListener("mouseup", (event) => {
     }
 });
 
-gameCanvas.addEventListener("mousedown", (event) => {
-    inWindow = true;
-});
-
 gameCanvas.addEventListener("wheel", (event) => {
     if (!Client.player) return;
     const delta = event.deltaY || event.deltaX;
@@ -117,6 +116,9 @@ gameCanvas.addEventListener("wheel", (event) => {
         RenderingConfig.maxScreenHeight /= 0.95;
     }
 
+    RenderingConfig.maxScreenWidth = Math.min(RenderingConfig.baseScreenWidth * 4, Math.max(RenderingConfig.baseScreenWidth * 0.25, RenderingConfig.maxScreenWidth));
+    RenderingConfig.maxScreenHeight = Math.min(RenderingConfig.baseScreenHeight * 4, Math.max(RenderingConfig.baseScreenHeight * 0.25, RenderingConfig.maxScreenHeight));
+
     WindowResizer.resize();
 });
 
@@ -126,19 +128,8 @@ export function resetScreenSize() {
     WindowResizer.resize();
 }
 
-let inWindow = false;
-
-export function isOnWindow() {
-    return inWindow;
-}
-
 window.onblur = () => {
-    inWindow = false;
-    Input.keys = {};
-};
-
-window.onfocus = () => {
-    inWindow = true;
+    resetMovementDir();
 };
 
 function isKeyboardActive() {
@@ -148,7 +139,6 @@ function isKeyboardActive() {
 const pauseIcon = getElem("paused-icon");
 
 document.addEventListener("keydown", (event) => {
-    inWindow = true;
     if (!Client.player) return;
 
     if (event.code === "Enter") {
@@ -159,21 +149,25 @@ document.addEventListener("keydown", (event) => {
         Input.keys[event.key] = true;
 
         if (moveKeys[event.keyCode]) {
-            sendMoveDir();
+            if (!event.repeat) sendMoveDir();
         } else {
             if (event.code === "KeyR") {
+                if (event.repeat) return;
                 AttackManager.autoInstaToggle = !AttackManager.autoInstaToggle;
             } else if (event.code === "Equal") {
                 resetScreenSize();
             } else if (event.code === "KeyE") {
+                if (event.repeat) return;
                 Client.socket.sendMsg(
                     PacketMap.CLIENT_TO_SERVER.AUTO_GATHER,
                     1
                 );
             } else if (event.shiftKey && event.code === "KeyZ") {
+                if (event.repeat) return;
                 SpriteCache.reset();
                 SpriteCache.renderIcons();
             } else if (event.code === "KeyT" && Menu.getValue("dynamicOneTick")) {
+                if (event.repeat) return;
                 AttackManager.oneTicker.tapMode = !AttackManager.oneTicker.tapMode;
                 TextManager.add(
                     Client.player.render_position.x,
@@ -182,6 +176,7 @@ document.addEventListener("keydown", (event) => {
                     0
                 );
             } else if (event.code === "KeyZ") {
+                if (event.repeat) return;
                 AutoMiller.data.status = !AutoMiller.data.status;
             } else if (/Digit[0-9]/.test(event.code)) {
                 const player = Client.player;
@@ -201,7 +196,8 @@ document.addEventListener("keydown", (event) => {
                         false
                     );
                 }
-            } else if (event.code === "Space") {
+            } else if (event.code === "Space" && Client.mode === "replay") {
+                if (event.repeat) return;
                 PacketReplayer.isPaused = !PacketReplayer.isPaused;
 
                 const pauseMaterialIcon = pauseIcon.querySelector(".material-symbols-outlined");

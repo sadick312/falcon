@@ -1,18 +1,18 @@
 import GameObject from "@constants/GameObject";
 import Player from "@constants/Player";
+import type { ItemGroup } from "@constants/items";
 import PlayerManager from "@core/logic/players/PlayerManager";
 import { PlayerSimulationState } from "@core/mod/simulation/SimulationStates";
 import FakeSocket from "@core/socket/FakeSocket";
 import Socket from "@core/socket/Socket";
 import SocketListener from "@core/socket/SocketListener";
-import CaptchaManager from "@core/utils/CaptchaManager";
 import PacketTracker from "@core/utils/PacketTracker";
 import { AllianceDataType, AllianceNotifi, Point } from "@mod-types/index";
 import { PlacementType } from "@placing/utils/Placer";
 import TaskScheduler from "@services/event-timer/TaskScheduler";
 import { resetScreenSize } from "@ui/Hook";
 import { loadingCirclePage, mainMenu, respawnPage } from "@ui/Loader";
-import ServerBrowser, { serverBrowserPage } from "@ui/ServerBrowser";
+import ServerBrowser, { buildServerUrl, serverBrowserPage } from "@ui/ServerBrowser";
 import ScriptConfig from "@utils/config/ScriptConfig";
 import getElem from "@utils/dom/getElem";
 
@@ -50,6 +50,8 @@ export default class Client {
     static player: Player;
 
     static mySID: number = -1;
+    /** True from our spawn (ADD_PLAYER isYou) until KILL_PLAYER or reconnect. */
+    static alive = false;
 
     static lastDeath: Point;
     static lastMoveDir: number | null;
@@ -66,7 +68,29 @@ export default class Client {
     static mode: "replay" | "normal" = "normal";
     static upgradesObtained = new Set<number>();
 
+    // moomodding "mm_exp" sandbox servers ignore building caps (server canBuild() returns true)
+    static unlimitedBuilds = false;
+
+    /** moomodding.io building cap for a group (moo.umd.js `groups`), Infinity if uncapped. */
+    static getItemLimit(group: ItemGroup) {
+        return typeof group.limit === "number" && !this.unlimitedBuilds ? group.limit : Infinity;
+    }
+
     static async connect(key?: string, region?: string, name?: string) {
+        if (this.socket instanceof Socket && (this.socket.readyState === WebSocket.OPEN || this.socket.readyState === WebSocket.CONNECTING)) {
+            this.socket.onclose = null;
+            // the closing socket can still deliver packets from the old server
+            this.socket.onmessage = null;
+            this.socket.close();
+        }
+        SocketListener.unhook();
+        SocketListener.resetWorld();
+        this.allianceMap.clear();
+        this.upgradesObtained.clear();
+        this.unlimitedBuilds = typeof window !== "undefined" && window.location.hostname === "sandbox.moomodding.io";
+        this.mySID = -1;
+        this.alive = false;
+
         loadingCirclePage.style.display = "none";
         serverBrowserPage.style.display = "none";
         respawnPage.style.display = "flex";
@@ -80,37 +104,42 @@ export default class Client {
         }
 
         const selection = ServerBrowser.selectedOption;
-        const wsAddress = key && region ?
-            `${key}.${region}.moomoo.io` :
+        // reuse the list-built url so the server's port/scheme survive
+        const wsAddress = key ?
+            (selection?.key === key ? selection.url : buildServerUrl(key)) :
             typeof selection === "undefined" ?
-                "localhost:1234" :
-                `${selection.key}.${selection.region}.moomoo.io`;
+                "ws://localhost:1234" :
+                selection.url;
 
         if (selection?.region) {
-            localStorage.setItem("falcon-recent-server", `${selection.key}:${selection.region}:${selection.name}`);
+            ServerBrowser.saveRecent(selection.key, selection.region, selection.name);
         }
 
         gameInformationMetadata.innerText = `region: ${region ?? selection?.region ?? "local"} | NAME: ${name ?? selection?.name ?? "n/a"}`;
         PacketTracker.init();
         TaskScheduler.init();
-        CaptchaManager.renderChallenge(wsAddress);
+
+        // moomodding.io: plain websocket, no captcha or join ticket
+        console.log(`[Falcon] Connecting to '${wsAddress}'`);
+        this.socket = new Socket(wsAddress);
+        SocketListener.hookEvents(this.socket);
     }
 
     static isFriendly(sid: number) {
-        return this.mySID === sid || (Client.player?.team && this.alliancePlayers.includes(sid));
+        if (this.mySID === sid) return true;
+        const team = this.player?.team;
+        if (!team) return false;
+        return this.allianceMap.get(team)?.has(sid) ?? false;
     }
 
     static isTeam(player: Player | PlayerSimulationState, sid: number) {
         if (player.sid === sid) return true;
+        if (!player.team) return false;
+
+        if (this.allianceMap.get(player.team)?.has(sid)) return true;
 
         const owner = PlayerManager.get(sid);
-
-        if (!owner) return false;
-        if (player.team === null || owner.team === null) {
-            return player.sid === owner.sid;
-        }
-
-        return this.allianceMap.get(owner.team)?.has(player.sid) ?? false;
+        return !!owner && owner.team === player.team;
     }
 
     static pingTime: number = 0;

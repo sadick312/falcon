@@ -36,7 +36,7 @@ export default class PacketTracker {
 
     private static get maxCapacity() {
         const parsed = parseInt(Menu.getValue("packetBudgetLimit"));
-        return isNaN(parsed) ? 110 : parsed;
+        return isNaN(parsed) ? 80 : parsed;
     };
 
     private static preallocationPool: AllocationPool = {
@@ -49,8 +49,12 @@ export default class PacketTracker {
     };
 
     static init() {
-        if (this.isInitialized) return;
         this.isInitialized = true;
+        this.head = 0;
+        this.count = 0;
+        this.reservedPackets = 0;
+        this.history.fill(0);
+        this.allocate();
     }
 
     static use(type: keyof typeof PacketAllocationPool, amount: number) {
@@ -61,7 +65,7 @@ export default class PacketTracker {
         const val = HealerUtils.getFoodValue(foodID);
         const total = Math.ceil(100 / val);
 
-        if (total !== this.TOTAL_FOOD) return;
+        if (total === this.TOTAL_FOOD) return;
         this.TOTAL_FOOD = total;
 
         const totalFoodCost = PacketAllocationPool.FOOD * this.TOTAL_FOOD;
@@ -148,7 +152,7 @@ export default class PacketTracker {
         if (!this.isInitialized) return;
 
         const now = performance.now();
-        if (now - this.history[this.head] <= 1e3) return;
+        if (this.history[this.head] > 0 && now - this.history[this.head] <= 1e3) return;
 
         this.history[this.head] = now
         this.head = (this.head + 1) % this.history.length;

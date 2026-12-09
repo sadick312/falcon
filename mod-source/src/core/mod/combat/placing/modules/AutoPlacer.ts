@@ -1,4 +1,6 @@
+import { LIST_ID_MAP } from "@constants/items";
 import Player from "@constants/Player";
+import Client from "@core/Client";
 import PlacementSystem from "@core/mod/combat/core/PlacementSystem";
 import { FinderOptions } from "@core/mod/combat/placing/AngleFinder";
 import PingTracker from "@core/mod/utils/PingTracker";
@@ -8,7 +10,9 @@ import PacketTracker from "@core/utils/PacketTracker";
 import Menu from "@menu/Menu";
 import Angle from "@placing/Angle";
 import Placer, { PlacementTypes } from "@placing/utils/Placer";
+import TaskScheduler from "@services/event-timer/TaskScheduler";
 import ScriptConfig from "@utils/config/ScriptConfig";
+import getDistSq from "@utils/geometry/getDistSq";
 
 export interface PreplacementQueue {
     count: number;
@@ -80,18 +84,24 @@ export default class AutoPlacer extends Placer {
     }
 
     private executePreplaceBatch(arr: Preplacement[], count: number, originalWaitMs: number) {
+        const isAlive = !!Client.player && Client.player.health > 0;
+        let placedAny = false;
+
         for (let i = 0; i < count; i++) {
-            if (originalWaitMs > 0 && this.shouldSkip(arr[i])) continue;
-            this.place(arr[i], arr[i].predict ? PlacementTypes.PREDICTIVE : PlacementTypes.PREPLACE);
+            const skip = !isAlive || this.shouldSkip(arr[i]);
+            if (!skip) {
+                this.place(arr[i], arr[i].predict ? PlacementTypes.PREDICTIVE : PlacementTypes.PREPLACE);
+                placedAny = true;
+            }
             if (originalWaitMs > 0) PacketTracker.freeAfterUse("PLACE", 1);
         }
 
-        ModManager.updateDirection();
+        if (placedAny) ModManager.updateDirection();
     }
 
     private placePreplacement(index: number) {
         const padding = Menu.getValue("prenorounding") ? 0 : .5;
-        let waitMs = ScriptConfig.SERVER_UPDATE_SPEED - PingTracker.getCurrentPing() + padding;
+        let waitMs = ScriptConfig.SERVER_UPDATE_SPEED - PingTracker.getSmoothedPing() + padding;
 
         const preplacement = this.preplacements[index];
         const arr = preplacement.placements;
@@ -106,10 +116,27 @@ export default class AutoPlacer extends Placer {
         }
 
         PacketTracker.use("PLACE", count);
-        setTimeout(this.executePreplaceBatch, waitMs, arr, count, waitMs);
+        TaskScheduler.setTimeout(() => {
+            this.executePreplaceBatch(arr, count, waitMs);
+        }, waitMs);
     }
 
     preStart(player: Player) {
+        const nearestEnemy = ModManager.enemyData.nearest;
+        const placementRange = parseInt(Menu.getValue("autoPlaceRange"));
+        if (
+            !Menu.getValue("autoPlacing") ||
+            player.health <= 0 ||
+            !nearestEnemy ||
+            player.items[4] !== LIST_ID_MAP.PIT_TRAP ||
+            getDistSq(nearestEnemy.real_position, player.real_position) > placementRange * placementRange
+        ) {
+            this.cachedBestAnglesCount = 0;
+            this.potentialPreplacements.count = 0;
+            this.preComputeDuration = 0;
+            return;
+        }
+
         const now = performance.now();
         const preplacer = !!Menu.getValue("preplacer");
         this.finderOptions.preplace = preplacer;
@@ -125,14 +152,21 @@ export default class AutoPlacer extends Placer {
 
         for (let i = 0; i < bestAngles.length; i++) {
             const item = bestAngles[i];
-            this.cachedBestAngles[i].redefine(item.x, item.y, item.scale, item.angle, item.id, item.preplace, item.predict);
+            const cached = this.cachedBestAngles[i];
+            cached.redefine(item.x, item.y, item.scale, item.angle, item.id, item.preplace, item.predict);
+            cached.spikeTick = item.spikeTick;
+            cached.appleInsta = item.appleInsta;
+            cached.shameGrind = item.shameGrind;
             if (item.preplace || item.predict) requirePadding++;
             else if (!shouldTick) offset++;
         }
 
         const totalActions = PacketTracker.request("PLACE", bestAngles.length - offset, requirePadding);
-        for (let i = 0, len = Math.min(bestAngles.length, totalActions); i < len; i++) {
+        let counted = 0;
+        for (let i = 0; i < bestAngles.length && counted < totalActions; i++) {
             const item = bestAngles[i];
+            if (!item.preplace && !item.predict && !shouldTick) continue;
+            counted++;
 
             if (item.preplace && !item.overlap) {
                 const arr = preplacement.placements[preplacement.count++];
@@ -150,7 +184,6 @@ export default class AutoPlacer extends Placer {
         let hasPreplacements = false;
 
         const currentIndex = this.preplacementsBufferHead;
-        let preplacementInformalCount = 0;
         let requirePadding = 0;
         let offset = 0;
 
@@ -170,19 +203,23 @@ export default class AutoPlacer extends Placer {
         }
 
         const totalActions = PacketTracker.request("PLACE", bestAnglesCount - offset, requirePadding);
-        for (let i = 0, len = Math.min(bestAnglesCount, totalActions); i < len; i++) {
+        let executedCount = 0;
+        for (let i = 0; i < bestAnglesCount; i++) {
+            if (executedCount >= totalActions) break;
             const item = bestAngles[i];
             if (this.shouldSkip(item)) continue;
 
             if (item.preplace || item.predict) {
                 hasPreplacements = true;
-                preplacementInformalCount++;
                 this.updatePreplacement(currentIndex, item);
+                executedCount++;
                 continue;
             }
 
-            if (shouldTick)
+            if (shouldTick) {
                 this.place(item);
+                executedCount++;
+            }
         }
 
         if (hasPreplacements) {
@@ -190,7 +227,7 @@ export default class AutoPlacer extends Placer {
         }
 
         const took = (performance.now() - now) + this.preComputeDuration;
-        ModManager.activityList.push("autoPlace");
+        if (executedCount > 0) ModManager.activityList.push("autoPlace");
         this.preComputeDuration = 0;
         this.update(took.toFixed(2));
     }

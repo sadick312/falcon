@@ -1,13 +1,17 @@
 import items from "@constants/items";
+import { PLAYER_RADIUS } from "@utils/geometry/placeDistance";
 import Player from "@constants/Player";
 import { accessoryMap, hatMap, STORE_HAT_MAP } from "@constants/store";
 import Client from "@core/Client";
+import Socket from "@core/socket/Socket";
+import HatSystem from "@core/mod/defense/defense-modules/HatSystem";
 import ObjectManager from "@core/logic/ObjectManager";
 import AttackManager from "@core/mod/combat/core/AttackManager";
 import AutoPusher from "@core/mod/combat/core/AutoPusher";
 import MovementUtils from "@core/mod/defense/utils/MovementUtils";
 import ModManager from "@core/ModManager";
 import Menu from "@menu/Menu";
+import { Point } from "@mod-types/index";
 import PacketMap from "@root/utils/socket/PacketMap";
 import { Input } from "@ui/Hook";
 import ScriptConfig from "@utils/config/ScriptConfig";
@@ -24,16 +28,22 @@ export default class MovementManager {
         Client.socket.sendMsg(PacketMap.CLIENT_TO_SERVER.MOVE, moveDir);
     }
 
+    private static decentGearBuf: [number, number, number] = [STORE_HAT_MAP.BOOSTER_HAT, 0, 0];
+    private static projectBuf: Point = { x: 0, y: 0 };
+    private static finalProjectBuf: Point = { x: 0, y: 0 };
+
     static project(
         player: Player,
         moveDir: number,
         includeDecel?: boolean,
-        customData?: [skinIndex: number | undefined, tailIndex: number | undefined, weaponIndex: number | undefined]
+        customData?: [skinIndex: number | undefined, tailIndex: number | undefined, weaponIndex: number | undefined],
+        out?: Point
     ) {
-        if (typeof customData === "undefined") customData = [undefined, undefined, undefined];
-        const skinIndex = customData[0] ?? player.skinIndex;
-        const tailIndex = customData[1] ?? player.tailIndex;
-        const weaponIndex = customData[2] ?? player.weaponIndex;
+        // Our own speed next tick follows the equips we already sent, not the 1-2 tick old server echo
+        const isMe = player === Client.player;
+        const skinIndex = customData?.[0] ?? (isMe ? HatSystem.wornHat() : player.skinIndex);
+        const tailIndex = customData?.[1] ?? (isMe ? HatSystem.wornTail() : player.tailIndex);
+        const weaponIndex = customData?.[2] ?? player.weaponIndex;
         const delta = ScriptConfig.SERVER_UPDATE_SPEED;
 
         const wpn = items.weapons[weaponIndex];
@@ -65,6 +75,12 @@ export default class MovementManager {
             travelY = momentumY + accelY;
         }
 
+        if (out) {
+            out.x = realPos.x + travelX;
+            out.y = realPos.y + travelY;
+            return out;
+        }
+
         return { x: realPos.x + travelX, y: realPos.y + travelY };
     }
 
@@ -92,15 +108,13 @@ export default class MovementManager {
         const closeObjects = ObjectManager.pool.closeObjects;
         const player = Client.player;
 
-        const decentGear: [number, number, number] = [
-            STORE_HAT_MAP.BOOSTER_HAT,
-            player.tailIndex,
-            player.weaponIndex
-        ];
+        const decentGear = this.decentGearBuf;
+        decentGear[1] = HatSystem.wornTail();
+        decentGear[2] = player.weaponIndex;
 
         const realPos = player.real_position;
-        const project = this.project(player, moveDir, false, decentGear);
-        const finalProjection = this.project(player, moveDir, true, decentGear);
+        const project = this.project(player, moveDir, false, decentGear, this.projectBuf);
+        const finalProjection = this.project(player, moveDir, true, decentGear, this.finalProjectBuf);
         const shouldIgnoreMyTeleports = Menu.getValue("safeWalkIgnoreMyTps");
         const safeWalkIgnoreAllyBoostPads = Menu.getValue("safeWalkIgnoreAllyBoostPads");
 
@@ -118,7 +132,7 @@ export default class MovementManager {
             if (!isBoostPad && !isTeleport && !isDangerousObject)
                 continue;
 
-            const scale = 35 + gameObject.getScale();
+            const scale = PLAYER_RADIUS + gameObject.getScale();
             const projectCollision = lineInCircle(realPos, project, gameObject, scale);
             const finalProjectCollision = lineInCircle(realPos, finalProjection, gameObject, scale);
 
@@ -130,7 +144,41 @@ export default class MovementManager {
         return false;
     }
 
+    static reset() {
+        this.lastMoveDir = null;
+        this.sentMovePacket = false;
+    }
+
+    static onInputChange() {
+        if (!Client.alive || !Client.player || Client.player.health <= 0) return;
+        if (!(Client.socket instanceof Socket) || Client.socket.readyState !== WebSocket.OPEN) return;
+
+        if (
+            AttackManager.currentAttackAction?.reason === "oneTick" ||
+            AttackManager.oneTicker.tapMode ||
+            AutoPusher.autoPushing ||
+            Menu.getValue("autoPlay")
+        ) {
+            return;
+        }
+
+        let moveDir = Client.lastMoveDir;
+        if (typeof moveDir === "number" && Menu.getValue("safeWalk") && !Input.keys["ShiftLeft"]) {
+            if (this.checkAngleCollision(moveDir)) {
+                moveDir = null;
+            }
+        }
+
+        this.move(moveDir);
+    }
+
     static main() {
+        if (!Client.player || Client.player.health <= 0) {
+            this.lastMoveDir = null;
+            this.sentMovePacket = false;
+            return;
+        }
+
         let moveDir = this.getMoveDir();
         this.sentMovePacket = false;
 

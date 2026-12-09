@@ -26,7 +26,7 @@ export default class PlayerUpdateEvent extends MessageHandler<UpdatePlayerPacket
     static lastReceive = 0;
 
     private preTick() {
-        Client.buildingsHit = [];
+        Client.buildingsHit.length = 0;
 
         ModManager.tick++;
         ModManager.enemyData.nearest = null;
@@ -37,7 +37,8 @@ export default class PlayerUpdateEvent extends MessageHandler<UpdatePlayerPacket
 
     private onTick(positions: any[], attributes: any[]) {
         const player = Client.player;
-        PlayerStateManager.placementMap.clear();
+        // The lag watchdog (PacketBatcher) replays an empty update; keep the last gold order so that tick's gold-index reads still work
+        if (positions.length > 0) PlayerStateManager.placementMap.clear();
 
         let placement = 0;
 
@@ -110,17 +111,19 @@ export default class PlayerUpdateEvent extends MessageHandler<UpdatePlayerPacket
             player.clowned = player.skinIndex === STORE_HAT_MAP.SHAME;
         }
 
-        if (player.team) {
+        if (player && player.team) {
             const allianceBucket = Client.allianceMap.get(player.team);
             const len = Client.alliancePlayers.length;
             if (!allianceBucket) return;
 
-            allianceBucket.clear();
-            allianceBucket.add(Client.mySID);
+            if (len > 0) {
+                allianceBucket.clear();
+                allianceBucket.add(Client.mySID);
 
-            for (let i = 0; i < len; i += 2) {
-                const sid = Client.alliancePlayers[i] as number;
-                allianceBucket.add(sid);
+                for (let i = 0; i < len; i += 2) {
+                    const sid = Client.alliancePlayers[i] as number;
+                    allianceBucket.add(sid);
+                }
             }
         } else {
             Client.alliancePlayers.length = 0;
@@ -128,6 +131,7 @@ export default class PlayerUpdateEvent extends MessageHandler<UpdatePlayerPacket
     }
 
     private postTick(hidden: number[]) {
+        if (!Client.player) return;
         let smallestDistance = Infinity;
         this.tmpSidSet.clear();
 
@@ -151,8 +155,8 @@ export default class PlayerUpdateEvent extends MessageHandler<UpdatePlayerPacket
             if (player.clowned && player.skinIndex === STORE_HAT_MAP.SHAME)
                 player.shameTimer -= ScriptConfig.SERVER_UPDATE_SPEED;
 
-            player.last_render_position.x = player.render_position.x;
-            player.last_render_position.y = player.render_position.y;
+            // Do not reset last_render_position or deltaTime here: onTick already updates them
+            // when real positions arrive, and resetting them on empty watchdog ticks brakes interpolation.
 
             if (!player.stateUpdate.attribute) {
                 if (player.skinIndex !== STORE_HAT_MAP.SHAME) player.lastSkinIndex = player.skinIndex;
@@ -168,7 +172,7 @@ export default class PlayerUpdateEvent extends MessageHandler<UpdatePlayerPacket
                 const pos = player.real_position;
                 const distanceSq = getDistSq(pos, myPos);
 
-                if (smallestDistance > getDistSq(pos, myPos)) {
+                if (distanceSq < smallestDistance) {
                     smallestDistance = distanceSq;
                     ModManager.enemyData.nearest = player;
                 }
@@ -215,28 +219,18 @@ export default class PlayerUpdateEvent extends MessageHandler<UpdatePlayerPacket
                 }
             }
 
-            player.deltaTime = 0;
             player.stateUpdate.attribute = false;
             player.stateUpdate.position = false;
             this.tmpSidSet.add(player.sid);
         }
+
+        if (stackedText) TextManager.flushStacked();
 
         for (let i = 0, len = players.length; i < len; i++) {
             const player = players[i];
 
             if (!this.tmpSidSet.has(player.sid)) {
                 player.resetReloads();
-            }
-
-            if (stackedText) {
-                const healthHealed = ~~player.healthHealed;
-                const damageTaken = ~~player.damageTaken;
-
-                if (player.healthHealed > 0 && Client.mySID === player.sid)
-                    TextManager.add(player.real_position.x, player.real_position.y, -healthHealed, 0);
-
-                if (player.damageTaken > 0 && Client.mySID !== player.sid)
-                    TextManager.add(player.real_position.x, player.real_position.y, damageTaken, 0);
             }
 
             player.healthHealed = 0;
@@ -260,6 +254,7 @@ export default class PlayerUpdateEvent extends MessageHandler<UpdatePlayerPacket
         if (Client.socket instanceof FakeSocket)
             console.log(ModManager.brainState);
 
-        for (const e of ModManager.enemyData.all) e.damages.length = 0;
+        // Every player, not only visible enemies: a teammate's damage list otherwise grew for its whole life
+        for (const p of PlayerManager.players.handler.all) p.damages.length = 0;
     }
 }

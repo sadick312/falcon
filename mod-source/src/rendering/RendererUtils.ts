@@ -194,51 +194,6 @@ export const resRenderers: Record<number, (obj: GameObject, ctx: CanvasRendering
     3: (obj, ctx) => renderStone(obj, ctx, "#e0c655", "#ebdca3")
 };
 
-export const buildingHealthRenders: Record<string, (obj: GameObject, ctx: CanvasRenderingContext2D) => void> = {
-    "wood wall": (obj, ctx) => {
-        const angleRot = Math.PI / 6;
-
-        ctx.rotate(angleRot);
-        RendererUtils.drawPartialPolygonStroke(ctx, 6, 0, 0, obj.scale * 1.1, obj.health / obj.maxHealth);
-        ctx.rotate(-angleRot);
-    },
-    "stone wall": (obj, ctx) => {
-        const angleRot = Math.PI / 6;
-
-        ctx.rotate(angleRot);
-        RendererUtils.drawPartialPolygonStroke(ctx, 6, 0, 0, obj.scale * 1.1, obj.health / obj.maxHealth);
-        ctx.rotate(-angleRot);
-    },
-    "castle wall": (obj, ctx) => {
-        const angleRot = Math.PI / 8;
-
-        ctx.rotate(angleRot);
-        RendererUtils.drawPartialPolygonStroke(ctx, 8, 0, 0, obj.scale * 1.1, obj.health / obj.maxHealth);
-        ctx.rotate(-angleRot);
-    },
-
-    spikes: (obj, ctx) => RendererUtils.drawPartialCircleStroke(0, 0, ctx, obj.scale * .6, obj.health / obj.maxHealth),
-    "greater spikes": (obj, ctx) => RendererUtils.drawPartialCircleStroke(0, 0, ctx, obj.scale * .6, obj.health / obj.maxHealth),
-    "poison spikes": (obj, ctx) => RendererUtils.drawPartialCircleStroke(0, 0, ctx, obj.scale * .6, obj.health / obj.maxHealth),
-    "spinning spikes": (obj, ctx) => RendererUtils.drawPartialCircleStroke(0, 0, ctx, obj.scale * .6, obj.health / obj.maxHealth),
-
-    "pit trap": (obj, ctx) => {
-        const angleRot = Math.PI / 6;
-
-        ctx.rotate(angleRot);
-        RendererUtils.drawPartialPolygonStroke(ctx, 6, 0, 0, obj.scale * 1.1, obj.health / obj.maxHealth);
-        ctx.rotate(-angleRot);
-    },
-    "boost pad": (obj, ctx) => {
-        const angleRot = Math.PI / 4;
-        const rectSize = obj.scale * 1.425;
-
-        ctx.rotate(angleRot);
-        RendererUtils.drawPartialPolygonStroke(ctx, 4, 0, 0, rectSize, obj.health / obj.maxHealth)
-        ctx.rotate(-angleRot);
-    },
-};
-
 export default class RendererUtils {
     static outlineWidth = 5.5;
     static outlineColor = "#525252";
@@ -261,7 +216,7 @@ export default class RendererUtils {
         "#bf8f54", "#cbb091", "#896c4b",
         "#fadadc", "#ececec", "#c37373",
         "#4c4c4c", "#ecaff7", "#738cc3",
-        "#8bc373"
+        "#8bc373", "#91b2db"
     ];
 
     static cowNames = [
@@ -373,6 +328,9 @@ export default class RendererUtils {
             this.accessPointers[id] = tmpObj;
         }
 
+        // unknown id (e.g. a server-only accessory): skip instead of throwing and hiding other players
+        if (!tmpObj) return;
+
         if (tmpAccessory.isLoaded) {
             mainContext.save();
             mainContext.translate(-20 - (tmpObj.xOff ?? 0), 0);
@@ -406,6 +364,8 @@ export default class RendererUtils {
             tmpObj = store.hatMap.get(+id)!;
             this.skinPointers[id] = tmpObj;
         }
+
+        if (!tmpObj) return;
 
         if (tmpSkin.isLoaded) {
             mainContext.drawImage(tmpSkin, -tmpObj.scale / 2, -tmpObj.scale / 2, tmpObj.scale, tmpObj.scale);

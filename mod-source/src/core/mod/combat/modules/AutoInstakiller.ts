@@ -53,6 +53,8 @@ export default class AutoInstakiller extends CombatModule {
         if (AttackManager.isAttacking()) return false;
         if (!HatSystem.allowHatSwitch()) return false;
         if (!ModManager.enemyData.nearest) return false;
+        // both sequences need turret gear (25 dmg) and bull helmet; without them the insta cannot kill
+        if (!Client.player.skins[STORE_HAT_MAP.TURRET_GEAR] || !Client.player.skins[STORE_HAT_MAP.BULL_HELMET]) return false;
         if (AttackManager.autoInstaToggle) return true;
         if (AttackManager.placeIntent.retrap) return false;
         if (!Menu.getValue("attackFactoringKB:insta")) return false;
@@ -127,9 +129,9 @@ export default class AutoInstakiller extends CombatModule {
     private modifySimulationActions(player: Player, nearestEnemy: Player, shouldReverseInsta: boolean, hasProjectile: boolean, primary: WeaponFetchData, secondary: WeaponFetchData) {
         this.resetAllActions();
 
-        const myPositionalSpot = PlayerStateManager.placementMap.get(player.sid)!;
-        const enemyPositionalSpot = PlayerStateManager.placementMap.get(nearestEnemy.sid)!;
-        const isFasterExecution = myPositionalSpot < enemyPositionalSpot;
+        const myPositionalSpot = PlayerStateManager.placementMap.get(player.sid);
+        const enemyPositionalSpot = PlayerStateManager.placementMap.get(nearestEnemy.sid);
+        const isFasterExecution = PlayerStateManager.updatesBefore(myPositionalSpot, enemyPositionalSpot);
 
         const actions = this.simulationActions;
         const firstStep = actions[0];
@@ -149,24 +151,25 @@ export default class AutoInstakiller extends CombatModule {
             const turretDmgAction = firstStep[0];
             const hammerDamageAction = firstStep[1];
 
-            const hammerKbAction = isFasterExecution ? sourceOneKB_1 : sourceOneKB_2;
+            const hammerKbAction = hasProjectile ? sourceOneKB_2 : (isFasterExecution ? sourceOneKB_1 : sourceOneKB_2);
             const turretKbAction = sourceTwoKB_2;
 
             turretDmgAction.damage = 25;
-            hammerDamageAction.damage = CombatUtils.getMonkeyDamage(secondary.dmg);
+            hammerDamageAction.damage = secondary.dmg;
             hammerDamageAction.dontUse = false;
 
             turretKbAction.dontUse = false;
             hammerKbAction.dontUse = false;
 
-            turretKbAction.pos = hammerKbAction.pos = player.real_position;
+            turretKbAction.pos = player.real_position;
+            hammerKbAction.pos = hasProjectile ? player.next_position : player.real_position;
             turretKbAction.knockPower = .3;
             hammerKbAction.knockPower = secondary.totalKnock;
 
             // second tick
             const primaryDmgAction = secondStep[0];
             const primaryKbAction = isFasterExecution ? sourceOneKB_2 : sourceOneKB_3;
-            primaryDmgAction.damage = CombatUtils.getMonkeyDamage(primary.dmg * 1.5);
+            primaryDmgAction.damage = primary.dmg * 1.5;
             primaryKbAction.dontUse = false;
 
             primaryKbAction.pos = player.next_position;
@@ -175,7 +178,7 @@ export default class AutoInstakiller extends CombatModule {
             // first tick
             const primaryDmgAction = firstStep[0];
             const primaryKbAction = isFasterExecution ? sourceOneKB_1 : sourceOneKB_2;
-            primaryDmgAction.damage = CombatUtils.getMonkeyDamage(primary.dmg * 1.5);
+            primaryDmgAction.damage = primary.dmg * 1.5;
             primaryKbAction.dontUse = false;
 
             primaryKbAction.pos = player.real_position;
@@ -188,7 +191,7 @@ export default class AutoInstakiller extends CombatModule {
             const secondaryKbAction = isFasterExecution ? sourceTwoKB_2 : sourceTwoKB_3;
 
             turretDmgAction.damage = 25;
-            secondaryDamageAction.damage = CombatUtils.getMonkeyDamage(secondary.dmg, hasProjectile);
+            secondaryDamageAction.damage = secondary.dmg;
             secondaryDamageAction.dontUse = false;
 
             turretKbAction.dontUse = false;
@@ -217,7 +220,7 @@ export default class AutoInstakiller extends CombatModule {
         const goldHammerDamage = 272.25;
         let isPushable = false;
 
-        if (withinDist(playerPos, simTrap, maxRange) || simTrap.health <= goldHammerDamage) return false;
+        if (!withinDist(playerPos, simTrap, maxRange) || simTrap.health <= goldHammerDamage) return false;
 
         for (let i = 0, len = closeObjects.length; i < len; i++) {
             const gameObject = closeObjects[i];
@@ -269,7 +272,7 @@ export default class AutoInstakiller extends CombatModule {
         if (!CombatUtils.getCombatDistance(player, nearestEnemy, weaponRange - 1)) return;
 
         const shouldReverseInsta = hasGreatHammer || hasSpikeGear;
-        const hasProjectile = !!items.weapons[secondary.id].projectile;
+        const hasProjectile = items.weapons[secondary.id].projectile !== undefined;
         if (!hasGreatHammer && !hasProjectile) return;
 
         this.modifySimulationActions(player, nearestEnemy, shouldReverseInsta, hasProjectile, primary, secondary);

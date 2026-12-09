@@ -54,7 +54,7 @@ export default class SpriteCache {
 
         const objData = items.list[obj.id];
 
-        if (!asIcon && this.itemSprites[objId] && this.itemSprites[objId])
+        if (!asIcon && this.itemSprites[objId])
             return this.itemSprites[objId];
 
         const scale = obj.scale;
@@ -86,6 +86,7 @@ export default class SpriteCache {
     static renderIcons() {
         for (const icon of this.icons) {
             const img = document.createElement("img");
+            if (icon === "oneTickCrosshair" || icon === "crosshair") img.crossOrigin = "anonymous";
             img.src = icon === "oneTickCrosshair" ? "https://i.imgur.com/0bpFKDO.png" : icon === "crosshair" ? "https://upload.wikimedia.org/wikipedia/commons/9/95/Crosshairs_Red.svg" : `../../img/icons/${icon}.png`;
 
             img.onload = () => {

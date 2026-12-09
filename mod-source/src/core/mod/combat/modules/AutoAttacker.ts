@@ -54,8 +54,8 @@ export default class AutoAttacker extends CombatModule {
     ];
 
     private modifyActions(player: Player, nearestEnemy: Player, primary: WeaponFetchData) {
-        const myPositionalSpot = PlayerStateManager.placementMap.get(player.sid)!;
-        const enemyPositionalSpot = PlayerStateManager.placementMap.get(nearestEnemy.sid)!;
+        const myPositionalSpot = PlayerStateManager.placementMap.get(player.sid);
+        const enemyPositionalSpot = PlayerStateManager.placementMap.get(nearestEnemy.sid);
         const actions = this.simulationActions;
 
         const firstActions = actions[0];
@@ -65,11 +65,11 @@ export default class AutoAttacker extends CombatModule {
         const sameTickKbAction = firstActions[1];
         const nextTickKbAction = secondActions[0];
 
-        damageAction.damage = CombatUtils.getMonkeyDamage(primary.dmg * 1.5);
+        damageAction.damage = AttackManager.getBullHitDamage(primary.dmg);
         sameTickKbAction.knockPower = nextTickKbAction.knockPower = primary.totalKnock;
         sameTickKbAction.pos = nextTickKbAction.pos = player.real_position;
 
-        if (myPositionalSpot < enemyPositionalSpot) {
+        if (PlayerStateManager.updatesBefore(myPositionalSpot, enemyPositionalSpot)) {
             sameTickKbAction.dontUse = false;
             nextTickKbAction.dontUse = true;
         } else {
@@ -80,13 +80,14 @@ export default class AutoAttacker extends CombatModule {
 
     execute() {
         const nearestEnemy = ModManager.enemyData.nearest!;
+        if (nearestEnemy.trap) return;
+
         const player = Client.player;
         const primary = PlayerCombatManager.fetch(player, 0);
         if (primary.reload !== 1) return;
 
         const primaryRange = items.weapons[primary.id].range
         if (!CombatUtils.getCombatDistance(player, nearestEnemy, primaryRange)) return;
-        if (nearestEnemy.trap) return;
 
         this.modifyActions(player, nearestEnemy, primary);
 

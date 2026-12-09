@@ -3,6 +3,7 @@ import items, { ListItem } from "@constants/items";
 import Player from "@constants/Player";
 import Client from "@core/Client";
 import ObjectManager from "@core/logic/ObjectManager";
+import ModManager from "@core/ModManager";
 import Menu from "@core/menu/Menu";
 import { Point } from "@mod-types/index";
 import Angle from "@placing/Angle";
@@ -11,6 +12,7 @@ import getDir from "@utils/angle/getDir";
 import normalizeAngle from "@utils/angle/normalizeAngle";
 import ScriptConfig from "@utils/config/ScriptConfig";
 import getDistSq from "@utils/geometry/getDistSq";
+import placeDistance from "@utils/geometry/placeDistance";
 
 type AngleItemContextIntervals = "open" | "raw" | "invalid" | "valid";
 type AngleItemContextIndexs = `${AngleItemContextIntervals}Index`;
@@ -103,7 +105,7 @@ export default class AngleFinder {
 
     static angleBuffer: Angle[] = Array.from({ length: this.HIGHEST_ANGLE_COUNT }, () => new Angle(0, 0, 0, 0, 0));
 
-    private static readonly MAX_INTERVALS = 30; // a estimate
+    private static readonly MAX_INTERVALS = 64; // bounded buffer for dense fights
     private static tmpBuffer = new Float32Array(AngleFinder.MAX_INTERVALS * 2);
 
     private static data: FinderComputeContext = {
@@ -156,8 +158,10 @@ export default class AngleFinder {
     }
 
     private static computeInterval(playerPos: Point, obj: GameObject, item: ListItem, interval: Float32Array, index: number, isOurPlayer: boolean, isPreplace?: boolean) {
+        if (index + 4 > interval.length) return index;
+
         const itemScale = item.scale;
-        const placementOffset = 35 + itemScale + (item.placeOffset ?? 0);
+        const placementOffset = placeDistance(item);
         const placeDistanceSq = placementOffset * placementOffset;
 
         const objScale = (this.riverObject === obj ? this.riverObject.scale :
@@ -171,7 +175,6 @@ export default class AngleFinder {
 
         if (distanceSq > maxReach * maxReach) return index;
 
-        const distance = Math.sqrt(distanceSq);
         const isRiverObject = obj === this.riverObject;
         const riverObjectEffectiveScale = this.riverObject.scale - 20;
         const riverObjectEffectiveScaleSq = riverObjectEffectiveScale * riverObjectEffectiveScale;
@@ -187,11 +190,13 @@ export default class AngleFinder {
             }
         }
 
-        if ((obj.blocker && distanceSq < AngleFinder.CLOSEST_BLOCKER_DISTANCE_SQ) || distanceSq < AngleFinder.CLOSEST_OBJ_DISTANCE_SQ || isWithinRiver) {
+        if (distanceSq === 0 || (obj.blocker && distanceSq < AngleFinder.CLOSEST_BLOCKER_DISTANCE_SQ) || distanceSq < AngleFinder.CLOSEST_OBJ_DISTANCE_SQ || isWithinRiver) {
             interval[index++] = 0;
             interval[index++] = Math.PI * 2;
             return index;
         }
+
+        const distance = Math.sqrt(distanceSq);
 
         const num = placeDistanceSq + distanceSq - totalRadiusSq;
         const den = 2 * distance * placementOffset;
@@ -277,6 +282,7 @@ export default class AngleFinder {
             const end = invalid[i + 1];
 
             if (start > lastEnd) {
+                if (index + 2 > valid.length) break;
                 valid[index++] = lastEnd;
                 valid[index++] = start;
             }
@@ -284,7 +290,7 @@ export default class AngleFinder {
             lastEnd = Math.max(lastEnd, end);
         }
 
-        if (lastEnd < Math.PI * 2) {
+        if (lastEnd < Math.PI * 2 && index + 2 <= valid.length) {
             valid[index++] = lastEnd;
             valid[index++] = Math.PI * 2;
         }
@@ -296,10 +302,10 @@ export default class AngleFinder {
 
     private static convertToBudget(unparsed: string, options: Readonly<FinderOptions>) {
         const parsed = parseInt(unparsed);
-        const level = isNaN(parsed) ? 7 : parsed;
+        const level = Math.max(1, Math.min(10, isNaN(parsed) ? 7 : parsed));
         const budgetMlt = options.budgetMlt ?? 1;
 
-        return (this.budgets[level - 1] * budgetMlt) | 0;
+        return Math.max(1, Math.min(70, (this.budgets[level - 1] * budgetMlt) | 0));
     }
 
     private static optionalDefaultOther = new Float32Array(0);
@@ -311,17 +317,24 @@ export default class AngleFinder {
         totalWidth: number,
         budget: number
     ) {
+        if (totalWidth <= 0 || budget <= 0) return 0;
         let index = 0;
 
         for (let i = 0; i < intervalIndex; i += 2) {
+            if (index >= container.length) break;
+
             const sampleStart = intervals[i];
             const sampleEnd = intervals[i + 1];
+            if (sampleEnd < sampleStart) continue;
 
             const trueWidth = sampleEnd - sampleStart;
             const ratio = trueWidth / totalWidth;
-            const count = Math.max(0, (ratio * budget) | 0);
+            let count = Math.max(0, (ratio * budget) | 0);
 
-            if (sampleEnd < sampleStart) continue;
+            // Sample midpoint of tight valid gaps (>= 0.01 rad) when budget is still available
+            if (count <= 0 && trueWidth >= 0.01 && index < budget) {
+                count = 1;
+            }
             if (count <= 0) continue;
 
             if (count === 1) {
@@ -331,6 +344,7 @@ export default class AngleFinder {
                 const step = shrunkenWidth / (count - 1);
 
                 for (let j = 0; j < count; j++) {
+                    if (index >= container.length) break;
                     container[index++] = sampleStart + (step * j);
                 }
             }
@@ -387,9 +401,10 @@ export default class AngleFinder {
         isPreplacement: boolean, options: Readonly<FinderOptions>
     ) {
         const scale = item.scale;
-        const offset = 35 + scale + (item.placeOffset ?? 0);
+        const offset = placeDistance(item);
 
         for (let i = 0; i < samplesIndex; i++) {
+            if (currentIdx >= this.angleBuffer.length) break;
             const ang = samples[i];
             const x = playerPos.x + Math.cos(ang) * offset;
             const y = playerPos.y + Math.sin(ang) * offset;
@@ -403,26 +418,27 @@ export default class AngleFinder {
     }
 
     private static gradeAll(
-        playerPos: Point,
+        playerPos: Point, playerNextPos: Point,
         spikeItem: ListItem,
         samples: FinderSampleContext, spikeSamplesIndex: number, trapSamplesIndex: number,
         options: Readonly<FinderOptions>
     ) {
         const trapItem = items.list[15];
+        const normalPos = options.replace ? playerNextPos : playerPos;
 
         let currentIdx = 0;
         const trapSamples = samples.trapSamples;
         const spikeSamples = samples.spikeSamples;
 
         currentIdx = this.grade(
-            playerPos,
+            normalPos,
             trapSamples, trapSamplesIndex,
             trapItem, currentIdx,
             false, options
         );
 
         currentIdx = this.grade(
-            playerPos,
+            normalPos,
             spikeSamples, spikeSamplesIndex,
             spikeItem, currentIdx,
             false, options
@@ -436,34 +452,19 @@ export default class AngleFinder {
             const spikePreplaceSamplesIndex = samples.spikePreplaceSamplesIndex;
 
             currentIdx = this.grade(
-                playerPos,
+                playerNextPos,
                 trapPreplaceSamples, trapPreplacementsIndex,
                 trapItem, currentIdx,
                 true, options
             );
 
             this.grade(
-                playerPos,
+                playerNextPos,
                 spikePreplaceSamples, spikePreplaceSamplesIndex,
                 spikeItem, currentIdx,
                 true, options
             );
         }
-    }
-
-    private static computeAllIntervals(
-        playerPos: Point, gameObject: GameObject,
-        spikeItem: ListItem, trapItem: ListItem,
-        ctx: FinderComputeContext, isOurPlayer: boolean, options: Readonly<FinderOptions>
-    ) {
-        if (gameObject.willBreak && options.preplace) {
-            if (!options.trap) ctx.spike.openIndex = this.computeInterval(playerPos, gameObject, spikeItem, ctx.spike.open, ctx.spike.openIndex, isOurPlayer, true);
-            if (!options.spike) ctx.trap.openIndex = this.computeInterval(playerPos, gameObject, trapItem, ctx.trap.open, ctx.trap.openIndex, isOurPlayer, true);
-            return;
-        }
-
-        if (!options.trap) ctx.spike.rawIndex = this.computeInterval(playerPos, gameObject, spikeItem, ctx.spike.raw, ctx.spike.rawIndex, isOurPlayer);
-        if (!options.spike) ctx.trap.rawIndex = this.computeInterval(playerPos, gameObject, trapItem, ctx.trap.raw, ctx.trap.rawIndex, isOurPlayer);
     }
 
     private static shrinkInterval(
@@ -473,6 +474,7 @@ export default class AngleFinder {
     ) {
         let count = ctx[shrinkenIntervalIndex];
         const tmpBuffer = this.tmpBuffer;
+        const maxLen = tmpBuffer.length;
 
         for (let i = 0; i < ctx[shrinkerIntervalIndex]; i += 2) {
             const invStart = ctx[shrinkerInterval][i];
@@ -489,11 +491,13 @@ export default class AngleFinder {
                 const isInvalidBisectingOpen = invStart > openStart && invEnd < openEnd;
 
                 if (isIntervalsNotOverlapping) {
+                    if (index + 2 > maxLen) break;
                     tmpBuffer[index++] = openStart;
                     tmpBuffer[index++] = openEnd;
                 } else if (isInvalidBiggerThanOpen) {
                     continue;
                 } else if (isInvalidBisectingOpen) {
+                    if (index + 4 > maxLen) break;
                     tmpBuffer[index++] = openStart;
                     tmpBuffer[index++] = invStart;
                     tmpBuffer[index++] = invEnd;
@@ -503,6 +507,7 @@ export default class AngleFinder {
                     else if (invEnd >= openEnd) openEnd = invStart;
 
                     if (openEnd > openStart) {
+                        if (index + 2 > maxLen) break;
                         tmpBuffer[index++] = openStart;
                         tmpBuffer[index++] = openEnd;
                     }
@@ -521,59 +526,94 @@ export default class AngleFinder {
         this.getSampleResponse[1] = 0;
     }
 
+    private static isItemAtCap(player: Player, item: ListItem) {
+        return (player.itemCounts[item.group.id] ?? 0) >= Client.getItemLimit(item.group);
+    }
+
     static compute(player: Player, options?: Readonly<FinderOptions>) {
         if (!options) options = AngleFinder.defaultOptions;
-        const budget = this.convertToBudget(Menu.getValue("angleFinderLevel"), options);
+        if (options.replace && options.preplace) return 0;
+
+        const spikeId = player.items[2];
+        const spikeItem = typeof spikeId === "number" ? items.list[spikeId] : undefined;
+        const trapItem = items.list[15];
+
+        const isOurPlayer = player.sid === Client.mySID;
+        const skipSpike = !!options.trap || !spikeItem || (isOurPlayer && this.isItemAtCap(player, spikeItem));
+        const skipTrap = !!options.spike || !trapItem || (isOurPlayer && (player.items[4] !== 15 || this.isItemAtCap(player, trapItem)));
+        if (skipSpike && skipTrap) return 0;
+
+        let budget = this.convertToBudget(Menu.getValue("angleFinderLevel"), options);
+        if (ModManager.enemyData.nearby.length >= 4 || ModManager.avgBrainRuntime > 4) {
+            // Under load only shrink: a budget already below 16 (AutoBreaker budgetMlt) must not be raised
+            budget = Math.min(budget, Math.max(16, (budget * 0.75) | 0));
+        }
 
         const playerPos = player.real_position;
-        const playerNextPos = player.sid === Client.mySID ? player.next_state : player.next_position;
+        const playerNextPos = isOurPlayer ? player.next_state : player.next_position;
         const blockableObjects = ObjectManager.pool.blockableObjects;
-        this.riverObject.x = playerPos.x;
+        const riverPos = options.replace ? playerNextPos : playerPos;
+        this.riverObject.x = riverPos.x;
 
         const ctx = this.data;
         this.resetCtx(ctx);
 
-        const spikeItem = items.list[player.items[2]];
-        const trapItem = items.list[15];
-        if (options.replace && options.preplace) return 0;
-
+        const activeSpikeItem = spikeItem ?? items.list[6];
+        const maxBufLen = AngleFinder.MAX_INTERVALS * 2;
         for (let i = 0, len = blockableObjects.length; i < len; i++) {
             const gameObject = blockableObjects[i];
             if (!gameObject || !gameObject.active || gameObject.isGhost) continue;
 
-            if (ctx.spike.rawIndex >= AngleFinder.MAX_INTERVALS * 2 || ctx.trap.rawIndex >= AngleFinder.MAX_INTERVALS * 2) {
-                console.log("raw interval has gone beyond 30 (basic fix: should increase the buffer)");
+            if (
+                (!skipSpike && ctx.spike.rawIndex + 4 > maxBufLen) ||
+                (!skipTrap && ctx.trap.rawIndex + 4 > maxBufLen) ||
+                (options.preplace && ((!skipSpike && ctx.spike.openIndex + 4 > maxBufLen) || (!skipTrap && ctx.trap.openIndex + 4 > maxBufLen)))
+            ) {
                 break;
             }
 
             const requireNextPosition = options.replace || (options.preplace && gameObject.willBreak);
-            this.computeAllIntervals(requireNextPosition ? playerNextPos : playerPos, gameObject, spikeItem, trapItem, ctx, player.sid === Client.mySID, options);
+            if (!skipSpike) {
+                if (gameObject.willBreak && options.preplace) {
+                    ctx.spike.openIndex = this.computeInterval(requireNextPosition ? playerNextPos : playerPos, gameObject, activeSpikeItem, ctx.spike.open, ctx.spike.openIndex, isOurPlayer, true);
+                } else {
+                    ctx.spike.rawIndex = this.computeInterval(requireNextPosition ? playerNextPos : playerPos, gameObject, activeSpikeItem, ctx.spike.raw, ctx.spike.rawIndex, isOurPlayer);
+                }
+            }
+            if (!skipTrap) {
+                if (gameObject.willBreak && options.preplace) {
+                    ctx.trap.openIndex = this.computeInterval(requireNextPosition ? playerNextPos : playerPos, gameObject, trapItem, ctx.trap.open, ctx.trap.openIndex, isOurPlayer, true);
+                } else {
+                    ctx.trap.rawIndex = this.computeInterval(requireNextPosition ? playerNextPos : playerPos, gameObject, trapItem, ctx.trap.raw, ctx.trap.rawIndex, isOurPlayer);
+                }
+            }
         }
 
-        this.computeAllIntervals(playerPos, this.riverObject, spikeItem, trapItem, ctx, player.sid === Client.mySID, options);
+        if (!skipSpike) ctx.spike.rawIndex = this.computeInterval(riverPos, this.riverObject, activeSpikeItem, ctx.spike.raw, ctx.spike.rawIndex, isOurPlayer);
+        if (!skipTrap) ctx.trap.rawIndex = this.computeInterval(riverPos, this.riverObject, trapItem, ctx.trap.raw, ctx.trap.rawIndex, isOurPlayer);
 
         if (options.preplace) {
-            if (!options.trap) this.mergeRawInterval(ctx.spike, "open", "openIndex", "open", "openIndex");
-            if (!options.spike) this.mergeRawInterval(ctx.trap, "open", "openIndex", "open", "openIndex");
+            if (!skipSpike) this.mergeRawInterval(ctx.spike, "open", "openIndex", "open", "openIndex");
+            if (!skipTrap) this.mergeRawInterval(ctx.trap, "open", "openIndex", "open", "openIndex");
         }
 
-        if (!options.trap) this.mergeRawInterval(ctx.spike, "raw", "rawIndex", "invalid", "invalidIndex");
-        if (!options.spike) this.mergeRawInterval(ctx.trap, "raw", "rawIndex", "invalid", "invalidIndex");
+        if (!skipSpike) this.mergeRawInterval(ctx.spike, "raw", "rawIndex", "invalid", "invalidIndex");
+        if (!skipTrap) this.mergeRawInterval(ctx.trap, "raw", "rawIndex", "invalid", "invalidIndex");
 
         if (options.preplace) {
-            if (!options.trap) this.shrinkInterval(ctx.spike, "open", "openIndex", "invalid", "invalidIndex");
-            if (!options.spike) this.shrinkInterval(ctx.trap, "open", "openIndex", "invalid", "invalidIndex");
+            if (!skipSpike) this.shrinkInterval(ctx.spike, "open", "openIndex", "invalid", "invalidIndex");
+            if (!skipTrap) this.shrinkInterval(ctx.trap, "open", "openIndex", "invalid", "invalidIndex");
         }
 
-        if (!options.trap)
+        if (!skipSpike)
             ctx.spike.validIndex = this.invertInterval(ctx.spike.invalid, ctx.spike.invalidIndex, ctx.spike.valid);
 
-        if (!options.spike)
+        if (!skipTrap)
             ctx.trap.validIndex = this.invertInterval(ctx.trap.invalid, ctx.trap.invalidIndex, ctx.trap.valid);
 
         if (options.preplace) {
-            if (!options.trap) this.shrinkInterval(ctx.spike, "valid", "validIndex", "open", "openIndex");
-            if (!options.spike) this.shrinkInterval(ctx.trap, "valid", "validIndex", "open", "openIndex");
+            if (!skipSpike) this.shrinkInterval(ctx.spike, "valid", "validIndex", "open", "openIndex");
+            if (!skipTrap) this.shrinkInterval(ctx.trap, "valid", "validIndex", "open", "openIndex");
         }
 
         const intervalTag = "valid";
@@ -581,7 +621,7 @@ export default class AngleFinder {
 
         this.resetSampleResponse();
 
-        if (!options.trap) this.getSamples(
+        if (!skipSpike) this.getSamples(
             ctx.samples.spikeSamples,
             ctx.spike[intervalTag],
             ctx.spike[intervalIndexTag],
@@ -596,7 +636,7 @@ export default class AngleFinder {
 
         this.resetSampleResponse();
 
-        if (!options.spike) this.getSamples(
+        if (!skipTrap) this.getSamples(
             ctx.samples.trapSamples,
             ctx.trap[intervalTag],
             ctx.trap[intervalIndexTag],
@@ -609,7 +649,7 @@ export default class AngleFinder {
         const trapSamplesIndex = this.getSampleResponse[0];
         const trapPreplaceSamplesIndex = ctx.samples.trapPreplaceSamplesIndex = this.getSampleResponse[1];
 
-        this.gradeAll(playerPos, spikeItem, ctx.samples, spikeSamplesIndex, trapSamplesIndex, options);
+        this.gradeAll(playerPos, playerNextPos, activeSpikeItem, ctx.samples, spikeSamplesIndex, trapSamplesIndex, options);
         return spikeSamplesIndex + spikePreplaceSamplesIndex + trapSamplesIndex + trapPreplaceSamplesIndex;
     }
 }

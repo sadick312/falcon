@@ -72,7 +72,6 @@ export default class RendererSystem {
     private static updateDirection(now: number) {
         if (!this.lastSent || now - this.lastSent >= 200) {
             this.lastSent = now;
-            //   Client.socket.sendMsg(PacketMap.MOOMOO.CLIENT_TO_SERVER.UPDATE_DIRECTION, Input.getAttackDir());
         }
     }
 
@@ -172,6 +171,17 @@ export default class RendererSystem {
             }
 
             renderMinimap();
+        } catch (err) {
+            this.renderErrorCount++;
+            if (this.renderErrorCount === 1 || this.renderErrorCount % 120 === 0) {
+                console.error(`[Falcon] renderGame error (x${this.renderErrorCount}):`, err);
+            }
+            // A throw can skip restore(): unwind leaked save()s (restore on an empty stack is a no-op) and put the
+            // screen transform back; identity here left the whole game mis-scaled until the window was resized
+            for (let i = 0; i < 32; i++) mainContext.restore();
+            if (WindowResizer.screenTransform) mainContext.setTransform(WindowResizer.screenTransform);
+            else mainContext.setTransform(1, 0, 0, 1, 0, 0);
+            mainContext.globalAlpha = 1;
         } finally {
             if (PacketReplayer.slowTime !== 0)
                 PacketReplayer.slowTime = 0;
@@ -184,9 +194,12 @@ export default class RendererSystem {
                 if (pauseMaterialIcon) pauseMaterialIcon.innerHTML = "play_arrow";
             }
 
-            requestAnimationFrame(() => this.renderGame());
+            requestAnimationFrame(this.boundRenderGame);
         }
     }
+
+    private static renderErrorCount = 0;
+    private static readonly boundRenderGame = () => RendererSystem.renderGame();
 
     static async init() {
         drawVolcanoImages();

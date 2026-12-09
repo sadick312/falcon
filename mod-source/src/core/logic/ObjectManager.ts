@@ -12,6 +12,7 @@ import ModManager from "@core/ModManager";
 import Menu from "@menu/Menu";
 import ScriptConfig from "@utils/config/ScriptConfig";
 import withinDist from "@utils/geometry/withinDist";
+import { PLAYER_RADIUS } from "@utils/geometry/placeDistance";
 
 export const gameObjects = new EntityHandler<GameObject>();
 
@@ -28,6 +29,15 @@ export default class ObjectManager {
     private static chunkSize = 1440;
 
     static add(sid: number, x: number, y: number, dir: number, scale: number, type: number, id: number, setSID: boolean, owner?: number) {
+        // game client re-inits an existing sid in place; drop the old copy everywhere, else gridMap keeps a ghost
+        const existing = setSID ? gameObjects.get(sid) : undefined;
+        if (existing) {
+            existing.deactivate();
+            this.removeObjectFromChunks(existing);
+            gameObjects.remove(sid);
+            if (existing.id === LIST_ID_MAP.TURRET) this.allTurrets.remove(sid);
+        }
+
         const gameObject = new GameObject(x, y, dir, scale, type, id, owner);
         if (setSID) gameObject.sid = sid;
 
@@ -35,7 +45,7 @@ export default class ObjectManager {
         if (gameObject.id === LIST_ID_MAP.TURRET) this.allTurrets.add(gameObject);
         PotentialObjectManager.update(x, y, scale);
 
-        if (owner !== undefined) {
+        if (owner !== undefined && gameObject.dmg > 0) {
             const player = PlayerManager.get(owner);
             if (player) player.spikeId = id;
         }
@@ -46,7 +56,7 @@ export default class ObjectManager {
             for (let i = 0, len = path.length; i < len; i++) {
                 const node = path[i];
 
-                if (withinDist(node, gameObject, 35 + gameObject.scale)) {
+                if (withinDist(node, gameObject, PLAYER_RADIUS + gameObject.scale)) {
                     path.length = 0;
                     break;
                 }
@@ -127,11 +137,20 @@ export default class ObjectManager {
         }
     }
 
-    static checkItem(x: number, y: number, scale: number, id: number) {
-        const gameObjects = this.pool.closeObjects;
-        const pos = { x, y };
+    private static checkPosBuf = { x: 0, y: 0 };
 
-        for (const gameObject of gameObjects) {
+    static checkItem(x: number, y: number, scale: number, id: number) {
+        if (id != 18 && y >= this.riverMinY && y <= this.riverMaxY) {
+            return false;
+        }
+
+        const gameObjects = this.pool.closeObjects;
+        const pos = this.checkPosBuf;
+        pos.x = x;
+        pos.y = y;
+
+        for (let i = 0, len = gameObjects.length; i < len; i++) {
+            const gameObject = gameObjects[i];
             if (!gameObject || !gameObject.active) continue;
 
             const blockS = gameObject.blocker ? gameObject.blocker : gameObject.getScale(.6, gameObject.isItem);
@@ -142,10 +161,6 @@ export default class ObjectManager {
             }
         }
 
-        if (id != 18 && y >= this.riverMinY && y <= this.riverMaxY) {
-            return false;
-        }
-
         return true;
     }
 
@@ -154,7 +169,7 @@ export default class ObjectManager {
 
         if (gameObject) {
             const playerTrap = Client.player.trap;
-            gameObject.active = false;
+            gameObject.deactivate();
             gameObjects.remove(sid);
 
             if (gameObject.id === LIST_ID_MAP.TURRET)
@@ -196,6 +211,7 @@ export default class ObjectManager {
     static removeAll(ownerSID?: number) {
         if (typeof ownerSID !== "number") {
             this.gridMap.clear();
+            this.allTurrets.removeAll();
             gameObjects.removeAll();
             return;
         }

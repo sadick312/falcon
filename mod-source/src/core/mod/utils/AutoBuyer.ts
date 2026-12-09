@@ -1,4 +1,4 @@
-import store, { STORE_ACCESSORY_MAP, STORE_HAT_MAP } from "@constants/store";
+import { accessoryMap, hatMap, STORE_ACCESSORY_MAP, STORE_HAT_MAP } from "@constants/store";
 import Client from "@core/Client";
 import HatSystem from "@core/mod/defense/defense-modules/HatSystem";
 import Menu from "@menu/Menu";
@@ -40,6 +40,9 @@ export default class AutoBuyer {
         id: STORE_ACCESSORY_MAP.SHADOW_WINGS,
         isAccessory: true
     }, {
+        id: STORE_ACCESSORY_MAP.BLOOD_WINGS,
+        isAccessory: true
+    }, {
         id: STORE_HAT_MAP.SPIKE_GEAR,
         isAccessory: false
     }, {
@@ -54,24 +57,19 @@ export default class AutoBuyer {
         if (points <= 0) return;
         if (!Menu.getValue("autoBuy")) return;
 
-        const currentItem = this.shopList[0];
-        if (!currentItem) return;
-
         const player = Client.player;
         if (!player) return;
 
-        const items = currentItem.isAccessory ? store.accessories : store.hats;
-        const item = items.find(e => e.id === currentItem.id);
-        const group = currentItem.isAccessory ? player.tails : player.skins;
+        for (let i = 0; i < this.shopList.length; i++) {
+            const entry = this.shopList[i];
+            const group = entry.isAccessory ? player.tails : player.skins;
+            if (group[entry.id]) continue;
 
-        if (item && item.price <= points) {
-            if (group[currentItem.id]) {
-                this.shopList.shift();
-                this.main(points);
-                return;
+            const item = (entry.isAccessory ? accessoryMap : hatMap).get(entry.id);
+            if (item && item.price <= points) {
+                HatSystem.storeBuy(item.id, entry.isAccessory);
             }
-
-            HatSystem.storeBuy(item.id, currentItem.isAccessory);
+            return;
         }
     }
 }

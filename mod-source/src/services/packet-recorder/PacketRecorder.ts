@@ -49,9 +49,17 @@ export default class PacketRecorder {
     }
 
     static destroy() {
-        if (typeof this.intervalId !== "number") return;
-        clearInterval(this.intervalId);
-        this.intervalId = null;
+        if (typeof this.intervalId === "number") {
+            clearInterval(this.intervalId);
+            this.intervalId = null;
+        }
+        this.isInitialized = false;
+        this.permanentData.clear();
+        this.idToSidMap = {};
+        this.sidToIdMap = {};
+        // the 15 s ring buffer too, or the next session's .fpl starts with the old server's packets
+        for (let i = 0; i < this.timeSlots.length; i++) this.timeSlots[i].length = 0;
+        this.slotIndex = 0;
     }
 
     private static updatePermanentData(packetData: PacketLog[]) {
@@ -60,26 +68,27 @@ export default class PacketRecorder {
             const packet = log.packetData!;
 
             if (packet.type === PacketMap.SERVER_TO_CLIENT.UPDATE_PLAYERS) {
-                const data = packet.data as any[];
+                const positions = packet.data[0] as number[];
+                if (!Array.isArray(positions)) continue;
 
-                for (let j = 0; j < data.length; j += 13) {
-                    const sid = data[j];
-                    const x = data[j + 1];
-                    const y = data[j + 2];
+                for (let j = 0; j < positions.length; j += 4) {
+                    const sid = positions[j];
+                    const x = positions[j + 1];
+                    const y = positions[j + 2];
 
                     const playerId = this.sidToIdMap[sid];
                     const logData = this.permanentData.get(`player_${playerId}`);
-                    if (!logData) continue;
+                    if (!logData || !Array.isArray(logData.packetData.data[0])) continue;
 
-                    logData.packetData.data[3] = x;
-                    logData.packetData.data[4] = y;
+                    logData.packetData.data[0][3] = x;
+                    logData.packetData.data[0][4] = y;
                 }
             } else if (packet.type === PacketMap.SERVER_TO_CLIENT.KILL_OBJECT) {
                 const gameObjectsMap = this.permanentData.get(PacketMap.SERVER_TO_CLIENT.LOAD_GAME_OBJECT);
-                if (!gameObjectsMap) return;
+                if (!gameObjectsMap) continue;
 
                 const packetData = gameObjectsMap.packetData!;
-                if (packetData.type !== PacketMap.SERVER_TO_CLIENT.LOAD_GAME_OBJECT) return;
+                if (packetData.type !== PacketMap.SERVER_TO_CLIENT.LOAD_GAME_OBJECT) continue;
 
                 const gameObjects = packetData.data[0];
 
@@ -91,10 +100,10 @@ export default class PacketRecorder {
                 }
             } else if (packet.type === PacketMap.SERVER_TO_CLIENT.KILL_OBJECTS) {
                 const gameObjectsMap = this.permanentData.get(PacketMap.SERVER_TO_CLIENT.LOAD_GAME_OBJECT);
-                if (!gameObjectsMap) return;
+                if (!gameObjectsMap) continue;
 
                 const packetData = gameObjectsMap.packetData!;
-                if (packetData.type !== PacketMap.SERVER_TO_CLIENT.LOAD_GAME_OBJECT) return;
+                if (packetData.type !== PacketMap.SERVER_TO_CLIENT.LOAD_GAME_OBJECT) continue;
 
                 const gameObjects = packetData.data[0];
 
@@ -105,7 +114,7 @@ export default class PacketRecorder {
                     }
                 }
             } else if (packet.type === PacketMap.SERVER_TO_CLIENT.ADD_PLAYER) {
-                const playerId = packet.data[0];
+                const playerId = Array.isArray(packet.data[0]) ? packet.data[0][0] : packet.data[0];
                 this.permanentData.set(`player_${playerId}`, log);
             } else if (packet.type === PacketMap.SERVER_TO_CLIENT.REMOVE_PLAYER) {
                 const playerId = packet.data[0];
@@ -157,7 +166,7 @@ export default class PacketRecorder {
             this.sidToIdMap[playerSid] = playerId;
 
             if (playerSid === Client.mySID) {
-                log.timestamp = performance.now() - 15e3;
+                log.timestamp = Math.max(0, performance.now() - 15e3);
             }
 
             if (this.permanentData.has(`player_${playerId}`)) {

@@ -20,11 +20,7 @@ const PacketMap = {
         STORE: "c",
         SEND_CHAT: "6",
         PING_MAP: "S",
-        PING_SOCKET: "0",
-        INTEGRITY_CHECK: "T",
-        REPORT_PLAYER: "R",
-        ADMIN_COMMAND: "A",
-        UPDATE_PLAYER_STATS: "V"
+        PING_SOCKET: "0"
     },
 
     CUSTOM_PACKETS: {
@@ -73,25 +69,8 @@ const PacketMap = {
         SHOW_TEXT: "8",
         PING_MAP: "9",
         PING_RESPONSE: "0",
-        BOSS_INFORMATION: "W",
-        UPDATE_PLAYER_STATS: "F",
     }
 } as const;
-
-export const clientToServerArr: string[] = [];
-export const serverToClientArr: string[] = [];
-
-for (const key in PacketMap.CLIENT_TO_SERVER) {
-    clientToServerArr.push(PacketMap.CLIENT_TO_SERVER[key as keyof typeof PacketMap.CLIENT_TO_SERVER]);
-}
-
-for (const key in PacketMap.SERVER_TO_CLIENT) {
-    const val = PacketMap.SERVER_TO_CLIENT[key as keyof typeof PacketMap.SERVER_TO_CLIENT];
-
-    if (val !== "io-init") {
-        serverToClientArr.push(val);
-    }
-}
 
 export interface MOOMOO_CLIENT_TO_SERVER_MAP {
     "z": [id: number, isWeapon: boolean];
@@ -111,11 +90,6 @@ export interface MOOMOO_CLIENT_TO_SERVER_MAP {
     "N": [];
     "L": [name: string];
     "c": [buy: boolean, id: number, index: boolean];
-
-    "T": [flags: 0, untrustedEvents: 0];
-    "R": [sid: number];
-    "A": [];
-    "V": [];
 };
 
 export interface MOOMOO_SERVER_TO_CLIENT_MAP {
@@ -164,9 +138,6 @@ export interface MOOMOO_SERVER_TO_CLIENT_MAP {
     "Z": [x: number, y: number, angle: number, id: number, placementType: PlacementType];
     "p": [sid: number, health: number];
     "t": [data: number[]];
-
-    "W": [kind: number, x: number, y: number, radius: number, durationMs: number, x2?: number | undefined, y2?: number | undefined];
-    "F": [];
 }
 
 export default PacketMap;

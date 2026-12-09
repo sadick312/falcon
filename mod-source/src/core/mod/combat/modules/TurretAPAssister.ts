@@ -1,5 +1,6 @@
 import OneTicker from "@combat-modules/OneTicker";
 import CombatModule from "@combat-utils/CombatModule";
+import CombatUtils from "@combat-utils/CombatUtils";
 import { STORE_HAT_MAP } from "@constants/store";
 import Client from "@core/Client";
 import ObjectManager from "@core/logic/ObjectManager";
@@ -39,27 +40,31 @@ export default class TurretAPAssister extends CombatModule {
         if (!HatSystem.allowHatSwitch()) return false;
         if (AttackManager.isAttacking()) return false;
         if (AttackManager.oneTicker.tapMode) return false;
+        if (!Client.player.skins[STORE_HAT_MAP.TURRET_GEAR]) return false;
         return true;
     }
 
     protected execute() {
         const player = Client.player;
         const enemy = ModManager.enemyData.nearest!;
+        if (!enemy.trap) return;
+        if (enemy.damages.length === 0) return;
+        if (enemy.skinIndex === STORE_HAT_MAP.EMP_HELMET) return;
+        if (AutoPusher.autoPushing && !player.trap) return;
+        if (getDistSq(enemy.real_position, enemy.next_position) >= 25) return;
+
+        const distSq = getDistSq(enemy.real_position, player.real_position);
+        if (distSq > 300 * 300) return;
+
         const turret = PlayerCombatManager.fetch(player, 2);
-        let spikeHit = false;
+        if (turret.reload !== 1) return;
 
         const minDist = OneTicker.MIN_DIST - 45;
         const maxDist = OneTicker.MAX_DIST + 45;
-        const canOneTick = OneTicker.canOneTick() && inRange(getDistSq(enemy.real_position, player.real_position), minDist * minDist, maxDist * maxDist);
+        if (inRange(distSq, minDist * minDist, maxDist * maxDist) && OneTicker.canOneTick()) return;
+        if (!CombatUtils.canTurretHit(enemy)) return;
 
-        if (!canOneTick) return;
-        if (!withinDist(enemy.real_position, player.real_position, 300)) return;
-        if (turret.reload !== 1) return;
-        if (AutoPusher.autoPushing && !player.trap) return;
-        if (enemy.skinIndex === STORE_HAT_MAP.EMP_HELMET) return;
-        if (!enemy.trap) return;
-        if (getDistSq(enemy.real_position, enemy.next_position) >= 25) return;
-        if (enemy.damages.length === 0) return;
+        let spikeHit = false;
 
         const allSpikes = ObjectManager.pool.allSpikes;
         for (let i = 0, len = allSpikes.length; i < len; i++) {

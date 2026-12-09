@@ -1,7 +1,9 @@
 import items, { WEAPON_ID_MAP } from "@constants/items";
 import Client from "@core/Client";
 import PlayerCombatManager from "@core/logic/players/core/PlayerCombatManager";
+import AttackManager from "@core/mod/combat/core/AttackManager";
 import AutoPusher from "@core/mod/combat/core/AutoPusher";
+import HatSystem from "@core/mod/defense/defense-modules/HatSystem";
 import BullspamMethod from "@core/mod/combat/modules/push-strikes/modules/BullspamMethod";
 import PredictiveMethod from "@core/mod/combat/modules/push-strikes/modules/PredictiveMethod";
 import ShameStrikeMethod from "@core/mod/combat/modules/push-strikes/modules/ShameStrikeMethod";
@@ -23,8 +25,14 @@ export default class AutoPusherStriker extends CombatModule {
     protected canExecute() {
         if (!AutoPusher.theSpike) return false;
         if (!ModManager.enemyData.nearest) return false;
+        if (AttackManager.isAttacking()) return false;
+        if (!HatSystem.allowHatSwitch()) return false;
         return true;
     }
+
+    private static readonly DAGGER_METHODS: readonly AutoPushStrikeTypes[] = ["7shame", "bullspam", "disabled"];
+    private static readonly HIGH_DMG_METHODS: readonly AutoPushStrikeTypes[] = ["predictive", "bullspam", "disabled"];
+    private static readonly GENERIC_METHODS: readonly AutoPushStrikeTypes[] = ["bullspam", "disabled"];
 
     private bullspamMethod = new BullspamMethod();
     private sevenShameMethod = new ShameStrikeMethod();
@@ -35,10 +43,6 @@ export default class AutoPusherStriker extends CombatModule {
         const player = Client.player;
         if (!Menu.getValue("attackInPush")) return;
 
-        const daggerMethod = parseInt(Menu.getValue("attackInPush:dagger_method"));
-        const highDmgMethod = parseInt(Menu.getValue("attackInPush:polearm_katana_method"));
-        const genericMethod = parseInt(Menu.getValue("attackInPush:generic_method"));
-
         const primaryId = player.weapons[0];
         const isDaggers = primaryId === WEAPON_ID_MAP.DAGGERS;
         const isHighDmg = primaryId === WEAPON_ID_MAP.POLEARM || primaryId === WEAPON_ID_MAP.KATANA;
@@ -47,11 +51,14 @@ export default class AutoPusherStriker extends CombatModule {
         let attackMethod: AutoPushStrikeTypes = "disabled";
 
         if (isDaggers) {
-            attackMethod = (["7shame", "bullspam", "disabled"][daggerMethod] ?? "disabled") as AutoPushStrikeTypes;
+            const daggerMethod = parseInt(Menu.getValue("attackInPush:dagger_method"));
+            attackMethod = AutoPusherStriker.DAGGER_METHODS[daggerMethod] ?? "disabled";
         } else if (isHighDmg) {
-            attackMethod = (["predictive", "bullspam", "disabled"][highDmgMethod] ?? "disabled") as AutoPushStrikeTypes;
+            const highDmgMethod = parseInt(Menu.getValue("attackInPush:polearm_katana_method"));
+            attackMethod = AutoPusherStriker.HIGH_DMG_METHODS[highDmgMethod] ?? "disabled";
         } else {
-            attackMethod = (["bullspam", "disabled"][genericMethod] ?? "disabled") as AutoPushStrikeTypes;
+            const genericMethod = parseInt(Menu.getValue("attackInPush:generic_method"));
+            attackMethod = AutoPusherStriker.GENERIC_METHODS[genericMethod] ?? "disabled";
         }
 
         if (attackMethod === "disabled") return;

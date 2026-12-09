@@ -1,6 +1,6 @@
 import items, { WEAPON_ID_MAP } from "@constants/items";
 import Player from "@constants/Player";
-import { STORE_ACCESSORY_MAP, STORE_HAT_MAP } from "@constants/store";
+import { STORE_HAT_MAP } from "@constants/store";
 import Client from "@core/Client";
 import ObjectManager from "@core/logic/ObjectManager";
 import MovementUtils from "@core/mod/defense/utils/MovementUtils";
@@ -19,27 +19,32 @@ export default class CombatUtils {
         return WEAPON_ID_MAP.KATANA === id || WEAPON_ID_MAP.POLEARM === id;
     }
 
-    static getMonkeyDamage(dmg: number, isProjectile: boolean = false) {
-        if (isProjectile) return dmg;
-        return dmg * (Client.player.tailIndex === STORE_ACCESSORY_MAP.MONKEY_TAIL ? .2 : 1);
-    }
-
     static canTurretHit(victim: Player) {
-        const player = Client.player;
+        const playerPos = Client.player.real_position;
+        const victimPos = victim.real_position;
+        const minX = Math.min(playerPos.x, victimPos.x);
+        const maxX = Math.max(playerPos.x, victimPos.x);
+        const minY = Math.min(playerPos.y, victimPos.y);
+        const maxY = Math.max(playerPos.y, victimPos.y);
         const closeObjects = ObjectManager.pool.closeObjects;
 
-        for (let i = 0; i < closeObjects.length; i++) {
+        for (let i = 0, len = closeObjects.length; i < len; i++) {
             const gameObject = closeObjects[i];
-            const tmpScale = gameObject.getScale();
+            if (gameObject.ignoreCollision || gameObject.layer < 1) continue;
 
-            if (gameObject.ignoreCollision) continue;
-            if (1 > gameObject.layer) continue;
+            const tmpScale = gameObject.getScale();
+            if (
+                gameObject.x + tmpScale < minX ||
+                gameObject.x - tmpScale > maxX ||
+                gameObject.y + tmpScale < minY ||
+                gameObject.y - tmpScale > maxY
+            ) continue;
 
             if (lineInRect(
                 gameObject.x - tmpScale, gameObject.y - tmpScale,
                 gameObject.x + tmpScale, gameObject.y + tmpScale,
-                player.real_position.x, player.real_position.y,
-                victim.real_position.x, victim.real_position.y
+                playerPos.x, playerPos.y,
+                victimPos.x, victimPos.y
             )) {
                 return false;
             }

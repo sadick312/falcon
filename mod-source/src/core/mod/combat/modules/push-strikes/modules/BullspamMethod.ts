@@ -30,7 +30,7 @@ export default class BullspamMethod extends PushSpikeMethod {
         const attackAction = this.attackAction;
         AttackManager.prepareBullHitSequence(attackAction.sequence, "spikeStrikes");
 
-        if (primary.id === WEAPON_ID_MAP.DAGGERS && player.getReload(2) === 1) {
+        if (primary.id === WEAPON_ID_MAP.DAGGERS && player.getReload(2) === 1 && player.skins[STORE_HAT_MAP.TURRET_GEAR]) {
             attackAction.sequence[0].skinData[0] = STORE_HAT_MAP.TURRET_GEAR;
         }
 

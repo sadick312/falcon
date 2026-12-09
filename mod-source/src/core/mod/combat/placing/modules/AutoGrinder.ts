@@ -6,6 +6,7 @@ import ObjectManager from "@core/logic/ObjectManager";
 import CombatController from "@core/mod/combat/core/CombatController";
 import PlacementSystem from "@core/mod/combat/core/PlacementSystem";
 import BreakerUtils from "@core/mod/defense/utils/BreakerUtils";
+import PacketTracker from "@core/utils/PacketTracker";
 import Menu from "@menu/Menu";
 import PlacerUtils from "@placing/utils/PlacerUtils";
 import { Input } from "@ui/Hook";
@@ -27,6 +28,7 @@ export default class AutoGrinder {
         }
 
         const tpId = PlacerUtils.placeSevenSlot(player);
+        if (typeof tpId !== "number") return false;
         const offset = Math.PI * .45;
 
         const primaryLimit = parseInt(Menu.getValue("grindPrimaryLimit"));
@@ -47,6 +49,12 @@ export default class AutoGrinder {
 
         let targetId = this.weaponIndex;
 
+        if (targetId < 9 && targetId !== primaryId) {
+            this.weaponIndex = targetId = primaryId;
+        } else if (haveSecondary && targetId >= 9 && targetId !== secondaryId) {
+            this.weaponIndex = targetId = secondaryId;
+        }
+
         if (this.weaponIndex < 9) {
             if (hasPrimaryReached && !hasSecondaryReached) {
                 this.weaponIndex = secondaryId;
@@ -66,40 +74,47 @@ export default class AutoGrinder {
 
         if (shouldUseSecondaryAssist) targetId = secondaryId;
         const closeObjects = ObjectManager.pool.closeObjects;
-        const secondaryHitDamage = BreakerUtils.getObjectDamage(player, 1, !player.skins[STORE_HAT_MAP.TANK_GEAR]);
+        const secondaryHitDamage = haveSecondary
+            ? BreakerUtils.getObjectDamage(player, 1, !player.skins[STORE_HAT_MAP.TANK_GEAR])
+            : 0;
         const wpnRange = items.weapons[primaryId].range - 1;
         let hasTurrets = false;
 
-        for (let i = 0, len = closeObjects.length; i < len; i++) {
-            const gameObject = closeObjects[i];
-            if (tpId !== LIST_ID_MAP.TURRET) break;
-            if (!gameObject || gameObject.id !== LIST_ID_MAP.TURRET) continue;
+        if (tpId === LIST_ID_MAP.TURRET) {
+            for (let i = 0, len = closeObjects.length; i < len; i++) {
+                const gameObject = closeObjects[i];
+                if (!gameObject || gameObject.id !== LIST_ID_MAP.TURRET) continue;
 
-            const tmpDir = getDir(gameObject, player.real_position);
-            if (getAngleDist(aimDir, tmpDir) > ScriptConfig.GATHER_ANGLE) continue;
-            if (gameObject.health > secondaryHitDamage) continue;
-            if (!BreakerUtils.getObjectAttackDistance(player, gameObject, wpnRange)) continue;
+                const tmpDir = getDir(gameObject, player.real_position);
+                if (getAngleDist(aimDir, tmpDir) > ScriptConfig.GATHER_ANGLE) continue;
+                if (gameObject.health > secondaryHitDamage) continue;
+                if (!BreakerUtils.getObjectAttackDistance(player, gameObject, wpnRange)) continue;
 
-            if (shouldUseSecondaryAssist) targetId = primaryId;
-            hasTurrets = true;
-            break;
+                if (shouldUseSecondaryAssist) targetId = primaryId;
+                hasTurrets = true;
+                break;
+            }
         }
 
         if (tpId === LIST_ID_MAP.TURRET) {
             if (!hasTurrets) {
-                PlacementSystem.checkPlace(tpId, aimDir);
-                PlacementSystem.checkPlace(tpId, aimDir + offset);
-                PlacementSystem.checkPlace(tpId, aimDir - offset);
+                const allowed = PacketTracker.request("PLACE", 3);
+                if (allowed >= 1) PlacementSystem.checkPlace(tpId, aimDir);
+                if (allowed >= 2) PlacementSystem.checkPlace(tpId, aimDir + offset);
+                if (allowed >= 3) PlacementSystem.checkPlace(tpId, aimDir - offset);
             }
         } else {
             const Q_PI = Math.PI * .25;
-            PlacementSystem.checkPlace(tpId, aimDir + Q_PI);
-            PlacementSystem.checkPlace(tpId, aimDir - Q_PI);
+            const allowed = PacketTracker.request("PLACE", 2);
+            if (allowed >= 1) PlacementSystem.checkPlace(tpId, aimDir + Q_PI);
+            if (allowed >= 2) PlacementSystem.checkPlace(tpId, aimDir - Q_PI);
         }
 
         CombatController.selectWeapon(targetId, true);
         if (player.getReload(targetId < 9 ? 0 : 1) === 1) {
-            CombatController.skinIndex = STORE_HAT_MAP.TANK_GEAR;
+            if (player.skins[STORE_HAT_MAP.TANK_GEAR]) {
+                CombatController.skinIndex = STORE_HAT_MAP.TANK_GEAR;
+            }
             CombatController.hitOnce();
         }
         return true;

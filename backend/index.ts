@@ -4,15 +4,9 @@ import path from "path";
 
 const app = express();
 
-app.use((_req, res, next) => {
-    res.header("Access-Control-Allow-Origin", "*");
-    res.header("Access-Control-Allow-Methods", "GET, POST, PUT, DELETE, OPTIONS");
-    res.header("Access-Control-Allow-Headers", "Origin, X-Requested-With, Content-Type, Accept");
-    next();
-});
-
 app.use(cors({
-    origin: "https://sandbox.moomoo.io",
+    // moomodding.io and any of its subdomains (anchored: "evilmoomodding.io" must not match)
+    origin: ["https://moomodding.io", /^https:\/\/([a-z0-9-]+\.)+moomodding\.io$/],
     allowedHeaders: ["authorization", "hardware_fingerprint", "content-type"]
 }));
 
@@ -32,4 +26,9 @@ app.get("/deployments/dev/bundle.js", (_, res) => {
     res.sendFile(path.join(__dirname, "..", "mod-source", "dist", "bundle.js"));
 });
 
-app.listen(8080, () => console.log("Listening to 8080"));
+// Loopback only: the launcher uses http://localhost:8080; nothing else on the network should reach this dev server.
+// Express 5 passes listen errors (e.g. EADDRINUSE) to this callback instead of throwing.
+app.listen(8080, "127.0.0.1", (error?: Error) => {
+    if (error) throw error;
+    console.log("Listening on http://127.0.0.1:8080");
+});

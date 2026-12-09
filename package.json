@@ -1,7 +1,7 @@
 {
     "name": "moomoo-falcon-platform",
     "version": "1.0.0",
-    "description": "this might be the worse idea in the world",
+    "description": "Falcon client for moomodding.io (MooMod)",
     "license": "SEE LICENSE in LICENSE",
     "author": "falcon developers",
     "type": "commonjs",

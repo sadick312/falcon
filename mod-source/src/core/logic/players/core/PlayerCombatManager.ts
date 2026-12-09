@@ -26,16 +26,8 @@ export default class PlayerCombatManager {
         if (!weaponData.secondaryConfirmed || isNotPermanentRange || id === WEAPON_ID_MAP.TOOL_HAMMER) {
             player.reloads[WEAPON_ID_MAP.MUSKET] = 1;
             weaponData.lastTickSinceSecondaryReloaded = tick;
-
-            if (id === WEAPON_ID_MAP.DAGGERS || id === WEAPON_ID_MAP.STICK) {
-                weaponData.secondary = WEAPON_ID_MAP.GREAT_HAMMER;
-                weaponData.secondaryVariant = WEAPON_VARIANT_MAP.GOLD;
-            } else {
-                weaponData.secondary = WEAPON_ID_MAP.MUSKET;
-                weaponData.secondaryVariant = WEAPON_VARIANT_MAP.STONE;
-            }
-
             weaponData.secondary = WEAPON_ID_MAP.MUSKET;
+            weaponData.secondaryVariant = WEAPON_VARIANT_MAP.STONE;
             weaponData.secondaryConfirmed = false;
         }
 

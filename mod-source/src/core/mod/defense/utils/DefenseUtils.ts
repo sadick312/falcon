@@ -25,10 +25,12 @@ export default class DefenseUtils {
 
         for (let i = 0, len = playersLength + ais.all.length; i < len; i++) {
             const entity = playersVisible[i] || ais.all[i - playersLength];
+            // out-of-view animals keep their last position: not real targets
+            if (!entity.isPlayer && !entity.visible) continue;
             const isInvalidPlayer = entity.isPlayer && (
                 entity.sid === enemy.sid || entity.sid === player.sid ||
                 entity.skinIndex === STORE_HAT_MAP.EMP_HELMET ||
-                Client.isTeam(entity, entity.sid)
+                Client.isTeam(entity, enemy.sid)
             );
 
             if (isInvalidPlayer) continue;
@@ -69,31 +71,36 @@ export default class DefenseUtils {
         const playerDistSq = getDistSq(playerPos, enemyPos);
         const projData = items.projectiles[projectileWeapon.id === STORE_HAT_MAP.TURRET_GEAR ? 1 : wpn.projectile!];
         const projRange = projData.range ?? 700;
+        const projIndx = projData.indx;
+        const rayDx = Math.cos(tmpDir) * projRange;
+        const rayDy = Math.sin(tmpDir) * projRange;
+        const curEndX = enemyPos.x + rayDx;
+        const curEndY = enemyPos.y + rayDy;
+        const predEndX = enemyNextPos.x + rayDx;
+        const predEndY = enemyNextPos.y + rayDy;
 
         for (let i = 0, len = closeObjects.length; i < len; i++) {
             const gameObject = closeObjects[i];
+            if (gameObject.ignoreCollision || projIndx > gameObject.layer) continue;
+
             const distSq = getDistSq(gameObject, enemyPos);
+            if (distSq >= playerDistSq) continue;
+
             const tmpScale = gameObject.getScale() - .05;
 
-            if (gameObject.ignoreCollision) continue;
-
-            const currentRaycast = lineInRect(
+            if (!lineInRect(
                 gameObject.x - tmpScale, gameObject.y - tmpScale,
                 gameObject.x + tmpScale, gameObject.y + tmpScale,
                 enemyPos.x, enemyPos.y,
-                enemyPos.x + Math.cos(tmpDir) * projRange,
-                enemyPos.y + Math.sin(tmpDir) * projRange
-            );
+                curEndX, curEndY
+            )) continue;
 
-            const predRaycast = lineInRect(
+            if (lineInRect(
                 gameObject.x - tmpScale, gameObject.y - tmpScale,
                 gameObject.x + tmpScale, gameObject.y + tmpScale,
                 enemyNextPos.x, enemyNextPos.y,
-                enemyNextPos.x + Math.cos(tmpDir) * projRange,
-                enemyNextPos.y + Math.sin(tmpDir) * projRange
-            );
-
-            if (playerDistSq > distSq && projData.indx <= gameObject.layer && currentRaycast && predRaycast) {
+                predEndX, predEndY
+            )) {
                 return false;
             }
         }

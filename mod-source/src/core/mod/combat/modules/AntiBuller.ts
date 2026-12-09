@@ -1,6 +1,7 @@
 import CombatUtils from "@combat-utils/CombatUtils";
 import { accessories, CORRUPT_X_WINGS_INDEX, hats, SPIKE_GEAR_INDEX, STORE_ACCESSORY_MAP, STORE_HAT_MAP } from "@constants/store";
 import Client from "@core/Client";
+import HatSystem from "@core/mod/defense/defense-modules/HatSystem";
 import ObjectManager from "@core/logic/ObjectManager";
 import PlayerCombatManager from "@core/logic/players/core/PlayerCombatManager";
 import AttackManager from "@core/mod/combat/core/AttackManager";
@@ -35,22 +36,24 @@ export default class AntiBuller extends CombatModule {
     }
 
     private hasPredictedBullHit() {
+        const player = Client.player;
+        if (AttackManager.isAttacking() || !player.skins[STORE_HAT_MAP.BULL_HELMET]) return false;
+
         const nearestEnemy = ModManager.enemyData.nearest!;
 
         if (!nearestEnemy.damages.length) return false;
 
-        const player = Client.player;
-        if (player.skinIndex !== STORE_HAT_MAP.SPIKE_GEAR || player.tailIndex !== STORE_ACCESSORY_MAP.CORRUPT_X_WINGS) return false;
+        if (HatSystem.wornHat() !== STORE_HAT_MAP.SPIKE_GEAR || HatSystem.wornTail() !== STORE_ACCESSORY_MAP.CORRUPT_X_WINGS) return false;
 
         const primary = PlayerCombatManager.fetch(player, 0);
         const enemyPrimary = PlayerCombatManager.fetch(nearestEnemy, 0);
         const sgReflection = hats[SPIKE_GEAR_INDEX].dmg!;
         const cxReflection = accessories[CORRUPT_X_WINGS_INDEX].dmg!;
 
-        const lowestTotalDamage = enemyPrimary.dmg * sgReflection + enemyPrimary.dmg + cxReflection;
+        const lowestTotalDamage = enemyPrimary.dmg * sgReflection + enemyPrimary.dmg * cxReflection;
 
         this.consider = false;
-        if (primary.dmg * 1.5 + lowestTotalDamage >= 100 && player.health + enemyPrimary.dmg <= 100) {
+        if (AttackManager.getBullHitDamage(primary.dmg) + lowestTotalDamage >= 100 && player.health + enemyPrimary.dmg <= 100) {
             this.commit();
             return true;
         }
@@ -61,7 +64,10 @@ export default class AntiBuller extends CombatModule {
     protected execute() {
         const player = Client.player;
 
-        if (player.shameCount >= 4) return;
+        if (player.shameCount >= 4) {
+            this.consider = false;
+            return;
+        }
         if (!Menu.getValue("antiBull")) {
             this.consider = false;
             return;
@@ -71,7 +77,10 @@ export default class AntiBuller extends CombatModule {
         const nearby = ModManager.enemyData.nearby;
         const nearestEnemy = ModManager.enemyData.nearest;
 
-        if (!CombatUtils.isAttackPrimary(player.weapons[0])) return;
+        if (!CombatUtils.isAttackPrimary(player.weapons[0])) {
+            this.consider = false;
+            return;
+        }
         if (!nearestEnemy) {
             this.consider = false;
             return;

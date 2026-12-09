@@ -2,7 +2,6 @@ import CombatUtils from "@combat-utils/CombatUtils";
 import GameObject from "@constants/GameObject";
 import items, { WEAPON_ID_MAP } from "@constants/items";
 import Player from "@constants/Player";
-import { STORE_HAT_MAP } from "@constants/store";
 import Client from "@core/Client";
 import ObjectManager from "@core/logic/ObjectManager";
 import PlayerCombatManager from "@core/logic/players/core/PlayerCombatManager";
@@ -27,7 +26,7 @@ import GameEventTracker from "@core/mod/utils/GameEventTracker";
 import PingTracker from "@core/mod/utils/PingTracker";
 import PacketBatcher from "@core/utils/PacketBatcher";
 import PacketTracker from "@core/utils/PacketTracker";
-import Menu from "@menu/Menu";
+import Menu, { ChatLog } from "@menu/Menu";
 import { Point } from "@mod-types/index";
 import AutoGrinder from "@placing/modules/AutoGrinder";
 import PacketMap from "@root/utils/socket/PacketMap";
@@ -38,6 +37,7 @@ import getDir from "@utils/angle/getDir";
 import ScriptConfig from "@utils/config/ScriptConfig";
 import getElem from "@utils/dom/getElem";
 import getDist from "@utils/geometry/getDist";
+import withinDist from "@utils/geometry/withinDist";
 
 type TickTask = () => void;
 
@@ -193,6 +193,8 @@ export default class ModManager {
                     const withinPrevIntentArc = typeof aimDir === "number" && getAngleDist(aimDir, tmpDir) <= ScriptConfig.GATHER_ANGLE;
                     const withinCurrentMouseArc = getAngleDist(mouseDir, tmpDir) <= ScriptConfig.GATHER_ANGLE;
                     if (!withinPrevIntentArc && !withinCurrentMouseArc) continue;
+                } else {
+                    if (!withinDist(player.real_position, gameObject, 250 + gameObject.scale)) continue;
                 }
 
                 const primary = PlayerCombatManager.fetch(player, 0);
@@ -251,8 +253,26 @@ export default class ModManager {
 
     private static resolveQueuedActions() {
         const queue = this.tickQueue;
-        for (let i = 0, len = queue.length; i < len; i++) queue[i]();
+        // Run what was queued before this tick; one throwing action must not jam the queue for every later tick,
+        // and actions queued while running stay for the next tick
+        const len = queue.length;
+        for (let i = 0; i < len; i++) {
+            try {
+                queue[i]();
+            } catch (err) {
+                console.error("[Falcon] queued tick action failed:", err);
+            }
+        }
+        queue.splice(0, len);
+    }
+
+    /** Our player died: drop per-life state so nothing from the old life runs after respawn. */
+    static onDeath() {
         this.tickQueue.length = 0;
+        AttackManager.stopAttackAction();
+        CombatController.tankSpam = false;
+        HatSystem.reset();
+        MovementManager.reset();
     }
 
     private static updatePlacementAngles() {
@@ -276,7 +296,7 @@ export default class ModManager {
         const player = Client.player;
         if (!player) return;
 
-        const myPositionalSpot = PlayerStateManager.placementMap.get(player.sid)!;
+        const myPositionalSpot = PlayerStateManager.placementMap.get(player.sid);
         const justAttacked = this.justAttacked;
         const nearbyEnemies = this.enemyData.nearby;
 
@@ -289,7 +309,7 @@ export default class ModManager {
             const tmpDir = getDir(player.real_position, otherPlayer.real_position);
 
             if (!CombatUtils.getCombatDistance(otherPlayer, player, wpn.range - 1)) continue;
-            if (myPositionalSpot < PlayerStateManager.placementMap.get(otherPlayer.sid)!) continue;
+            if (PlayerStateManager.updatesBefore(myPositionalSpot, PlayerStateManager.placementMap.get(otherPlayer.sid))) continue;
 
             const wpnGroup = wpnId < 9 ? 0 : 1;
             const isReloaded = otherPlayer.getReload(wpnGroup) === 1;
@@ -308,7 +328,7 @@ export default class ModManager {
             const tmpDir = getDir(player.real_position, otherPlayer.real_position);
 
             if (!CombatUtils.getCombatDistance(otherPlayer, player, wpn.range - 1)) continue;
-            if (myPositionalSpot > PlayerStateManager.placementMap.get(otherPlayer.sid)!) continue;
+            if (PlayerStateManager.updatesBefore(PlayerStateManager.placementMap.get(otherPlayer.sid), myPositionalSpot)) continue;
             if (getAngleDist(otherPlayer.d2, tmpDir) > ScriptConfig.GATHER_ANGLE) continue;
             this.applyKnockbackOnState(tmpDir, wpn.knock ?? 0);
         }
@@ -349,14 +369,25 @@ export default class ModManager {
         attackState.confirm = false;
     }
 
+    private static lastActivityHtml = "";
+
     private static updateBrainUI() {
-        activityListDisplay.innerHTML = "";
-
-        if (!Menu.getValue("showActivity"))
+        if (!Menu.getValue("showActivity")) {
+            if (this.lastActivityHtml !== "") {
+                this.lastActivityHtml = "";
+                activityListDisplay.innerHTML = "";
+            }
             return;
+        }
 
+        // one DOM write per tick only when activity actually changes
+        let html = "";
         for (let i = 0; i < this.activityList.length; i++) {
-            activityListDisplay.innerHTML += `<span>${this.activityList[i]}</span>`;
+            html += `<span>${this.activityList[i]}</span>`;
+        }
+        if (html !== this.lastActivityHtml) {
+            this.lastActivityHtml = html;
+            activityListDisplay.innerHTML = html;
         }
     }
 
@@ -416,62 +447,132 @@ export default class ModManager {
         Client.lastMoveDir = null;
     }
 
-    static hasDoneHatResponse() {
-        if (DefenseSystem.skinIndex !== STORE_HAT_MAP.IGNORE) return true;
-        if (AttackManager.currentAttackAction) return true;
-        if (CombatController.currentMode !== "autobreak" && CombatController.currentMode !== "none") return true;
-        if (HatSystem.sentHatPacket) return true;
-        return false;
-    }
-
     private static lastWeaponIndex = 0;
     static justAttacked: Player[] = [];
 
+    static stepErrorCounts: Record<string, number> = {};
+
+    private static runtimeHistory = new Float64Array(20);
+    private static runtimeHead = 0;
+    private static runtimeCount = 0;
+    static avgBrainRuntime = 0;
+    static maxBrainRuntime = 0;
+
+    static resetSafeMode() {
+        this.safeModeDisabled.clear();
+        this.consecutiveStepErrors = {};
+        AttackManager.resetModuleErrors();
+    }
+
+    // isolates one tick step: a throw is logged and the rest of the tick (incl. cleanup) still runs.
+    // fn + thisArg instead of a closure so no function objects are allocated every tick.
+    private static safe(name: string, fn: (...args: any[]) => unknown, thisArg: unknown, arg?: unknown) {
+        if (this.safeModeDisabled.has(name)) return;
+
+        try {
+            fn.call(thisArg, arg);
+            this.consecutiveStepErrors[name] = 0;
+        } catch (error) {
+            const count = (this.stepErrorCounts[name] ?? 0) + 1;
+            this.stepErrorCounts[name] = count;
+            // first error, then every 100th, so a broken step cannot flood the console
+            if (count === 1 || count % 100 === 0)
+                console.error(`[Falcon] tick step "${name}" threw (x${count}, tick ${this.tick}):`, error);
+
+            this.checkSafeMode(name);
+        }
+    }
+
+    // safe mode: an optional step that fails every tick for SAFE_MODE_THRESHOLD ticks in a row
+    // is switched off until page reload. Core steps (defense, healing, state, cleanup) never are.
+    static readonly SAFE_MODE_THRESHOLD = 50;
+    private static readonly OPTIONAL_STEPS = new Set([
+        "autoPlayMovement",
+        "AutoPusher.main",
+        "AttackManager.main",
+        "CombatController.main",
+        "AutoPlacer.preStart",
+        "PlacementSystem.main"
+    ]);
+    static readonly safeModeDisabled = new Set<string>();
+    private static consecutiveStepErrors: Record<string, number> = {};
+
+    private static checkSafeMode(name: string) {
+        const streak = (this.consecutiveStepErrors[name] ?? 0) + 1;
+        this.consecutiveStepErrors[name] = streak;
+
+        if (streak < this.SAFE_MODE_THRESHOLD || !this.OPTIONAL_STEPS.has(name)) return;
+
+        this.safeModeDisabled.add(name);
+        const msg = `Safe mode: "${name}" failed ${streak} ticks in a row and was turned off. Reload the page to retry.`;
+        console.error(`[Falcon] ${msg}`);
+        Menu.addChatLog(new ChatLog(msg));
+    }
+
     static main() {
+        // Dead: modules would only waste packets (watchdog fake ticks keep coming) and carry state into the next life
+        if (!Client.alive) return;
+
         const startTime = performance.now();
 
         // prep the tick
-        this.preTick();
-        this.resolveQueuedActions();
-        this.updateStates();
-        GameEventTracker.prepare();
+        this.safe("preTick", this.preTick, this);
+        this.safe("resolveQueuedActions", this.resolveQueuedActions, this);
+        this.safe("updateStates", this.updateStates, this);
+        this.safe("GameEventTracker.prepare", GameEventTracker.prepare, GameEventTracker);
 
         // not important but "player" inputs go first
-        this.autoPlayMovement();
+        this.safe("autoPlayMovement", this.autoPlayMovement, this);
 
         // important stuff
-        AutoBreaker.preTick();
-        DefenseSystem.start();
+        this.safe("AutoBreaker.preTick", AutoBreaker.preTick, AutoBreaker);
+        this.safe("DefenseSystem.start", DefenseSystem.start, DefenseSystem);
 
         // important preprocessing
-        this.updateObjects();
-        PlacementSystem.AutoPlacer.preStart(Client.player);
+        this.safe("updateObjects", this.updateObjects, this);
+        this.safe("AutoPlacer.preStart", PlacementSystem.AutoPlacer.preStart, PlacementSystem.AutoPlacer, Client.player);
 
         // less important stuff
-        AutoPusher.main();
-        AttackManager.main();
-        CombatController.main();
+        this.safe("AutoPusher.main", AutoPusher.main, AutoPusher);
+        this.safe("AttackManager.main", AttackManager.main, AttackManager);
+        this.safe("CombatController.main", CombatController.main, CombatController);
 
         if (this.lastWeaponIndex === Client.weaponIndex) PacketTracker.free("WEAPON_SELECT", "ALL");
         this.lastWeaponIndex = Client.weaponIndex;
 
         // respond to the threats while factoring in what the other modules are trying to do
-        DefenseSystem.respond();
+        this.safe("DefenseSystem.respond", DefenseSystem.respond, DefenseSystem);
 
-        // resolve all the important modules
-        DefenseSystem.resolve();
-        PlacementSystem.main();
+        // resolve all the important modules; separate steps so a hat error cannot skip movement (Safe Walk)
+        this.safe("HatSystem.main", HatSystem.main, HatSystem);
+        this.safe("MovementManager.main", MovementManager.main, MovementManager);
+        this.safe("DefenseSystem.resolve", DefenseSystem.resolve, DefenseSystem);
+        this.safe("PlacementSystem.main", PlacementSystem.main, PlacementSystem);
 
         // do final actions and clean up
-        DefenseSystem.conclude();
-        CombatController.postTick();
-        this.updateDirection();
-        this.resolveAttackState();
-        this.postTick();
+        this.safe("DefenseSystem.conclude", DefenseSystem.conclude, DefenseSystem);
+        this.safe("CombatController.postTick", CombatController.postTick, CombatController);
+        this.safe("updateDirection", this.updateDirection, this);
+        this.safe("resolveAttackState", this.resolveAttackState, this);
+        this.safe("postTick", this.postTick, this);
 
         // prep the next tick
-        PacketTracker.allocate();
-        GameEventTracker.clean();
-        this.brainState.modBrainRuntime = performance.now() - startTime;
+        this.safe("PacketTracker.allocate", PacketTracker.allocate, PacketTracker);
+        this.safe("GameEventTracker.clean", GameEventTracker.clean, GameEventTracker);
+        const runtime = performance.now() - startTime;
+        this.brainState.modBrainRuntime = runtime;
+        this.runtimeHistory[this.runtimeHead] = runtime;
+        this.runtimeHead = (this.runtimeHead + 1) % this.runtimeHistory.length;
+        this.runtimeCount = Math.min(this.runtimeCount + 1, this.runtimeHistory.length);
+
+        let sum = 0;
+        let max = 0;
+        for (let i = 0; i < this.runtimeCount; i++) {
+            const val = this.runtimeHistory[i];
+            sum += val;
+            if (val > max) max = val;
+        }
+        this.avgBrainRuntime = sum / this.runtimeCount;
+        this.maxBrainRuntime = max;
     }
 }

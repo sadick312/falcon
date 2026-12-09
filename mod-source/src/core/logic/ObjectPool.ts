@@ -5,6 +5,9 @@ import { GameObjectSimulationState } from "@simulation/SimulationStates";
 import ScriptConfig from "@utils/config/ScriptConfig";
 import withinDist from "@utils/geometry/withinDist";
 
+const sortBySid = (a: GameObject, b: GameObject) => a.sid - b.sid;
+const DESERT_TOP = ScriptConfig.MAP_SIZE - ScriptConfig.SNOW_BIOME_TOP;
+
 export default class ObjectPool {
     closeObjects: GameObject[] = [];
     blockableObjects: GameObject[] = [];
@@ -24,7 +27,7 @@ export default class ObjectPool {
         simObjects.length = 0;
 
         ObjectManager.getObjects(player.real_position.x, player.real_position.y, closeObjects);
-        closeObjects.sort((a, b) => a.sid - b.sid);
+        closeObjects.sort(sortBySid);
 
         const allSpikes = this.allSpikes;
         const allTraps = this.allTraps;
@@ -36,7 +39,7 @@ export default class ObjectPool {
             const gameObject = closeObjects[i];
             if (!gameObject) continue;
 
-            const isCactus = gameObject.type === 1 && gameObject.y >= ScriptConfig.MAP_SIZE - ScriptConfig.SNOW_BIOME_TOP;
+            const isCactus = gameObject.type === 1 && gameObject.y >= DESERT_TOP;
             if (gameObject.trap) allTraps.push(gameObject);
             if (gameObject.dmg || isCactus) allSpikes.push(gameObject);
             if (withinDist(gameObject, player.real_position, 300)) blockableObjects.push(gameObject);

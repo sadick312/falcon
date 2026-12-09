@@ -3,7 +3,6 @@ export interface ItemGroup {
     name: string;
     place?: boolean;
     limit?: number;
-    sandboxLimit?: number;
     layer: number;
 }
 
@@ -114,7 +113,6 @@ const groups: ItemGroup[] = [{
 }, {
     id: 3,
     name: "mill",
-    sandboxLimit: 299,
     place: true,
     limit: 7,
     layer: 1
@@ -134,7 +132,6 @@ const groups: ItemGroup[] = [{
     id: 6,
     name: "booster",
     place: true,
-    sandboxLimit: 299,
     limit: 12,
     layer: -1
 }, {
@@ -177,7 +174,6 @@ const groups: ItemGroup[] = [{
     id: 13,
     name: "teleporter",
     place: true,
-    sandboxLimit: 299,
     limit: 2,
     layer: -1
 }];
@@ -840,7 +836,6 @@ const list: ListItem[] = [{
     placeOffset: -5
 }] as const;
 
-export type ListId = 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14 | 15 | 16 | 17 | 18 | 19 | 20 | 21 | 22;
 
 export const LIST_ID_MAP = {
     APPLE: 0,
@@ -894,7 +889,6 @@ export const WEAPON_ID_MAP = {
     MUSKET: 15
 } as const;
 
-export type WeaponId = typeof WEAPON_ID_MAP[keyof typeof WEAPON_ID_MAP];
 
 const items: Items = { groups, projectiles, weapons, list };
 export default items;

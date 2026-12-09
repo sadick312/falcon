@@ -8,6 +8,12 @@ const mapContext = mapDisplay.getContext("2d")!;
 
 mapDisplay.width = 300;
 mapDisplay.height = 300;
+mapContext.font = "34px Hammersmith One";
+mapContext.textBaseline = "middle";
+mapContext.textAlign = "center";
+
+const MAP_SCALE = mapDisplay.width / ScriptConfig.MAP_SIZE;
+const TWO_PI = Math.PI * 2;
 
 export default function renderMinimap() {
     const player = Client.player;
@@ -18,8 +24,8 @@ export default function renderMinimap() {
         mapContext.globalAlpha = 1;
         mapContext.fillStyle = "#fff";
         RendererUtils.drawCircle(
-            (player.render_position.x / ScriptConfig.MAP_SIZE) * mapDisplay.width,
-            (player.render_position.y / ScriptConfig.MAP_SIZE) * mapDisplay.height,
+            player.render_position.x * MAP_SCALE,
+            player.render_position.y * MAP_SCALE,
             mapContext,
             7,
             true
@@ -29,29 +35,24 @@ export default function renderMinimap() {
             const lastDeath = Client.lastDeath;
 
             mapContext.fillStyle = "#fc5553";
-            mapContext.font = "34px Hammersmith One";
-            mapContext.textBaseline = "middle";
-            mapContext.textAlign = "center";
             mapContext.fillText(
                 "x",
-                (lastDeath.x / ScriptConfig.MAP_SIZE) * mapDisplay.width,
-                (lastDeath.y / ScriptConfig.MAP_SIZE) * mapDisplay.height
+                lastDeath.x * MAP_SCALE,
+                lastDeath.y * MAP_SCALE
             );
         }
 
         const minimapData = Client.minimapData;
         if (player.team && minimapData.length) {
+            mapContext.fillStyle = "rgba(255, 255, 255, 0.35)";
+            mapContext.beginPath();
             for (let i = 0; i < minimapData.length; i += 2) {
-                mapContext.fillStyle = "rgba(255, 255, 255, 0.35)";
-
-                RendererUtils.drawCircle(
-                    (minimapData[i] / ScriptConfig.MAP_SIZE) * mapDisplay.width,
-                    (minimapData[i + 1] / ScriptConfig.MAP_SIZE) * mapDisplay.width,
-                    mapContext,
-                    7,
-                    true
-                );
+                const ax = minimapData[i] * MAP_SCALE;
+                const ay = minimapData[i + 1] * MAP_SCALE;
+                mapContext.moveTo(ax + 7, ay);
+                mapContext.arc(ax, ay, 7, 0, TWO_PI);
             }
+            mapContext.fill();
         }
     }
 }

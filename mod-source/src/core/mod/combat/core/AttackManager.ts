@@ -7,7 +7,6 @@ import AutoPusherStriker from "@combat-modules/AutoPushStriker";
 import BarbarianKnockbacker from "@combat-modules/BarbarianKnockbacker";
 import OneTicker from "@combat-modules/OneTicker";
 import ProjectileSyncer from "@combat-modules/ProjectileSyncer";
-import ShameGrinder from "@combat-modules/ShameGrinder";
 import SpikeTicker from "@combat-modules/SpikeTicker";
 import TurretAPAssister from "@combat-modules/TurretAPAssister";
 import TurretGearKnockbacker from "@combat-modules/TurretGearKnockbacker";
@@ -21,6 +20,7 @@ import PlacementSystem from "@core/mod/combat/core/PlacementSystem";
 import DefensiveKnockbacker from "@core/mod/defense/modules/DefensiveKnockbacker";
 import ModModule from "@core/mod/utils/ModModule";
 import ModManager from "@core/ModManager";
+import Menu, { ChatLog } from "@menu/Menu";
 import { SimulationResult } from "@simulation/MovementPhysicsSimulator";
 import withinDist from "@utils/geometry/withinDist";
 
@@ -33,28 +33,37 @@ export default class AttackManager {
     private static attackQueue: Readonly<AttackQueue>[] = [];
 
     static spikeTicker = new SpikeTicker();
-    static shameGrinder = new ShameGrinder();
     static appleInstakiller = new AppleInstakiller();
     static antiBuller = new AntiBuller();
     static oneTicker = new OneTicker();
 
-    static modules: ModModule[] = [
-        this.antiBuller,
-        new AutoInstakiller(),
-        new AutoAttacker(),
-        new ProjectileSyncer(),
-        new AutoPusherStriker(),
-        new TurretAPAssister(),
-        new VelocityAttacker(),
-        new DefensiveKnockbacker(),
-        new AutoMeleeSyncer(),
-        new TurretGearKnockbacker(),
-        new BarbarianKnockbacker(),
-        this.shameGrinder,
-        this.appleInstakiller,
-        this.spikeTicker,
-        this.oneTicker
-    ];
+    // name -> module, in run order (order is the grade tie-breaker). Names are written out because the
+    // build minifies class names, and error logs / safe mode need readable ones.
+    static modules: Record<string, ModModule> = {
+        AntiBuller: this.antiBuller,
+        AutoInstakiller: new AutoInstakiller(),
+        AutoAttacker: new AutoAttacker(),
+        ProjectileSyncer: new ProjectileSyncer(),
+        AutoPusherStriker: new AutoPusherStriker(),
+        TurretAPAssister: new TurretAPAssister(),
+        VelocityAttacker: new VelocityAttacker(),
+        DefensiveKnockbacker: new DefensiveKnockbacker(),
+        AutoMeleeSyncer: new AutoMeleeSyncer(),
+        TurretGearKnockbacker: new TurretGearKnockbacker(),
+        BarbarianKnockbacker: new BarbarianKnockbacker(),
+        AppleInstakiller: this.appleInstakiller,
+        SpikeTicker: this.spikeTicker,
+        OneTicker: this.oneTicker
+    };
+    private static readonly moduleList = Object.values(this.modules);
+    private static readonly moduleNames = Object.keys(this.modules);
+
+    // Per-module error isolation, same rule as ModManager.safe: one throwing module no longer skips the
+    // others; after SAFE_MODE_THRESHOLD failing ticks in a row only that module is turned off (until death).
+    private static readonly moduleErrorCount = new Uint32Array(this.moduleList.length);
+    private static readonly moduleErrorStreak = new Uint32Array(this.moduleList.length);
+    private static readonly moduleFailedTick = new Float64Array(this.moduleList.length).fill(-1);
+    private static readonly moduleDisabled = new Uint8Array(this.moduleList.length);
 
     static get currentAttackActions(): Readonly<AttackAction>[] {
         return this._currentAttackActions;
@@ -85,10 +94,22 @@ export default class AttackManager {
         this.attackQueue.push(queue);
     }
 
+    /** Hat our bull hit wears: Soldier with daggers, else Bull. */
+    static getBullHitHat(primaryId: number) {
+        return primaryId === WEAPON_ID_MAP.DAGGERS ? STORE_HAT_MAP.SOLDIER_HELMET : STORE_HAT_MAP.BULL_HELMET;
+    }
+
+    /** Melee damage of our bull hit: x1.5 only when Bull is really worn (storeEquip skips unowned hats; Soldier has no bonus). */
+    static getBullHitDamage(dmg: number) {
+        const player = Client.player;
+        const wearsBull = this.getBullHitHat(player.weapons[0]) === STORE_HAT_MAP.BULL_HELMET && !!player.skins[STORE_HAT_MAP.BULL_HELMET];
+        return wearsBull ? dmg * 1.5 : dmg;
+    }
+
     static prepareBullHitSequence(seq: AttackAction[], reason?: string) {
         const player = Client.player;
         const primaryId = player.weapons[0];
-        const attackHat = primaryId === WEAPON_ID_MAP.DAGGERS ? STORE_HAT_MAP.SOLDIER_HELMET : STORE_HAT_MAP.BULL_HELMET;
+        const attackHat = this.getBullHitHat(primaryId);
 
         const firstAction = seq[0];
         const secondAction = seq[1];
@@ -104,7 +125,7 @@ export default class AttackManager {
     }
 
     static isAttacking() {
-        return this.currentAttackActionHead < 2;
+        return this.currentAttackActionHead < 2 && !this._currentAttackActions[this.currentAttackActionHead].dontUse;
     }
 
     static setAttackAction(action: AttackAction) {
@@ -161,24 +182,65 @@ export default class AttackManager {
         }
     }
 
+    static resetModuleErrors() {
+        this.moduleErrorStreak.fill(0);
+        this.moduleFailedTick.fill(-1);
+        this.moduleDisabled.fill(0);
+    }
+
+    private static onModuleError(i: number, phase: string, error: unknown) {
+        const name = this.moduleNames[i];
+        const count = ++this.moduleErrorCount[i];
+        // first error, then every 100th, so a broken module cannot flood the console
+        if (count === 1 || count % 100 === 0)
+            console.error(`[Falcon] combat module "${name}" ${phase} threw (x${count}, tick ${ModManager.tick}):`, error);
+
+        this.moduleFailedTick[i] = ModManager.tick;
+        if (++this.moduleErrorStreak[i] < ModManager.SAFE_MODE_THRESHOLD) return;
+
+        this.moduleDisabled[i] = 1;
+        const msg = `Safe mode: combat module "${name}" failed ${ModManager.SAFE_MODE_THRESHOLD} ticks in a row and was turned off until you respawn.`;
+        console.error(`[Falcon] ${msg}`);
+        Menu.addChatLog(new ChatLog(msg));
+    }
+
     static main() {
         const attackQueue = this.attackQueue;
-        const modules = this.modules;
+        const modules = this.moduleList;
         const modulesLength = modules.length;
+        const disabled = this.moduleDisabled;
+        const tick = ModManager.tick;
         attackQueue.length = 0;
 
         this.probePlacements();
         for (let i = 0; i < modulesLength; i++) {
-            modules[i].init();
-            modules[i].update();
+            if (disabled[i]) continue;
+            try {
+                modules[i].init();
+                modules[i].update();
+            } catch (error) {
+                this.onModuleError(i, "update", error);
+            }
         }
 
         for (let i = 0; i < modulesLength; i++) {
-            modules[i].run();
+            // a module whose update threw this tick is half-updated: don't let it act on that state
+            if (disabled[i] || this.moduleFailedTick[i] === tick) continue;
+            try {
+                modules[i].run();
+                this.moduleErrorStreak[i] = 0;
+            } catch (error) {
+                this.onModuleError(i, "run", error);
+            }
         }
 
         if (attackQueue.length) {
-            const bestQueue = attackQueue[0];
+            // pick the highest grade; strict > keeps module order as the tie-breaker
+            let bestQueue = attackQueue[0];
+            for (let i = 1, len = attackQueue.length; i < len; i++) {
+                if (attackQueue[i].grade > bestQueue.grade) bestQueue = attackQueue[i];
+            }
+
             AttackQueuePool.copySequenceOver(bestQueue.sequence, this._currentAttackActions)
             this.currentAttackActionHead = 0;
             bestQueue.onSelect?.();
@@ -191,6 +253,8 @@ export default class AttackManager {
             this._currentAttackAction = undefined;
         }
 
-        this.currentAttackActionHead++;
+        if (this.currentAttackActionHead < 2) {
+            this.currentAttackActionHead++;
+        }
     }
 }

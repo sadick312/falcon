@@ -142,6 +142,11 @@ export default class GameObject implements Entity {
         willBreak: false
     };
 
+    deactivate() {
+        this.active = false;
+        this.simulationState.active = false;
+    }
+
     getSimulationState(): Readonly<GameObjectSimulationState> {
         this.simulationState.active = this.isGhost ? false : this.active;
         this.simulationState.sid = this.sid;

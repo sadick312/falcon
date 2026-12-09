@@ -3,6 +3,7 @@ import Player from "@constants/Player";
 import ObjectManager from "@core/logic/ObjectManager";
 import getDir from "@utils/angle/getDir";
 import getDist from "@utils/geometry/getDist";
+import placeDistance, { PLAYER_RADIUS } from "@utils/geometry/placeDistance";
 import IntervalHelper, { Interval } from "@utils/geometry/IntervalHelper";
 
 export default class ObjectUtils {
@@ -19,10 +20,15 @@ export default class ObjectUtils {
         const dist = getDist(builderPos, victimPos);
         const builderToVictim = getDir(victimPos, builderPos);
 
-        const placementRadius = 35 + item.scale + (item.placeOffset ?? 0);
-        const hitBoxScale = item.scale + 35;
+        const placementRadius = placeDistance(item);
+        const hitBoxScale = item.scale + PLAYER_RADIUS;
 
         if (dist > placementRadius + hitBoxScale) {
+            ObjectUtils.spikeArcBufferLength = 0;
+            return 0;
+        }
+
+        if (dist === 0) {
             ObjectUtils.spikeArcBufferLength = 0;
             return 0;
         }
@@ -63,6 +69,12 @@ export default class ObjectUtils {
                 const bEnd = IntervalHelper.computeBuffer[j][1];
 
                 ObjectUtils.spikeArcBufferLength = IntervalHelper.subtractInterval(currentCount, bStart, bEnd, ObjectUtils.swapBuffer);
+                const nextCount = Math.min(ObjectUtils.spikeArcBufferLength, ObjectUtils.spikeArcBuffer.length);
+                ObjectUtils.spikeArcBufferLength = nextCount;
+                for (let k = 0; k < nextCount; k++) {
+                    ObjectUtils.spikeArcBuffer[k][0] = IntervalHelper.intervalBuffer[k][0];
+                    ObjectUtils.spikeArcBuffer[k][1] = IntervalHelper.intervalBuffer[k][1];
+                }
             }
         }
 

@@ -20,9 +20,8 @@ export default function updateUpgrades(points: number, age: number) {
 
         for (let i = 0; i < items.weapons.length; i++) {
             const wpn = items.weapons[i];
-            const isWithinAge = wpn.pre === undefined || Client.player.weapons.indexOf(wpn.pre) >= 0;
-
-            if (wpn.age === age && (Client.socket.isPrivateServer || isWithinAge)) {
+            // show every weapon of this age, even without its "pre" weapon (old Falcon behavior on moomodding)
+            if (wpn.age === age) {
                 const elem = document.createElement("div");
                 elem.id = `upgrade-item-${i}`;
                 elem.className = "action-bar-item";
@@ -56,7 +55,7 @@ export default function updateUpgrades(points: number, age: number) {
                 const _7thSlot = parseInt(Menu.getValue("7thSlot"));
 
                 for (const id of tmpList) {
-                    if ([17, 31, 23, _7thSlot].includes(id)) {
+                    if (id === 17 || id === 31 || id === 23 || id === _7thSlot) {
                         Client.socket.sendMsg(PacketMap.CLIENT_TO_SERVER.SEND_UPGRADE, id);
                         return;
                     }

@@ -5,7 +5,6 @@ type EventCallback<K extends EventKey> = (...args: MOOMOO_SERVER_TO_CLIENT_MAP[K
 
 export default class FakeSocket {
     constructor() { }
-    isPrivateServer = false;
 
     handlers: {
         [K in EventKey]?: EventCallback<K>

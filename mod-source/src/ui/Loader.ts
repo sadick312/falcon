@@ -66,6 +66,7 @@ const largestRecentMultiplayerBtn = getElem<"button">("largest-recent-multiplaye
 function hookMainMenuBtns() {
     singleplayerBtn.onclick = () => {
         loadingCirclePage.style.display = "flex";
+        ServerBrowser.selectedOption = undefined; // a stale multiplayer pick would override localhost
         Client.connect();
     };
 
@@ -73,14 +74,15 @@ function hookMainMenuBtns() {
         ServerBrowser.start();
     };
 
-    if (typeof localStorage.getItem("falcon-recent-server") !== "string") {
+    if (!ServerBrowser.readRecent()) {
         recentMultiplayerBtn.style.display = "none";
         largestRecentMultiplayerBtn.style.display = "none";
     }
 
     largestRecentMultiplayerBtn.onclick = async () => {
-        const serverKey = localStorage.getItem("falcon-recent-server")!;
-        const [_, region] = serverKey.split(":");
+        const recent = ServerBrowser.readRecent();
+        if (!recent) return;
+        const region = recent.region;
         loadingCirclePage.style.display = "flex";
 
         const mostActiveServer = await ServerBrowser.getHighest(region);
@@ -94,12 +96,14 @@ function hookMainMenuBtns() {
     };
 
     recentMultiplayerBtn.onclick = async () => {
-        const serverKey = localStorage.getItem("falcon-recent-server")!;
+        const recent = ServerBrowser.readRecent();
+        if (!recent) return;
         loadingCirclePage.style.display = "flex";
 
-        if (await ServerBrowser.doesExist(serverKey)) {
-            const [key, region, name] = serverKey.split(":");
-            Client.connect(key, region, name);
+        const server = await ServerBrowser.find(recent.key, recent.region);
+        if (server) {
+            ServerBrowser.selectedOption = server;
+            Client.connect(server.key, recent.region, recent.name);
         } else {
             loadingCirclePage.style.display = "none";
             recentMultiplayerBtn.style.display = "none";
@@ -141,20 +145,20 @@ function hookMainMenuBtns() {
 
             if (result instanceof ArrayBuffer) {
                 PacketReplayer.start(result);
-                loadingCirclePage.style.display = "none";
             }
+            loadingCirclePage.style.display = "none";
+        };
+
+        fileReader.onerror = () => {
+            loadingCirclePage.style.display = "none";
         };
 
         fileReader.readAsArrayBuffer(file);
     };
 
-    openLogsFolderBtn.onclick = () => {
-        loadingCirclePage.style.display = "flex";
-    };
+    openLogsFolderBtn.onclick = () => { };
 
-    clearAllLogsBtn.onclick = () => {
-        loadingCirclePage.style.display = "flex";
-    };
+    clearAllLogsBtn.onclick = () => { };
 
     quitClientBtn.onclick = () => { };
 }

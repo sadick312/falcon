@@ -26,13 +26,14 @@ function getHexCode(obj: GameObject) {
 }
 
 export default function renderObjectBreakerVisuals(gameObject: GameObject, mainContext: CanvasRenderingContext2D) {
+    if (!gameObject.isBreaking || !isBreakingMode()) return;
     if (Client.socket instanceof FakeSocket) return;
     if (!Client.player) return;
 
-    const isObjectBreakingMode = isBreakingMode();
-    const isWithinRange = BreakerUtils.getObjectAttackDistance(Client.player, gameObject, items.weapons[Client.weaponIndex].range);
+    const wpn = items.weapons[Client.weaponIndex];
+    if (!wpn) return;
 
-    if (isObjectBreakingMode && gameObject.isBreaking && isWithinRange) {
+    if (BreakerUtils.getObjectAttackDistance(Client.player, gameObject, wpn.range)) {
         mainContext.save();
         mainContext.globalAlpha = 1;
         mainContext.strokeStyle = getHexCode(gameObject);

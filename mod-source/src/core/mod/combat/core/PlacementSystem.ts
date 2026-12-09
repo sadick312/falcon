@@ -8,7 +8,6 @@ import SocketListener from "@core/socket/SocketListener";
 import PacketTracker from "@core/utils/PacketTracker";
 import Menu from "@menu/Menu";
 import Angle from "@placing/Angle";
-import AutoGrinder from "@placing/modules/AutoGrinder";
 import AutoMiller from "@placing/modules/AutoMiller";
 import AutoPlacer, { Preplacement } from "@placing/modules/AutoPlacer";
 import AutoReplacer, { Replacement } from "@placing/modules/AutoReplacer";
@@ -17,6 +16,7 @@ import PlacerUtils from "@placing/utils/PlacerUtils";
 import PacketMap from "@root/utils/socket/PacketMap";
 import { Input } from "@ui/Hook";
 import getDistSq from "@utils/geometry/getDistSq";
+import placeDistance from "@utils/geometry/placeDistance";
 
 export class Placement {
     tick: number = -1000000;
@@ -48,37 +48,56 @@ export default class PlacementSystem {
         if (keys["KeyK"] && player.items.includes(20)) {
             const totalAllowedActions = PacketTracker.request("PLACE", 4);
             const len = Math.min(4, totalAllowedActions);
+            let placedK = false;
 
             for (let i = 0; i < len; i++) {
-                this.checkPlace(20, angle + (Math.PI / 2) * i);
+                if (this.checkPlace(20, angle + (Math.PI / 2) * i)) {
+                    this.totalPlacements++;
+                    placedK = true;
+                }
             }
 
-            activityList.push("macroKeyK");
+            if (placedK) activityList.push("macroKeyK");
         }
 
-        const totalAllowedActions = PacketTracker.request("PLACE", 1);
-        if (totalAllowedActions <= 0) return;
+        const sevenSlotId = PlacerUtils.placeSevenSlot(player);
+        const foodId = player.items[0];
+        const trapId = player.items[4];
+        const spikeId = player.items[2];
 
-        if (keys["KeyH"]) {
-            this.checkPlace(PlacerUtils.placeSevenSlot(player), angle);
+        const useH = keys["KeyH"] && typeof sevenSlotId === "number";
+        const useQ = keys["KeyQ"] && typeof foodId === "number";
+        const useF = keys["KeyF"] && typeof trapId === "number";
+        const useV = keys["KeyV"] && typeof spikeId === "number";
+
+        const requested = (useH ? 1 : 0) + (useQ ? 1 : 0) + (useF ? 1 : 0) + (useV ? 1 : 0);
+        if (requested === 0) return;
+
+        let remaining = PacketTracker.request("PLACE", requested);
+        if (remaining <= 0) return;
+
+        if (useH && remaining > 0 && this.checkPlace(sevenSlotId, angle)) {
             this.totalPlacements++;
+            remaining--;
             activityList.push("macroKeyH");
         }
 
-        if (keys["KeyQ"]) {
-            this.place(player.items[0], ModManager.getAttackDir());
+        if (useQ && remaining > 0) {
+            this.place(foodId, ModManager.getAttackDir());
+            this.totalPlacements++;
+            remaining--;
             activityList.push("macroKeyQ");
         }
 
-        if (keys["KeyF"]) {
-            this.checkPlace(player.items[4], angle);
+        if (useF && remaining > 0 && this.checkPlace(trapId, angle)) {
             this.totalPlacements++;
+            remaining--;
             activityList.push("macroKeyF");
         }
 
-        if (keys["KeyV"]) {
-            this.checkPlace(player.items[2], angle);
+        if (useV && remaining > 0 && this.checkPlace(spikeId, angle)) {
             this.totalPlacements++;
+            remaining--;
             activityList.push("macroKeyV");
         }
     }
@@ -92,23 +111,39 @@ export default class PlacementSystem {
 
     private static bufferAngle = new Angle(0, 0, 0, 0, 0);
 
-    static checkPlace(id: number, angle: number = Input.getAttackDir()) {
+    /** We hold enough of every resource in the item's cost (`req` pairs, e.g. ["wood", 4]); the server ignores a place we can't pay for.
+     *  Sandbox (unlimitedBuilds) servers ignore build caps and may not charge, so never block there. */
+    static canAfford(id: number) {
+        if (Client.unlimitedBuilds) return true;
+
+        const req = items.list[id].req;
+        const player = Client.player as unknown as Record<string, number>;
+        for (let i = 0; i < req.length; i += 2) {
+            if (player[req[i] as string] < (req[i + 1] as number)) return false;
+        }
+        return true;
+    }
+
+    static checkPlace(id: number, angle: number = Input.getAttackDir()): boolean {
         const player = Client.player;
 
-        if (!player.items.includes(id)) return;
+        if (!player.items.includes(id)) return false;
+        if (!this.canAfford(id)) return false;
 
         const item = items.list[id];
         const realPos = player.real_position;
 
-        const tmpScale = 35 + item.scale + (item.placeOffset || 0);
+        const tmpScale = placeDistance(item);
         const tmpX = realPos.x + Math.cos(angle) * tmpScale;
         const tmpY = realPos.y + Math.sin(angle) * tmpScale;
 
-        if (!ObjectManager.checkItem(tmpX, tmpY, item.scale, id)) return;
+        if (!ObjectManager.checkItem(tmpX, tmpY, item.scale, id)) return false;
+        if ((player.itemCounts[item.group.id] ?? 0) >= Client.getItemLimit(item.group)) return false;
         this.bufferAngle.redefine(tmpX, tmpY, item.scale, angle, id);
 
         this.place(id, angle);
         this.sendMarker(this.bufferAngle, PlacementTypes.NORMAL);
+        return true;
     }
 
     static place(id: number, angle: number = Input.getAttackDir(), itemCount?: number) {
@@ -118,14 +153,17 @@ export default class PlacementSystem {
         const item = items.list[id];
         let count = 0;
 
-        if (typeof item.group.limit === "number" && !Client.socket.isPrivateServer) {
-            const limit = item.group.sandboxLimit ?? 99;
-            count = itemCount ?? player.itemCounts[item.group.id];
+        const limit = Client.getItemLimit(item.group);
+        if (limit !== Infinity) {
+            count = itemCount ?? player.itemCounts[item.group.id] ?? 0;
             const isFull = count + 1 > limit;
 
             if (isFull) return limit;
-            count++;
         }
+
+        // can't pay for it: don't spend 3 packets on a place the server ignores (count stays as it was)
+        if (!this.canAfford(id)) return count;
+        if (limit !== Infinity) count++;
 
         Client.socket.sendMsg(PacketMap.CLIENT_TO_SERVER.SELECT_TO_BUILD, id, false);
         Client.socket.sendMsg(PacketMap.CLIENT_TO_SERVER.SEND_HIT, 1, angle);
@@ -182,12 +220,12 @@ export default class PlacementSystem {
         const nearestEnemy = ModManager.enemyData.nearest;
         const player = Client.player;
 
-        if (player.health < 0) return;
+        if (player.health <= 0) return;
 
         this.macro();
 
         AutoMiller.main();
-        if (AutoGrinder.main()) return;
+        if (CombatController.currentMode === "autogrind") return;
 
         if (Menu.getValue("autoPlacing") && nearestEnemy && player.items[4] === LIST_ID_MAP.PIT_TRAP) {
             const placementRange = parseInt(Menu.getValue("autoPlaceRange"));

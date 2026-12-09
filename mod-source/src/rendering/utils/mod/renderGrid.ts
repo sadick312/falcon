@@ -31,16 +31,17 @@ export default function renderGrid(xOffset: number, yOffset: number) {
         }
     } else {
         const gridSize = RenderingConfig.maxScreenHeight / 14;
-
-        for (let x = -CameraManager.camX; x < RenderingConfig.maxScreenWidth; x += gridSize) {
-            if (x > 0) {
+        if (gridSize > 1) {
+            let startX = (-CameraManager.camX) % gridSize;
+            if (startX <= 0) startX += gridSize;
+            for (let x = startX; x < RenderingConfig.maxScreenWidth; x += gridSize) {
                 mainContext.moveTo(x, 0);
                 mainContext.lineTo(x, RenderingConfig.maxScreenHeight);
             }
-        }
 
-        for (let y = -CameraManager.camY; y < RenderingConfig.maxScreenHeight; y += gridSize) {
-            if (y > 0) {
+            let startY = (-CameraManager.camY) % gridSize;
+            if (startY <= 0) startY += gridSize;
+            for (let y = startY; y < RenderingConfig.maxScreenHeight; y += gridSize) {
                 mainContext.moveTo(0, y);
                 mainContext.lineTo(RenderingConfig.maxScreenWidth, y);
             }

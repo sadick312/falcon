@@ -1,4 +1,3 @@
-import GameObject from "@constants/GameObject";
 import items from "@constants/items";
 import Player from "@constants/Player";
 import { accessoryMap, hatMap, STORE_HAT_MAP } from "@constants/store";
@@ -93,16 +92,19 @@ export class SimulationOptions {
 export default class MovementPhysicsSimulator {
     static readonly PLAYER_DECELERATION = Math.pow(0.993, ScriptConfig.SERVER_UPDATE_SPEED);
     private static internalTmpObjects: Readonly<GameObjectSimulationState>[] = [];
+    private static tmpObjectPool: GameObjectSimulationState[] = [];
 
     private static collisionMap: number[] = [];
+    private static tmpCollisionMap: number[] = [];
     private static collisionMarker = 1;
 
     private static markCollision(sid: number) {
-        this.collisionMap[sid] = this.collisionMarker;
+        if (sid < 0) this.tmpCollisionMap[-sid] = this.collisionMarker;
+        else this.collisionMap[sid] = this.collisionMarker;
     }
 
     private static hasAlreadyCollided(sid: number) {
-        return this.collisionMap[sid] == this.collisionMarker;
+        return (sid < 0 ? this.tmpCollisionMap[-sid] : this.collisionMap[sid]) === this.collisionMarker;
     }
 
     private static clearCollisionMap() {
@@ -167,8 +169,45 @@ export default class MovementPhysicsSimulator {
             } else if (action.type === "place") {
                 const data = action.placementData!;
                 const item = items.list[data.id];
-                const gameObject = new GameObject(data.pos.x, data.pos.y, 0, item.scale, item.type!, data.id, data.ownerSID);
-                this.internalTmpObjects.push(gameObject.getSimulationState());
+                const idx = this.internalTmpObjects.length;
+                let simObj = this.tmpObjectPool[idx];
+                if (!simObj) {
+                    simObj = {
+                        active: true,
+                        sid: 0,
+                        x: 0,
+                        y: 0,
+                        scale: 0,
+                        type: 0,
+                        dmg: 0,
+                        teleport: false,
+                        boostSpeed: 0,
+                        ignoreCollision: false,
+                        trap: false,
+                        health: Infinity,
+                        ownerSID: undefined,
+                        dir: 0,
+                        willBreak: false
+                    };
+                    this.tmpObjectPool[idx] = simObj;
+                }
+                simObj.active = true;
+                // unique synthetic SID (<= -2) so it never matches default ignoreObjectSID (-1) or real server SIDs (>= 0)
+                simObj.sid = -(idx + 2);
+                simObj.x = data.pos.x;
+                simObj.y = data.pos.y;
+                simObj.dir = 0;
+                simObj.scale = item.scale * (item.colDiv ?? 1);
+                simObj.type = item.type!;
+                simObj.dmg = item.dmg ?? 0;
+                simObj.teleport = item.teleport ?? false;
+                simObj.boostSpeed = item.boostSpeed ?? 0;
+                simObj.ignoreCollision = item.ignoreCollision ?? false;
+                simObj.trap = item.trap ?? false;
+                simObj.health = item.health ?? Infinity;
+                simObj.ownerSID = data.ownerSID;
+                simObj.willBreak = false;
+                this.internalTmpObjects.push(simObj);
             } else if (action.type === "damage") {
                 this.damageVictim(victim, action.damage, res, options);
             }
@@ -223,10 +262,10 @@ export default class MovementPhysicsSimulator {
 
         const totalEffectiveScaleSq = totalEffectiveScale * totalEffectiveScale;
         const distSq = getDistSq(gameObject, victim);
+        if (distSq > totalEffectiveScaleSq) return;
+
         const dir = getDirComp(victim, gameObject);
         const hasAlreadyCollided = this.hasAlreadyCollided(gameObject.sid);
-
-        if (distSq > totalEffectiveScaleSq) return;
 
         if (!gameObject.ignoreCollision) {
             victim.x = gameObject.x + (totalScale * dir.x);
@@ -311,6 +350,27 @@ export default class MovementPhysicsSimulator {
         victim.velY += yVel * spdMag;
     }
 
+    private static laterPlayers: Player[] = [];
+
+    // Visible players the server updates after `sid` (higher gold index, see GOLD_TECH.md); only those
+    // are collided with. visible.all is in first-seen order, not gold order, so each player's own index
+    // is compared. Unknown victim index: no player collisions (same as before). Reused scratch array.
+    private static collectLaterPlayers(sid: number): readonly Player[] {
+        const out = this.laterPlayers;
+        out.length = 0;
+
+        const placementMap = PlayerStateManager.placementMap;
+        const victimPlace = placementMap.get(sid);
+        if (victimPlace === undefined) return out;
+
+        const players = PlayerManager.players.visible.all;
+        for (let i = 0, len = players.length; i < len; i++) {
+            const place = placementMap.get(players[i].sid);
+            if (place !== undefined && place > victimPlace) out.push(players[i]);
+        }
+        return out;
+    }
+
     private static checkPlayerCollision(victim: PlayerSimulationState, other: Player) {
         const dx = victim.x - other.real_position.x;
         const dy = victim.y - other.real_position.y;
@@ -351,6 +411,7 @@ export default class MovementPhysicsSimulator {
         const tMlt = 1 / depth;
         const totalLength = gameObjects.length;
         newState.lockMove = false;
+        this.clearCollisionMap();
 
         for (let i = 0; i < depth; i++) {
             if (newState.velX) newState.x += newState.velX * tMlt * dt;
@@ -363,11 +424,8 @@ export default class MovementPhysicsSimulator {
             }
         }
 
-        const index = PlayerStateManager.placementMap.get(newState.sid)! + 1;
-        const players = PlayerManager.players.visible.all;
-        const playersLength = players.length;
-
-        for (let i = index; i < playersLength; i++) {
+        const players = this.collectLaterPlayers(newState.sid);
+        for (let i = 0, len = players.length; i < len; i++) {
             this.checkPlayerCollision(newState, players[i]);
         }
 
@@ -394,8 +452,7 @@ export default class MovementPhysicsSimulator {
         let currentSpikeHits = 0;
         const dt = ScriptConfig.SERVER_UPDATE_SPEED;
 
-        const index = PlayerStateManager.placementMap.get(victim.sid)! + 1;
-        const players = PlayerManager.players.visible.all;
+        const players = this.collectLaterPlayers(victim.sid);
         const playersLength = players.length;
 
         if (options.clearVelocity) {
@@ -437,7 +494,7 @@ export default class MovementPhysicsSimulator {
                 }
             }
 
-            for (let i = index; i < playersLength; i++) {
+            for (let i = 0; i < playersLength; i++) {
                 this.checkPlayerCollision(victim, players[i]);
             }
 

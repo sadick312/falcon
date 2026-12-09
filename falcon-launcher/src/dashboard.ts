@@ -22,17 +22,20 @@
         const { versionSelection, accessToken } = settings;
         await chrome.storage.local.set({ versionSelection, accessToken });
         cachedSettings = JSON.stringify(settings);
+        updateSaveBtn();
         saveConfigBtn.blur();
     };
 
     accessTokenInput.oninput = (ev) => {
         if (!ev.isTrusted) return;
         settings.accessToken = accessTokenInput.value;
+        updateSaveBtn();
     };
 
     versionSelector.oninput = (ev) => {
         if (!ev.isTrusted) return;
         settings.versionSelection = versionSelector.value;
+        updateSaveBtn();
     };
 
     interface ScriptVersions {
@@ -45,19 +48,22 @@
             const res = await fetch(`${hostURL}/versions.json`);
             const data = (await res.json()) as ScriptVersions;
 
-            versionSelector.innerHTML = "";
+            versionSelector.textContent = "";
+
+            const latestOpt = document.createElement("option");
+            latestOpt.value = "latest";
+            latestOpt.textContent = "Latest Version";
+            latestOpt.selected = settings.versionSelection === "latest";
+            versionSelector.appendChild(latestOpt);
 
             for (const key in data.versions) {
                 const val = data.versions[key];
-
-                versionSelector.innerHTML = `
-                <option value=${data.versions[key]} ${val === settings.versionSelection ? "selected" : ""}>
-                    ${key}
-                </option>
-            `+ versionSelector.innerHTML;
+                const opt = document.createElement("option");
+                opt.value = val;
+                opt.textContent = key;
+                opt.selected = val === settings.versionSelection;
+                versionSelector.appendChild(opt);
             }
-
-            versionSelector.innerHTML = `<option value="latest" ${settings.versionSelection === "latest" ? "selected" : ""}>Latest Version</option>` + versionSelector.innerHTML;
         } catch (e) { }
     }
 
@@ -76,6 +82,7 @@
 
         cachedSettings = JSON.stringify(settings);
         chrome.storage.local.set({ accessToken, versionSelection });
+        updateSaveBtn();
         updateVersions();
     });
 
@@ -85,8 +92,6 @@
         } else {
             saveConfigBtn.classList.remove("disabled");
         }
-
-        window.requestAnimationFrame(updateSaveBtn);
     }
 
     document.addEventListener("DOMContentLoaded", () => {
@@ -94,9 +99,9 @@
         const error = urlParams.get("error");
 
         if (error) {
-            alert(error);
+            alert(error === "backend_offline"
+                ? "Yerel backend çalışmıyor (npm run dev:start ile başlatın)."
+                : error);
         }
     });
-
-    window.requestAnimationFrame(updateSaveBtn);
 })();

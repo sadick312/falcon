@@ -65,7 +65,7 @@ export default class PredictiveMethod extends PushSpikeMethod {
         if (!willHitSpike && !isHittingSpike) return;
 
         const myPrimary = PlayerCombatManager.fetch(player, 0);
-        if (myPrimary.reload !== 1 || myPrimary.dmg * 1.5 + spike.dmg < 100) return;
+        if (myPrimary.reload !== 1 || AttackManager.getBullHitDamage(myPrimary.dmg) + spike.dmg < 100) return;
 
         if (
             nearestEnemy.skinIndex === STORE_HAT_MAP.TANK_GEAR &&
@@ -73,7 +73,10 @@ export default class PredictiveMethod extends PushSpikeMethod {
         ) {
             const tickSinceReloaded = nearestEnemy.weaponIndex < 9 ? nearestEnemy.weaponData.lastTickSincePrimaryReloaded : nearestEnemy.weaponData.lastTickSinceSecondaryReloaded;
             const dt = ModManager.tick - tickSinceReloaded;
-            nearestEnemy.profilingData.tankUseHits[nearestEnemy.weaponIndex][dt]++;
+            const wpnHits = nearestEnemy.profilingData.tankUseHits[nearestEnemy.weaponIndex];
+            if (wpnHits && dt >= 0 && dt < wpnHits.length) {
+                wpnHits[dt]++;
+            }
         }
 
         GameEventTracker.track(nearestEnemy.sid, PacketMap.SERVER_TO_CLIENT.GATHER_ANIMATION);
@@ -90,6 +93,7 @@ export default class PredictiveMethod extends PushSpikeMethod {
         if (primary.reload !== 1) return;
 
         const tankUseHits = nearestEnemy.profilingData.tankUseHits[nearestEnemy.weaponIndex];
+        if (!tankUseHits) return;
         let highestHits = -Infinity;
         let highestIndex = -Infinity;
 

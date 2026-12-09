@@ -3,7 +3,6 @@ import Player from "@constants/Player";
 import Client from "@core/Client";
 import ObjectManager from "@core/logic/ObjectManager";
 import PotentialObjectManager from "@core/logic/PotentialObjectManager";
-import AutoPusher from "@core/mod/combat/core/AutoPusher";
 import PlacementSystem from "@core/mod/combat/core/PlacementSystem";
 import Angle from "@core/mod/combat/placing/Angle";
 import ModManager from "@core/ModManager";
@@ -14,12 +13,13 @@ import getDist from "@utils/geometry/getDist";
 import getDistSq from "@utils/geometry/getDistSq";
 import withinDist from "@utils/geometry/withinDist";
 
+const DESERT_TOP = ScriptConfig.MAP_SIZE - ScriptConfig.SNOW_BIOME_TOP;
+
 interface GraderEnemyCache {
     directionMap: Map<number, number>;
     distanceSqMap: Map<number, number>;
     trapsNearMap: Map<number, number>;
     spikesNearMap: Map<number, number>;
-    trapSpikesMap: Map<number, number>;
 }
 
 interface GraderInternalCache {
@@ -35,8 +35,7 @@ export default abstract class Grader {
             directionMap: new Map(),
             distanceSqMap: new Map(),
             trapsNearMap: new Map(),
-            spikesNearMap: new Map(),
-            trapSpikesMap: new Map()
+            spikesNearMap: new Map()
         },
         canAbuse: false
     };
@@ -64,8 +63,10 @@ export default abstract class Grader {
         const dir = getDir(obj, item);
 
         item.grade += 1.5 * (1 - (getAngleDist(dir, item.angle) / Math.PI));
-        item.alignment = 1.5 * (1 - (dist / totalScale));
-        item.grade += item.alignment;
+        if (totalScale > 0) {
+            item.alignment = 1.5 * (1 - (dist / totalScale));
+            item.grade += item.alignment;
+        }
     }
 
     private factorPreplaceAlignment(item: Angle) {
@@ -102,9 +103,13 @@ export default abstract class Grader {
         if (usedAnglesCount === 0) return;
 
         const tick = ModManager.tick;
+        const len = usedAngles.length;
+        const head = PlacementSystem.usedAnglesHead;
 
         for (let i = 0; i < usedAnglesCount; i++) {
-            const used = usedAngles[i];
+            // Newest first from the write head: Placer resets the count (fast movement) without moving the head,
+            // so slots 0..count-1 were often stale and the same angle got placed again
+            const used = usedAngles[(head - 1 - i + len) % len];
 
             const tickOffset = tick - used.tick;
             if (tickOffset > 18) continue;
@@ -137,27 +142,44 @@ export default abstract class Grader {
         }
     }
 
+    private static nearObjectsBuf: GameObject[] = [];
+
     prepare(item: Angle, enemies: Player[], allowPreplace: boolean, replaceObj?: GameObject) {
-        const allSpikes = ObjectManager.pool.allSpikes;
-        const allTraps = ObjectManager.pool.allTraps;
         if (replaceObj) item.replace = true;
 
-        const { directionMap, distanceSqMap, trapsNearMap, spikesNearMap, trapSpikesMap } = this.internalCache.enemies;
+        if (!item.preplace) {
+            this.applyDecay(item);
+            if (item.dontUse) return;
+        }
+
+        const allSpikes = ObjectManager.pool.allSpikes;
+        const allTraps = ObjectManager.pool.allTraps;
+        const { directionMap, distanceSqMap, trapsNearMap, spikesNearMap } = this.internalCache.enemies;
 
         directionMap.clear();
         distanceSqMap.clear();
         trapsNearMap.clear();
         spikesNearMap.clear();
-        trapSpikesMap.clear();
 
         this.factorPotentialObjects(item, allowPreplace);
-        if (!item.preplace)
-            this.applyDecay(item);
+
+        // Pre-filter objects near this candidate angle once instead of rescanning allSpikes+allTraps per enemy
+        const nearObjects = Grader.nearObjectsBuf;
+        let nearCount = 0;
+        const spikesLength = allSpikes.length;
+        const totalLength = spikesLength + allTraps.length;
+
+        if (enemies.length > 0) {
+            for (let j = 0; j < totalLength; j++) {
+                const gameObject = allSpikes[j] ?? allTraps[j - spikesLength];
+                if (!gameObject || !gameObject.active || gameObject.isGhost) continue;
+                if (item.preplace && gameObject.willBreak) continue;
+                if (!withinDist(item, gameObject, 15 + item.scale + gameObject.scale)) continue;
+                nearObjects[nearCount++] = gameObject;
+            }
+        }
 
         let canAbuse = true;
-
-        const spikesLength = allSpikes.length;
-        const totalLength = allSpikes.length + allTraps.length;
 
         for (let i = 0, len = enemies.length; i < len; i++) {
             const enemy = enemies[i];
@@ -173,36 +195,21 @@ export default abstract class Grader {
 
             let trapsNear = 0;
             let spikesNear = 0;
-            let trapSpikes = 0;
 
-            for (let i = 0; i < totalLength; i++) {
-                const gameObject = allSpikes[i] ?? allTraps[i - spikesLength];
-                if (!gameObject || !gameObject.active || gameObject.isGhost) continue;
-
+            for (let j = 0; j < nearCount; j++) {
+                const gameObject = nearObjects[j];
                 const isTeam = Client.isTeam(enemy, gameObject.ownerSID ?? -1);
-                const willBreak = item.preplace && gameObject.willBreak;
-                const isTrap = gameObject.trap && !isTeam && !willBreak;
-                const isSpike = gameObject.dmg && !isTeam && !willBreak;
-                const isCactus = gameObject.type === 1 && gameObject.y >= ScriptConfig.MAP_SIZE - ScriptConfig.SNOW_BIOME_TOP;
-                const isPointyScaryThingy = isCactus || isSpike;
+                const isTrap = gameObject.trap && !isTeam;
+                const isSpike = gameObject.dmg && !isTeam;
+                const isCactus = gameObject.type === 1 && gameObject.y >= DESERT_TOP;
 
-                const isInRange = withinDist(item, gameObject, 15 + item.scale + gameObject.scale);
-                const withinTrapSpikeRadius = enemy.trap && withinDist(enemy.trap, gameObject, AutoPusher.AUTO_PUSH_DISTANCE + gameObject.scale);
-
-                if (isPointyScaryThingy && withinTrapSpikeRadius) {
-                    trapSpikes++;
-                }
-
-                if (isInRange && (isPointyScaryThingy || isTrap)) {
-                    if (isPointyScaryThingy) {
-                        spikesNear++;
-                    } else {
-                        trapsNear++;
-                    }
+                if (isCactus || isSpike) {
+                    spikesNear++;
+                } else if (isTrap) {
+                    trapsNear++;
                 }
             }
 
-            trapSpikesMap.set(enemy.sid, trapSpikes);
             trapsNearMap.set(enemy.sid, trapsNear);
             spikesNearMap.set(enemy.sid, spikesNear);
         }
@@ -219,7 +226,10 @@ export default abstract class Grader {
 
         if (item.preplace) {
             item.grade++;
-            if (!item.priority) item.dontUse = true;
+            if (!item.priority) {
+                item.dontUse = true;
+                return;
+            }
             this.factorPreplaceAlignment(item);
         }
 

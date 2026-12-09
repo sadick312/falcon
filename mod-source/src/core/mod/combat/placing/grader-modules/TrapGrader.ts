@@ -2,6 +2,7 @@ import Player from "@constants/Player";
 import Angle from "@core/mod/combat/placing/Angle";
 import Grader from "@core/mod/combat/placing/grader-modules/Grader";
 import getAngleDist from "@utils/angle/getAngleDist";
+import getDistSq from "@utils/geometry/getDistSq";
 
 export default class TrapGrader extends Grader {
     private get spikesNearMap() { return this.internalCache.enemies.spikesNearMap; }
@@ -16,10 +17,13 @@ export default class TrapGrader extends Grader {
 
         if (distance < this.TRAP_SCALE_SQ) {
             trap.grade++;
+        } else if (!trap.preplace && getDistSq(enemy.next_position, trap) < this.TRAP_SCALE_SQ) {
+            trap.grade += .4;
         }
 
         if (distance < this.CLOSEST_OBJ_DISTANCE_SQ) trap.grade += .5;
-        if (distance <= enemy.placePotential.range + trap.scale) {
+        const placeReach = enemy.placePotential.range + trap.scale;
+        if (distance <= placeReach * placeReach) {
             if (this.internalCache.canAbuse) trap.grade++;
             else trap.grade += .5;
         }
@@ -28,11 +32,8 @@ export default class TrapGrader extends Grader {
     grade(trap: Angle, enemy: Player) {
         if (!trap.preplace) {
             const spikesNear = this.spikesNearMap.get(enemy.sid)!;
-            trap.grade += spikesNear;
-        }
-
-        if (!trap.preplace) {
             const direction = this.directionMap.get(enemy.sid)!;
+            trap.grade += spikesNear;
             trap.grade += (Math.PI - getAngleDist(trap.angle, direction)) / (Math.PI * 2);
         }
 

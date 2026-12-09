@@ -1,7 +1,6 @@
 import CombatModule from "@combat-utils/CombatModule";
 import CombatUtils from "@combat-utils/CombatUtils";
 import items from "@constants/items";
-import { STORE_ACCESSORY_MAP } from "@constants/store";
 import Client from "@core/Client";
 import ObjectManager from "@core/logic/ObjectManager";
 import PlayerCombatManager from "@core/logic/players/core/PlayerCombatManager";
@@ -31,7 +30,6 @@ export default class VelocityAttacker extends CombatModule {
         if (!HatSystem.allowHatSwitch()) return false;
         if (!ModManager.enemyData.nearest) return false;
         if (!Menu.getValue("velocityHits")) return false;
-        if (Client.player.tailIndex === STORE_ACCESSORY_MAP.MONKEY_TAIL) return false;
         if (DefenseSystem.canPlaceOnMe) return false;
         if (AutoBreaker.allSpikesBuffer.length) return false;
         return true;
@@ -40,19 +38,21 @@ export default class VelocityAttacker extends CombatModule {
     protected execute() {
         const player = Client.player;
         const enemy = ModManager.enemyData.nearest!;
-        const allSpikes = ObjectManager.pool.allSpikes;
+        if (enemy.trap) return;
+
+        const enemyPosition = PlayerStateManager.placementMap.get(enemy.sid);
+        const playerPosition = PlayerStateManager.placementMap.get(player.sid);
+        // only when the enemy is updated after us; an unknown order is skipped (it used to fall through)
+        if (!PlayerStateManager.updatesBefore(playerPosition, enemyPosition)) return;
+
         const primary = PlayerCombatManager.fetch(player, 0);
-
-        const enemyPosition = PlayerStateManager.placementMap.get(enemy.sid)!;
-        const playerPosition = PlayerStateManager.placementMap.get(player.sid)!;
-
-        if (enemyPosition <= playerPosition) return;
+        if (primary.reload !== 1) return;
         if (!CombatUtils.isAttackPrimary(primary.id)) return;
         if (!CombatUtils.getCombatDistance(player, enemy, items.weapons[primary.id].range)) return;
-        if (enemy.trap) return;
-        if (primary.reload !== 1) return;
 
-        let damage = primary.dmg * 1.5;
+        const allSpikes = ObjectManager.pool.allSpikes;
+
+        let damage = AttackManager.getBullHitDamage(primary.dmg);
         for (let i = 0, len = allSpikes.length; i < len; i++) {
             const gameObj = allSpikes[i];
             if (!gameObj) continue;

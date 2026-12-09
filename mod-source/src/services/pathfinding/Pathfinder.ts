@@ -1,10 +1,9 @@
-import GameObject from "@constants/GameObject";
-import Player from "@constants/Player.js";
 import Client from "@core/Client.js";
 import ObjectManager from "@core/logic/ObjectManager.js";
 import PlayerManager from "@core/logic/players/PlayerManager.js";
 import { Point } from "@mod-types/index";
 import withinDist from "@utils/geometry/withinDist";
+import { PLAYER_RADIUS } from "@utils/geometry/placeDistance";
 import PathfindWorker from "./Pathfinder.worker.js";
 
 export default class Pathfinder {
@@ -15,6 +14,16 @@ export default class Pathfinder {
     private static GRID_BOUNDS_BUFFER = [0, 0, 0, 0];
 
     private static worker: Worker;
+    private static nextRequestId = 1;
+    private static pendingRequests = new Map<number, {
+        resolve: (path: Point[]) => void;
+        minX: number;
+        minY: number;
+        doubleSize: number;
+        timer: ReturnType<typeof setTimeout>;
+    }>();
+    // AutoPusher waits for one request at a time: a worker that never answers must not block it forever
+    private static readonly REQUEST_TIMEOUT_MS = 2000;
 
     private static calculateGridBounds(start: Point, goal: Point) {
         const cellPadding = this.PADDING * this.DOUBLE_CELL_SIZE;
@@ -53,21 +62,17 @@ export default class Pathfinder {
     }
 
     private static OBJECT_BOUNDS_BUFFER = [0, 0, 0, 0];
+    private static CELL_WORLD_POS_BUFFER = { x: 0, y: 0 };
 
-    private static getObjectBounds(obj: GameObject | Player, gridBounds: number[]) {
+    private static getObjectBounds(objX: number, objY: number, radius: number, gridBounds: number[]) {
         const doubleSize = this.DOUBLE_CELL_SIZE;
         const minX = gridBounds[0], minY = gridBounds[1], xCells = gridBounds[2], yCells = gridBounds[3];
-        const isGameObject = obj instanceof GameObject;
 
-        const objScale = isGameObject ? obj.getScale() : obj.scale;
-        const objX = isGameObject ? obj.x : obj.real_position.x;
-        const objY = isGameObject ? obj.y : obj.real_position.y;
+        const startX = Math.max(0, Math.floor((objX - radius - minX) / doubleSize));
+        const startY = Math.max(0, Math.floor((objY - radius - minY) / doubleSize));
 
-        const startX = Math.max(0, Math.floor((objX - objScale - minX) / doubleSize));
-        const startY = Math.max(0, Math.floor((objY - objScale - minY) / doubleSize));
-
-        const endX = Math.min(xCells - 1, Math.ceil((objX + objScale - minX) / doubleSize));
-        const endY = Math.min(yCells - 1, Math.ceil((objY + objScale - minY) / doubleSize));
+        const endX = Math.min(xCells - 1, Math.ceil((objX + radius - minX) / doubleSize));
+        const endY = Math.min(yCells - 1, Math.ceil((objY + radius - minY) / doubleSize));
 
         this.OBJECT_BOUNDS_BUFFER[0] = startX;
         this.OBJECT_BOUNDS_BUFFER[1] = startY;
@@ -78,6 +83,27 @@ export default class Pathfinder {
 
     private static initWorker() {
         this.worker = new PathfindWorker();
+        this.worker.addEventListener("message", (ev) => {
+            const pathData = ev.data as { requestId: number, path: Point[], grid: Uint8Array };
+            const pending = this.pendingRequests.get(pathData.requestId);
+            if (!pending) return;
+            clearTimeout(pending.timer);
+            this.pendingRequests.delete(pathData.requestId);
+
+            const worldPath = pathData.path.map(p => ({
+                x: pending.minX + (p.x * pending.doubleSize),
+                y: pending.minY + (p.y * pending.doubleSize)
+            }));
+            pending.resolve(worldPath);
+        });
+
+        this.worker.addEventListener("error", () => {
+            for (const pending of this.pendingRequests.values()) {
+                clearTimeout(pending.timer);
+                pending.resolve([]);
+            }
+            this.pendingRequests.clear();
+        });
     }
 
     private static PARSED_START_BUFFER = { x: 0, y: 0 };
@@ -101,17 +127,17 @@ export default class Pathfinder {
         const minX = gridBounds[0], minY = gridBounds[1], xCells = gridBounds[2], yCells = gridBounds[3];
         const grid = new Uint8Array(xCells * yCells);
 
-        const mapBuf = this.mapPoints(parsedStart, parsedEnd, gridBounds);;
+        const mapBuf = this.mapPoints(parsedStart, parsedEnd, gridBounds);
         const localStart = mapBuf[0], localGoal = mapBuf[1];
         const closeObjects = ObjectManager.pool.closeObjects;
-        const cellWorldPos = { x: 0, y: 0 };
+        const cellWorldPos = this.CELL_WORLD_POS_BUFFER;
 
         for (let i = 0, len = closeObjects.length; i < len; i++) {
             const obj = closeObjects[i];
             if (!obj || obj.ignoreCollision) continue;
 
             const radius = obj.getScale() + this.CELL_SIZE;
-            const buf = this.getObjectBounds(obj, gridBounds);
+            const buf = this.getObjectBounds(obj.x, obj.y, radius, gridBounds);
             const startX = buf[0], startY = buf[1], endX = buf[2], endY = buf[3];
 
             for (let y = startY; y <= endY; y++) {
@@ -133,8 +159,9 @@ export default class Pathfinder {
             const player = players[i];
             if (!player || player.sid === Client.mySID) continue;
 
-            const radius = 35 + this.CELL_SIZE;
-            const buf = this.getObjectBounds(player, gridBounds);
+            const radius = PLAYER_RADIUS + this.CELL_SIZE;
+            const pos = player.real_position;
+            const buf = this.getObjectBounds(pos.x, pos.y, radius, gridBounds);
             const startX = buf[0], startY = buf[1], endX = buf[2], endY = buf[3];
 
             for (let y = startY; y <= endY; y++) {
@@ -144,27 +171,36 @@ export default class Pathfinder {
                     cellWorldPos.x = minX + x * doubleSize;
                     cellWorldPos.y = minY + y * doubleSize;
 
-                    if (withinDist(cellWorldPos, player.real_position, radius)) {
+                    if (withinDist(cellWorldPos, pos, radius)) {
                         grid[yOffset + x] = 2;
                     }
                 }
             }
         }
 
+        const startCellIdx = localStart.y * xCells + localStart.x;
+        const goalCellIdx = localGoal.y * xCells + localGoal.x;
+        if (startCellIdx >= 0 && startCellIdx < grid.length) grid[startCellIdx] = 0;
+        if (goalCellIdx >= 0 && goalCellIdx < grid.length) grid[goalCellIdx] = 0;
+
         return new Promise((res) => {
-            const worker = this.worker;
+            const requestId = this.nextRequestId++;
+            const timer = setTimeout(() => {
+                if (!this.pendingRequests.delete(requestId)) return;
+                console.warn(`[Falcon] pathfinder request ${requestId} got no answer in ${this.REQUEST_TIMEOUT_MS} ms; giving up`);
+                res([]);
+            }, this.REQUEST_TIMEOUT_MS);
 
-            worker.addEventListener("message", (ev) => {
-                const pathData = ev.data as { path: Point[], grid: Uint8Array };
-                const worldPath = pathData.path.map(p => ({
-                    x: minX + (p.x * doubleSize),
-                    y: minY + (p.y * doubleSize)
-                }));
+            this.pendingRequests.set(requestId, {
+                resolve: res,
+                minX,
+                minY,
+                doubleSize,
+                timer
+            });
 
-                res(worldPath);
-            }, { once: true });
-
-            worker.postMessage({
+            this.worker.postMessage({
+                requestId,
                 grid,
                 xCells,
                 yCells,

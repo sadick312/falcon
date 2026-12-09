@@ -1,5 +1,5 @@
 import Player from "@constants/Player";
-import { STORE_ACCESSORY_MAP } from "@constants/store";
+import { STORE_HAT_MAP } from "@constants/store";
 import Client from "@core/Client";
 import AttackManager from "@core/mod/combat/core/AttackManager";
 import AttackQueuePool, { AttackQueue } from "@core/mod/combat/core/AttackQueuePool";
@@ -24,12 +24,19 @@ export default class SpikeTicker extends CombatModule {
 
     consider = false;
 
+    // consider is a one-tick signal from AutoReplacer: clear it even when canExecute fails,
+    // otherwise a stale flag fires a spike tick later when no spike was placed
+    run() {
+        super.run();
+        this.consider = false;
+    }
+
     protected canExecute() {
         if (!this.consider) return false;
         if (AttackManager.isAttacking()) return false;
         if (!HatSystem.allowHatSwitch()) return false;
         if (!ModManager.enemyData.nearest) return false;
-        if (Client.player.tailIndex === STORE_ACCESSORY_MAP.MONKEY_TAIL) return false;
+        if (!Client.player.skins[STORE_HAT_MAP.BULL_HELMET]) return false;
         if (!Menu.getValue("autoPlacing")) return false;
         if (!Menu.getValue("replacer")) return false;
         if (!Menu.getValue("spikeTick")) return false;

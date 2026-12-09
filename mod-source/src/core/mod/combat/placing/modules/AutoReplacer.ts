@@ -8,12 +8,6 @@ import ModManager from "@core/ModManager";
 import PacketTracker from "@core/utils/PacketTracker";
 import Placer, { PlacementTypes } from "@placing/utils/Placer";
 
-export interface ReplacementQueue {
-    count: number;
-    tick: number;
-    placements: Replacement[];
-}
-
 export class Replacement {
     x: number = -1000000;
     y: number = -1000000;
@@ -27,6 +21,7 @@ export class Replacement {
         this.y = item.y;
         this.angle = item.angle;
         this.id = item.id;
+        this.scale = item.scale;
         this.tick = ModManager.tick;
     }
 }
@@ -49,6 +44,7 @@ export default class AutoReplacer extends Placer {
     private peekAngles: Angle[] = [];
 
     execute(player: Player, killedObject?: GameObject, peek?: boolean) {
+        if (!player || player.health <= 0) return;
         this.replacementFinderOptions.obj = killedObject;
 
         const now = performance.now();
@@ -68,6 +64,7 @@ export default class AutoReplacer extends Placer {
             return this.peekAngles;
         }
 
+        let placedAny = false;
         for (let i = 0; i < len; i++) {
             const item = bestAngles[i];
             if (this.shouldSkip(item)) continue;
@@ -75,12 +72,13 @@ export default class AutoReplacer extends Placer {
 
             this.place(item, PlacementTypes.REPLACE);
             this.appendReplacement(item);
+            placedAny = true;
         }
 
         if (isSpikeTick && CombatUtils.isAttackPrimary(player.weapons[0]))
             AttackManager.spikeTicker.consider = true;
 
-        ModManager.activityList.push("autoReplace");
+        if (placedAny) ModManager.activityList.push("autoReplace");
         const took = performance.now() - now;
         this.update(took.toFixed(2));
     }

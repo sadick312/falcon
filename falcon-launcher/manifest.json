@@ -1,7 +1,7 @@
 {
     "manifest_version": 3,
     "name": "Falcon Launcher",
-    "description": "try to take over the world!",
+    "description": "Falcon launcher for moomodding.io (MooMod)",
     "version": "1.0.0",
     "action": {},
     "background": {
@@ -15,7 +15,8 @@
         "declarativeNetRequest"
     ],
     "host_permissions": [
-        "*://sandbox.moomoo.io/*",
+        "*://moomodding.io/*",
+        "*://*.moomodding.io/*",
         "http://localhost:8080/*"
     ],
     "content_scripts": [
@@ -24,7 +25,8 @@
                 "src/remove.js"
             ],
             "matches": [
-                "*://sandbox.moomoo.io/*"
+                "*://moomodding.io/*",
+                "*://*.moomodding.io/*"
             ],
             "all_frames": true,
             "run_at": "document_start"

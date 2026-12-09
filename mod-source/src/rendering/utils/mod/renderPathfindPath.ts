@@ -13,19 +13,19 @@ export default function renderPathfindPath() {
     const xOffset = buf[0];
     const yOffset = buf[1];
 
+    mainContext.save();
+    mainContext.strokeStyle = "cyan";
+    mainContext.lineWidth = 4;
+    mainContext.beginPath();
+
     for (let i = 0, len = path.length - 1; i < len; i++) {
         const node = path[i];
         const nextNode = path[i + 1];
 
-        mainContext.save();
-        mainContext.strokeStyle = "cyan";
-        mainContext.lineWidth = 4;
-
-        mainContext.beginPath();
         mainContext.moveTo(node.x - xOffset, node.y - yOffset);
         mainContext.lineTo(nextNode.x - xOffset, nextNode.y - yOffset);
-        mainContext.stroke();
-
-        mainContext.restore();
     }
+
+    mainContext.stroke();
+    mainContext.restore();
 }

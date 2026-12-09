@@ -1,5 +1,5 @@
 import Player from "@constants/Player";
-import { STORE_HAT_MAP } from "@constants/store";
+import { accessoryMap, STORE_HAT_MAP } from "@constants/store";
 import Client from "@core/Client";
 import PlayerManager from "@core/logic/players/PlayerManager";
 import HatSystem from "@core/mod/defense/defense-modules/HatSystem";
@@ -31,32 +31,11 @@ export default class HealthUpdateEvent extends MessageHandler<HealthUpdatePacket
     private onDamage(player: Player, sid: number, delta: number) {
         const tick = ModManager.tick;
 
-        if (player.skinIndex === STORE_HAT_MAP.BULL_HELMET) {
-            if (player.tailIndex === 13) {
-                if (delta === -2) {
-                    player.bullTick = tick - 1;
-
-                    if (sid === Client.mySID) {
-                        HatSystem.needTick = 0;
-                    }
-                }
-            } else {
-                if (delta === -5) {
-                    player.bullTick = tick - 1;
-
-                    if (sid === Client.mySID) {
-                        HatSystem.needTick = 0;
-                    }
-                }
-            }
-        }
-
-        if (delta === -5) {
+        // The server sums hat and accessory regen into one change: Bull -5, plus Angel Wings +3 (-2) or Apple Basket +1 (-4)
+        const bullTickDelta = -5 + (accessoryMap.get(player.tailIndex)?.healthRegen ?? 0);
+        if (player.skinIndex === STORE_HAT_MAP.BULL_HELMET && delta === bullTickDelta) {
             player.bullTick = tick - 1;
-
-            if (sid === Client.mySID) {
-                HatSystem.needTick = 0;
-            }
+            if (sid === Client.mySID) HatSystem.needTick = 0;
         }
 
         const d = Math.abs(delta);
@@ -76,7 +55,7 @@ export default class HealthUpdateEvent extends MessageHandler<HealthUpdatePacket
 
         player.health = health;
         if (health <= 0 && !Client.isFriendly(sid)) {
-            Menu.chatLogs.push(new ChatLog(`${player.name} {${player.sid}} has died (${player.damages.join(",")})`, "death"));
+            Menu.addChatLog(new ChatLog(`${player.name} {${player.sid}} has died (${player.damages.join(",")})`, "death"));
             if (Menu.selectedTab === 5) drawChatLog();
         }
     }
