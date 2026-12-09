@@ -1190,3 +1190,74 @@ function bench(label, fn) {
     assert.deepEqual([...map], [[3, 0], [7, 1]], "a real update must replace the gold order (unknown sid skipped, gone player dropped)");
     console.log("PASS: watchdog empty update keeps the gold index; real updates rebuild it");
 }
+
+// 35. Error isolation: one throwing combat module is skipped/disabled alone; a hat error cannot skip movement
+{
+    const { transformSync } = await import("esbuild");
+    const amSrc = fs.readFileSync(path.join(MOD_SRC, "core", "mod", "combat", "core", "AttackManager.ts"), "utf8");
+    const pick = (re, what) => { const m = amSrc.match(re); assert.ok(m, `${what} not found in AttackManager.ts`); return m[0]; };
+
+    // module names are written out (the build minifies class names); each key must name its module
+    const modulesSrc = pick(/static modules: Record<string, ModModule> = \{[\s\S]*?\n    \};/, "modules record");
+    const entries = [...modulesSrc.matchAll(/^\s+(\w+): (?:new (\w+)\(\)|this\.(\w+)),?$/gm)];
+    assert.equal(entries.length, 14, "AttackManager must register 14 combat modules");
+    for (const [, key, cls, prop] of entries) assert.equal(key.toLowerCase(), (cls ?? prop).toLowerCase(), `module key ${key} must name its module`);
+
+    // compile the real state fields + methods and run them with stub modules
+    const fields = pick(/    private static readonly moduleList[\s\S]*?moduleDisabled = new Uint8Array\(this\.moduleList\.length\);/, "module error state");
+    const methods = ["static resetModuleErrors\\(\\)", "private static onModuleError\\(", "static main\\(\\)"]
+        .map(sig => pick(new RegExp(`    ${sig}[\\s\\S]*?\\n    \\}`), sig)).join("\n");
+    const tsClass = `class AttackManager {
+        static attackQueue: any[] = []; static currentAttackActionHead = 3; static _currentAttackAction: any;
+        static get currentAttackActions(): any[] { return []; }
+        static probePlacements() {}
+        static modules = MODULES;
+${fields}
+${methods}
+    }
+    this.AttackManager = AttackManager;`;
+    const js = transformSync(tsClass, { loader: "ts" }).code;
+
+    const calls = { okRun: 0, badUpdate: 0, badRun: 0, flakyRun: 0 };
+    const MODULES = {
+        Ok: { init() {}, update() {}, run() { calls.okRun++; } },
+        BadUpdate: { init() {}, update() { calls.badUpdate++; throw new Error("boom"); }, run() { calls.badRun++; } },
+        Flaky: { init() {}, update() {}, run() { calls.flakyRun++; if (ctx.ModManager.tick % 2) throw new Error("flaky"); } }
+    };
+    const errors = [], chat = [];
+    const ctx = {
+        MODULES, Float64Array, Uint32Array, Uint8Array,
+        ModManager: { tick: 0, SAFE_MODE_THRESHOLD: 50 },
+        Menu: { addChatLog: log => chat.push(log.text) },
+        ChatLog: class { constructor(text) { this.text = text; } },
+        console: { error: msg => errors.push(msg) }
+    };
+    vm.runInNewContext(js, ctx);
+    const AM = ctx.AttackManager;
+    const runTicks = n => { for (let t = 0; t < n; t++) { ctx.ModManager.tick++; AM.main(); } };
+
+    runTicks(120);
+    assert.equal(calls.okRun, 120, "a healthy module must run every tick while another one throws");
+    assert.equal(calls.badRun, 0, "a module whose update threw must not run that tick");
+    assert.equal(calls.badUpdate, 50, "a module failing every tick is turned off after SAFE_MODE_THRESHOLD ticks");
+    assert.equal(calls.flakyRun, 120, "a module that recovers between errors must never be turned off");
+    assert.equal(chat.length, 1, "safe mode must announce the disabled module once");
+    assert.ok(chat[0].includes('"BadUpdate"'), `chat log must name the module, got: ${chat[0]}`);
+    assert.equal(errors.filter(e => e.includes('"BadUpdate" update threw (x1,')).length, 1, "first error of a module must be logged with its name");
+    assert.equal(errors.filter(e => e.includes('"Flaky"')).length, 1, "repeat errors must be throttled (first, then every 100th)");
+
+    AM.resetModuleErrors();
+    runTicks(1);
+    assert.equal(calls.badUpdate, 51, "resetModuleErrors (on death) must re-enable a disabled module");
+
+    // ModManager: reset hooks in, and hat / movement / packet frees are separate steps in the old order
+    const mmSrc = fs.readFileSync(path.join(MOD_SRC, "core", "ModManager.ts"), "utf8");
+    const resetSrc = mmSrc.match(/static resetSafeMode\(\) \{[\s\S]*?\n    \}/)?.[0] ?? "";
+    assert.ok(resetSrc.includes("AttackManager.resetModuleErrors();"), "resetSafeMode must also reset combat module errors");
+    const steps = ["\"DefenseSystem.respond\"", "\"HatSystem.main\"", "\"MovementManager.main\"", "\"DefenseSystem.resolve\"", "\"PlacementSystem.main\""].map(s => mmSrc.indexOf(`this.safe(${s}`));
+    assert.ok(steps.every(i => i > 0) && steps.every((v, i) => i === 0 || v > steps[i - 1]), `tick steps must be respond > hat > movement > resolve > placement, got ${steps}`);
+    const dsSrc = fs.readFileSync(path.join(MOD_SRC, "core", "mod", "defense", "DefenseSystem.ts"), "utf8");
+    const resolveSrc = dsSrc.match(/static resolve\(\) \{[\s\S]*?\n    \}/)?.[0] ?? "";
+    assert.ok(resolveSrc && !resolveSrc.includes("HatSystem.main()") && !resolveSrc.includes("MovementManager.main()"), "DefenseSystem.resolve must not run hat/movement itself (they are separate safe steps)");
+    console.log("PASS: combat modules are isolated per module; hat, movement and resolve are separate tick steps");
+}

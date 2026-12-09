@@ -820,10 +820,8 @@ export default class DefenseSystem {
         }
     }
 
+    // HatSystem.main and MovementManager.main run just before this as their own tick steps (ModManager.main)
     static resolve() {
-        HatSystem.main();
-        MovementManager.main();
-
         if (!HatSystem.sentHatPacket)
             PacketTracker.free("HAT_SWITCH", "ALL");
 

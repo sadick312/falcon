@@ -461,6 +461,7 @@ export default class ModManager {
     static resetSafeMode() {
         this.safeModeDisabled.clear();
         this.consecutiveStepErrors = {};
+        AttackManager.resetModuleErrors();
     }
 
     // isolates one tick step: a throw is logged and the rest of the tick (incl. cleanup) still runs.
@@ -542,7 +543,9 @@ export default class ModManager {
         // respond to the threats while factoring in what the other modules are trying to do
         this.safe("DefenseSystem.respond", DefenseSystem.respond, DefenseSystem);
 
-        // resolve all the important modules
+        // resolve all the important modules; separate steps so a hat error cannot skip movement (Safe Walk)
+        this.safe("HatSystem.main", HatSystem.main, HatSystem);
+        this.safe("MovementManager.main", MovementManager.main, MovementManager);
         this.safe("DefenseSystem.resolve", DefenseSystem.resolve, DefenseSystem);
         this.safe("PlacementSystem.main", PlacementSystem.main, PlacementSystem);
 
