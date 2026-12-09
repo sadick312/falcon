@@ -2,7 +2,7 @@ import PacketMap from "@root/utils/socket/PacketMap";
 
 /**
  * Converts moomodding.io (MooMoo v1.8.2) server packets into the shapes
- * Falcon's handlers expect (they were written for the newer sandbox.moomoo.io protocol).
+ * Falcon's handlers expect (they were written for a newer MooMoo protocol).
  * Only packets whose layout differs are touched; everything else passes through.
  */
 export default class MooModdingTranslator {

@@ -1,7 +1,7 @@
 {
     "manifest_version": 3,
     "name": "Falcon Launcher",
-    "description": "try to take over the world!",
+    "description": "Falcon launcher for moomodding.io (MooMod)",
     "version": "1.0.0",
     "action": {},
     "background": {

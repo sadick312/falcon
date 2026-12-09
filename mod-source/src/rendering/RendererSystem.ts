@@ -72,7 +72,6 @@ export default class RendererSystem {
     private static updateDirection(now: number) {
         if (!this.lastSent || now - this.lastSent >= 200) {
             this.lastSent = now;
-            //   Client.socket.sendMsg(PacketMap.MOOMOO.CLIENT_TO_SERVER.UPDATE_DIRECTION, Input.getAttackDir());
         }
     }
 
