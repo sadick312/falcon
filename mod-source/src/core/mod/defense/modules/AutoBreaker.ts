@@ -24,6 +24,7 @@ import ScriptConfig from "@utils/config/ScriptConfig";
 import getDistSq from "@utils/geometry/getDistSq";
 import getMagSq from "@utils/geometry/getMagSq";
 import withinDist from "@utils/geometry/withinDist";
+import placeDistance, { PLAYER_RADIUS } from "@utils/geometry/placeDistance";
 
 export interface AutoBreakerInternal {
     replaceSpike: boolean;
@@ -99,7 +100,7 @@ export default class AutoBreaker {
 
         for (let i = 0; i < count; i++) {
             const item = buffer[i];
-            if (withinDist(playerPos, item, 35 + obj.scale)) return true;
+            if (withinDist(playerPos, item, PLAYER_RADIUS + obj.scale)) return true;
         }
 
         return false;
@@ -126,7 +127,7 @@ export default class AutoBreaker {
 
         const myPositionalSpot = PlayerStateManager.placementMap.get(player.sid)!;
         const enemyPositionalSpot = PlayerStateManager.placementMap.get(nearestEnemy.sid)!;
-        const placementRadius = 35 + spikeData.scale + (spikeData.placeOffset ?? 0);
+        const placementRadius = placeDistance(spikeData);
 
         const sampleSteps = 5;
         const dt = ScriptConfig.SERVER_UPDATE_SPEED;
@@ -143,7 +144,7 @@ export default class AutoBreaker {
 
         for (let i = 0, len = katanaSpikesBuffer.length; i < len; i++) {
             const spike = katanaSpikesBuffer[i];
-            const hitRadius = 35 + spike.scale;
+            const hitRadius = PLAYER_RADIUS + spike.scale;
             const hitRadiusSq = hitRadius * hitRadius;
 
             for (let j = 0; j < arcCount; j++) {
@@ -288,7 +289,7 @@ export default class AutoBreaker {
 
         for (let i = 0; i < allSpikesBuffer.length; i++) {
             const spike = allSpikesBuffer[i];
-            const willHitSpike = withinDist(player.next_position, spike, spike.scale + 35);
+            const willHitSpike = withinDist(player.next_position, spike, spike.scale + PLAYER_RADIUS);
             const isHittingSpike = withinDist(player.real_position, spike, spike.scale + 36);
 
             if (!willHitSpike && !isHittingSpike) continue;

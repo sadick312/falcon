@@ -28,6 +28,7 @@ import ScriptConfig from "@utils/config/ScriptConfig";
 import getDistSq from "@utils/geometry/getDistSq";
 import lineInCircle from "@utils/geometry/lineInCircle";
 import withinDist from "@utils/geometry/withinDist";
+import { PLAYER_RADIUS } from "@utils/geometry/placeDistance";
 
 interface EnemyProcessResult {
     primaryDamage: number;
@@ -561,11 +562,11 @@ export default class DefenseSystem {
 
                 this.tmpPoint.x = tmpX;
                 this.tmpPoint.y = tmpY;
-                const isHitSpike = lineInCircle(player.real_position, this.tmpPoint, gameObject, 35 + objectScale);
+                const isHitSpike = lineInCircle(player.real_position, this.tmpPoint, gameObject, PLAYER_RADIUS + objectScale);
 
                 this.tmpPoint.x = nextTmpX;
                 this.tmpPoint.y = nextTmpY;
-                const willHitSpike = lineInCircle(player.next_position, this.tmpPoint, gameObject, 35 + objectScale);
+                const willHitSpike = lineInCircle(player.next_position, this.tmpPoint, gameObject, PLAYER_RADIUS + objectScale);
 
                 if (!isHitSpike && !willHitSpike) continue;
 

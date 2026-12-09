@@ -11,6 +11,7 @@ import getDir from "@utils/angle/getDir";
 import getDist from "@utils/geometry/getDist";
 import getDistSq from "@utils/geometry/getDistSq";
 import withinDist from "@utils/geometry/withinDist";
+import { PLAYER_RADIUS } from "@utils/geometry/placeDistance";
 import Pathfinder from "../../../../services/pathfinding/Pathfinder";
 
 export default class AutoPusher {
@@ -145,7 +146,7 @@ export default class AutoPusher {
     }
 
     private static calculateMoveTarget(enemyPos: Point, pushVector: Vec2, closestSpike: GameObject) {
-        const totalScale = 35 + closestSpike.scale;
+        const totalScale = PLAYER_RADIUS + closestSpike.scale;
         const distanceFromSpike = getDist(closestSpike, enemyPos) - totalScale;
 
         const pushAngle = Math.atan2(pushVector.y, pushVector.x);
@@ -163,7 +164,7 @@ export default class AutoPusher {
         const enemyNext = nearestEnemy.next_position;
         const activityList = ModManager.activityList;
 
-        const realScale = 35 + closestSpike.getScale();
+        const realScale = PLAYER_RADIUS + closestSpike.getScale();
         const totalScale = 35.7 + closestSpike.getScale();
         const distanceFromSpike = getDist(closestSpike, enemyPos) - totalScale;
 

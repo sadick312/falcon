@@ -15,6 +15,7 @@ import getAngleDist from "@utils/angle/getAngleDist";
 import ScriptConfig from "@utils/config/ScriptConfig";
 import getDistSq from "@utils/geometry/getDistSq";
 import withinDist from "@utils/geometry/withinDist";
+import { PLAYER_RADIUS } from "@utils/geometry/placeDistance";
 
 type GraderSimActions = [
     [PlacementSimAction, DamageSimAction, KnockbackSimAction],
@@ -39,7 +40,7 @@ export default class SpikeGrader extends Grader {
         const spikesNear = this.spikesNearMap.get(enemy.sid)!;
         const isEnemyInTrap = enemy.trap && enemy.trap.active && !enemy.trap.isGhost && (!spike.preplace || !enemy.trap.willBreak);
 
-        if (!withinDist(projection, spike, spike.scale + 35)) return;
+        if (!withinDist(projection, spike, spike.scale + PLAYER_RADIUS)) return;
         spike.grade -= spikesNear > 0 && isEnemyInTrap ? 4 : 2.5;
     }
 

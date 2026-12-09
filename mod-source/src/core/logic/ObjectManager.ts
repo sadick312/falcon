@@ -12,6 +12,7 @@ import ModManager from "@core/ModManager";
 import Menu from "@menu/Menu";
 import ScriptConfig from "@utils/config/ScriptConfig";
 import withinDist from "@utils/geometry/withinDist";
+import { PLAYER_RADIUS } from "@utils/geometry/placeDistance";
 
 export const gameObjects = new EntityHandler<GameObject>();
 
@@ -55,7 +56,7 @@ export default class ObjectManager {
             for (let i = 0, len = path.length; i < len; i++) {
                 const node = path[i];
 
-                if (withinDist(node, gameObject, 35 + gameObject.scale)) {
+                if (withinDist(node, gameObject, PLAYER_RADIUS + gameObject.scale)) {
                     path.length = 0;
                     break;
                 }

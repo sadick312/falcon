@@ -3,6 +3,7 @@ import Player from "@constants/Player";
 import ObjectManager from "@core/logic/ObjectManager";
 import getDir from "@utils/angle/getDir";
 import getDist from "@utils/geometry/getDist";
+import placeDistance, { PLAYER_RADIUS } from "@utils/geometry/placeDistance";
 import IntervalHelper, { Interval } from "@utils/geometry/IntervalHelper";
 
 export default class ObjectUtils {
@@ -19,8 +20,8 @@ export default class ObjectUtils {
         const dist = getDist(builderPos, victimPos);
         const builderToVictim = getDir(victimPos, builderPos);
 
-        const placementRadius = 35 + item.scale + (item.placeOffset ?? 0);
-        const hitBoxScale = item.scale + 35;
+        const placementRadius = placeDistance(item);
+        const hitBoxScale = item.scale + PLAYER_RADIUS;
 
         if (dist > placementRadius + hitBoxScale) {
             ObjectUtils.spikeArcBufferLength = 0;

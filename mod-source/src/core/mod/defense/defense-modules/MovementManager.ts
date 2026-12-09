@@ -1,4 +1,5 @@
 import items from "@constants/items";
+import { PLAYER_RADIUS } from "@utils/geometry/placeDistance";
 import Player from "@constants/Player";
 import { accessoryMap, hatMap, STORE_HAT_MAP } from "@constants/store";
 import Client from "@core/Client";
@@ -131,7 +132,7 @@ export default class MovementManager {
             if (!isBoostPad && !isTeleport && !isDangerousObject)
                 continue;
 
-            const scale = 35 + gameObject.getScale();
+            const scale = PLAYER_RADIUS + gameObject.getScale();
             const projectCollision = lineInCircle(realPos, project, gameObject, scale);
             const finalProjectCollision = lineInCircle(realPos, finalProjection, gameObject, scale);
 

@@ -5,6 +5,7 @@ import PotentialObjectManager from "@core/logic/PotentialObjectManager";
 import AngleFinder, { FinderOptions } from "@placing/AngleFinder";
 import getDistSq from "@utils/geometry/getDistSq";
 import withinDist from "@utils/geometry/withinDist";
+import placeDistance, { PLAYER_RADIUS } from "@utils/geometry/placeDistance";
 
 type PlacementArrs = "onMe" | "all";
 type PlacementBuffers = `${PlacementArrs}BufferIndex`;
@@ -25,8 +26,7 @@ export default class PlayerPlacementManager {
 
         const spikeItem = items.list[9];
         const spikeScale = spikeItem.scale;
-        const totalScale = spikeScale + 35;
-        const placeScale = totalScale + (spikeItem.placeOffset ?? 0);
+        const placeScale = placeDistance(spikeItem);
         const placePotential = player.placePotential;
         const arr = placePotential[arrType];
 
@@ -39,7 +39,7 @@ export default class PlayerPlacementManager {
             if (item.preplace) hasPreplaceSamples = true;
 
             if (arrType === "onMe") {
-                if (withinDist(myPos, item, 35 + item.scale))
+                if (withinDist(myPos, item, PLAYER_RADIUS + item.scale))
                     arr[placePotential[bufType]++].redefine(item.x, item.y, item.scale, item.angle, item.id);
 
                 continue;
@@ -74,7 +74,7 @@ export default class PlayerPlacementManager {
             const onMe = placePotential.onMe;
             for (let i = 0, len = placePotential.allBufferIndex; i < len; i++) {
                 const item = all[i];
-                if (withinDist(myPos, item, 35 + item.scale)) {
+                if (withinDist(myPos, item, PLAYER_RADIUS + item.scale)) {
                     onMe[placePotential.onMeBufferIndex++].redefine(item.x, item.y, item.scale, item.angle, item.id);
                 }
             }

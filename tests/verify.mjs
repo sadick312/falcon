@@ -1565,3 +1565,42 @@ ${requestBlock}
     assert.equal(warns.length, 2, "reset (new socket) does not repeat the warning");
     console.log("PASS: partial updatePlayers/loadAI records warn once and parsing is unchanged");
 }
+
+// 43. One place-distance formula and one player-radius constant, with the same results as before
+{
+    const { transformSync } = await import("esbuild");
+    const helperSrc = fs.readFileSync(path.join(MOD_SRC, "utils", "utils", "geometry", "placeDistance.ts"), "utf8")
+        .replace(/^import .*$/m, "")
+        .replace(/export default function/, "function")
+        .replace(/export const/, "const");
+    const ctx = {};
+    vm.runInNewContext(transformSync(`${helperSrc}\nthis.placeDistance = placeDistance; this.PLAYER_RADIUS = PLAYER_RADIUS;`, { loader: "ts" }).code, ctx);
+    assert.equal(ctx.PLAYER_RADIUS, 35, "player radius stays 35 (v1.8.2 playerScale)");
+    for (const item of [{ scale: 45, placeOffset: -5 }, { scale: 49, placeOffset: 5 }, { scale: 50, placeOffset: 0 }, { scale: 40, placeOffset: -15 }, { scale: 20 }]) {
+        assert.equal(ctx.placeDistance(item), 35 + item.scale + (item.placeOffset ?? 0), `?? form for ${JSON.stringify(item)}`);
+        assert.equal(ctx.placeDistance(item), 35 + item.scale + (item.placeOffset || 0), `|| form for ${JSON.stringify(item)}`);
+    }
+
+    const sites = {
+        "core/mod/combat/core/PlacementSystem.ts": 1, "core/mod/combat/placing/AngleFinder.ts": 2,
+        "core/mod/defense/modules/AutoBreaker.ts": 1, "core/mod/defense/utils/ObjectUtils.ts": 1,
+        "utils/utils/geometry/IntervalHelper.ts": 1, "core/logic/players/core/PlayerPlacementManager.ts": 1
+    };
+    for (const [rel, n] of Object.entries(sites)) {
+        const src = fs.readFileSync(path.join(MOD_SRC, ...rel.split("/")), "utf8");
+        assert.equal((src.match(/placeDistance\(/g) ?? []).length, n, `${rel} must call placeDistance() ${n}x`);
+    }
+    const offenders = [];
+    const walk = dir => {
+        for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
+            const p = path.join(dir, e.name);
+            if (e.isDirectory()) { if (e.name !== "rendering") walk(p); continue; }
+            if (!p.endsWith(".ts") || p.endsWith("placeDistance.ts")) continue;
+            const src = fs.readFileSync(p, "utf8");
+            if (/placeOffset (\?\?|\|\|) 0/.test(src) || /\b35 \+ [\w.]*[sS]cale|[sS]cale(\(\))? \+ 35(?![\d.])/.test(src)) offenders.push(path.relative(MOD_SRC, p));
+        }
+    };
+    walk(MOD_SRC);
+    assert.deepEqual(offenders, [], "the place-distance formula and the player radius + scale literal must not be copied again");
+    console.log("PASS: placeDistance()/PLAYER_RADIUS give the same values; no copied formula or bare 35 + scale left");
+}

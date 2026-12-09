@@ -12,6 +12,7 @@ import getDir from "@utils/angle/getDir";
 import normalizeAngle from "@utils/angle/normalizeAngle";
 import ScriptConfig from "@utils/config/ScriptConfig";
 import getDistSq from "@utils/geometry/getDistSq";
+import placeDistance from "@utils/geometry/placeDistance";
 
 type AngleItemContextIntervals = "open" | "raw" | "invalid" | "valid";
 type AngleItemContextIndexs = `${AngleItemContextIntervals}Index`;
@@ -160,7 +161,7 @@ export default class AngleFinder {
         if (index + 4 > interval.length) return index;
 
         const itemScale = item.scale;
-        const placementOffset = 35 + itemScale + (item.placeOffset ?? 0);
+        const placementOffset = placeDistance(item);
         const placeDistanceSq = placementOffset * placementOffset;
 
         const objScale = (this.riverObject === obj ? this.riverObject.scale :
@@ -400,7 +401,7 @@ export default class AngleFinder {
         isPreplacement: boolean, options: Readonly<FinderOptions>
     ) {
         const scale = item.scale;
-        const offset = 35 + scale + (item.placeOffset ?? 0);
+        const offset = placeDistance(item);
 
         for (let i = 0; i < samplesIndex; i++) {
             if (currentIdx >= this.angleBuffer.length) break;

@@ -3,6 +3,7 @@ import ObjectManager from "@core/logic/ObjectManager.js";
 import PlayerManager from "@core/logic/players/PlayerManager.js";
 import { Point } from "@mod-types/index";
 import withinDist from "@utils/geometry/withinDist";
+import { PLAYER_RADIUS } from "@utils/geometry/placeDistance";
 import PathfindWorker from "./Pathfinder.worker.js";
 
 export default class Pathfinder {
@@ -158,7 +159,7 @@ export default class Pathfinder {
             const player = players[i];
             if (!player || player.sid === Client.mySID) continue;
 
-            const radius = 35 + this.CELL_SIZE;
+            const radius = PLAYER_RADIUS + this.CELL_SIZE;
             const pos = player.real_position;
             const buf = this.getObjectBounds(pos.x, pos.y, radius, gridBounds);
             const startX = buf[0], startY = buf[1], endX = buf[2], endY = buf[3];
