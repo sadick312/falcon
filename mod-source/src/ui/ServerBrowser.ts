@@ -162,10 +162,34 @@ export default class ServerBrowser {
         return filtered.sort((a, b) => b.playerCount - a.playerCount)[0];
     }
 
-    static async find(serverKey: string) {
-        const [key, region] = serverKey.split(":");
+    static async find(key: string, region: string) {
         const data = await this.getData();
         return data.find(e => e.key === key && e.region === region);
+    }
+
+    private static readonly RECENT_SERVER_KEY = "falcon-recent-server";
+
+    // JSON, because a server name (or a host with a port) can contain ':'
+    static saveRecent(key: string, region: string, name: string) {
+        localStorage.setItem(this.RECENT_SERVER_KEY, JSON.stringify({ key, region, name }));
+    }
+
+    static readRecent(): { key: string, region: string, name: string } | null {
+        const raw = localStorage.getItem(this.RECENT_SERVER_KEY);
+        if (raw === null) return null;
+
+        let parsed: unknown;
+        try {
+            parsed = JSON.parse(raw);
+        } catch {
+            // older saves: "key:region:name" (the name itself may contain ':')
+            const [key, region, ...name] = raw.split(":");
+            return region === undefined ? null : { key, region, name: name.join(":") };
+        }
+
+        const v = parsed as { key?: unknown, region?: unknown, name?: unknown } | null;
+        if (!v || typeof v.key !== "string" || typeof v.region !== "string" || typeof v.name !== "string") return null;
+        return { key: v.key, region: v.region, name: v.name };
     }
 
     static async start() {

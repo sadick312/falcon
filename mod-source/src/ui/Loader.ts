@@ -74,14 +74,15 @@ function hookMainMenuBtns() {
         ServerBrowser.start();
     };
 
-    if (typeof localStorage.getItem("falcon-recent-server") !== "string") {
+    if (!ServerBrowser.readRecent()) {
         recentMultiplayerBtn.style.display = "none";
         largestRecentMultiplayerBtn.style.display = "none";
     }
 
     largestRecentMultiplayerBtn.onclick = async () => {
-        const serverKey = localStorage.getItem("falcon-recent-server")!;
-        const [_, region] = serverKey.split(":");
+        const recent = ServerBrowser.readRecent();
+        if (!recent) return;
+        const region = recent.region;
         loadingCirclePage.style.display = "flex";
 
         const mostActiveServer = await ServerBrowser.getHighest(region);
@@ -95,14 +96,14 @@ function hookMainMenuBtns() {
     };
 
     recentMultiplayerBtn.onclick = async () => {
-        const serverKey = localStorage.getItem("falcon-recent-server")!;
+        const recent = ServerBrowser.readRecent();
+        if (!recent) return;
         loadingCirclePage.style.display = "flex";
 
-        const server = await ServerBrowser.find(serverKey);
+        const server = await ServerBrowser.find(recent.key, recent.region);
         if (server) {
-            const [, region, name] = serverKey.split(":");
             ServerBrowser.selectedOption = server;
-            Client.connect(server.key, region, name);
+            Client.connect(server.key, recent.region, recent.name);
         } else {
             loadingCirclePage.style.display = "none";
             recentMultiplayerBtn.style.display = "none";

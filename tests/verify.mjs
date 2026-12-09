@@ -1492,3 +1492,42 @@ ${requestBlock}
     assert.ok(logged.includes("none"), "packets without a handler are still recorded");
     console.log("PASS: packet handler/translate errors are contained, throttled and name the packet");
 }
+
+// 41. The recent-server entry survives a ':' in the server name; old "key:region:name" saves still load
+{
+    const { transformSync } = await import("esbuild");
+    const sbSrc = fs.readFileSync(path.join(MOD_SRC, "ui", "ServerBrowser.ts"), "utf8");
+    const grab = (re, what) => { const m = sbSrc.match(re); assert.ok(m, `${what} not found`); return m[0]; };
+    const cls = [
+        grab(/    private static readonly RECENT_SERVER_KEY = "falcon-recent-server";/, "RECENT_SERVER_KEY"),
+        grab(/    static saveRecent\([\s\S]*?\n    \}/, "saveRecent"),
+        grab(/    static readRecent\(\)[\s\S]*?\n    \}/, "readRecent")
+    ].join("\n");
+    const store = new Map();
+    const ctx = { JSON, localStorage: { getItem: k => store.has(k) ? store.get(k) : null, setItem: (k, v) => store.set(k, String(v)) } };
+    vm.runInNewContext(transformSync(`class SB {\n${cls}\n}\nthis.SB = SB;`, { loader: "ts" }).code, ctx);
+    const SB = ctx.SB;
+    const read = () => { const r = SB.readRecent(); return r && { key: r.key, region: r.region, name: r.name }; };
+
+    assert.equal(read(), null, "no entry -> null (buttons hidden)");
+    SB.saveRecent("s1.moomodding.io", "mm", "EU: Sandbox #2");
+    assert.deepEqual(read(), { key: "s1.moomodding.io", region: "mm", name: "EU: Sandbox #2" }, "a name with ':' round-trips");
+
+    store.set("falcon-recent-server", "s1.moomodding.io:mm:EU: Sandbox");
+    assert.deepEqual(read(), { key: "s1.moomodding.io", region: "mm", name: "EU: Sandbox" }, "old saves load and keep the full name");
+    store.set("falcon-recent-server", "s1.moomodding.io:mm:");
+    assert.deepEqual(read(), { key: "s1.moomodding.io", region: "mm", name: "" }, "old save with an empty name still loads");
+    store.set("falcon-recent-server", "garbage");
+    assert.equal(read(), null, "an old value without a region -> null");
+    store.set("falcon-recent-server", '{"key":1}');
+    assert.equal(read(), null, "JSON with wrong field types -> null");
+    store.set("falcon-recent-server", "null");
+    assert.equal(read(), null, "JSON null -> null");
+
+    const clientSrc = fs.readFileSync(path.join(MOD_SRC, "core", "Client.ts"), "utf8");
+    const loaderSrc = fs.readFileSync(path.join(MOD_SRC, "ui", "Loader.ts"), "utf8");
+    assert.ok(clientSrc.includes("ServerBrowser.saveRecent(") && !clientSrc.includes('"falcon-recent-server"'), "Client must save through ServerBrowser.saveRecent");
+    assert.ok(!loaderSrc.includes('"falcon-recent-server"') && !/split\(":"\)/.test(loaderSrc), "Loader must read through ServerBrowser.readRecent");
+    assert.ok(!/split\(":"\)/.test(sbSrc.replace(/    static readRecent\(\)[\s\S]*?\n    \}/, "")), "only the legacy reader may split on ':'");
+    console.log("PASS: recent server saved as JSON (':' in names ok); old saves still load");
+}

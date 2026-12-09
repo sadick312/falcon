@@ -112,7 +112,7 @@ export default class Client {
                 selection.url;
 
         if (selection?.region) {
-            localStorage.setItem("falcon-recent-server", `${selection.key}:${selection.region}:${selection.name}`);
+            ServerBrowser.saveRecent(selection.key, selection.region, selection.name);
         }
 
         gameInformationMetadata.innerText = `region: ${region ?? selection?.region ?? "local"} | NAME: ${name ?? selection?.name ?? "n/a"}`;
