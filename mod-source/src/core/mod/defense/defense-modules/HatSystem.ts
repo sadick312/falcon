@@ -300,39 +300,22 @@ export default class HatSystem {
             if (isAccessory) return id as STORE_ACCESSORY_ID;
         }
 
-        if (player.clowned && player.health < player.maxHealth) {
-            if (nearestEnemy && enemyDistSq <= this.CLOSE_DISTANCE_SQ && hasBloodWings) {
-                ModManager.activityList.push("bloodWings");
-                return STORE_ACCESSORY_MAP.BLOOD_WINGS;
-            }
-            if (typeof Client.lastMoveDir !== "number" && player.tails[STORE_ACCESSORY_MAP.ANGEL_WINGS]) {
-                return STORE_ACCESSORY_MAP.ANGEL_WINGS;
-            }
-        }
-
         if (hasShadowWings && AttackManager.currentAttackAction?.tickMode) {
             return STORE_ACCESSORY_MAP.SHADOW_WINGS;
         }
 
-        // Standard melee combo: Bull Helmet + Blood Wings (falls back to Shadow Wings if unowned)
-        if (isBullMelee) {
-            if (hasBloodWings) return STORE_ACCESSORY_MAP.BLOOD_WINGS;
-            if (hasShadowWings) return STORE_ACCESSORY_MAP.SHADOW_WINGS;
-            return STORE_ACCESSORY_MAP.NO_ACCESSORY;
-        }
+        // Melee combo (old Falcon, user choice 2026-12-09): Bull Helmet + Shadow Wings; Blood Wings only if Shadow is unowned
+        if (isBullMelee) return this.bestCombatWing(player, hasShadowWings);
 
         if (nearestEnemy && AutoPusher.theSpike && primaryId !== WEAPON_ID_MAP.STICK && enemyDistSq <= this.FORCE_STRIKE_WINGS_DIST_SQ) {
             const isNotDaggers = primaryId !== WEAPON_ID_MAP.DAGGERS;
             const daggerBullSpam = !isNotDaggers && parseInt(Menu.getValue("attackInPush:dagger_method")) === 1;
 
             if (isNotDaggers || daggerBullSpam) {
-                if (hasBloodWings) {
+                const strikeWing = this.bestCombatWing(player, hasShadowWings);
+                if (strikeWing !== STORE_ACCESSORY_MAP.NO_ACCESSORY) {
                     ModManager.activityList.push("forceStrikeWings");
-                    return STORE_ACCESSORY_MAP.BLOOD_WINGS;
-                }
-                if (hasShadowWings) {
-                    ModManager.activityList.push("forceStrikeWings");
-                    return STORE_ACCESSORY_MAP.SHADOW_WINGS;
+                    return strikeWing;
                 }
             }
         }
@@ -393,11 +376,7 @@ export default class HatSystem {
             return this.bestCombatWing(player, hasShadowWings);
         }
 
-        // Safe idle (#16): Soldier + Angel Wings when stationary & hurt, Soldier + Monkey Tail at full HP / fallback
-        if (typeof Client.lastMoveDir !== "number" && player.health < player.maxHealth && player.tails[STORE_ACCESSORY_MAP.ANGEL_WINGS]) {
-            return STORE_ACCESSORY_MAP.ANGEL_WINGS;
-        }
-
+        // No close enemy: Monkey Tail for speed (old Falcon default)
         if (player.tails[STORE_ACCESSORY_MAP.MONKEY_TAIL]) return STORE_ACCESSORY_MAP.MONKEY_TAIL;
         if (hasShadowWings) return STORE_ACCESSORY_MAP.SHADOW_WINGS;
         return STORE_ACCESSORY_MAP.IGNORE;

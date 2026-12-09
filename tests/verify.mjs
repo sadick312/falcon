@@ -569,14 +569,11 @@ function bench(label, fn) {
     assert.equal(chooseHat({ allowDefensiveHats: true, hasSoldier: false, hasWinter: true, hasFlipper: false, hasBooster: true, y: 1200, isMoving: true, threatNear: true }), 15);
     assert.equal(chooseHat({ allowDefensiveHats: false, hasSoldier: true, hasWinter: false, hasFlipper: true, hasBooster: true, y: 7000, isMoving: true, threatNear: true }), 31);
 
-    function chooseWing({ clowned, hurt, nearEnemy, moving, trapped, breaking, bullMelee, canHitSoon, primaryOnCooldown = false, hasShadow, hasBlood, hasAngel, hasMonkey }) {
-        if (clowned && hurt) {
-            if (nearEnemy && hasBlood) return 18;
-            if (!moving && hasAngel) return 13;
-        }
+    // Old Falcon order (user choice 2026-12-09): Bull + Shadow Wings, no Angel/clowned heal wings
+    function chooseWing({ nearEnemy, trapped, breaking, bullMelee, canHitSoon, primaryOnCooldown = false, hasShadow, hasBlood, hasMonkey }) {
         if (bullMelee) {
-            if (hasBlood) return 18;
             if (hasShadow) return 19;
+            if (hasBlood) return 18;
             return 0;
         }
         if (nearEnemy && !trapped && !breaking && hasMonkey && (!canHitSoon || primaryOnCooldown)) return 11;
@@ -586,14 +583,15 @@ function bench(label, fn) {
             if (hasBlood) return 18;
             return 0;
         }
-        if (!moving && hurt && hasAngel) return 13;
         if (hasMonkey) return 11;
         if (hasShadow) return 19;
         return -1;
     }
 
-    assert.equal(chooseWing({ clowned: false, hurt: false, nearEnemy: true, moving: true, trapped: false, breaking: false, bullMelee: true, canHitSoon: true, hasShadow: true, hasBlood: true, hasAngel: false, hasMonkey: true }), 18);
+    // Bull melee: Shadow Wings (19) even when Blood is owned; Blood (18) only if Shadow is unowned
+    assert.equal(chooseWing({ clowned: false, hurt: false, nearEnemy: true, moving: true, trapped: false, breaking: false, bullMelee: true, canHitSoon: true, hasShadow: true, hasBlood: true, hasAngel: false, hasMonkey: true }), 19);
     assert.equal(chooseWing({ clowned: false, hurt: false, nearEnemy: true, moving: true, trapped: false, breaking: false, bullMelee: true, canHitSoon: true, hasShadow: true, hasBlood: false, hasAngel: false, hasMonkey: true }), 19);
+    assert.equal(chooseWing({ clowned: false, hurt: false, nearEnemy: true, moving: true, trapped: false, breaking: false, bullMelee: true, canHitSoon: true, hasShadow: false, hasBlood: true, hasAngel: false, hasMonkey: true }), 18);
     assert.equal(chooseWing({ clowned: false, hurt: false, nearEnemy: true, moving: true, trapped: false, breaking: false, bullMelee: false, canHitSoon: false, hasShadow: true, hasBlood: true, hasAngel: false, hasMonkey: true }), 11);
     assert.equal(chooseWing({ clowned: false, hurt: false, nearEnemy: true, moving: true, trapped: false, breaking: false, bullMelee: false, canHitSoon: true, hasShadow: true, hasBlood: true, hasAngel: false, hasMonkey: true }), 19);
     // Combo #3: in melee reach moving mid-cooldown -> Monkey Tail (11); Shadow Wings unowned -> Monkey Tail (11)
@@ -606,11 +604,17 @@ function bench(label, fn) {
     assert.equal(chooseWing({ clowned: false, hurt: false, nearEnemy: false, moving: true, trapped: true, breaking: false, bullMelee: false, canHitSoon: false, hasShadow: false, hasBlood: false, hasAngel: false, hasMonkey: false }), 0);
     assert.equal(chooseWing({ clowned: false, hurt: false, nearEnemy: false, moving: true, trapped: false, breaking: true, bullMelee: false, canHitSoon: false, hasShadow: true, hasBlood: false, hasAngel: false, hasMonkey: true }), 19);
     assert.equal(chooseWing({ clowned: false, hurt: false, nearEnemy: false, moving: true, trapped: false, breaking: true, bullMelee: false, canHitSoon: false, hasShadow: true, hasBlood: false, hasAngel: false, hasMonkey: false }), 19);
-    assert.equal(chooseWing({ clowned: true, hurt: true, nearEnemy: true, moving: true, trapped: false, breaking: false, bullMelee: false, canHitSoon: true, hasShadow: true, hasBlood: true, hasAngel: true, hasMonkey: true }), 18);
-    // Combo #16: safe idle hurt -> Angel Wings (13); full HP or Angel unowned -> Monkey Tail (11)
-    assert.equal(chooseWing({ clowned: false, hurt: true, nearEnemy: false, moving: false, trapped: false, breaking: false, bullMelee: false, canHitSoon: false, hasShadow: true, hasBlood: false, hasAngel: true, hasMonkey: true }), 13);
+    // Clowned & hurt no longer forces heal wings: normal close-enemy rule -> Shadow Wings (19)
+    assert.equal(chooseWing({ clowned: true, hurt: true, nearEnemy: true, moving: true, trapped: false, breaking: false, bullMelee: false, canHitSoon: true, hasShadow: true, hasBlood: true, hasAngel: true, hasMonkey: true }), 19);
+    // Idle hurt: Angel Wings removed, Monkey Tail (11) like old Falcon
+    assert.equal(chooseWing({ clowned: false, hurt: true, nearEnemy: false, moving: false, trapped: false, breaking: false, bullMelee: false, canHitSoon: false, hasShadow: true, hasBlood: false, hasAngel: true, hasMonkey: true }), 11);
     assert.equal(chooseWing({ clowned: false, hurt: false, nearEnemy: false, moving: false, trapped: false, breaking: false, bullMelee: false, canHitSoon: false, hasShadow: true, hasBlood: false, hasAngel: true, hasMonkey: true }), 11);
     assert.equal(chooseWing({ clowned: false, hurt: true, nearEnemy: false, moving: false, trapped: false, breaking: false, bullMelee: false, canHitSoon: false, hasShadow: true, hasBlood: false, hasAngel: false, hasMonkey: true }), 11);
+    const hatSysSrc = fs.readFileSync(path.join(MOD_SRC, "core", "mod", "defense", "defense-modules", "HatSystem.ts"), "utf8");
+    assert.ok(hatSysSrc.includes("if (isBullMelee) return this.bestCombatWing(player, hasShadowWings);"), "Bull melee must pick Shadow -> Blood -> none");
+    assert.ok(!hatSysSrc.includes("ANGEL_WINGS"), "Angel Wings combos were removed (old Falcon order)");
+    const buyerSrc = fs.readFileSync(path.join(MOD_SRC, "core", "mod", "utils", "AutoBuyer.ts"), "utf8");
+    assert.ok(!buyerSrc.includes("ANGEL_WINGS"), "AutoBuyer must not buy Angel Wings nobody wears");
     console.log("PASS: HatSystem clown-guard, defensiveHatSwitching toggle, ownership fallback, & Hat+Wing synergy");
 }
 

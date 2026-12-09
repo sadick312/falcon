@@ -51,9 +51,6 @@ export default class AutoBuyer {
     }, {
         id: STORE_HAT_MAP.BARBARIAN_ARMOR,
         isAccessory: false
-    }, {
-        id: STORE_ACCESSORY_MAP.ANGEL_WINGS,
-        isAccessory: true
     }];
 
     static main(points: number) {
