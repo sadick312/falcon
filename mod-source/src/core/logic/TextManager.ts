@@ -98,7 +98,15 @@ export default class TextManager {
     // counter, not random: a repeated random id overwrote a live text in the map
     private static nextId = 0;
 
+    // only the render loop deletes expired texts, but a hidden tab stops rendering while packets keep adding them
+    private static readonly MAX_TEXTS = 200;
+
     static add(x: number, y: number, text: number | string, type: number) {
+        if (this.texts.size >= this.MAX_TEXTS) {
+            const oldest = this.texts.keys().next(); // insertion order: lowest id first
+            if (!oldest.done) this.texts.delete(oldest.value);
+        }
+
         const id = this.nextId++;
         this.texts.set(id, new Text(x, y, text, type, id));
     }

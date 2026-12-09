@@ -19,7 +19,10 @@ export default class Pathfinder {
         minX: number;
         minY: number;
         doubleSize: number;
+        timer: ReturnType<typeof setTimeout>;
     }>();
+    // AutoPusher waits for one request at a time: a worker that never answers must not block it forever
+    private static readonly REQUEST_TIMEOUT_MS = 2000;
 
     private static calculateGridBounds(start: Point, goal: Point) {
         const cellPadding = this.PADDING * this.DOUBLE_CELL_SIZE;
@@ -83,6 +86,7 @@ export default class Pathfinder {
             const pathData = ev.data as { requestId: number, path: Point[], grid: Uint8Array };
             const pending = this.pendingRequests.get(pathData.requestId);
             if (!pending) return;
+            clearTimeout(pending.timer);
             this.pendingRequests.delete(pathData.requestId);
 
             const worldPath = pathData.path.map(p => ({
@@ -94,6 +98,7 @@ export default class Pathfinder {
 
         this.worker.addEventListener("error", () => {
             for (const pending of this.pendingRequests.values()) {
+                clearTimeout(pending.timer);
                 pending.resolve([]);
             }
             this.pendingRequests.clear();
@@ -179,11 +184,18 @@ export default class Pathfinder {
 
         return new Promise((res) => {
             const requestId = this.nextRequestId++;
+            const timer = setTimeout(() => {
+                if (!this.pendingRequests.delete(requestId)) return;
+                console.warn(`[Falcon] pathfinder request ${requestId} got no answer in ${this.REQUEST_TIMEOUT_MS} ms; giving up`);
+                res([]);
+            }, this.REQUEST_TIMEOUT_MS);
+
             this.pendingRequests.set(requestId, {
                 resolve: res,
                 minX,
                 minY,
-                doubleSize
+                doubleSize,
+                timer
             });
 
             this.worker.postMessage({

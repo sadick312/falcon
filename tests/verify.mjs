@@ -1389,3 +1389,74 @@ ${methods}
     assert.deepEqual(sent.splice(0), ["build", "hit", "weapon"], "sandbox place is sent even with 0 resources");
     console.log("PASS: unaffordable places send nothing; exact cost, caps and sandbox behave as before");
 }
+
+// 39. Damage texts stay bounded while the tab is hidden; a pathfinder request without a worker answer times out
+{
+    const { transformSync } = await import("esbuild");
+    const grab = (src, re, what) => { const m = src.match(re); assert.ok(m, `${what} not found`); return m[0]; };
+
+    // TextManager.add drops the oldest text once MAX_TEXTS are alive
+    const tmSrc = fs.readFileSync(path.join(MOD_SRC, "core", "logic", "TextManager.ts"), "utf8");
+    const tmClass = [
+        grab(tmSrc, /    static texts: Map<number, Text> = new Map\(\);/, "TextManager.texts"),
+        grab(tmSrc, /    private static nextId = 0;/, "TextManager.nextId"),
+        grab(tmSrc, /    private static readonly MAX_TEXTS = \d+;/, "TextManager.MAX_TEXTS"),
+        grab(tmSrc, /    static add\([\s\S]*?\n    \}/, "TextManager.add")
+    ].join("\n");
+    const tmCtx = { Text: class { constructor(x, y, text, type, id) { this.id = id; } } };
+    vm.runInNewContext(transformSync(`class TextManager {\n${tmClass}\n}\nthis.TextManager = TextManager;`, { loader: "ts" }).code, tmCtx);
+    const TM = tmCtx.TextManager;
+    for (let i = 0; i < 250; i++) TM.add(0, 0, i, 0);
+    assert.equal(TM.texts.size, 200, "texts must be capped at MAX_TEXTS while nothing renders");
+    assert.equal(TM.texts.keys().next().value, 50, "the oldest texts are dropped first");
+    assert.ok(TM.texts.has(249), "the newest text is kept");
+
+    // Pathfinder: real initWorker + the request part of find(), with a fake worker and fake timers
+    const pfSrc = fs.readFileSync(path.join(MOD_SRC, "services", "pathfinding", "Pathfinder.ts"), "utf8");
+    const requestBlock = grab(pfSrc, /        return new Promise\(\(res\) => \{[\s\S]*?\n        \}\);/, "find() request block");
+    const pfClass = [
+        "    private static worker: any;",
+        grab(pfSrc, /    private static nextRequestId = 1;/, "nextRequestId"),
+        grab(pfSrc, /    private static pendingRequests = new Map<[\s\S]*?\}>\(\);/, "pendingRequests"),
+        grab(pfSrc, /    private static readonly REQUEST_TIMEOUT_MS = \d+;/, "REQUEST_TIMEOUT_MS"),
+        grab(pfSrc, /    private static initWorker\(\) \{[\s\S]*?\n    \}/, "initWorker"),
+        `    static request(minX: number, minY: number, doubleSize: number) {
+        if (!this.worker) this.initWorker();
+        const grid = new Uint8Array(4), xCells = 2, yCells = 2, localStart = { x: 0, y: 0 }, localGoal = { x: 1, y: 1 };
+${requestBlock}
+    }`
+    ].join("\n");
+    const timers = new Map(), warns = [], posted = [];
+    let worker, nextTimer = 1;
+    const pfCtx = {
+        Map, Uint8Array,
+        PathfindWorker: class { constructor() { worker = this; this.on = {}; } addEventListener(t, f) { this.on[t] = f; } postMessage(m) { posted.push(m); } },
+        setTimeout: (fn, ms) => { const id = nextTimer++; timers.set(id, { fn, ms }); return id; },
+        clearTimeout: id => timers.delete(id),
+        console: { warn: msg => warns.push(msg) }
+    };
+    vm.runInNewContext(transformSync(`class Pathfinder {\n${pfClass}\n}\nthis.Pathfinder = Pathfinder;`, { loader: "ts" }).code, pfCtx);
+    const PF = pfCtx.Pathfinder;
+    const fire = id => { const t = timers.get(id); timers.delete(id); t?.fn(); };
+
+    const pA = PF.request(0, 0, 10);
+    const [timerA] = [...timers.keys()];
+    assert.equal(timers.get(timerA).ms, 2000, "request timeout must be 2000 ms");
+    fire(timerA);
+    assert.deepEqual(Array.from(await pA), [], "an unanswered request resolves [] after the timeout");
+    assert.equal(warns.length, 1, "a timeout is logged once");
+    worker.on.message({ data: { requestId: posted[0].requestId, path: [{ x: 1, y: 1 }] } }); // late answer: ignored
+
+    const pB = PF.request(100, 200, 10);
+    const [timerB] = [...timers.keys()];
+    worker.on.message({ data: { requestId: posted[1].requestId, path: [{ x: 1, y: 2 }] } });
+    assert.deepEqual(JSON.parse(JSON.stringify(await pB)), [{ x: 110, y: 220 }], "an answered request resolves its world path");
+    assert.ok(!timers.has(timerB), "an answer clears its timeout");
+
+    const pC = PF.request(0, 0, 10);
+    const [timerC] = [...timers.keys()];
+    worker.on.error();
+    assert.deepEqual(Array.from(await pC), [], "a worker error resolves pending requests with []");
+    assert.ok(!timers.has(timerC) && warns.length === 1, "a worker error clears timeouts without extra warnings");
+    console.log("PASS: damage texts capped at 200; pathfinder requests time out after 2 s and clear on answer/error");
+}
