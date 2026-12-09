@@ -576,9 +576,9 @@ function bench(label, fn) {
             if (hasBlood) return 18;
             return 0;
         }
+        if ((trapped || breaking) && hasMonkey) return 11; // trapped/breaking: Monkey Tail even with enemy close (user choice 2026-12-09)
         if (nearEnemy && !trapped && !breaking && hasMonkey && (!canHitSoon || primaryOnCooldown)) return 11;
         if (nearEnemy && hasShadow) return 19;
-        if ((trapped || breaking) && !nearEnemy && hasMonkey) return 11; // breaker, no enemy close: speed
         if (trapped || breaking) {
             if (hasShadow) return 19;
             if (hasBlood) return 18;
@@ -598,10 +598,11 @@ function bench(label, fn) {
     // Combo #3: in melee reach moving mid-cooldown -> Monkey Tail (11); Shadow Wings unowned -> Monkey Tail (11)
     assert.equal(chooseWing({ clowned: false, hurt: false, nearEnemy: true, moving: true, trapped: false, breaking: false, bullMelee: false, canHitSoon: true, primaryOnCooldown: true, hasShadow: true, hasBlood: true, hasAngel: false, hasMonkey: true }), 11);
     assert.equal(chooseWing({ clowned: false, hurt: false, nearEnemy: true, moving: true, trapped: false, breaking: false, bullMelee: false, canHitSoon: true, primaryOnCooldown: false, hasShadow: false, hasBlood: false, hasAngel: false, hasMonkey: true }), 11);
-    // Trapped / breaking: enemy close -> combat wing (Shadow 19 -> Blood 18 -> None 0); no enemy close -> Monkey Tail (11)
-    assert.equal(chooseWing({ clowned: false, hurt: false, nearEnemy: true, moving: true, trapped: true, breaking: false, bullMelee: false, canHitSoon: true, hasShadow: true, hasBlood: false, hasAngel: false, hasMonkey: true }), 19);
+    // Trapped / breaking: Monkey Tail (11) even with enemy close; no Monkey Tail -> combat wing (Shadow 19 -> Blood 18 -> None 0)
+    assert.equal(chooseWing({ clowned: false, hurt: false, nearEnemy: true, moving: true, trapped: true, breaking: false, bullMelee: false, canHitSoon: true, hasShadow: true, hasBlood: false, hasAngel: false, hasMonkey: true }), 11);
     assert.equal(chooseWing({ clowned: false, hurt: false, nearEnemy: false, moving: true, trapped: true, breaking: false, bullMelee: false, canHitSoon: false, hasShadow: false, hasBlood: true, hasAngel: false, hasMonkey: true }), 11);
-    assert.equal(chooseWing({ clowned: false, hurt: false, nearEnemy: true, moving: true, trapped: true, breaking: false, bullMelee: false, canHitSoon: false, hasShadow: false, hasBlood: true, hasAngel: false, hasMonkey: true }), 18);
+    assert.equal(chooseWing({ clowned: false, hurt: false, nearEnemy: true, moving: true, trapped: true, breaking: false, bullMelee: false, canHitSoon: false, hasShadow: false, hasBlood: true, hasAngel: false, hasMonkey: true }), 11);
+    assert.equal(chooseWing({ clowned: false, hurt: false, nearEnemy: true, moving: true, trapped: false, breaking: true, bullMelee: false, canHitSoon: true, hasShadow: true, hasBlood: false, hasAngel: false, hasMonkey: true }), 11);
     assert.equal(chooseWing({ clowned: false, hurt: false, nearEnemy: false, moving: true, trapped: true, breaking: false, bullMelee: false, canHitSoon: false, hasShadow: true, hasBlood: false, hasAngel: false, hasMonkey: false }), 19);
     assert.equal(chooseWing({ clowned: false, hurt: false, nearEnemy: false, moving: true, trapped: true, breaking: false, bullMelee: false, canHitSoon: false, hasShadow: false, hasBlood: false, hasAngel: false, hasMonkey: false }), 0);
     assert.equal(chooseWing({ clowned: false, hurt: false, nearEnemy: false, moving: true, trapped: false, breaking: true, bullMelee: false, canHitSoon: false, hasShadow: true, hasBlood: false, hasAngel: false, hasMonkey: true }), 11);
@@ -615,7 +616,8 @@ function bench(label, fn) {
     const hatSysSrc = fs.readFileSync(path.join(MOD_SRC, "core", "mod", "defense", "defense-modules", "HatSystem.ts"), "utf8");
     assert.ok(hatSysSrc.includes("if (isBullMelee) return this.bestCombatWing(player, hasShadowWings);"), "Bull melee must pick Shadow -> Blood -> none");
     assert.ok(!hatSysSrc.includes("ANGEL_WINGS"), "Angel Wings combos were removed (old Falcon order)");
-    assert.ok(hatSysSrc.includes("if (isBreaking && enemyDistSq > this.CLOSE_DISTANCE_SQ && player.tails[STORE_ACCESSORY_MAP.MONKEY_TAIL])"), "Breaker Monkey Tail only with no enemy close");
+    assert.ok(!hatSysSrc.includes("isBreaking && enemyDistSq > this.CLOSE_DISTANCE_SQ"), "Breaker Monkey Tail must not depend on enemy distance");
+    assert.ok(hatSysSrc.includes("const isAttacking = isBreakingOrAttacking && !isBreaking;"), "Shadow Wings only for attacking, not breaking");
     const buyerSrc = fs.readFileSync(path.join(MOD_SRC, "core", "mod", "utils", "AutoBuyer.ts"), "utf8");
     assert.ok(!buyerSrc.includes("ANGEL_WINGS"), "AutoBuyer must not buy Angel Wings nobody wears");
     console.log("PASS: HatSystem clown-guard, defensiveHatSwitching toggle, ownership fallback, & Hat+Wing synergy");

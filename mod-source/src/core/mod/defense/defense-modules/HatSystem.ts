@@ -291,6 +291,9 @@ export default class HatSystem {
         const hasBloodWings = !!player.tails[STORE_ACCESSORY_MAP.BLOOD_WINGS];
         const enemyDistSq = nearestEnemy ? getDistSq(player.real_position, nearestEnemy.real_position) : Infinity;
         const isBreakingOrAttacking = CombatController.currentMode !== "none" || (!!currentKillAction && !currentKillAction.noAttack);
+        const mode = CombatController.currentMode;
+        const isBreaking = !!player.trap || mode === "autobreak" || mode === "autobreakspike" || mode === "object breaking" || mode === "pit object breaking";
+        const isAttacking = isBreakingOrAttacking && !isBreaking;
         const effectiveHat = targetHat !== STORE_HAT_MAP.IGNORE ? targetHat : this.wornId(false);
         const isBullMelee =
             effectiveHat === STORE_HAT_MAP.BULL_HELMET ||
@@ -354,6 +357,12 @@ export default class HatSystem {
 
             if (canUseCXWings) return STORE_ACCESSORY_MAP.CORRUPT_X_WINGS;
 
+            // Trapped or breaking (user choice 2026-12-09): Monkey Tail even with an enemy close; only attacking gets Shadow Wings
+            if (isBreaking && player.tails[STORE_ACCESSORY_MAP.MONKEY_TAIL]) {
+                ModManager.activityList.push("breakerMonkeyTail");
+                return STORE_ACCESSORY_MAP.MONKEY_TAIL;
+            }
+
             // Standard defense (#3): Soldier + Shadow Wings when ready to strike,
             // Soldier + Monkey Tail when out of reach or moving mid-cooldown (Daggers stay on Shadow Wings)
             const primaryOnCooldown =
@@ -375,16 +384,15 @@ export default class HatSystem {
             }
         }
 
-        // Breaker with no enemy close (user choice 2026-12-09): Monkey Tail for speed. Break damage has no tail
-        // factor (BreakerUtils.getObjectDamage); its 20% player hits and sync lock cost nothing with no one in reach.
-        const mode = CombatController.currentMode;
-        const isBreaking = !!player.trap || mode === "autobreak" || mode === "autobreakspike" || mode === "object breaking" || mode === "pit object breaking";
-        if (isBreaking && enemyDistSq > this.CLOSE_DISTANCE_SQ && player.tails[STORE_ACCESSORY_MAP.MONKEY_TAIL]) {
+        // Trapped or breaking (user choice 2026-12-09): Monkey Tail for speed. Break damage has no tail
+        // factor (BreakerUtils.getObjectDamage); player hits while breaking land at 20%.
+        if (isBreaking && player.tails[STORE_ACCESSORY_MAP.MONKEY_TAIL]) {
             ModManager.activityList.push("breakerMonkeyTail");
             return STORE_ACCESSORY_MAP.MONKEY_TAIL;
         }
 
-        if (player.trap || isBreakingOrAttacking) {
+        // Only attacking gets combat wings
+        if (isBreaking || isAttacking) {
             return this.bestCombatWing(player, hasShadowWings);
         }
 
