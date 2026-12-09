@@ -110,10 +110,24 @@ export default class PlacementSystem {
 
     private static bufferAngle = new Angle(0, 0, 0, 0, 0);
 
+    /** We hold enough of every resource in the item's cost (`req` pairs, e.g. ["wood", 4]); the server ignores a place we can't pay for.
+     *  Sandbox (unlimitedBuilds) servers ignore build caps and may not charge, so never block there. */
+    static canAfford(id: number) {
+        if (Client.unlimitedBuilds) return true;
+
+        const req = items.list[id].req;
+        const player = Client.player as unknown as Record<string, number>;
+        for (let i = 0; i < req.length; i += 2) {
+            if (player[req[i] as string] < (req[i + 1] as number)) return false;
+        }
+        return true;
+    }
+
     static checkPlace(id: number, angle: number = Input.getAttackDir()): boolean {
         const player = Client.player;
 
         if (!player.items.includes(id)) return false;
+        if (!this.canAfford(id)) return false;
 
         const item = items.list[id];
         const realPos = player.real_position;
@@ -144,8 +158,11 @@ export default class PlacementSystem {
             const isFull = count + 1 > limit;
 
             if (isFull) return limit;
-            count++;
         }
+
+        // can't pay for it: don't spend 3 packets on a place the server ignores (count stays as it was)
+        if (!this.canAfford(id)) return count;
+        if (limit !== Infinity) count++;
 
         Client.socket.sendMsg(PacketMap.CLIENT_TO_SERVER.SELECT_TO_BUILD, id, false);
         Client.socket.sendMsg(PacketMap.CLIENT_TO_SERVER.SEND_HIT, 1, angle);

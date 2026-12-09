@@ -1331,3 +1331,61 @@ ${methods}
     assert.ok(ctx.Sim.collectLaterPlayers(1) === ctx.Sim.collectLaterPlayers(3), "scratch array is reused (no per-call allocation)");
     console.log("PASS: simulator player collisions follow gold order, not visible.all order");
 }
+
+// 38. Placing is skipped (no packets, no marker) when we can't pay the item's cost; never blocked on sandbox
+{
+    const { transformSync } = await import("esbuild");
+    const psSrc = fs.readFileSync(path.join(MOD_SRC, "core", "mod", "combat", "core", "PlacementSystem.ts"), "utf8");
+    const pick = (re, what) => { const m = psSrc.match(re); assert.ok(m, `${what} not found in PlacementSystem.ts`); return m[0]; };
+    const checkPlaceSrc = pick(/    static checkPlace\([\s\S]*?\n    \}/, "checkPlace");
+    assert.ok(checkPlaceSrc.indexOf("this.canAfford(id)") > 0 && checkPlaceSrc.indexOf("this.canAfford(id)") < checkPlaceSrc.indexOf("this.place("), "checkPlace must return false before placing when unaffordable");
+    const placerSrc = fs.readFileSync(path.join(MOD_SRC, "core", "mod", "combat", "placing", "utils", "Placer.ts"), "utf8");
+    const placerPlace = placerSrc.match(/    protected place\([\s\S]*?\n    \}/)?.[0] ?? "";
+    assert.ok(placerPlace.indexOf("PlacementSystem.canAfford(item.id)") >= 0 && placerPlace.indexOf("canAfford") < placerPlace.indexOf("usedAngles"), "Placer.place must skip (no used angle / marker) when unaffordable");
+
+    // the resource names in item costs must be real numeric Player fields
+    const itemsSrc = fs.readFileSync(path.join(MOD_SRC, "utils", "constants", "items.ts"), "utf8");
+    const playerSrc = fs.readFileSync(path.join(MOD_SRC, "constants", "Player.ts"), "utf8");
+    const resources = new Set([...itemsSrc.matchAll(/req: \["(\w+)"/g)].map(m => m[1]));
+    assert.ok(resources.size > 0, "no item costs found in items.ts");
+    for (const r of resources) assert.ok(new RegExp(`^\\s+${r} = \\d+;`, "m").test(playerSrc), `Player must have a numeric "${r}" field for canAfford`);
+
+    const methods = pick(/    static canAfford\([\s\S]*?\n    \}/, "canAfford") + "\n" + pick(/    static place\([\s\S]*?\n    \}/, "place");
+    const js = transformSync(`class PS {\n${methods}\n}\nthis.PS = PS;`, { loader: "ts" }).code;
+    const sent = [];
+    const spikes = { limit: 15, id: 2 };
+    const ctx = {
+        items: { list: { 6: { req: ["wood", 20, "stone", 5], group: spikes }, 0: { req: ["food", 10], group: { id: 0 } } } },
+        Client: {
+            unlimitedBuilds: false,
+            player: { items: [0, 6], itemCounts: { 2: 3 }, food: 5, wood: 30, stone: 4 },
+            getItemLimit: g => (typeof g.limit === "number" && !ctx.Client.unlimitedBuilds ? g.limit : Infinity),
+            socket: { sendMsg: (...a) => sent.push(a[0]) }
+        },
+        CombatController: { selectWeapon: () => sent.push("weapon") },
+        PacketMap: { CLIENT_TO_SERVER: { SELECT_TO_BUILD: "build", SEND_HIT: "hit" } },
+        Input: { getAttackDir: () => 0 }
+    };
+    vm.runInNewContext(js, ctx);
+    const PS = ctx.PS, player = ctx.Client.player;
+
+    assert.equal(PS.place(6, 0), 3, "unaffordable (stone 4 < 5): count unchanged");
+    assert.equal(sent.length, 0, "unaffordable place must send no packets");
+    assert.equal(PS.place(0, 0), 0, "unaffordable food (5 < 10) returns 0 for an uncapped group");
+    assert.equal(sent.length, 0, "unaffordable food must send no packets");
+
+    player.stone = 5; // exact cost is enough
+    assert.equal(PS.place(6, 0), 4, "affordable place returns the new count");
+    assert.deepEqual(sent.splice(0), ["build", "hit", "weapon"], "affordable place sends select, hit, weapon re-select");
+
+    player.itemCounts[2] = 15;
+    assert.equal(PS.place(6, 0), 15, "at the cap it still returns the limit");
+    assert.equal(sent.length, 0, "no packets at the cap");
+
+    Object.assign(player, { wood: 0, stone: 0, food: 0 }, { itemCounts: { 2: 3 } });
+    ctx.Client.unlimitedBuilds = true;
+    assert.equal(PS.canAfford(6), true, "sandbox (unlimitedBuilds) never blocks on resources");
+    PS.place(6, 0);
+    assert.deepEqual(sent.splice(0), ["build", "hit", "weapon"], "sandbox place is sent even with 0 resources");
+    console.log("PASS: unaffordable places send nothing; exact cost, caps and sandbox behave as before");
+}

@@ -105,6 +105,9 @@ export default abstract class Placer {
     }
 
     protected place(item: Angle | Replacement | Preplacement, placementType: PlacementType = PlacementTypes.NORMAL) {
+        // nothing is placed when we can't pay for it: don't record the angle, count it or draw a marker
+        if (!PlacementSystem.canAfford(item.id)) return;
+
         PlacementSystem.usedAngles[PlacementSystem.usedAnglesHead].redefine(item.angle, ModManager.tick);
         PlacementSystem.usedAnglesHead = (PlacementSystem.usedAnglesHead + 1) % PlacementSystem.usedAngles.length;
         PlacementSystem.usedAnglesCount = Math.min(PlacementSystem.usedAnglesCount + 1, PlacementSystem.usedAngles.length);
