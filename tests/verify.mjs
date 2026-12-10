@@ -2020,3 +2020,41 @@ ${requestBlock}
     assert.equal(cfg.IS_DEVELOPMENT_MODE, true, "IS_DEVELOPMENT_MODE stays true: false would let the webhook send (needs the user's OK)");
     console.log("PASS: death logs need Development Analytics; IS_DEVELOPMENT_MODE keeps webhook sending blocked");
 }
+
+// 54. Chat :shortname: -> emoji matches emojione 4.5.0 exactly, without bundling emojione (~650 KB of the old 1.1 MB bundle)
+{
+    const { buildSync } = await import("esbuild");
+    const { createRequire } = await import("node:module");
+    const emojione = createRequire(path.join(ROOT, "mod-source", "package.json"))("emojione");
+    const built = buildSync({
+        entryPoints: [path.join(MOD_SRC, "utils", "utils", "text", "shortnameToUnicode.ts")],
+        tsconfig: path.join(ROOT, "mod-source", "tsconfig.json"),
+        bundle: true, format: "cjs", platform: "neutral", write: false
+    }).outputFiles[0].text;
+    const mod = { exports: {} };
+    vm.runInNewContext(built, { module: mod, exports: mod.exports });
+    const ours = mod.exports.default;
+    const same = (s) => assert.equal(ours(s), emojione.shortnameToUnicode(s), `differs on ${JSON.stringify(s)}`);
+
+    const names = [];
+    for (const key in emojione.emojioneList) names.push(key, ...emojione.emojioneList[key].shortnames);
+    for (const n of names) { same(n); same(n.toUpperCase()); same(`a${n}b ${n}${n}`); }
+    for (const s of ["", "no emoji", ":smile:", "::smile::", ":a:smile:", ":smile", "<span>:smile:</span>", "<img src=x>:fire:",
+        "<a href=':joy:'>:joy:</a>", ":+1: :-1: :thumbsup:", ":SMILE: :Smile:", "/shrug :shrug:", ":__proto__: :constructor:"]) same(s);
+
+    // random chat lines from names, colons, tags and text (seeded LCG so failures repeat)
+    let seed = 7;
+    const rnd = (n) => (seed = (seed * 1103515245 + 12345) % 2147483648) % n;
+    const parts = [":", "::", " ", "x", "<span>", "</span>", "<p>", "smile", "+1", ...names.slice(0, 300), ...names.slice(-300)];
+    for (let i = 0; i < 5000; i++) {
+        let s = "";
+        for (let j = 0, len = 1 + rnd(8); j < len; j++) s += parts[rnd(parts.length)];
+        same(s);
+    }
+
+    const sl = fs.readFileSync(path.join(MOD_SRC, "core", "socket", "SocketListener.ts"), "utf8");
+    assert.ok(!sl.includes("emojione") && sl.includes("msg = shortnameToUnicode(msg);"), "chat uses the local shortnameToUnicode");
+    const bundlePath = path.join(ROOT, "mod-source", "dist", "bundle.js");
+    if (fs.existsSync(bundlePath)) assert.ok(!fs.readFileSync(bundlePath, "utf8").includes("emojioneList"), "emojione must not be in the bundle (rebuild?)");
+    console.log(`PASS: chat shortnames identical to emojione on ${names.length * 3 + 5013} inputs; emojione not bundled`);
+}
