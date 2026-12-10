@@ -293,7 +293,7 @@ export default class RendererUtils {
     static accessSprites: Record<number, HTMLImageElement> = {};
     static accessPointers: Record<number, Accessory> = {};
 
-    static renderTail(id: number, mainContext: CanvasRenderingContext2D, owner: Player) {
+    static renderTail(id: number, mainContext: CanvasRenderingContext2D) {
         let tmpAccessory = this.accessSprites[id];
 
         if (!tmpAccessory) {
