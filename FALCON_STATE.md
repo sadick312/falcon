@@ -67,7 +67,7 @@
   - (Kullanıcı raporu 2026-12-09: yeniden doğunca clown görünüyor. `clowned` sadece şapka 45'ten geliyor; clowned iken hiç şapka paketi yok ve `AutoHealer` çalışmıyor → 45 kalırsa tüm hayat kilit. `fix/clown-respawn-stuck`: clowned iken ~saniyede bir şapka denemesi, ölümde sıfırlanır. Test #31. Oyunda denenmedi; sunucunun clown'u ölümden sonra gerçekten sürdürüp sürdürmediği bilinmiyor.)
   - Açık: Medic Gear güvenli bekleme.
   - Medic Gear (+3 HP/s), Samurai Armor (atkSpd 0.78), Bloodthirster, Dark Knight, Apple Basket `store.ts` dışında hiç kullanılmıyor.
-- **Shame Grind:** çalışan sürüm `fe8cbb7` ("Build Shame Grind (B2)", `ShameGrinder.ts` 136 satır + test) uzak dallarda var (`origin/improve/master`, `origin/classic-upgrades` vb.), HEAD'de yok; taşımak uyarlama ister.
+- (Düzeltildi 2026-12-10, `feat/shame-grind`: `fe8cbb7` sürümü taşındı → `combat/modules/ShameGrinder.ts`; `AttackManager.modules`'da Apple Insta'dan önce (grade 2), Apple Insta `holdsAppleInsta()` iken bekler. Şartlar bu build'deki Apple Insta ile aynı: shameGrind + appleInsta + autoPlacing + replacer, ikincil great hammer. Menüde tekrar açılabilir, varsayılan kapalı. Respawn'da açık sıfırlama yok (düşman değişince/tuzaktan çıkınca sıfırlanır). Test #52; canlı: açıkken 8 sn hata yok. Gerçek düşmana karşı test edilmedi.)
 - (Düzeltildi 2026-12-10, `fix/config-autosave-analytics`: Development Analytics varsayılan kapalı; ayar sürümü 2, v1 kayıtlarındaki eski varsayılan `improvementLogging` silinir (yeni varsayılan uygulanır). Auto Save Configs kapatılınca kayıtlı ayarlar artık silinmez; sadece `autoSaveSettings:false` yazılır (yeniden yüklemede kapalı kalır). Kullanıcı kararı 2026-12-10. Test #50.)
 
 ## Test Durumu
@@ -81,6 +81,6 @@
 ## Teknik Borç & Sonraki İşler
 - `Menu.ts` (~1550 satır) ve `DefenseSystem.ts` (~815 satır) istenirse davranış değişmeden küçük parçalara bölünebilir.
 - Yayın öncesi `scriptConfiguration.json` içindeki `IS_DEVELOPMENT_MODE` (`true`, yalnızca boş `WebhookSender` gönderimini kısıtlar) ve `SocketListener.ts:103` otomatik `.fpl` indirme koşulu gözden geçirilmeli.
-- `Menu.ts` içindeki `shameGrind` ayarı destekleyici modülü (`ShameGrinder`) bulunmadığı için `disabled: true` olarak bırakıldı.
+- (2026-12-10: `shameGrind` artık `ShameGrinder` modülüne bağlı; `disabled` kaldırıldı.)
 - `sandbox.moomodding.io` testinden sonra `fix/audit-all-bugs` dalının `test/stable-port` / `main` ile birleştirilmesi.
 - NotebookLM MCP bağlantısı çalışmıyor (Google girişi kaydedilmiyor, 2026-12-09). Karar: kalıcı notlar bu dosyada ve `LESSONS.md`te tutulur, NotebookLM kullanılmaz.

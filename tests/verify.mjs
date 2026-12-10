@@ -1244,7 +1244,7 @@ function bench(label, fn) {
     // module names are written out (the build minifies class names); each key must name its module
     const modulesSrc = pick(/static modules: Record<string, ModModule> = \{[\s\S]*?\n    \};/, "modules record");
     const entries = [...modulesSrc.matchAll(/^\s+(\w+): (?:new (\w+)\(\)|this\.(\w+)),?$/gm)];
-    assert.equal(entries.length, 14, "AttackManager must register 14 combat modules");
+    assert.equal(entries.length, 15, "AttackManager must register 15 combat modules (ShameGrinder added 2026-12-10)");
     for (const [, key, cls, prop] of entries) assert.equal(key.toLowerCase(), (cls ?? prop).toLowerCase(), `module key ${key} must name its module`);
 
     // compile the real state fields + methods and run them with stub modules
@@ -1929,4 +1929,71 @@ ${requestBlock}
     assert.ok(place.includes("queueMicrotask(this.flushWeaponReselect)"), "re-select still sent when the tick's code ends");
     assert.ok(/flushWeaponReselect = \(\) => \{\s*if \(!PlacementSystem\.weaponReselectPending\) return;\s*PlacementSystem\.weaponReselectPending = false;\s*CombatController\.selectWeapon\(\);/.test(ps), "flush sends the weapon select once");
     console.log(`PASS: weapon re-select skipped only before a different item (5000 runs, ${savedTotal} packets saved, 0 swings)`);
+}
+
+// 52. Shame Grind works again: fakes bull hits on a trapped enemy, holds Apple Insta until shamed / stopped healing / 12 fakes
+{
+    const { transformSync } = await import("esbuild");
+    const src = fs.readFileSync(path.join(MOD_SRC, "core", "mod", "combat", "modules", "ShameGrinder.ts"), "utf8")
+        .replace(/^import .*$/gm, "").replace("export default class", "class");
+    const js = transformSync(`${src}\nthis.ShameGrinder = ShameGrinder;`, { loader: "ts" }).code;
+
+    const settings = { shameGrind: true, appleInsta: true, autoPlacing: true, replacer: true };
+    const queued = [];
+    const enemy = { sid: 5, trap: {}, clowned: false, health: 100, shameCount: 0 };
+    const ctx = {
+        CombatModule: class { run() { if (this.canExecute()) this.execute(); } init() { if (!this.i) { this.i = 1; this.initialize(); } } },
+        Menu: { getValue: id => settings[id] },
+        ModManager: { tick: 0, enemyData: { nearest: enemy }, activityList: [] },
+        Client: { player: { weapons: [5, 10] } },
+        WEAPON_ID_MAP: { GREAT_HAMMER: 10 },
+        PlayerCombatManager: { fetch: () => ({ reload: 1, id: 5 }) },
+        CombatUtils: { canAttack: () => true },
+        HatSystem: { allowHatSwitch: () => true },
+        AttackManager: { isAttacking: () => false, checkForAutoPushingStatus: () => false, prepareBullHitSequence: () => { }, addAttackQueue: q => queued.push(q) },
+        AttackQueuePool: { createAttackQueue: () => ({ sequence: [], grade: 0, cost: 0 }) }
+    };
+    vm.runInNewContext(js, ctx);
+    const sg = new ctx.ShameGrinder();
+    const tick = () => { ctx.ModManager.tick++; sg.init(); sg.update(); sg.run(); };
+
+    tick();
+    assert.equal(queued.length, 1, "trapped enemy: first fake bull hit queued");
+    assert.equal(queued[0].grade, 2, "fake has grade 2 (below Apple Insta's 3)");
+    assert.ok(sg.holdsAppleInsta(), "Apple Insta waits while grinding");
+    enemy.health = 70; enemy.shameCount = 1; // hit landed, enemy ate right after
+    tick(); tick();
+    assert.equal(sg.finished, false, "shame rose: keep grinding");
+    assert.equal(queued.length, 2, "next fake after the judge");
+    enemy.health = 40; // landed, no shame gain: they stopped eating after hits
+    tick(); tick();
+    assert.ok(sg.finished && !sg.holdsAppleInsta(), "stopped healing after a landed fake: Apple Insta may go");
+    assert.ok(ctx.ModManager.activityList.includes("shameGrind:stoppedHealing"));
+
+    enemy.sid = 6; enemy.shameCount = 0; enemy.health = 100;
+    tick();
+    assert.ok(sg.holdsAppleInsta() && sg.fakes === 1, "new enemy: starts over");
+    enemy.clowned = true;
+    tick();
+    assert.ok(sg.finished, "shamed enemy (clowned): Apple Insta may go at once");
+
+    enemy.clowned = false; enemy.trap = undefined; tick();
+    enemy.trap = {}; queued.length = 0;
+    for (let i = 0; i < 40 && !sg.finished; i++) { enemy.shameCount++; tick(); }
+    assert.ok(sg.finished && sg.fakes === ctx.ShameGrinder.MAX_FAKES, "gives up after 12 fakes, never stalls the kill");
+
+    enemy.trap = undefined; tick(); enemy.trap = {}; queued.length = 0;
+    ctx.Client.player.weapons[1] = 7; tick();
+    assert.equal(queued.length, 0, "no great hammer: no fake");
+    settings.shameGrind = false;
+    assert.equal(sg.holdsAppleInsta(), false, "toggle off: never holds Apple Insta");
+
+    const am = fs.readFileSync(path.join(MOD_SRC, "core", "mod", "combat", "core", "AttackManager.ts"), "utf8");
+    assert.ok(am.indexOf("ShameGrinder: this.shameGrinder") > 0 && am.indexOf("ShameGrinder: this.shameGrinder") < am.indexOf("AppleInstakiller: this.appleInstakiller"), "Shame Grind runs before Apple Insta");
+    const ai = fs.readFileSync(path.join(MOD_SRC, "core", "mod", "combat", "modules", "AppleInstakiller.ts"), "utf8");
+    assert.ok(ai.includes("if (AttackManager.shameGrinder.holdsAppleInsta()) return false;"), "Apple Insta waits for Shame Grind");
+    const menu = fs.readFileSync(path.join(MOD_SRC, "core", "menu", "Menu.ts"), "utf8");
+    const item = menu.slice(menu.indexOf('id: "shameGrind"'), menu.indexOf('id: "appleInsta"'));
+    assert.ok(!item.includes("disabled: true") && item.includes("status: false"), "toggle usable again, off by default");
+    console.log("PASS: Shame Grind fakes on trapped enemies and releases Apple Insta (shamed / stopped healing / 12 fakes)");
 }
