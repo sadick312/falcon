@@ -30,6 +30,7 @@ import Menu, { ChatLog } from "@menu/Menu";
 import { Point } from "@mod-types/index";
 import AutoGrinder from "@placing/modules/AutoGrinder";
 import PacketMap from "@root/utils/socket/PacketMap";
+import PerfProbe from "@services/perf/PerfProbe";
 import MovementPhysicsSimulator from "@simulation/MovementPhysicsSimulator";
 import { Input } from "@ui/Hook";
 import getAngleDist from "@utils/angle/getAngleDist";
@@ -470,9 +471,11 @@ export default class ModManager {
     private static safe(name: string, fn: (...args: any[]) => unknown, thisArg: unknown, arg?: unknown) {
         if (this.safeModeDisabled.has(name)) return;
 
+        const perfStart = performance.now();
         try {
             fn.call(thisArg, arg);
             this.consecutiveStepErrors[name] = 0;
+            PerfProbe.add(name, performance.now() - perfStart);
         } catch (error) {
             const count = (this.stepErrorCounts[name] ?? 0) + 1;
             this.stepErrorCounts[name] = count;
@@ -562,6 +565,7 @@ export default class ModManager {
         this.safe("GameEventTracker.clean", GameEventTracker.clean, GameEventTracker);
         const runtime = performance.now() - startTime;
         this.brainState.modBrainRuntime = runtime;
+        PerfProbe.add("tick (ModManager.main)", runtime);
         this.runtimeHistory[this.runtimeHead] = runtime;
         this.runtimeHead = (this.runtimeHead + 1) % this.runtimeHistory.length;
         this.runtimeCount = Math.min(this.runtimeCount + 1, this.runtimeHistory.length);

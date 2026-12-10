@@ -26,6 +26,7 @@ import renderOneTickLine from "@rendering/utils/mod/renderOneTickLine";
 import renderPathfindPath from "@rendering/utils/mod/renderPathfindPath";
 import renderPlacements from "@rendering/utils/mod/renderPlacements";
 import getElem from "@utils/dom/getElem";
+import PerfProbe from "@services/perf/PerfProbe";
 
 CanvasRenderingContext2D.prototype.roundRect = function (x: number, y: number, width: number, height: number, radius: number): CanvasRenderingContext2D {
     radius = Math.max(0, Math.min(radius, width / 2, height / 2));
@@ -87,6 +88,7 @@ export default class RendererSystem {
     }
 
     static renderGame() {
+        const perfStart = performance.now();
         const now = Date.now();
         let delta = Client.mode === "replay" && PacketReplayer.isPaused ? 0 : now - this.lastUpdate;
 
@@ -194,6 +196,7 @@ export default class RendererSystem {
                 if (pauseMaterialIcon) pauseMaterialIcon.innerHTML = "play_arrow";
             }
 
+            PerfProbe.frame(perfStart, performance.now());
             requestAnimationFrame(this.boundRenderGame);
         }
     }
