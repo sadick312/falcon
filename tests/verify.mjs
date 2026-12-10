@@ -1997,3 +1997,26 @@ ${requestBlock}
     assert.ok(!item.includes("disabled: true") && item.includes("status: false"), "toggle usable again, off by default");
     console.log("PASS: Shame Grind fakes on trapped enemies and releases Apple Insta (shamed / stopped healing / 12 fakes)");
 }
+
+// 53. Release flags: death logs need Development Analytics; IS_DEVELOPMENT_MODE stays true (it only blocks webhook sending)
+{
+    // Mirrors SocketListener.sendFplToDiscord: what happens on death / "!plog"
+    const outcome = ({ manual, analytics, localCopy, dev }) => {
+        if (!manual && !analytics) return "nothing";
+        const download = manual || localCopy;
+        const send = analytics && !dev && !manual;
+        return [download && "download", send && "send"].filter(Boolean).join("+") || "nothing";
+    };
+    assert.equal(outcome({ manual: false, analytics: false, localCopy: true, dev: true }), "nothing", "analytics off: no download on death even with Local Copy on");
+    assert.equal(outcome({ manual: false, analytics: true, localCopy: true, dev: true }), "download", "analytics + Local Copy: download, dev mode blocks sending");
+    assert.equal(outcome({ manual: false, analytics: true, localCopy: false, dev: true }), "nothing");
+    assert.equal(outcome({ manual: true, analytics: false, localCopy: false, dev: true }), "download", "!plog always downloads");
+
+    const sl = fs.readFileSync(path.join(MOD_SRC, "core", "socket", "SocketListener.ts"), "utf8");
+    const fn = sl.slice(sl.indexOf("static sendFplToDiscord("), sl.indexOf("static resetWorld()"));
+    const gate = fn.indexOf('if (!manual && !Menu.getValue("improvementLogging")) return;');
+    assert.ok(gate > 0 && gate < fn.indexOf("compileBinaryLog") && gate < fn.indexOf("link.click()"), "analytics gate runs before the log is built or downloaded");
+    const cfg = JSON.parse(fs.readFileSync(path.join(MOD_SRC, "utils", "utils", "config", "scriptConfiguration.json"), "utf8"));
+    assert.equal(cfg.IS_DEVELOPMENT_MODE, true, "IS_DEVELOPMENT_MODE stays true: false would let the webhook send (needs the user's OK)");
+    console.log("PASS: death logs need Development Analytics; IS_DEVELOPMENT_MODE keeps webhook sending blocked");
+}

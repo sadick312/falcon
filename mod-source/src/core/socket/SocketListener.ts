@@ -111,6 +111,9 @@ export default class SocketListener {
 
     static sendFplToDiscord(manual: boolean = false) {
         if (this.socket instanceof FakeSocket) return;
+        // death logs belong to Development Analytics (off by default): with it off nothing is built, downloaded or sent.
+        // "!plog" (manual) always downloads.
+        if (!manual && !Menu.getValue("improvementLogging")) return;
 
         const now = new Date();
         const date = now.toISOString().split('T')[0];

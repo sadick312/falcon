@@ -80,7 +80,7 @@
 
 ## Teknik Borç & Sonraki İşler
 - `Menu.ts` (~1550 satır) ve `DefenseSystem.ts` (~815 satır) istenirse davranış değişmeden küçük parçalara bölünebilir.
-- Yayın öncesi `scriptConfiguration.json` içindeki `IS_DEVELOPMENT_MODE` (`true`, yalnızca boş `WebhookSender` gönderimini kısıtlar) ve `SocketListener.ts:103` otomatik `.fpl` indirme koşulu gözden geçirilmeli.
+- (Gözden geçirildi 2026-12-10, `chore/release-flags`: `IS_DEVELOPMENT_MODE` tek etkisi webhook gönderimini engellemek → `true` kalır (false yapmak veri gönderimini açar, kullanıcı onayı gerekir). Ölümde `.fpl` indirme/gönderme artık Development Analytics açıkken çalışır (önce "Download Local Copy" tek başına yetiyordu; log her ölümde boşuna derleniyordu). `!plog` her zaman indirir. Test #53.)
 - (2026-12-10: `shameGrind` artık `ShameGrinder` modülüne bağlı; `disabled` kaldırıldı.)
 - `sandbox.moomodding.io` testinden sonra `fix/audit-all-bugs` dalının `test/stable-port` / `main` ile birleştirilmesi.
 - NotebookLM MCP bağlantısı çalışmıyor (Google girişi kaydedilmiyor, 2026-12-09). Karar: kalıcı notlar bu dosyada ve `LESSONS.md`te tutulur, NotebookLM kullanılmaz.
