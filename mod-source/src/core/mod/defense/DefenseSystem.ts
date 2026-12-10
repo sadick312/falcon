@@ -1,10 +1,10 @@
 import CombatUtils from "@combat-utils/CombatUtils";
-import items, { LIST_ID_MAP, WEAPON_ID_MAP, WEAPON_VARIANT_MAP } from "@constants/items";
+import items, { LIST_ID_MAP, WEAPON_ID_MAP } from "@constants/items";
 import Player from "@constants/Player";
 import { accessories, CORRUPT_X_WINGS_INDEX, hats, SPIKE_GEAR_INDEX, STORE_ACCESSORY_MAP, STORE_HAT_ID, STORE_HAT_MAP } from "@constants/store";
 import Client from "@core/Client";
 import ObjectManager from "@core/logic/ObjectManager";
-import PlayerCombatManager, { WeaponFetchData } from "@core/logic/players/core/PlayerCombatManager";
+import PlayerCombatManager from "@core/logic/players/core/PlayerCombatManager";
 import PlayerStateManager from "@core/logic/players/core/PlayerStateManager";
 import AttackManager from "@core/mod/combat/core/AttackManager";
 import CombatController from "@core/mod/combat/core/CombatController";
@@ -13,19 +13,19 @@ import HatSystem from "@core/mod/defense/defense-modules/HatSystem";
 import MovementManager from "@core/mod/defense/defense-modules/MovementManager";
 import AutoBreaker from "@core/mod/defense/modules/AutoBreaker";
 import DefenseUtils from "@core/mod/defense/utils/DefenseUtils";
+import { KnockbackVector, pushKnockVector } from "@core/mod/defense/utils/KnockbackVector";
+import SpikeTickPatternRec from "@core/mod/defense/utils/SpikeTickPatternRec";
 import HealerUtils from "@core/mod/defense/utils/HealerUtils";
 import GameEventTracker from "@core/mod/utils/GameEventTracker";
 import ModManager from "@core/ModManager";
 import PacketTracker from "@core/utils/PacketTracker";
 import Menu from "@menu/Menu";
-import { Point } from "@mod-types/index";
 import PacketMap from "@root/utils/socket/PacketMap";
 import MovementPhysicsSimulator, { KnockbackSimAction, SimulationOptions } from "@simulation/MovementPhysicsSimulator";
 import getAngleDist from "@utils/angle/getAngleDist";
 import getDir from "@utils/angle/getDir";
 import getDirComp from "@utils/angle/getDirComp";
 import ScriptConfig from "@utils/config/ScriptConfig";
-import getDistSq from "@utils/geometry/getDistSq";
 import lineInCircle from "@utils/geometry/lineInCircle";
 import withinDist from "@utils/geometry/withinDist";
 import { PLAYER_RADIUS } from "@utils/geometry/placeDistance";
@@ -49,47 +49,8 @@ export interface DefenseContext {
     spikeThreats: number;
 }
 
-export interface ISpikeTickPatternRec {
-    amount: number;
-    resolveOccurances: number;
-    hasOccuredBefore: boolean;
-    currentMax: number;
-    max: number;
-    reset: boolean;
-    resetTicks: number;
-    lastOccured: number;
-}
-
-interface KnockbackVector {
-    attacker?: number;
-    pos: Point;
-    kb: number;
-    used: boolean;
-    canceled: boolean;
-}
-
-function pushKnockVector(target: KnockbackVector[], pool: KnockbackVector[], enemyPos: Point, kb: number, attacker?: number) {
-    const idx = target.length;
-    let vec = pool[idx];
-    if (!vec) {
-        vec = {
-            pos: { x: enemyPos.x, y: enemyPos.y },
-            kb,
-            canceled: false,
-            used: false,
-            attacker
-        };
-        pool[idx] = vec;
-    } else {
-        vec.pos.x = enemyPos.x;
-        vec.pos.y = enemyPos.y;
-        vec.kb = kb;
-        vec.canceled = false;
-        vec.used = false;
-        vec.attacker = attacker;
-    }
-    target.push(vec);
-}
+// moved to utils/SpikeTickPatternRec.ts; re-exported for existing importers (ModManager)
+export type { ISpikeTickPatternRec } from "@core/mod/defense/utils/SpikeTickPatternRec";
 
 export default class DefenseSystem {
     static state: DefenseContext = {
@@ -99,17 +60,6 @@ export default class DefenseSystem {
         empDamage: 0,
         sources: [],
         spikeThreats: 0
-    };
-
-    private static spikeTickPatternRec: ISpikeTickPatternRec = {
-        amount: 0,
-        resolveOccurances: 0,
-        hasOccuredBefore: false,
-        reset: false,
-        lastOccured: Date.now(),
-        currentMax: 3,
-        resetTicks: 0,
-        max: 3
     };
 
     static isBeingBowInstaed = false;
@@ -136,49 +86,6 @@ export default class DefenseSystem {
     static preHitChances = 0;
     private static previousOnMeState = false;
 
-    private static processSpikeTickPotential(reset: boolean = false) {
-        if (!Menu.getValue("usePatternRec")) return true;
-
-        const data = this.spikeTickPatternRec;
-        if (!reset && data.currentMax === 1 && Client.player.shameCount === 0) return true;
-
-        if (reset) {
-            data.resetTicks++;
-
-            if (data.resetTicks >= 2) {
-                data.amount = 0;
-                data.currentMax = data.max;
-                data.resolveOccurances = 0;
-                data.hasOccuredBefore = false;
-                data.reset = true;
-                data.resetTicks = 0;
-            }
-            return true;
-        }
-
-        if (data.resolveOccurances > 0) {
-            data.resolveOccurances--;
-            return false;
-        }
-
-        data.amount++;
-        data.reset = false;
-
-        if (data.amount >= data.currentMax) {
-            if (data.hasOccuredBefore) {
-                data.currentMax = Math.max(data.currentMax - 1, 1);
-                data.resolveOccurances = Math.floor(Math.random() * 2) + 1;
-            } else {
-                data.resolveOccurances = 1;
-            }
-
-            data.amount = 0;
-            data.hasOccuredBefore = true;
-        }
-
-        return true;
-    }
-
     private static handleSpikePlacement(hasEnemyUseHammer: boolean, highestPrimaryDamage: number, highestSpikeDamage: number, isPlacingOnMe: boolean) {
         const player = Client.player;
         const state = this.state;
@@ -189,7 +96,7 @@ export default class DefenseSystem {
 
         if (justGotOutOfTrap || isPlacingOnMe) {
             state.canEMP = false;
-            this.spikeTickPatternRec.lastOccured = Date.now();
+            SpikeTickPatternRec.data.lastOccured = Date.now();
 
             if (justGotOutOfTrap || justCanPlaceOnMe) {
                 const spikeTickThreat = (isPlacingOnMe && isLethalSpikeCombo) || justCanPlaceOnMe;
@@ -197,62 +104,25 @@ export default class DefenseSystem {
                 if (isLethalSpikeCombo && (justGotOutOfTrap || justCanPlaceOnMe))
                     this.skinIndex = STORE_HAT_MAP.SOLDIER_HELMET;
 
-                if (spikeTickThreat && this.processSpikeTickPotential(!hasEnemyUseHammer)) {
+                if (spikeTickThreat && SpikeTickPatternRec.process(!hasEnemyUseHammer)) {
                     state.totalDamage += highestSpikeDamage;
                     state.sources.push(isLethalSpikeCombo ? "spikeTickSoldier" : "spikePlacement");
-                } else if (!spikeTickThreat && !this.spikeTickPatternRec.reset) {
+                } else if (!spikeTickThreat && !SpikeTickPatternRec.data.reset) {
                     activityList.push("resetSpikeTickPR");
-                    this.processSpikeTickPotential(true);
+                    SpikeTickPatternRec.process(true);
                 }
             } else if (player.shameCount < Math.floor(Math.random() * 2) + 2) {
                 state.totalDamage += highestSpikeDamage;
                 state.sources.push("onMeSpike");
                 state.canEMP = false;
             }
-        } else if (Date.now() - this.spikeTickPatternRec.lastOccured >= 5e3 && !this.spikeTickPatternRec.reset) {
+        } else if (Date.now() - SpikeTickPatternRec.data.lastOccured >= 5e3 && !SpikeTickPatternRec.data.reset) {
             activityList.push("resetSpikeTickPR+");
-            this.processSpikeTickPotential(true);
+            SpikeTickPatternRec.process(true);
         }
     }
 
     private static oldConsiderAutoBreakHit = false;
-
-    private static isInRange(player: Player, enemy: Player, weapon: WeaponFetchData) {
-        const wpnData = items.weapons[weapon.id];
-        const HITBOX_OFFSET = 63;
-
-        if (typeof wpnData.projectile !== "undefined") return true;
-        const doesNotHaveProjectiles = !player.hadProjDamages && !player.projDamages.length;
-
-        if (enemy.weaponData.primary !== WEAPON_ID_MAP.POLEARM || enemy.weaponData.primaryVariant < WEAPON_VARIANT_MAP.DIAMOND || doesNotHaveProjectiles) {
-            // not elegant but works :)
-            return withinDist(player.real_position, enemy.next_position, wpnData.range + HITBOX_OFFSET) ||
-                withinDist(player.next_position, enemy.real_position, wpnData.range + HITBOX_OFFSET) ||
-                withinDist(player.next_position, enemy.next_position, wpnData.range + HITBOX_OFFSET) ||
-                withinDist(player.real_position, enemy.real_position, wpnData.range + HITBOX_OFFSET);
-        }
-
-        const playerPos = player.real_position;
-        const enemyPos = enemy.real_position;
-
-        const playerPrimarySpd = items.weapons[player.weaponData.primary].spdMult ?? 1;
-        const playerSecondarySpd = items.weapons[player.weaponData.secondary].spdMult ?? 1;
-
-        const enemyPrimarySpd = items.weapons[enemy.weaponData.primary].spdMult ?? 1;
-        const enemySecondarySpd = items.weapons[enemy.weaponData.secondary].spdMult ?? 1;
-
-        const fastestPlayerWeapon = !player.trap || !player.wasTrapped ? Math.max(playerPrimarySpd, playerSecondarySpd) : 0;
-        const fastestEnemyWeapon = !enemy.trap || !enemy.wasTrapped ? Math.max(enemyPrimarySpd, enemySecondarySpd) : 0;
-        const distSqBetween = getDistSq(playerPos, enemyPos);
-        const dtSq = ScriptConfig.SERVER_UPDATE_SPEED * ScriptConfig.SERVER_UPDATE_SPEED;
-
-        const boostMonkeyTailSpdBoost = 1.566;
-        const enemyDt = fastestEnemyWeapon * boostMonkeyTailSpdBoost * dtSq * ScriptConfig.PLAYER_SPEED;
-        const playerDt = fastestPlayerWeapon * boostMonkeyTailSpdBoost * dtSq * ScriptConfig.PLAYER_SPEED;
-        const totalRange = wpnData.range + HITBOX_OFFSET + playerDt + enemyDt + 2;
-
-        return distSqBetween <= (totalRange * totalRange);
-    }
 
     private static processEnemy(
         enemy: Player,
@@ -286,8 +156,8 @@ export default class DefenseSystem {
         const hasMonkeyTailOn = enemy.skinIndex !== STORE_HAT_MAP.BULL_HELMET && enemy.tailIndex === STORE_ACCESSORY_MAP.MONKEY_TAIL;
         const canThisEnemyPlaceOnMe = enemy.placePotential.onMeBufferIndex > 0;
 
-        let primaryDamage = HealerUtils.isReloadThreat(primary.reload, primary.reloadSpeed) && this.isInRange(player, enemy, primary) ? (hasMonkeyTailOn ? primary.dmg : primary.dmg * 1.5) : 0;
-        let secondaryDamage = HealerUtils.isReloadThreat(secondary.reload, secondary.reloadSpeed) && this.isInRange(player, enemy, secondary) && DefenseUtils.isInLineOfSight(enemy, secondary) ? secondary.dmg : 0;
+        let primaryDamage = HealerUtils.isReloadThreat(primary.reload, primary.reloadSpeed) && DefenseUtils.isInRange(player, enemy, primary) ? (hasMonkeyTailOn ? primary.dmg : primary.dmg * 1.5) : 0;
+        let secondaryDamage = HealerUtils.isReloadThreat(secondary.reload, secondary.reloadSpeed) && DefenseUtils.isInRange(player, enemy, secondary) && DefenseUtils.isInLineOfSight(enemy, secondary) ? secondary.dmg : 0;
         const turretDamage = HealerUtils.isReloadThreat(turret.reload, ScriptConfig.TURRET_GEAR_RELOAD) && DefenseUtils.isInLineOfSight(enemy, turret) ? 25 : 0;
 
         let primaryIncludesTurret = false;
@@ -703,7 +573,7 @@ export default class DefenseSystem {
         ModManager.brainState.preHitChances = this.preHitChances;
         ModManager.brainState.trapHitState = this.trapHitState;
         ModManager.brainState.canPlaceOnMe = isPlacingOnMe;
-        ModManager.brainState.spikeTickPot = { ...this.spikeTickPatternRec };
+        ModManager.brainState.spikeTickPot = { ...SpikeTickPatternRec.data };
         this.previousOnMeState = isPlacingOnMe;
         this.oldConsiderAutoBreakHit = considerAutoBreakHit;
         return highestPrimaryDamage;
