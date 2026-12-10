@@ -1735,3 +1735,34 @@ ${requestBlock}
     assert.ok(src("core/mod/defense/DefenseSystem.ts").includes("HatSystem.wornHat() === STORE_HAT_MAP.BULL_HELMET"), "bTick threat must read the pending-aware hat");
     console.log("PASS: bull tick with any accessory regen, damages cleared for all players, bTick threat uses wornHat()");
 }
+
+// 47. Server list shows a measured ping per server; quick join picks the lowest ping (fullest server if none replied)
+{
+    // Mirrors ServerBrowser.pickBestServer
+    const pick = (servers) => {
+        let best;
+        for (const s of servers) {
+            if (!best) { best = s; continue; }
+            const ping = s.ping ?? Infinity, bestPing = best.ping ?? Infinity;
+            if (ping < bestPing || (ping === bestPing && s.playerCount > best.playerCount)) best = s;
+        }
+        return best;
+    };
+    assert.equal(pick([{ ping: 157, playerCount: 0 }, { ping: 99, playerCount: 8 }]).ping, 99);
+    assert.equal(pick([{ ping: 157, playerCount: 8 }, { ping: 99, playerCount: 0 }]).ping, 99, "closer server wins over a fuller one");
+    assert.equal(pick([{ ping: Infinity, playerCount: 3 }, { ping: Infinity, playerCount: 8 }]).playerCount, 8, "no replies: fall back to the fullest");
+    assert.equal(pick([{ playerCount: 9 }, { ping: 200, playerCount: 1 }]).ping, 200, "any reply beats no reply");
+    assert.equal(pick([]), undefined);
+
+    const src = (p) => fs.readFileSync(path.join(MOD_SRC, ...p.split("/")), "utf8");
+    const sb = src("ui/ServerBrowser.ts");
+    const probe = sb.slice(sb.indexOf("export function probePing"), sb.indexOf("export function pickBestServer"));
+    assert.ok(probe.includes("CustomEncoder.encode(PacketMap.CLIENT_TO_SERVER.PING_SOCKET, [])"), "probe must send the normal ping packet");
+    assert.ok(probe.includes("msg[0] !== PacketMap.SERVER_TO_CLIENT.PING_RESPONSE"), "probe must time only ping replies");
+    assert.ok(!/JOIN_GAME|SEND_HIT|STORE/.test(probe), "probe must never join or act on the server");
+    assert.ok(/ws\.close\(\);\s*resolve\(best\);/.test(probe), "probe must close its socket when done");
+    assert.ok(/getBest\(region: string\)[\s\S]*?measurePings\(data\);\s*return pickBestServer\(data\);/.test(sb), "quick join must ping, then pick the best");
+    assert.ok(!/getHighest/.test(sb + src("ui/Loader.ts")), "old fullest-server quick join is gone");
+    assert.ok(src("ui/Loader.ts").includes("await ServerBrowser.getBest(region)"), "quick join button uses getBest");
+    console.log("PASS: server list pings each server; quick join picks lowest ping, fullest as fallback");
+}

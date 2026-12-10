@@ -85,10 +85,10 @@ function hookMainMenuBtns() {
         const region = recent.region;
         loadingCirclePage.style.display = "flex";
 
-        const mostActiveServer = await ServerBrowser.getHighest(region);
-        if (mostActiveServer) {
-            ServerBrowser.selectedOption = mostActiveServer;
-            Client.connect(mostActiveServer.key, region, mostActiveServer.name);
+        const bestServer = await ServerBrowser.getBest(region);
+        if (bestServer) {
+            ServerBrowser.selectedOption = bestServer;
+            Client.connect(bestServer.key, region, bestServer.name);
         } else {
             loadingCirclePage.style.display = "none";
             largestRecentMultiplayerBtn.style.display = "none";

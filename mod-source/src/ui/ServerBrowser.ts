@@ -1,6 +1,9 @@
+import { decode } from "@msgpack/msgpack";
 import Client from "@core/Client";
+import CustomEncoder from "@core/socket/CustomEncoder";
 import { mainMenu } from "@ui/Loader";
 import getElem from "@utils/dom/getElem";
+import PacketMap from "@root/utils/socket/PacketMap";
 
 export const serverBrowserPage = getElem<"div">("server-browser-page");
 const connectToServerBtn = getElem<"button">("connection-server-btn");
@@ -16,6 +19,7 @@ interface MooMooPublicServer {
     regionName: string;
     region: string;
     url: string; // full websocket url
+    ping?: number; // best measured round trip in ms; Infinity = no reply
 }
 
 // Shape returned by /serverData on moomodding.io or sandbox.moomodding.io
@@ -37,6 +41,71 @@ export function buildServerUrl(ip: string, port?: number, scheme = "wss") {
 const regionDescriptions: Record<string, string[]> = {
     mm: ["moomodding.io server"]
 };
+
+// Connects, sends PING_SOCKET `count` times, closes. No join packet, so we never spawn.
+// Best of N: the first reply can still carry the connection setup delay.
+export function probePing(url: string, count = 3, timeoutMs = 3e3): Promise<number> {
+    return new Promise(resolve => {
+        let best = Infinity;
+        let left = count;
+        let sentAt = 0;
+        let ws: WebSocket;
+
+        const finish = () => {
+            clearTimeout(timer);
+            ws.onopen = ws.onmessage = ws.onerror = ws.onclose = null;
+            ws.close();
+            resolve(best);
+        };
+        const timer = setTimeout(() => finish(), timeoutMs);
+
+        try {
+            ws = new WebSocket(url);
+        } catch (err) {
+            clearTimeout(timer);
+            console.warn(`[Falcon] Ping probe could not open '${url}':`, err);
+            resolve(Infinity);
+            return;
+        }
+
+        const ping = () => {
+            sentAt = performance.now();
+            ws.send(CustomEncoder.encode(PacketMap.CLIENT_TO_SERVER.PING_SOCKET, []));
+        };
+
+        ws.binaryType = "arraybuffer";
+        ws.onopen = ping;
+        ws.onerror = ws.onclose = () => finish();
+        ws.onmessage = (ev: MessageEvent<ArrayBuffer>) => {
+            let msg: unknown;
+            try {
+                msg = decode(new Uint8Array(ev.data));
+            } catch {
+                return; // not msgpack; ignore it, only ping replies matter here
+            }
+            if (!Array.isArray(msg) || msg[0] !== PacketMap.SERVER_TO_CLIENT.PING_RESPONSE) return;
+
+            best = Math.min(best, performance.now() - sentAt);
+            if (--left > 0) ping();
+            else finish();
+        };
+    });
+}
+
+// Lowest ping wins; if no server answered, the fullest one (the old quick-join rule)
+export function pickBestServer<T extends { ping?: number, playerCount: number }>(servers: T[]): T | undefined {
+    let best: T | undefined;
+    for (const s of servers) {
+        if (!best) {
+            best = s;
+            continue;
+        }
+        const ping = s.ping ?? Infinity;
+        const bestPing = best.ping ?? Infinity;
+        if (ping < bestPing || (ping === bestPing && s.playerCount > best.playerCount)) best = s;
+    }
+    return best;
+}
 
 export default class ServerBrowser {
     private static cachedServers: MooMooPublicServer[] = [];
@@ -75,10 +144,17 @@ export default class ServerBrowser {
         }
     }
 
+    // Pings stay on the cached server objects, so the list and quick join share one probe per refresh
+    private static async measurePings(servers: MooMooPublicServer[]) {
+        await Promise.all(servers.map(async s => {
+            if (s.ping === undefined) s.ping = await probePing(s.url);
+        }));
+    }
+
     static selectedOption: MooMooPublicServer | undefined;
     static selectionIndex = -1;
 
-    private static appendOption(serverData: MooMooPublicServer, index: number) {
+    private static appendOption(serverData: MooMooPublicServer, index: number, isBest: boolean) {
         const button = document.createElement("button");
         button.id = `server-option-button-${index}`;
         button.classList.add("server-browser-option");
@@ -96,7 +172,11 @@ export default class ServerBrowser {
         const regionDescription = document.createElement("div");
         const descriptions = regionDescriptions[serverData.region] ?? regionDescriptions.mm;
         regionDescription.style = `text-align: left; max-width: 500px; color: var(--generic-white-2); font-size: 12px;`;
-        regionDescription.innerText = descriptions[Math.floor(descriptions.length * Math.random())];
+        const ping = serverData.ping;
+        regionDescription.innerText = ping === undefined
+            ? descriptions[Math.floor(descriptions.length * Math.random())]
+            : Number.isFinite(ping) ? `Ping: ${Math.round(ping)} ms${isBest ? " (lowest)" : ""}` : "Ping: no reply";
+        if (isBest && Number.isFinite(ping)) regionDescription.style.color = "#8ecc51";
 
         const playerCountLabel = document.createElement("div");
         playerCountLabel.classList.add("server-browser-option-player-count");
@@ -145,9 +225,11 @@ export default class ServerBrowser {
 
             const data = (await this.getData(forceRefresh)).slice();
             data.sort((a, b) => b.playerCount - a.playerCount);
+            await this.measurePings(data);
+            const best = pickBestServer(data);
 
             for (let i = 0; i < data.length; i++) {
-                this.appendOption(data[i], i);
+                this.appendOption(data[i], i, data[i] === best);
             }
         } finally {
             serverBrowserLoadingText.style.display = "none";
@@ -156,10 +238,10 @@ export default class ServerBrowser {
         }
     }
 
-    static async getHighest(region: string) {
-        const data = await this.getData();
-        const filtered = data.filter(e => e.region === region);
-        return filtered.sort((a, b) => b.playerCount - a.playerCount)[0];
+    static async getBest(region: string) {
+        const data = (await this.getData()).filter(e => e.region === region);
+        await this.measurePings(data);
+        return pickBestServer(data);
     }
 
     static async find(key: string, region: string) {
