@@ -999,6 +999,12 @@ export const menuContent: IMenuContent = {
         type: "toggle",
         status: false
     }, {
+        label: "Performance Mode",
+        id: "performanceMode",
+        description: "Draws at 1x pixel density. Less GPU work on high-DPI screens; the image looks slightly softer.",
+        type: "toggle",
+        status: false
+    }, {
         label: "Reload Bars",
         id: "reloadBars",
         description: "Draws reload bars.",

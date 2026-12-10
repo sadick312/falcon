@@ -2058,3 +2058,31 @@ ${requestBlock}
     if (fs.existsSync(bundlePath)) assert.ok(!fs.readFileSync(bundlePath, "utf8").includes("emojioneList"), "emojione must not be in the bundle (rebuild?)");
     console.log(`PASS: chat shortnames identical to emojione on ${names.length * 3 + 5013} inputs; emojione not bundled`);
 }
+
+// 55. Performance Mode: off keeps the screen's pixel density (old behavior), on draws 1 canvas px per CSS px
+{
+    const { transformSync } = await import("esbuild");
+    const wr = fs.readFileSync(path.join(MOD_SRC, "rendering", "core", "WindowResizer.ts"), "utf8");
+    const resize = wr.match(/    static resize\(\) \{[\s\S]*?\n    \}/)?.[0];
+    assert.ok(resize, "WindowResizer.resize not found");
+    const js = transformSync(`class WindowResizer {\n${resize}\n}\nthis.WindowResizer = WindowResizer;`, { loader: "ts" }).code;
+    const settings = { performanceMode: false };
+    const ctx = {
+        Menu: { menuElement: { style: {} }, getValue: (id) => settings[id] },
+        window: { innerWidth: 1920, innerHeight: 1080 },
+        RendererSystem: { nativePixelDensity: 1.25, pixelDensity: 1.25 },
+        RenderingConfig: { maxScreenWidth: 1920, maxScreenHeight: 1080 },
+        gameCanvas: { style: {} },
+        mainContext: { setTransform() { }, getTransform() { return null; } }
+    };
+    vm.runInNewContext(js, ctx);
+    ctx.WindowResizer.resize();
+    assert.deepEqual([ctx.gameCanvas.width, ctx.gameCanvas.height, ctx.RendererSystem.pixelDensity], [2400, 1350, 1.25], "off: native density");
+    settings.performanceMode = true;
+    ctx.WindowResizer.resize();
+    assert.deepEqual([ctx.gameCanvas.width, ctx.gameCanvas.height, ctx.RendererSystem.pixelDensity], [1920, 1080, 1], "on: 1x density");
+
+    const rs = fs.readFileSync(path.join(MOD_SRC, "rendering", "RendererSystem.ts"), "utf8");
+    assert.ok(rs.includes('if ((Menu.getValue("performanceMode") ? 1 : this.nativePixelDensity) !== this.pixelDensity) WindowResizer.resize();'), "renderGame applies a toggle change");
+    console.log("PASS: Performance Mode switches canvas density 1.25x -> 1x (2400x1350 -> 1920x1080) and back");
+}
