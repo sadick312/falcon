@@ -40,7 +40,7 @@ import { gameUI, loadingCirclePage, respawnPage } from "@ui/Loader";
 import ScriptConfig from "@utils/config/ScriptConfig";
 import getElem from "@utils/dom/getElem";
 import kFormat from "@utils/math/kFormat";
-import * as emojione from "emojione";
+import shortnameToUnicode from "@utils/text/shortnameToUnicode";
 
 const ageBar = getElem("age-bar");
 const ageDisplay = getElem("age-display");
@@ -111,6 +111,9 @@ export default class SocketListener {
 
     static sendFplToDiscord(manual: boolean = false) {
         if (this.socket instanceof FakeSocket) return;
+        // death logs belong to Development Analytics (off by default): with it off nothing is built, downloaded or sent.
+        // "!plog" (manual) always downloads.
+        if (!manual && !Menu.getValue("improvementLogging")) return;
 
         const now = new Date();
         const date = now.toISOString().split('T')[0];
@@ -372,7 +375,7 @@ export default class SocketListener {
             const player = PlayerManager.get(sid);
 
             if (player) {
-                msg = emojione.shortnameToUnicode(msg);
+                msg = shortnameToUnicode(msg);
                 msg = msg.replace(/\/shrug|\/shrg|\/shurg|\/shrgu/g, "¯\\_(ツ)_/¯");
 
                 player.chatMessages.unshift(new ChatMessage(msg));
