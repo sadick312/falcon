@@ -104,6 +104,7 @@ export default class ProjectileManager {
                 }
 
                 source.reloads[weaponID] = 0;
+                source.pendingHitWeapons.push(weaponID);
                 source.weaponData.secondary = weaponID;
                 source.weaponData.secondaryConfirmed = true;
                 source.weaponData.lastSecondaryTickHit = tick;

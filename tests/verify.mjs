@@ -1902,3 +1902,75 @@ ${requestBlock}
     assert.ok(/data\[0\] === "!prof"[\s\S]*?return false;/.test(pm), "!prof is handled locally and never sent as chat");
     console.log("PASS: TickProfiler toggles with !prof, sorts by total time, and costs one boolean check while off");
 }
+
+// 51. Reload uses the hat worn at the hit: Samurai Armor (atkSpd 0.78) shortens that reload; other hats and unseen weapons keep weapon speed
+{
+    const { transformSync } = await import("esbuild");
+    const read = rel => fs.readFileSync(path.join(MOD_SRC, ...rel.split("/")), "utf8");
+    const pcmSrc = read("core/logic/players/core/PlayerCombatManager.ts");
+    const playerSrc = read("constants/Player.ts");
+    const pick = (src, re, name) => { const m = src.match(re)?.[0]; assert.ok(m, `${name} not found`); return m; };
+    const pcm = pick(pcmSrc, /    private static resolveHitReloads\([\s\S]*?\n    \}/, "resolveHitReloads") + "\n" +
+        pick(pcmSrc, /    static updateReloads\([\s\S]*?\n    \}/, "updateReloads");
+    const getter = pick(playerSrc, /    getReloadSpeed\([\s\S]*?\n    \}/, "getReloadSpeed");
+    const ctx = {
+        items: { weapons: { 3: { speed: 300 }, 9: { speed: 600 } } },
+        hatMap: new Map([[20, { id: 20, atkSpd: 0.78 }], [6, { id: 6 }]]),
+        ModManager: { tick: 0 },
+        ScriptConfig: { TURRET_GEAR_RELOAD: 2500 }
+    };
+    vm.runInNewContext(transformSync(`class PCM {\n${pcm}\n}\nclass P {\n${getter}\n}\nthis.PCM = PCM; this.P = P;`, { loader: "ts" }).code, ctx);
+
+    const mk = skin => Object.assign(new ctx.P(), {
+        reloads: { 3: 0, 9: 1, 53: 1 }, reloadSpeeds: {}, pendingHitWeapons: [3], skinIndex: skin, weaponIndex: 3, buildIndex: -1,
+        weaponData: { primary: 3, secondary: 9, lastPrimaryTickHit: 0, lastSecondaryTickHit: -10, lastTurretTickHit: -10 }
+    });
+
+    const samurai = mk(20);
+    ctx.ModManager.tick = 1; // the update in the hit's batch: hat is known, reload does not grow yet
+    ctx.PCM.updateReloads(samurai, 111);
+    assert.ok(Math.abs(samurai.reloadSpeeds[3] - 234) < 1e-9, "Samurai hit: 300 ms × 0.78 = 234 ms");
+    assert.equal(samurai.pendingHitWeapons.length, 0, "pending hits are consumed");
+    assert.equal(samurai.reloads[3], 0);
+    samurai.skinIndex = 6; // switching hats after the hit does not change the running reload
+    ctx.ModManager.tick = 2;
+    ctx.PCM.updateReloads(samurai, 111);
+    assert.ok(Math.abs(samurai.reloads[3] - 111 / 234) < 1e-9, "reload grows by 111 / 234 per tick");
+    ctx.ModManager.tick = 3;
+    ctx.PCM.updateReloads(samurai, 111);
+    ctx.ModManager.tick = 4;
+    ctx.PCM.updateReloads(samurai, 111);
+    assert.equal(samurai.reloads[3], 1, "Samurai katana ready after 3 growth ticks (same tick as plain 300 ms: 111 ms tick steps)");
+
+    // where it changes the tick: polearm 700 ms -> 546 ms is ready after 5 growth ticks instead of 7
+    ctx.items.weapons[5] = { speed: 700 };
+    const growTicks = skin => {
+        const p = Object.assign(mk(skin), { reloads: { 5: 0, 53: 1 }, pendingHitWeapons: [5], weaponIndex: 5 });
+        p.weaponData.primary = 5;
+        let n = 0;
+        for (let t = 1; p.reloads[5] < 1 && t < 50; t++) {
+            ctx.ModManager.tick = t;
+            ctx.PCM.updateReloads(p, 111);
+            if (t > 1) n++;
+        }
+        return n;
+    };
+    assert.equal(growTicks(20), 5, "Samurai polearm: 546 / 111 -> 5 ticks");
+    assert.equal(growTicks(6), 7, "plain polearm: 700 / 111 -> 7 ticks");
+
+    const soldier = mk(6);
+    ctx.ModManager.tick = 1;
+    ctx.PCM.updateReloads(soldier, 111);
+    assert.equal(soldier.reloadSpeeds[3], 300, "hat without atkSpd keeps weapon speed");
+    assert.equal(mk(0).getReloadSpeed(9), 600, "weapon never seen hitting uses its plain speed");
+
+    const def = read("core/mod/defense/DefenseSystem.ts");
+    assert.ok(def.includes("isReloadThreat(primary.reload, primary.reloadSpeed)") && def.includes("isReloadThreat(secondary.reload, secondary.reloadSpeed)"), "defense threat uses the hit's reload time");
+    assert.ok(!/items\.weapons\[(primary|secondary)\.id\]\.speed/.test(def + read("core/ModManager.ts")), "no reload check reads plain weapon speed");
+    assert.ok(read("core/socket/events/core/GatherAnimationEvent.ts").includes("player.pendingHitWeapons.push(index);"), "melee hits are queued");
+    assert.ok(read("core/logic/ProjectileManager.ts").includes("source.pendingHitWeapons.push(weaponID);"), "ranged hits are queued");
+    assert.ok(read("core/mod/combat/modules/OneTicker.ts").includes("enemy.getReloadSpeed(wpnIndex)"), "OneTicker uses the hit's reload time");
+    assert.ok(read("core/mod/defense/defense-modules/HatSystem.ts").includes("enemy.getReloadSpeed(WEAPON_ID_MAP.POLEARM)"), "polearm Soldier check uses the hit's reload time");
+    assert.ok(pcmSrc.includes("data.reloadSpeed = group === 2 ? ScriptConfig.TURRET_GEAR_RELOAD : player.getReloadSpeed(id);"), "fetch() exposes reloadSpeed");
+    console.log("PASS: reload time uses the hat at the hit (Samurai ×0.78); other hats and unseen weapons keep weapon speed");
+}

@@ -112,7 +112,7 @@ export default class OneTicker extends CombatModule {
         const wpnIndex = enemy.weaponIndex;
         const wpn = items.weapons[wpnIndex];
         if (!wpn) return true;
-        const speed = wpn.speed;
+        const speed = enemy.getReloadSpeed(wpnIndex);
         const wpnReload = enemy.getReload(wpnIndex < 9 ? 0 : 1);
 
         const tickReload = ScriptConfig.SERVER_UPDATE_SPEED / speed;

@@ -1,5 +1,6 @@
 import items, { WEAPON_ID_MAP, WEAPON_VARIANT_MAP } from "@constants/items";
 import Player from "@constants/Player";
+import { hatMap } from "@constants/store";
 import ModManager from "@core/ModManager";
 import ScriptConfig from "@utils/config/ScriptConfig";
 
@@ -8,6 +9,8 @@ export interface WeaponFetchData {
     totalKnock: number;
     knock: number;
     reload: number;
+    /** ms to reload from 0 to 1 for the current reload (weapon speed × hat atkSpd at the last hit) */
+    reloadSpeed: number;
     variant: number;
     id: number;
     recentlyHit: boolean;
@@ -66,22 +69,36 @@ export default class PlayerCombatManager {
         this.updateSecondary(player, id, variant, didHit);
     }
 
+    // The server sets reload = weapon speed × hat atkSpd when the hit happens. The hit's gather/projectile packet comes
+    // before UPDATE_PLAYERS in the same batch, so the hat in this update is the hat worn at that hit.
+    private static resolveHitReloads(player: Player) {
+        const pending = player.pendingHitWeapons;
+        if (pending.length === 0) return;
+
+        const atkSpd = hatMap.get(player.skinIndex)?.atkSpd ?? 1;
+        for (let i = 0; i < pending.length; i++) {
+            const id = pending[i];
+            player.reloadSpeeds[id] = items.weapons[id].speed * atkSpd;
+        }
+        pending.length = 0;
+    }
+
     static updateReloads(player: Player, delta: number) {
+        this.resolveHitReloads(player);
+
         const tick = ModManager.tick;
         const weaponData = player.weaponData;
         const weaponIndex = player.weaponIndex;
         const lastHit = player.weaponIndex < 9 ? weaponData.lastPrimaryTickHit : weaponData.lastSecondaryTickHit;
 
         if (player.buildIndex === -1 && tick - lastHit > 1) {
-            const wpn = items.weapons[weaponIndex];
-
             weaponData.lastPrimaryReload = player.reloads[weaponData.primary];
             weaponData.lastSecondaryReload = player.reloads[weaponData.secondary];
             const wasReloaded = player.reloads[weaponIndex] === 1;
 
             player.reloads[weaponIndex] = Math.min(
                 1,
-                player.reloads[weaponIndex] + (delta / wpn.speed)
+                player.reloads[weaponIndex] + (delta / player.getReloadSpeed(weaponIndex))
             );
 
             if (player.reloads[weaponIndex] === 1 && !wasReloaded) {
@@ -107,7 +124,7 @@ export default class PlayerCombatManager {
     ];
 
     private static createFetchData(): WeaponFetchData {
-        return { dmg: 0, totalKnock: 0, knock: 0, reload: 0, variant: 0, id: 0, recentlyHit: false };
+        return { dmg: 0, totalKnock: 0, knock: 0, reload: 0, reloadSpeed: 0, variant: 0, id: 0, recentlyHit: false };
     }
 
     static fetch(player: Player, group: 0 | 1 | 2): WeaponFetchData {
@@ -138,6 +155,7 @@ export default class PlayerCombatManager {
         data.totalKnock = totalKnock;
         data.recentlyHit = recentlyHit;
         data.reload = reload;
+        data.reloadSpeed = group === 2 ? ScriptConfig.TURRET_GEAR_RELOAD : player.getReloadSpeed(id);
         data.variant = variant;
 
         return data;

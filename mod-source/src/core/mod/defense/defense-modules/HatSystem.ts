@@ -119,8 +119,6 @@ export default class HatSystem {
         return this.isDaggerInRange(enemy);
     }
 
-    private static readonly POLEARM_TICK_RELOAD = ScriptConfig.SERVER_UPDATE_SPEED / items.weapons[WEAPON_ID_MAP.POLEARM].speed;
-
     private static shouldUsePolearmSoldier(enemy: Player) {
         const player = Client.player;
         const state = DefenseSystem.state;
@@ -134,7 +132,7 @@ export default class HatSystem {
 
         if (ModManager.enemyData.nearby.length > 1) return true;
         const reload = enemy.getReload(0);
-        return reload + this.POLEARM_TICK_RELOAD >= 1;
+        return reload + ScriptConfig.SERVER_UPDATE_SPEED / enemy.getReloadSpeed(WEAPON_ID_MAP.POLEARM) >= 1;
     }
 
     private static readonly DEFENSIVE_GEAR_DIST_SQ = 200 * 200;
