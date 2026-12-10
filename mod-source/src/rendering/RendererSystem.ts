@@ -45,7 +45,8 @@ export const gameCanvas = getElem<"canvas">("game-canvas");
 export const mainContext = gameCanvas.getContext("2d")!;
 
 export default class RendererSystem {
-    static pixelDensity = window.devicePixelRatio || 1;
+    static readonly nativePixelDensity = window.devicePixelRatio || 1;
+    static pixelDensity = RendererSystem.nativePixelDensity;
 
     private static waterMult = 1;
     private static waterPlus = 0;
@@ -104,6 +105,9 @@ export default class RendererSystem {
                 PacketReplayer.update(delta);
 
             this.updateFPS();
+
+            // Performance Mode toggled (menu click or config load): resize picks the new pixel density
+            if ((Menu.getValue("performanceMode") ? 1 : this.nativePixelDensity) !== this.pixelDensity) WindowResizer.resize();
 
             const player = Client.player;
             if (player) this.updateDirection(now);

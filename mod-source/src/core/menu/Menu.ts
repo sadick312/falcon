@@ -443,10 +443,9 @@ export const menuContent: IMenuContent = {
         settings: [{
             label: "Shame Grind",
             id: "shameGrind",
-            description: "Fakes appleInstas repeatedly and once the enemy stops shaming, finishes off with appleInsta. Must have appleInsta and preplacements toggled on for this to work.",
+            description: "While the enemy is trapped, fakes Apple Insta with bull hits so they eat too fast and gain shame. Lets Apple Insta finish once they're shamed (can't heal) or stop eating right after hits, or after 12 fakes. Needs a great hammer, Apple Insta, Auto Place and Replacements.",
             type: "toggle",
             icon: SHAME_HAT_ICON,
-            disabled: true,
             status: false
         }, {
             label: "Apple Insta",
@@ -1000,6 +999,12 @@ export const menuContent: IMenuContent = {
         type: "toggle",
         status: false
     }, {
+        label: "Performance Mode",
+        id: "performanceMode",
+        description: "Draws at 1x pixel density. Less GPU work on high-DPI screens; the image looks slightly softer.",
+        type: "toggle",
+        status: false
+    }, {
         label: "Reload Bars",
         id: "reloadBars",
         description: "Draws reload bars.",
@@ -1058,7 +1063,8 @@ export const menuContent: IMenuContent = {
             status: false,
             type: "toggle"
         }],
-        status: true
+        // off by default: setting a webhook URL later must never start sending data without opt-in
+        status: false
     }, {
         label: "Auto Save Configs",
         description: "Automatically saves setting configurations to local storage.",
@@ -1139,13 +1145,16 @@ export default class Menu {
     }
 
     // bump when saved setting ids/values change meaning, and add a step to SETTINGS_MIGRATIONS
-    static readonly SETTINGS_VERSION = 1;
+    static readonly SETTINGS_VERSION = 2;
     static readonly SETTINGS_VERSION_KEY = "__version";
 
     // SETTINGS_MIGRATIONS[n] upgrades data saved at version n to version n + 1.
     // version 0 = saves from before versioning; same format as version 1.
     private static readonly SETTINGS_MIGRATIONS: Record<number, (data: Record<string, any>) => void> = {
-        0: () => { }
+        0: () => { },
+        // v2: Development Analytics default became off. Older saves hold the old default (on), never a
+        // real choice (it sent nothing), so drop it and let the new default apply.
+        1: (data) => { delete data.improvementLogging; }
     };
 
     // corrupt storage must not stop the client from loading: log and fall back to defaults
@@ -1251,8 +1260,15 @@ export default class Menu {
     }
 
     static async saveSettings() {
+        // Auto Save off keeps the saved copy (it used to be deleted; user decision 2026-12-10).
+        // Only the off switch itself is written, so Auto Save stays off after a reload.
         if (!Menu.getValue("autoSaveSettings")) {
-            localStorage.removeItem("falcon-settings");
+            const saved = this.readStorageJSON("falcon-settings");
+            if (saved.autoSaveSettings !== false) {
+                if (Object.keys(saved).length === 0) saved[this.SETTINGS_VERSION_KEY] = this.SETTINGS_VERSION;
+                saved.autoSaveSettings = false;
+                localStorage.setItem("falcon-settings", JSON.stringify(saved));
+            }
             return;
         }
 

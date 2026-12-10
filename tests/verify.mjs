@@ -1244,7 +1244,7 @@ function bench(label, fn) {
     // module names are written out (the build minifies class names); each key must name its module
     const modulesSrc = pick(/static modules: Record<string, ModModule> = \{[\s\S]*?\n    \};/, "modules record");
     const entries = [...modulesSrc.matchAll(/^\s+(\w+): (?:new (\w+)\(\)|this\.(\w+)),?$/gm)];
-    assert.equal(entries.length, 14, "AttackManager must register 14 combat modules");
+    assert.equal(entries.length, 15, "AttackManager must register 15 combat modules (ShameGrinder added 2026-12-10)");
     for (const [, key, cls, prop] of entries) assert.equal(key.toLowerCase(), (cls ?? prop).toLowerCase(), `module key ${key} must name its module`);
 
     // compile the real state fields + methods and run them with stub modules
@@ -1394,9 +1394,12 @@ ${methods}
     assert.ok(resources.size > 0, "no item costs found in items.ts");
     for (const r of resources) assert.ok(new RegExp(`^\\s+${r} = \\d+;`, "m").test(playerSrc), `Player must have a numeric "${r}" field for canAfford`);
 
-    const methods = pick(/    static canAfford\([\s\S]*?\n    \}/, "canAfford") + "\n" + pick(/    static place\([\s\S]*?\n    \}/, "place");
-    const js = transformSync(`class PS {\n${methods}\n}\nthis.PS = PS;`, { loader: "ts" }).code;
+    const methods = pick(/    static canAfford\([\s\S]*?\n    \}/, "canAfford") + "\n" + pick(/    static place\([\s\S]*?\n    \}/, "place") + "\n" +
+        pick(/    private static weaponReselectPending[\s\S]*?\n    \};/, "weapon re-select state");
+    const js = transformSync(`class PlacementSystem {\n${methods}\n}\nthis.PS = PlacementSystem;`, { loader: "ts" }).code;
     const sent = [];
+    const microtasks = [];
+    const endTick = () => { while (microtasks.length) microtasks.shift()(); };
     const spikes = { limit: 15, id: 2 };
     const ctx = {
         items: { list: { 6: { req: ["wood", 20, "stone", 5], group: spikes }, 0: { req: ["food", 10], group: { id: 0 } } } },
@@ -1408,7 +1411,8 @@ ${methods}
         },
         CombatController: { selectWeapon: () => sent.push("weapon") },
         PacketMap: { CLIENT_TO_SERVER: { SELECT_TO_BUILD: "build", SEND_HIT: "hit" } },
-        Input: { getAttackDir: () => 0 }
+        Input: { getAttackDir: () => 0 },
+        queueMicrotask: fn => microtasks.push(fn)
     };
     vm.runInNewContext(js, ctx);
     const PS = ctx.PS, player = ctx.Client.player;
@@ -1420,6 +1424,7 @@ ${methods}
 
     player.stone = 5; // exact cost is enough
     assert.equal(PS.place(6, 0), 4, "affordable place returns the new count");
+    endTick();
     assert.deepEqual(sent.splice(0), ["build", "hit", "weapon"], "affordable place sends select, hit, weapon re-select");
 
     player.itemCounts[2] = 15;
@@ -1430,6 +1435,7 @@ ${methods}
     ctx.Client.unlimitedBuilds = true;
     assert.equal(PS.canAfford(6), true, "sandbox (unlimitedBuilds) never blocks on resources");
     PS.place(6, 0);
+    endTick();
     assert.deepEqual(sent.splice(0), ["build", "hit", "weapon"], "sandbox place is sent even with 0 resources");
     console.log("PASS: unaffordable places send nothing; exact cost, caps and sandbox behave as before");
 }
@@ -1819,4 +1825,264 @@ ${requestBlock}
     assert.ok(upd.indexOf("this.getAttackDir(true)") > 0 && upd.indexOf("this.getAttackDir(true)") < loopAt, "aim is read before the object loop");
     assert.equal(upd.split("getAttackDir(").length - 1, 2, "aim and mouse direction are read once each per tick");
     console.log("PASS: breaker spike lists unchanged, trap replace check only with a spike, aim read once per tick");
+}
+
+// 49. Kick/disconnect packet "B" [reason] is shown on the disconnected page (moomodding's client: "B" -> disconnect(reason))
+{
+    // Mirrors Socket.onClose reason pick
+    const pick = (evReason, serverReason, code) => evReason || serverReason || (code === 4001 ? "Invalid Connection" : "No reason provided");
+    assert.equal(pick("", "Kicked for spam", 1005), "Kicked for spam");
+    assert.equal(pick("server full", "Kicked", 1000), "server full", "a close-frame reason still wins");
+    assert.equal(pick("", "", 4001), "Invalid Connection");
+    assert.equal(pick("", "", 1006), "No reason provided");
+
+    const sock = fs.readFileSync(path.join(MOD_SRC, "core", "socket", "Socket.ts"), "utf8");
+    const onMsg = sock.slice(sock.indexOf("private onMessage("), sock.indexOf("private handlerErrorCounts"));
+    const at = onMsg.indexOf("type === PacketMap.SERVER_TO_CLIENT.DISCONNECT");
+    assert.ok(at > 0, "Socket.onMessage must handle DISCONNECT");
+    assert.ok(at < onMsg.indexOf("PacketBatcher.UI_PACKETS.has(type)") && at < onMsg.indexOf("PacketBatcher.add("), "DISCONNECT is handled before batching (PacketBatcher.stop() would drop it)");
+    assert.ok(/this\.serverDisconnectReason = String\(data\[0\] \?\? ""\);[\s\S]*?this\.close\(\);\s*return;/.test(onMsg), "store the reason, then close like moomodding's own client");
+    assert.ok(sock.includes('ev.reason || this.serverDisconnectReason ||'), "disconnected page shows the server reason");
+    console.log("PASS: server kick reason ('B') is kept and shown; close code 4001 reads 'Invalid Connection'");
+}
+
+// 50. Auto Save off keeps the saved settings (only records "off"); Development Analytics is off by default, old saves migrate
+{
+    // Mirrors Menu.saveSettings with Auto Save off
+    const saveOff = (stored) => {
+        const saved = stored ? JSON.parse(stored) : {};
+        if (saved.autoSaveSettings !== false) {
+            if (Object.keys(saved).length === 0) saved.__version = 2;
+            saved.autoSaveSettings = false;
+            return JSON.stringify(saved);
+        }
+        return stored;
+    };
+    const kept = JSON.parse(saveOff(JSON.stringify({ __version: 2, autoSaveSettings: true, autoPlacing: true, angleFinderLevel: "3" })));
+    assert.deepEqual(kept, { __version: 2, autoSaveSettings: false, autoPlacing: true, angleFinderLevel: "3" }, "other settings stay saved");
+    assert.deepEqual(JSON.parse(saveOff(null)), { __version: 2, autoSaveSettings: false }, "fresh install: the off switch alone is saved");
+    const already = JSON.stringify({ __version: 2, autoSaveSettings: false, x: 1 });
+    assert.equal(saveOff(already), already, "already off: nothing is rewritten");
+
+    const menu = fs.readFileSync(path.join(MOD_SRC, "core", "menu", "Menu.ts"), "utf8");
+    const save = menu.slice(menu.indexOf("static async saveSettings()"), menu.indexOf("static collectSettings()"));
+    assert.ok(!save.includes("removeItem"), "Auto Save off must not delete saved settings");
+    const analytics = menu.slice(menu.indexOf('id: "improvementLogging"'), menu.indexOf('id: "autoSaveSettings"'));
+    assert.ok(/\}\],\s*\/\/[^\n]*\n\s*status: false/.test(analytics), "Development Analytics defaults to off");
+    assert.ok(menu.includes("static readonly SETTINGS_VERSION = 2;"), "settings version bumped for the migration");
+    assert.ok(menu.includes("1: (data) => { delete data.improvementLogging; }"), "v1 saves drop the old analytics default");
+    console.log("PASS: Auto Save off keeps saved settings; Development Analytics off by default (old saves migrated)");
+}
+
+// 51. Weapon re-select after place/heal is skipped only before a different item (server facts measured on moomodding 2026-12-10)
+{
+    // Server model from the live test: used item -> weapon in hand; failed -> item stays held;
+    // select a different item -> switch; select the held item -> put away (-1)
+    const server = (sent) => {
+        let build = -1, swings = 0;
+        const tried = [];
+        for (const p of sent) {
+            if (p[0] === "w") build = -1;
+            else if (p[0] === "z") build = build === p[1] ? -1 : p[1];
+            else if (build < 0) swings++;
+            else { tried.push(build); if (p[1].ok) build = -1; }
+        }
+        return { build, swings, tried };
+    };
+    const runOld = (uses) => uses.flatMap(u => [["z", u.id], ["F", u], ["w"]]);
+    // Mirrors PlacementSystem.place + flushWeaponReselect (the final flush is the queued microtask)
+    const runNew = (uses) => {
+        const sent = [];
+        let pending = false, last = -1;
+        const flush = () => { if (!pending) return; pending = false; sent.push(["w"]); };
+        for (const u of uses) {
+            if (pending && last === u.id) flush();
+            sent.push(["z", u.id], ["F", u]);
+            last = u.id;
+            pending = true;
+        }
+        flush();
+        return sent;
+    };
+
+    let rng = 51;
+    const rand = () => (rng = (rng * 1103515245 + 12345) % 2147483648) / 2147483648;
+    let savedTotal = 0;
+    for (let n = 0; n < 5000; n++) {
+        const uses = Array.from({ length: 1 + Math.floor(rand() * 6) }, () => ({ id: [0, 0, 6, 15, 10][Math.floor(rand() * 5)], ok: rand() < 0.7 }));
+        const oldS = runOld(uses), newS = runNew(uses);
+        const a = server(oldS), b = server(newS);
+        assert.equal(b.swings, 0, "a place/heal must never turn into a weapon swing");
+        assert.equal(b.build, -1, "weapon is in hand when the run ends");
+        assert.deepEqual(b.tried, a.tried, "every use tries the intended item, same as before");
+        const switches = uses.filter((u, i) => i > 0 && uses[i - 1].id !== u.id).length;
+        assert.equal(oldS.length - newS.length, switches, "saves exactly one packet per change of item");
+        savedTotal += switches;
+    }
+    assert.equal(runNew([{ id: 0, ok: true }, { id: 0, ok: false }, { id: 0, ok: true }]).length, 9, "3 heals of one food: same 9 packets as before");
+    assert.equal(runNew([{ id: 0, ok: true }, { id: 15, ok: true }]).length, 5, "heal + trap: 5 packets instead of 6");
+
+    const ps = fs.readFileSync(path.join(MOD_SRC, "core", "mod", "combat", "core", "PlacementSystem.ts"), "utf8");
+    const place = ps.slice(ps.indexOf("static place("), ps.indexOf("private static weaponReselectPending"));
+    assert.ok(!place.includes("CombatController.selectWeapon()"), "place() no longer re-selects after every use");
+    assert.ok(/if \(this\.weaponReselectPending && this\.lastPlacedId === id\) this\.flushWeaponReselect\(\);\s*\n\s*Client\.socket\.sendMsg\(PacketMap\.CLIENT_TO_SERVER\.SELECT_TO_BUILD/.test(place), "same item again: weapon re-selected first");
+    assert.ok(place.includes("queueMicrotask(this.flushWeaponReselect)"), "re-select still sent when the tick's code ends");
+    assert.ok(/flushWeaponReselect = \(\) => \{\s*if \(!PlacementSystem\.weaponReselectPending\) return;\s*PlacementSystem\.weaponReselectPending = false;\s*CombatController\.selectWeapon\(\);/.test(ps), "flush sends the weapon select once");
+    console.log(`PASS: weapon re-select skipped only before a different item (5000 runs, ${savedTotal} packets saved, 0 swings)`);
+}
+
+// 52. Shame Grind works again: fakes bull hits on a trapped enemy, holds Apple Insta until shamed / stopped healing / 12 fakes
+{
+    const { transformSync } = await import("esbuild");
+    const src = fs.readFileSync(path.join(MOD_SRC, "core", "mod", "combat", "modules", "ShameGrinder.ts"), "utf8")
+        .replace(/^import .*$/gm, "").replace("export default class", "class");
+    const js = transformSync(`${src}\nthis.ShameGrinder = ShameGrinder;`, { loader: "ts" }).code;
+
+    const settings = { shameGrind: true, appleInsta: true, autoPlacing: true, replacer: true };
+    const queued = [];
+    const enemy = { sid: 5, trap: {}, clowned: false, health: 100, shameCount: 0 };
+    const ctx = {
+        CombatModule: class { run() { if (this.canExecute()) this.execute(); } init() { if (!this.i) { this.i = 1; this.initialize(); } } },
+        Menu: { getValue: id => settings[id] },
+        ModManager: { tick: 0, enemyData: { nearest: enemy }, activityList: [] },
+        Client: { player: { weapons: [5, 10] } },
+        WEAPON_ID_MAP: { GREAT_HAMMER: 10 },
+        PlayerCombatManager: { fetch: () => ({ reload: 1, id: 5 }) },
+        CombatUtils: { canAttack: () => true },
+        HatSystem: { allowHatSwitch: () => true },
+        AttackManager: { isAttacking: () => false, checkForAutoPushingStatus: () => false, prepareBullHitSequence: () => { }, addAttackQueue: q => queued.push(q) },
+        AttackQueuePool: { createAttackQueue: () => ({ sequence: [], grade: 0, cost: 0 }) }
+    };
+    vm.runInNewContext(js, ctx);
+    const sg = new ctx.ShameGrinder();
+    const tick = () => { ctx.ModManager.tick++; sg.init(); sg.update(); sg.run(); };
+
+    tick();
+    assert.equal(queued.length, 1, "trapped enemy: first fake bull hit queued");
+    assert.equal(queued[0].grade, 2, "fake has grade 2 (below Apple Insta's 3)");
+    assert.ok(sg.holdsAppleInsta(), "Apple Insta waits while grinding");
+    enemy.health = 70; enemy.shameCount = 1; // hit landed, enemy ate right after
+    tick(); tick();
+    assert.equal(sg.finished, false, "shame rose: keep grinding");
+    assert.equal(queued.length, 2, "next fake after the judge");
+    enemy.health = 40; // landed, no shame gain: they stopped eating after hits
+    tick(); tick();
+    assert.ok(sg.finished && !sg.holdsAppleInsta(), "stopped healing after a landed fake: Apple Insta may go");
+    assert.ok(ctx.ModManager.activityList.includes("shameGrind:stoppedHealing"));
+
+    enemy.sid = 6; enemy.shameCount = 0; enemy.health = 100;
+    tick();
+    assert.ok(sg.holdsAppleInsta() && sg.fakes === 1, "new enemy: starts over");
+    enemy.clowned = true;
+    tick();
+    assert.ok(sg.finished, "shamed enemy (clowned): Apple Insta may go at once");
+
+    enemy.clowned = false; enemy.trap = undefined; tick();
+    enemy.trap = {}; queued.length = 0;
+    for (let i = 0; i < 40 && !sg.finished; i++) { enemy.shameCount++; tick(); }
+    assert.ok(sg.finished && sg.fakes === ctx.ShameGrinder.MAX_FAKES, "gives up after 12 fakes, never stalls the kill");
+
+    enemy.trap = undefined; tick(); enemy.trap = {}; queued.length = 0;
+    ctx.Client.player.weapons[1] = 7; tick();
+    assert.equal(queued.length, 0, "no great hammer: no fake");
+    settings.shameGrind = false;
+    assert.equal(sg.holdsAppleInsta(), false, "toggle off: never holds Apple Insta");
+
+    const am = fs.readFileSync(path.join(MOD_SRC, "core", "mod", "combat", "core", "AttackManager.ts"), "utf8");
+    assert.ok(am.indexOf("ShameGrinder: this.shameGrinder") > 0 && am.indexOf("ShameGrinder: this.shameGrinder") < am.indexOf("AppleInstakiller: this.appleInstakiller"), "Shame Grind runs before Apple Insta");
+    const ai = fs.readFileSync(path.join(MOD_SRC, "core", "mod", "combat", "modules", "AppleInstakiller.ts"), "utf8");
+    assert.ok(ai.includes("if (AttackManager.shameGrinder.holdsAppleInsta()) return false;"), "Apple Insta waits for Shame Grind");
+    const menu = fs.readFileSync(path.join(MOD_SRC, "core", "menu", "Menu.ts"), "utf8");
+    const item = menu.slice(menu.indexOf('id: "shameGrind"'), menu.indexOf('id: "appleInsta"'));
+    assert.ok(!item.includes("disabled: true") && item.includes("status: false"), "toggle usable again, off by default");
+    console.log("PASS: Shame Grind fakes on trapped enemies and releases Apple Insta (shamed / stopped healing / 12 fakes)");
+}
+
+// 53. Release flags: death logs need Development Analytics; IS_DEVELOPMENT_MODE stays true (it only blocks webhook sending)
+{
+    // Mirrors SocketListener.sendFplToDiscord: what happens on death / "!plog"
+    const outcome = ({ manual, analytics, localCopy, dev }) => {
+        if (!manual && !analytics) return "nothing";
+        const download = manual || localCopy;
+        const send = analytics && !dev && !manual;
+        return [download && "download", send && "send"].filter(Boolean).join("+") || "nothing";
+    };
+    assert.equal(outcome({ manual: false, analytics: false, localCopy: true, dev: true }), "nothing", "analytics off: no download on death even with Local Copy on");
+    assert.equal(outcome({ manual: false, analytics: true, localCopy: true, dev: true }), "download", "analytics + Local Copy: download, dev mode blocks sending");
+    assert.equal(outcome({ manual: false, analytics: true, localCopy: false, dev: true }), "nothing");
+    assert.equal(outcome({ manual: true, analytics: false, localCopy: false, dev: true }), "download", "!plog always downloads");
+
+    const sl = fs.readFileSync(path.join(MOD_SRC, "core", "socket", "SocketListener.ts"), "utf8");
+    const fn = sl.slice(sl.indexOf("static sendFplToDiscord("), sl.indexOf("static resetWorld()"));
+    const gate = fn.indexOf('if (!manual && !Menu.getValue("improvementLogging")) return;');
+    assert.ok(gate > 0 && gate < fn.indexOf("compileBinaryLog") && gate < fn.indexOf("link.click()"), "analytics gate runs before the log is built or downloaded");
+    const cfg = JSON.parse(fs.readFileSync(path.join(MOD_SRC, "utils", "utils", "config", "scriptConfiguration.json"), "utf8"));
+    assert.equal(cfg.IS_DEVELOPMENT_MODE, true, "IS_DEVELOPMENT_MODE stays true: false would let the webhook send (needs the user's OK)");
+    console.log("PASS: death logs need Development Analytics; IS_DEVELOPMENT_MODE keeps webhook sending blocked");
+}
+
+// 54. Chat :shortname: -> emoji matches emojione 4.5.0 exactly, without bundling emojione (~650 KB of the old 1.1 MB bundle)
+{
+    const { buildSync } = await import("esbuild");
+    const { createRequire } = await import("node:module");
+    const emojione = createRequire(path.join(ROOT, "mod-source", "package.json"))("emojione");
+    const built = buildSync({
+        entryPoints: [path.join(MOD_SRC, "utils", "utils", "text", "shortnameToUnicode.ts")],
+        tsconfig: path.join(ROOT, "mod-source", "tsconfig.json"),
+        bundle: true, format: "cjs", platform: "neutral", write: false
+    }).outputFiles[0].text;
+    const mod = { exports: {} };
+    vm.runInNewContext(built, { module: mod, exports: mod.exports });
+    const ours = mod.exports.default;
+    const same = (s) => assert.equal(ours(s), emojione.shortnameToUnicode(s), `differs on ${JSON.stringify(s)}`);
+
+    const names = [];
+    for (const key in emojione.emojioneList) names.push(key, ...emojione.emojioneList[key].shortnames);
+    for (const n of names) { same(n); same(n.toUpperCase()); same(`a${n}b ${n}${n}`); }
+    for (const s of ["", "no emoji", ":smile:", "::smile::", ":a:smile:", ":smile", "<span>:smile:</span>", "<img src=x>:fire:",
+        "<a href=':joy:'>:joy:</a>", ":+1: :-1: :thumbsup:", ":SMILE: :Smile:", "/shrug :shrug:", ":__proto__: :constructor:"]) same(s);
+
+    // random chat lines from names, colons, tags and text (seeded LCG so failures repeat)
+    let seed = 7;
+    const rnd = (n) => (seed = (seed * 1103515245 + 12345) % 2147483648) % n;
+    const parts = [":", "::", " ", "x", "<span>", "</span>", "<p>", "smile", "+1", ...names.slice(0, 300), ...names.slice(-300)];
+    for (let i = 0; i < 5000; i++) {
+        let s = "";
+        for (let j = 0, len = 1 + rnd(8); j < len; j++) s += parts[rnd(parts.length)];
+        same(s);
+    }
+
+    const sl = fs.readFileSync(path.join(MOD_SRC, "core", "socket", "SocketListener.ts"), "utf8");
+    assert.ok(!sl.includes("emojione") && sl.includes("msg = shortnameToUnicode(msg);"), "chat uses the local shortnameToUnicode");
+    const bundlePath = path.join(ROOT, "mod-source", "dist", "bundle.js");
+    if (fs.existsSync(bundlePath)) assert.ok(!fs.readFileSync(bundlePath, "utf8").includes("emojioneList"), "emojione must not be in the bundle (rebuild?)");
+    console.log(`PASS: chat shortnames identical to emojione on ${names.length * 3 + 5013} inputs; emojione not bundled`);
+}
+
+// 55. Performance Mode: off keeps the screen's pixel density (old behavior), on draws 1 canvas px per CSS px
+{
+    const { transformSync } = await import("esbuild");
+    const wr = fs.readFileSync(path.join(MOD_SRC, "rendering", "core", "WindowResizer.ts"), "utf8");
+    const resize = wr.match(/    static resize\(\) \{[\s\S]*?\n    \}/)?.[0];
+    assert.ok(resize, "WindowResizer.resize not found");
+    const js = transformSync(`class WindowResizer {\n${resize}\n}\nthis.WindowResizer = WindowResizer;`, { loader: "ts" }).code;
+    const settings = { performanceMode: false };
+    const ctx = {
+        Menu: { menuElement: { style: {} }, getValue: (id) => settings[id] },
+        window: { innerWidth: 1920, innerHeight: 1080 },
+        RendererSystem: { nativePixelDensity: 1.25, pixelDensity: 1.25 },
+        RenderingConfig: { maxScreenWidth: 1920, maxScreenHeight: 1080 },
+        gameCanvas: { style: {} },
+        mainContext: { setTransform() { }, getTransform() { return null; } }
+    };
+    vm.runInNewContext(js, ctx);
+    ctx.WindowResizer.resize();
+    assert.deepEqual([ctx.gameCanvas.width, ctx.gameCanvas.height, ctx.RendererSystem.pixelDensity], [2400, 1350, 1.25], "off: native density");
+    settings.performanceMode = true;
+    ctx.WindowResizer.resize();
+    assert.deepEqual([ctx.gameCanvas.width, ctx.gameCanvas.height, ctx.RendererSystem.pixelDensity], [1920, 1080, 1], "on: 1x density");
+
+    const rs = fs.readFileSync(path.join(MOD_SRC, "rendering", "RendererSystem.ts"), "utf8");
+    assert.ok(rs.includes('if ((Menu.getValue("performanceMode") ? 1 : this.nativePixelDensity) !== this.pixelDensity) WindowResizer.resize();'), "renderGame applies a toggle change");
+    console.log("PASS: Performance Mode switches canvas density 1.25x -> 1x (2400x1350 -> 1920x1080) and back");
 }
