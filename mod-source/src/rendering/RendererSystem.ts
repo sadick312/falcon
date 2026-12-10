@@ -126,6 +126,8 @@ export default class RendererSystem {
             renderWaterBodies(xOffset, yOffset, mainContext, (this.waterMult - 1) * 250);
 
             renderGrid(xOffset, yOffset);
+            let perfSection = performance.now();
+            PerfProbe.add("render 1 background/water/grid", perfSection - perfStart);
 
             mainContext.globalAlpha = 1;
             mainContext.strokeStyle = RendererUtils.outlineColor;
@@ -146,6 +148,8 @@ export default class RendererSystem {
 
             renderGameObjects(delta, 2);
             renderGameObjects(delta, 3);
+            PerfProbe.add("render 2 objects/players/ai/projectiles", performance.now() - perfSection);
+            perfSection = performance.now();
 
             renderBuildingHealth();
             renderPlacements(delta);
@@ -154,6 +158,8 @@ export default class RendererSystem {
             mainContext.globalAlpha = 1;
             mainContext.fillStyle = `rgba(0, 0, 70, ${Menu.getValue("nightMode") ? .55 : .35})`;
             mainContext.fillRect(0, 0, RenderingConfig.maxScreenWidth, RenderingConfig.maxScreenHeight);
+            PerfProbe.add("render 3 health/placements/borders/night", performance.now() - perfSection);
+            perfSection = performance.now();
 
             renderAutoPlayMovementLine();
             renderAutoPushVisuals();
@@ -163,6 +169,8 @@ export default class RendererSystem {
             renderPlayerChats(delta);
             renderText(delta);
             renderOneTickLine(xOffset, yOffset);
+            PerfProbe.add("render 4 names/chats/text/lines", performance.now() - perfSection);
+            perfSection = performance.now();
 
             if (Client.mode === "replay" && Client.player) {
                 mainContext.save();
@@ -173,6 +181,7 @@ export default class RendererSystem {
             }
 
             renderMinimap();
+            PerfProbe.add("render 5 minimap", performance.now() - perfSection);
         } catch (err) {
             this.renderErrorCount++;
             if (this.renderErrorCount === 1 || this.renderErrorCount % 120 === 0) {
