@@ -1,6 +1,7 @@
 import Client, { pingDisplay } from "@core/Client";
 import PacketReplayer, { pauseIcon } from "@core/PacketReplayer";
 import PacketBatcher from "@core/utils/PacketBatcher";
+import TickProfiler from "@core/utils/TickProfiler";
 import Menu from "@menu/Menu";
 import CameraManager from "@rendering/core/CameraManager";
 import SpriteCache from "@rendering/core/SpriteCache";
@@ -98,6 +99,7 @@ export default class RendererSystem {
         }
 
         this.lastUpdate = now;
+        const frameStart = TickProfiler.enabled ? performance.now() : 0;
 
         try {
             if (Client.mode === "replay")
@@ -183,6 +185,8 @@ export default class RendererSystem {
             else mainContext.setTransform(1, 0, 0, 1, 0, 0);
             mainContext.globalAlpha = 1;
         } finally {
+            if (TickProfiler.enabled) TickProfiler.record("render frame", performance.now() - frameStart);
+
             if (PacketReplayer.slowTime !== 0)
                 PacketReplayer.slowTime = 0;
 

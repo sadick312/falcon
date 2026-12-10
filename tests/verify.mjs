@@ -1872,3 +1872,33 @@ ${requestBlock}
         assert.ok(!src(f).includes("twoHitRequireTank"), `${f}: twoHitRequireTank is gone (breakHat covers it)`);
     console.log("PASS: breaker uses Tank only when it saves a hit; a holding enemy no longer costs 2 ticks per hit");
 }
+
+// 50. TickProfiler: !prof toggles timing; report sorts by total time; off = callers record nothing
+{
+    const { transformSync } = await import("esbuild");
+    const profSrc = fs.readFileSync(path.join(MOD_SRC, "core", "utils", "TickProfiler.ts"), "utf8")
+        .replace(/export default class/, "class");
+    const ctx = { performance: { now: () => ctx.clock }, clock: 0 };
+    vm.runInNewContext(transformSync(`${profSrc}\nthis.TickProfiler = TickProfiler;`, { loader: "ts" }).code, ctx);
+    const P = ctx.TickProfiler;
+    assert.equal(P.enabled, false, "profiler starts off");
+    assert.equal(P.toggle(), null, "first toggle starts a run");
+    assert.equal(P.enabled, true);
+    P.record("fast", 0.1); P.record("fast", 0.3);
+    P.record("slow", 2); P.record("slow", 4);
+    ctx.clock = 5000;
+    const report = P.toggle();
+    assert.equal(P.enabled, false, "second toggle stops the run");
+    assert.equal(report[0], "profile 5.0 s (avg / max ms, calls)");
+    assert.equal(report[1], "slow: 3.000 / 4.00, 2", "slowest total first");
+    assert.equal(report[2], "fast: 0.200 / 0.30, 2");
+    P.toggle();
+    assert.equal(P.toggle().length, 1, "a new run starts from zero (old rows are hidden, not summed)");
+
+    const mm = fs.readFileSync(path.join(MOD_SRC, "core", "ModManager.ts"), "utf8");
+    assert.ok(mm.includes("const t0 = TickProfiler.enabled ? performance.now() : 0;"), "safe() only reads the clock while profiling");
+    assert.ok(mm.includes("if (TickProfiler.enabled) TickProfiler.record(name, performance.now() - t0);"), "safe() records every step");
+    const pm = fs.readFileSync(path.join(MOD_SRC, "core", "utils", "PacketManager.ts"), "utf8");
+    assert.ok(/data\[0\] === "!prof"[\s\S]*?return false;/.test(pm), "!prof is handled locally and never sent as chat");
+    console.log("PASS: TickProfiler toggles with !prof, sorts by total time, and costs one boolean check while off");
+}
