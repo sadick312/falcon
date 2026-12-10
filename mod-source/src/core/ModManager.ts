@@ -171,6 +171,9 @@ export default class ModManager {
 
         const closeObjectsLength = closeObjects.length;
         const totalLength = closeObjectsLength + onRenderObjects.length;
+        // Our aim and mouse direction can't change inside this loop: read them once, not once per object
+        const aimDir = this.getAttackDir(true);
+        const mouseDir = Input.getAttackDir();
 
         for (let i = 0; i < totalLength; i++) {
             const gameObject: GameObject | PotentialObject = closeObjects[i] ?? onRenderObjects[i - closeObjectsLength];
@@ -186,8 +189,6 @@ export default class ModManager {
                     if (Client.isFriendly(gameObject.ownerSID ?? -1)) continue;
                     if (!Client.isTeam(player, gameObject.ownerSID ?? -1)) continue;
                 } else if (player.sid === Client.mySID) {
-                    const aimDir = this.getAttackDir(true);
-                    const mouseDir = Input.getAttackDir();
                     const tmpDir = getDir(gameObject, player.real_position);
 
                     const withinPrevIntentArc = typeof aimDir === "number" && getAngleDist(aimDir, tmpDir) <= ScriptConfig.GATHER_ANGLE;

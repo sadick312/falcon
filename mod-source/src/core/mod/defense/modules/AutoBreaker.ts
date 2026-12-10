@@ -49,19 +49,22 @@ export default class AutoBreaker {
         const allSpikes = ObjectManager.pool.allSpikes;
         const allSpikesBuffer = this.allSpikesBuffer;
         const allKatanaSpikesBuffer = this.allKatanaSpikesBuffer;
-        const bestId = CombatController.bestWeaponForBreak();
+        const bestRange = items.weapons[CombatController.bestWeaponForBreak()].range - 1;
+        const katanaRange = items.weapons[WEAPON_ID_MAP.KATANA].range - 1;
+        // The katana list is only read by processKatanaSpikes, which needs a katana primary
+        const hasKatana = Client.player.weapons[0] === WEAPON_ID_MAP.KATANA;
 
         for (let i = 0, len = allSpikes.length; i < len; i++) {
             const gameObject = allSpikes[i];
-            const isDangerous = !Client.isFriendly(gameObject.ownerSID ?? -1);
-            const withinRange = BreakerUtils.getObjectAttackDistance(playerPos, gameObject, items.weapons[bestId].range - 1);
-            const isWithinAutoPushRange = withinDist(playerPos, gameObject, gameObject.scale + AutoPusher.AUTO_PUSH_DISTANCE);
-            const canKatanaHit = BreakerUtils.getObjectAttackDistance(playerPos, gameObject, items.weapons[WEAPON_ID_MAP.KATANA].range - 1);
-
-            if (!isDangerous) continue;
             if (!gameObject.hasHealth) continue;
-            if (canKatanaHit && !withinRange) allKatanaSpikesBuffer.push(gameObject);
-            if (withinRange && isWithinAutoPushRange) allSpikesBuffer.push(gameObject);
+            if (Client.isFriendly(gameObject.ownerSID ?? -1)) continue;
+
+            const withinRange = BreakerUtils.getObjectAttackDistance(playerPos, gameObject, bestRange);
+            if (withinRange) {
+                if (withinDist(playerPos, gameObject, gameObject.scale + AutoPusher.AUTO_PUSH_DISTANCE)) allSpikesBuffer.push(gameObject);
+            } else if (hasKatana && BreakerUtils.getObjectAttackDistance(playerPos, gameObject, katanaRange)) {
+                allKatanaSpikesBuffer.push(gameObject);
+            }
         }
 
         allSpikesBuffer.sort((a, b) => getDistSq(a, playerPos) - getDistSq(b, playerPos));
@@ -195,12 +198,14 @@ export default class AutoBreaker {
         );
     }
 
-    private static processSpikes(player: Player, trap: GameObject, originalBestId: number, canEnemyReplaceTrap: boolean) {
+    private static processSpikes(player: Player, trap: GameObject, originalBestId: number) {
         ModManager.brainState.breakerInternal.isConsidering = true;
         const targetSpike = this.allSpikesBuffer[0];
         if (!targetSpike) return;
 
         const playerPos = player.real_position;
+        // Only needed when a spike competes with the trap: AngleFinder.compute is the costliest call here
+        const canEnemyReplaceTrap = this.isReplaceable(playerPos, trap);
         const spikesHitsUntilBreak = BreakerUtils.hitsUntilBreak(player, originalBestId, targetSpike.health);
         const trapHitsUntilBreak = BreakerUtils.hitsUntilBreak(player, originalBestId, trap.health);
 
@@ -331,7 +336,6 @@ export default class AutoBreaker {
         this.gatherAllSpikes(playerPos);
 
         const originalBestId = CombatController.bestWeaponForBreak();
-        const canEnemyReplaceTrap = this.isReplaceable(playerPos, player.trap);
 
         let bestWpnId = originalBestId;
         let bestWpnGroup = CombatController.bestWeaponForBreak("group");
@@ -340,7 +344,7 @@ export default class AutoBreaker {
         this.setTarget(player.trap.x, player.trap.y, LIST_ID_MAP.PIT_TRAP, 50, player.trap.health);
 
         if (!Input.keys["ShiftLeft"]) {
-            this.processSpikes(player, player.trap, originalBestId, canEnemyReplaceTrap);
+            this.processSpikes(player, player.trap, originalBestId);
             if (!this.allSpikesBuffer.length) this.processKatanaSpikes(player, player.trap);
 
             if (this.useKatana) {

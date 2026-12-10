@@ -1766,3 +1766,57 @@ ${requestBlock}
     assert.ok(src("ui/Loader.ts").includes("await ServerBrowser.getBest(region)"), "quick join button uses getBest");
     console.log("PASS: server list pings each server; quick join picks lowest ping, fullest as fallback");
 }
+
+// 48. Breaker speed-ups keep behavior: same spike lists, trap replace check only when a spike competes, aim read once per tick
+{
+    // Mirrors AutoBreaker.gatherAllSpikes before and after (range check = BreakerUtils.getObjectAttackDistance)
+    const inRange = (p, o, r) => (p.x - o.x) ** 2 + (p.y - o.y) ** 2 < (r + o.scale) ** 2;
+    const PUSH = 70, BEST = 75 - 1, KATANA = 118 - 1; // AutoPusher.AUTO_PUSH_DISTANCE, great hammer / katana range
+    const oldGather = (p, spikes) => {
+        const all = [], kat = [];
+        for (const s of spikes) {
+            const withinRange = inRange(p, s, BEST), push = inRange(p, s, PUSH), kHit = inRange(p, s, KATANA);
+            if (s.friendly) continue;
+            if (!s.hasHealth) continue;
+            if (kHit && !withinRange) kat.push(s);
+            if (withinRange && push) all.push(s);
+        }
+        return { all, kat };
+    };
+    const newGather = (p, spikes, hasKatana) => {
+        const all = [], kat = [];
+        for (const s of spikes) {
+            if (!s.hasHealth) continue;
+            if (s.friendly) continue;
+            if (inRange(p, s, BEST)) { if (inRange(p, s, PUSH)) all.push(s); }
+            else if (hasKatana && inRange(p, s, KATANA)) kat.push(s);
+        }
+        return { all, kat };
+    };
+    let seed = 7;
+    const rnd = () => (seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648;
+    for (let t = 0; t < 2000; t++) {
+        const p = { x: 0, y: 0 };
+        const spikes = Array.from({ length: 12 }, () => ({ x: rnd() * 400 - 200, y: rnd() * 400 - 200, scale: 35 + rnd() * 15, friendly: rnd() < .3, hasHealth: rnd() < .9 }));
+        const a = oldGather(p, spikes), b = newGather(p, spikes, true), c = newGather(p, spikes, false);
+        assert.deepEqual(b.all, a.all, "spike list must not change");
+        assert.deepEqual(b.kat, a.kat, "katana list must not change for a katana primary");
+        assert.deepEqual(c.all, a.all, "spike list must not depend on the primary");
+        assert.equal(c.kat.length, 0, "no katana primary: katana list stays empty (it is never read then)");
+    }
+
+    const src = (p) => fs.readFileSync(path.join(MOD_SRC, ...p.split("/")), "utf8");
+    const ab = src("core/mod/defense/modules/AutoBreaker.ts");
+    const preTick = ab.slice(ab.indexOf("static preTick()"), ab.indexOf("static main()"));
+    const proc = ab.slice(ab.indexOf("private static processSpikes("), ab.indexOf("private static shouldUseTank("));
+    assert.ok(!preTick.includes("isReplaceable("), "trap replace check must not run on every trapped tick");
+    assert.ok(/if \(!targetSpike\) return;[\s\S]*?const canEnemyReplaceTrap = this\.isReplaceable\(playerPos, trap\);/.test(proc), "trap replace check runs only after a spike target exists");
+    assert.ok(ab.includes("processKatanaSpikes") && /player\.weapons\[0\] !== WEAPON_ID_MAP\.KATANA\) return;/.test(ab), "katana list reader still needs a katana primary");
+
+    const mm = src("core/ModManager.ts");
+    const upd = mm.slice(mm.indexOf("private static updateObjects()"), mm.indexOf("private static preTick()"));
+    const loopAt = upd.indexOf("for (let i = 0; i < totalLength; i++)");
+    assert.ok(upd.indexOf("this.getAttackDir(true)") > 0 && upd.indexOf("this.getAttackDir(true)") < loopAt, "aim is read before the object loop");
+    assert.equal(upd.split("getAttackDir(").length - 1, 2, "aim and mouse direction are read once each per tick");
+    console.log("PASS: breaker spike lists unchanged, trap replace check only with a spike, aim read once per tick");
+}
