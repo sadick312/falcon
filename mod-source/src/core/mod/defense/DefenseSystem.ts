@@ -96,7 +96,7 @@ export default class DefenseSystem {
 
         if (justGotOutOfTrap || isPlacingOnMe) {
             state.canEMP = false;
-            SpikeTickPatternRec.data.lastOccured = Date.now();
+            SpikeTickPatternRec.data.lastOccured = performance.now();
 
             if (justGotOutOfTrap || justCanPlaceOnMe) {
                 const spikeTickThreat = (isPlacingOnMe && isLethalSpikeCombo) || justCanPlaceOnMe;
@@ -116,7 +116,7 @@ export default class DefenseSystem {
                 state.sources.push("onMeSpike");
                 state.canEMP = false;
             }
-        } else if (Date.now() - SpikeTickPatternRec.data.lastOccured >= 5e3 && !SpikeTickPatternRec.data.reset) {
+        } else if (performance.now() - SpikeTickPatternRec.data.lastOccured >= 5e3 && !SpikeTickPatternRec.data.reset) {
             activityList.push("resetSpikeTickPR+");
             SpikeTickPatternRec.process(true);
         }

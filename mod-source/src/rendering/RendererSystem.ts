@@ -52,7 +52,8 @@ export default class RendererSystem {
     private static waterMult = 1;
     private static waterPlus = 0;
 
-    private static lastUpdate = Date.now();
+    // performance.now(): monotonic, so a system clock change can't make a frame delta jump or go negative
+    private static lastUpdate = performance.now();
 
     static fps = 0;
     private static fpsCount = 0;
@@ -61,9 +62,9 @@ export default class RendererSystem {
     private static updateFPS() {
         this.fpsCount++;
 
-        if (Date.now() - this.lastUpdateFrames >= 1e3) {
+        if (performance.now() - this.lastUpdateFrames >= 1e3) {
             this.fps = this.fpsCount;
-            this.lastUpdateFrames = Date.now();
+            this.lastUpdateFrames = performance.now();
             this.fpsCount = 0;
 
             pingDisplay.innerText = `Ping: ${Client.pingTime} ms | FPS: ${this.fps} | BWin: ${PacketBatcher.effectiveBatchWindow.toFixed(1)} ms`;
@@ -82,7 +83,7 @@ export default class RendererSystem {
     }
 
     static renderGame() {
-        const now = Date.now();
+        const now = performance.now();
         let delta = Client.mode === "replay" && PacketReplayer.isPaused ? 0 : now - this.lastUpdate;
 
         if (Client.mode === "replay" && !PacketReplayer.runForOneTick)
