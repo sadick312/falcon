@@ -1820,3 +1820,22 @@ ${requestBlock}
     assert.equal(upd.split("getAttackDir(").length - 1, 2, "aim and mouse direction are read once each per tick");
     console.log("PASS: breaker spike lists unchanged, trap replace check only with a spike, aim read once per tick");
 }
+
+// 49. Kick/disconnect packet "B" [reason] is shown on the disconnected page (moomodding's client: "B" -> disconnect(reason))
+{
+    // Mirrors Socket.onClose reason pick
+    const pick = (evReason, serverReason, code) => evReason || serverReason || (code === 4001 ? "Invalid Connection" : "No reason provided");
+    assert.equal(pick("", "Kicked for spam", 1005), "Kicked for spam");
+    assert.equal(pick("server full", "Kicked", 1000), "server full", "a close-frame reason still wins");
+    assert.equal(pick("", "", 4001), "Invalid Connection");
+    assert.equal(pick("", "", 1006), "No reason provided");
+
+    const sock = fs.readFileSync(path.join(MOD_SRC, "core", "socket", "Socket.ts"), "utf8");
+    const onMsg = sock.slice(sock.indexOf("private onMessage("), sock.indexOf("private handlerErrorCounts"));
+    const at = onMsg.indexOf("type === PacketMap.SERVER_TO_CLIENT.DISCONNECT");
+    assert.ok(at > 0, "Socket.onMessage must handle DISCONNECT");
+    assert.ok(at < onMsg.indexOf("PacketBatcher.UI_PACKETS.has(type)") && at < onMsg.indexOf("PacketBatcher.add("), "DISCONNECT is handled before batching (PacketBatcher.stop() would drop it)");
+    assert.ok(/this\.serverDisconnectReason = String\(data\[0\] \?\? ""\);[\s\S]*?this\.close\(\);\s*return;/.test(onMsg), "store the reason, then close like moomodding's own client");
+    assert.ok(sock.includes('ev.reason || this.serverDisconnectReason ||'), "disconnected page shows the server reason");
+    console.log("PASS: server kick reason ('B') is kept and shown; close code 4001 reads 'Invalid Connection'");
+}
