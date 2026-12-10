@@ -1311,7 +1311,7 @@ ${methods}
 
 // 36. Every menu toggle has an explicit boolean default (status), so fresh installs/resets get a typed, visible value
 {
-    const menuSrc = fs.readFileSync(path.join(MOD_SRC, "core", "menu", "Menu.ts"), "utf8");
+    const menuSrc = fs.readFileSync(path.join(MOD_SRC, "core", "menu", "menuContent.ts"), "utf8");
     // blank out template literals (SVG icons) so only object braces are counted
     const masked = menuSrc.replace(/`[^`]*`/g, m => "`" + " ".repeat(m.length - 2) + "`");
     const enclosingObject = pos => {
@@ -1870,7 +1870,8 @@ ${requestBlock}
     const menu = fs.readFileSync(path.join(MOD_SRC, "core", "menu", "Menu.ts"), "utf8");
     const save = menu.slice(menu.indexOf("static async saveSettings()"), menu.indexOf("static collectSettings()"));
     assert.ok(!save.includes("removeItem"), "Auto Save off must not delete saved settings");
-    const analytics = menu.slice(menu.indexOf('id: "improvementLogging"'), menu.indexOf('id: "autoSaveSettings"'));
+    const content = fs.readFileSync(path.join(MOD_SRC, "core", "menu", "menuContent.ts"), "utf8");
+    const analytics = content.slice(content.indexOf('id: "improvementLogging"'), content.indexOf('id: "autoSaveSettings"'));
     assert.ok(/\}\],\s*\/\/[^\n]*\n\s*status: false/.test(analytics), "Development Analytics defaults to off");
     assert.ok(menu.includes("static readonly SETTINGS_VERSION = 2;"), "settings version bumped for the migration");
     assert.ok(menu.includes("1: (data) => { delete data.improvementLogging; }"), "v1 saves drop the old analytics default");
@@ -1995,7 +1996,7 @@ ${requestBlock}
     assert.ok(am.indexOf("ShameGrinder: this.shameGrinder") > 0 && am.indexOf("ShameGrinder: this.shameGrinder") < am.indexOf("AppleInstakiller: this.appleInstakiller"), "Shame Grind runs before Apple Insta");
     const ai = fs.readFileSync(path.join(MOD_SRC, "core", "mod", "combat", "modules", "AppleInstakiller.ts"), "utf8");
     assert.ok(ai.includes("if (AttackManager.shameGrinder.holdsAppleInsta()) return false;"), "Apple Insta waits for Shame Grind");
-    const menu = fs.readFileSync(path.join(MOD_SRC, "core", "menu", "Menu.ts"), "utf8");
+    const menu = fs.readFileSync(path.join(MOD_SRC, "core", "menu", "menuContent.ts"), "utf8");
     const item = menu.slice(menu.indexOf('id: "shameGrind"'), menu.indexOf('id: "appleInsta"'));
     assert.ok(!item.includes("disabled: true") && item.includes("status: false"), "toggle usable again, off by default");
     console.log("PASS: Shame Grind fakes on trapped enemies and releases Apple Insta (shamed / stopped healing / 12 fakes)");
