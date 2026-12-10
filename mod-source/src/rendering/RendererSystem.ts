@@ -53,7 +53,6 @@ export default class RendererSystem {
     private static waterPlus = 0;
 
     private static lastUpdate = Date.now();
-    private static lastSent = Date.now();
 
     static fps = 0;
     private static fpsCount = 0;
@@ -68,12 +67,6 @@ export default class RendererSystem {
             this.fpsCount = 0;
 
             pingDisplay.innerText = `Ping: ${Client.pingTime} ms | FPS: ${this.fps} | BWin: ${PacketBatcher.effectiveBatchWindow.toFixed(1)} ms`;
-        }
-    }
-
-    private static updateDirection(now: number) {
-        if (!this.lastSent || now - this.lastSent >= 200) {
-            this.lastSent = now;
         }
     }
 
@@ -110,9 +103,6 @@ export default class RendererSystem {
 
             // Performance Mode toggled (menu click or config load): resize picks the new pixel density
             if ((Menu.getValue("performanceMode") ? 1 : this.nativePixelDensity) !== this.pixelDensity) WindowResizer.resize();
-
-            const player = Client.player;
-            if (player) this.updateDirection(now);
 
             CameraManager.lerpEntities(delta);
             const buf = CameraManager.getOffset();
