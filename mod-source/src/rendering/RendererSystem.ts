@@ -26,7 +26,6 @@ import renderOneTickLine from "@rendering/utils/mod/renderOneTickLine";
 import renderPathfindPath from "@rendering/utils/mod/renderPathfindPath";
 import renderPlacements from "@rendering/utils/mod/renderPlacements";
 import getElem from "@utils/dom/getElem";
-import PerfProbe from "@services/perf/PerfProbe";
 
 CanvasRenderingContext2D.prototype.roundRect = function (x: number, y: number, width: number, height: number, radius: number): CanvasRenderingContext2D {
     radius = Math.max(0, Math.min(radius, width / 2, height / 2));
@@ -89,7 +88,6 @@ export default class RendererSystem {
     }
 
     static renderGame() {
-        const perfStart = performance.now();
         const now = Date.now();
         let delta = Client.mode === "replay" && PacketReplayer.isPaused ? 0 : now - this.lastUpdate;
 
@@ -130,8 +128,6 @@ export default class RendererSystem {
             renderWaterBodies(xOffset, yOffset, mainContext, (this.waterMult - 1) * 250);
 
             renderGrid(xOffset, yOffset);
-            let perfSection = performance.now();
-            PerfProbe.add("render 1 background/water/grid", perfSection - perfStart);
 
             mainContext.globalAlpha = 1;
             mainContext.strokeStyle = RendererUtils.outlineColor;
@@ -152,8 +148,6 @@ export default class RendererSystem {
 
             renderGameObjects(delta, 2);
             renderGameObjects(delta, 3);
-            PerfProbe.add("render 2 objects/players/ai/projectiles", performance.now() - perfSection);
-            perfSection = performance.now();
 
             renderBuildingHealth();
             renderPlacements(delta);
@@ -162,8 +156,6 @@ export default class RendererSystem {
             mainContext.globalAlpha = 1;
             mainContext.fillStyle = `rgba(0, 0, 70, ${Menu.getValue("nightMode") ? .55 : .35})`;
             mainContext.fillRect(0, 0, RenderingConfig.maxScreenWidth, RenderingConfig.maxScreenHeight);
-            PerfProbe.add("render 3 health/placements/borders/night", performance.now() - perfSection);
-            perfSection = performance.now();
 
             renderAutoPlayMovementLine();
             renderAutoPushVisuals();
@@ -173,8 +165,6 @@ export default class RendererSystem {
             renderPlayerChats(delta);
             renderText(delta);
             renderOneTickLine(xOffset, yOffset);
-            PerfProbe.add("render 4 names/chats/text/lines", performance.now() - perfSection);
-            perfSection = performance.now();
 
             if (Client.mode === "replay" && Client.player) {
                 mainContext.save();
@@ -185,7 +175,6 @@ export default class RendererSystem {
             }
 
             renderMinimap();
-            PerfProbe.add("render 5 minimap", performance.now() - perfSection);
         } catch (err) {
             this.renderErrorCount++;
             if (this.renderErrorCount === 1 || this.renderErrorCount % 120 === 0) {
@@ -209,7 +198,6 @@ export default class RendererSystem {
                 if (pauseMaterialIcon) pauseMaterialIcon.innerHTML = "play_arrow";
             }
 
-            PerfProbe.frame(perfStart, performance.now());
             requestAnimationFrame(this.boundRenderGame);
         }
     }

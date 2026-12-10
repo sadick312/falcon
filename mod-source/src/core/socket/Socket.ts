@@ -12,7 +12,6 @@ import { decode } from "@msgpack/msgpack";
 import PacketMap, { MOOMOO_CLIENT_TO_SERVER_MAP, MOOMOO_SERVER_TO_CLIENT_MAP } from "@root/utils/socket/PacketMap";
 import TaskScheduler from "@services/event-timer/TaskScheduler";
 import PacketRecorder from "@services/packet-recorder/PacketRecorder";
-import PerfProbe from "@services/perf/PerfProbe";
 import { enterGameBtn } from "@ui/Hook";
 import { gameUI, respawnPage } from "@ui/Loader";
 import getElem from "@utils/dom/getElem";
@@ -97,7 +96,6 @@ export default class Socket extends WebSocket {
     }
 
     private onMessage(ev: MessageEvent) {
-        const perfStart = performance.now();
         const bytes = new Uint8Array(ev.data);
 
         let parsed: any[];
@@ -120,7 +118,6 @@ export default class Socket extends WebSocket {
             console.error(`[Falcon] Failed to translate packet "${type}":`, err);
             return;
         }
-        PerfProbe.add("packet decode+translate", performance.now() - perfStart);
         if (data === null) return;
 
         // Kick/disconnect: ["B", [reason]]. moomodding's own client runs disconnect(reason) and closes.

@@ -4,7 +4,6 @@ import Socket from "@core/socket/Socket";
 import { IncomingServerPackets } from "@root/utils/socket/PacketLogging";
 import PacketMap, { MOOMOO_SERVER_TO_CLIENT_MAP } from "@root/utils/socket/PacketMap";
 import ScriptConfig from "@utils/config/ScriptConfig";
-import PerfProbe from "@services/perf/PerfProbe";
 
 export default class PacketBatcher {
     private static buffer: IncomingServerPackets[] = [];
@@ -85,9 +84,7 @@ export default class PacketBatcher {
                     needFakeUpdate = false;
                 }
 
-                const perfStart = performance.now();
                 this.socket.processPacket(packet.type, packet.data);
-                PerfProbe.handler(String(packet.type), performance.now() - perfStart);
             } catch (e) {
                 console.error(`[Falcon] processing packet "${String(packet.type)}" threw:`, e);
             } finally {
@@ -96,7 +93,6 @@ export default class PacketBatcher {
         }
 
         this.bufferCount = 0;
-        PerfProbe.add("batch flush (incl. tick)", performance.now() - now);
         if (!needFakeUpdate) {
             this.armWatchdog();
         } else {
