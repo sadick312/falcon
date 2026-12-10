@@ -56,6 +56,9 @@ export default class AppleInstakiller extends CombatModule {
         if (AttackManager.checkForAutoPushingStatus())
             return false;
 
+        // Shame Grind fakes Apple Insta first and lets it go once the enemy can't (or doesn't) heal in time
+        if (AttackManager.shameGrinder.holdsAppleInsta()) return false;
+
         return true;
     }
 

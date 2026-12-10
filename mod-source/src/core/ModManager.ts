@@ -27,6 +27,7 @@ import PingTracker from "@core/mod/utils/PingTracker";
 import PacketBatcher from "@core/utils/PacketBatcher";
 import PacketTracker from "@core/utils/PacketTracker";
 import Menu, { ChatLog } from "@menu/Menu";
+import TickProfiler from "@core/utils/TickProfiler";
 import { Point } from "@mod-types/index";
 import AutoGrinder from "@placing/modules/AutoGrinder";
 import PacketMap from "@root/utils/socket/PacketMap";
@@ -204,8 +205,8 @@ export default class ModManager {
                 const primaryWpn = items.weapons[primary.id];
                 const secondaryWpn = items.weapons[secondary.id];
 
-                const primaryReloadPerTick = ScriptConfig.SERVER_UPDATE_SPEED / primaryWpn.speed;
-                const secondaryReloadPerTick = ScriptConfig.SERVER_UPDATE_SPEED / secondaryWpn.speed;
+                const primaryReloadPerTick = ScriptConfig.SERVER_UPDATE_SPEED / primary.reloadSpeed;
+                const secondaryReloadPerTick = ScriptConfig.SERVER_UPDATE_SPEED / secondary.reloadSpeed;
 
                 const primaryWillBeReloaded = primary.reload + primaryReloadPerTick >= 1;
                 const secondaryWillBeReloaded = secondary.reload + secondaryReloadPerTick >= 1;
@@ -470,6 +471,7 @@ export default class ModManager {
     private static safe(name: string, fn: (...args: any[]) => unknown, thisArg: unknown, arg?: unknown) {
         if (this.safeModeDisabled.has(name)) return;
 
+        const t0 = TickProfiler.enabled ? performance.now() : 0;
         try {
             fn.call(thisArg, arg);
             this.consecutiveStepErrors[name] = 0;
@@ -482,6 +484,7 @@ export default class ModManager {
 
             this.checkSafeMode(name);
         }
+        if (TickProfiler.enabled) TickProfiler.record(name, performance.now() - t0);
     }
 
     // safe mode: an optional step that fails every tick for SAFE_MODE_THRESHOLD ticks in a row
@@ -562,6 +565,7 @@ export default class ModManager {
         this.safe("GameEventTracker.clean", GameEventTracker.clean, GameEventTracker);
         const runtime = performance.now() - startTime;
         this.brainState.modBrainRuntime = runtime;
+        if (TickProfiler.enabled) TickProfiler.record("tick total", runtime);
         this.runtimeHistory[this.runtimeHead] = runtime;
         this.runtimeHead = (this.runtimeHead + 1) % this.runtimeHistory.length;
         this.runtimeCount = Math.min(this.runtimeCount + 1, this.runtimeHistory.length);

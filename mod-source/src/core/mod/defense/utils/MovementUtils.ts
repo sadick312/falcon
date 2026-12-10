@@ -1,6 +1,3 @@
-import items from "@constants/items";
-import Player from "@constants/Player";
-import { accessoryMap, hatMap } from "@constants/store";
 import ScriptConfig from "@utils/config/ScriptConfig";
 
 export default class MovementUtils {
@@ -30,14 +27,5 @@ export default class MovementUtils {
         }
 
         return frictionMult;
-    }
-
-    static getMovementDt(player: Player, skinIndex: number, tailIndex: number) {
-        const wpn = items.weapons[player.weaponIndex];
-        const skin = hatMap.get(skinIndex)!;
-        const tail = accessoryMap.get(tailIndex)!;
-        const dt = ScriptConfig.SERVER_UPDATE_SPEED;
-        const spdMult = (wpn?.spdMult || 1) * (skin ? (skin.spdMult || 1) : 1) * (tail ? (tail.spdMult || 1) : 1);
-        return ScriptConfig.PLAYER_SPEED * spdMult * dt * dt;
     }
 }

@@ -229,6 +229,10 @@ export default class Player implements Entity {
 
     weaponXP: number[] = [];
     reloads: Record<number, number> = {};
+    // reload time (ms) of the last hit per weapon id: weapon speed × atkSpd of the hat worn at that hit (Samurai Armor 0.78)
+    reloadSpeeds: Record<number, number> = {};
+    // weapons that hit this batch; their reload time is set once UPDATE_PLAYERS shows the hat worn on that server tick
+    pendingHitWeapons: number[] = [];
     itemCounts: Record<number, number> = {};
 
     potentialTrap?: GameObject;
@@ -276,6 +280,11 @@ export default class Player implements Entity {
     getReload(group: 0 | 1 | 2) {
         if (group === 2) return this.reloads[53];
         return this.reloads[group === 1 ? this.weaponData.secondary : this.weaponData.primary];
+    }
+
+    /** Reload time (ms) of the weapon's last hit; plain weapon speed until we have seen it hit. */
+    getReloadSpeed(id: number) {
+        return this.reloadSpeeds[id] ?? items.weapons[id].speed;
     }
 
     getLastReload(group: 0 | 1) {

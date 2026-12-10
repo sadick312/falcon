@@ -165,11 +165,32 @@ export default class PlacementSystem {
         if (!this.canAfford(id)) return count;
         if (limit !== Infinity) count++;
 
+        // Selecting the item still held after a failed use puts it away (the hit would swing the weapon): re-select the weapon first
+        if (this.weaponReselectPending && this.lastPlacedId === id) this.flushWeaponReselect();
+
         Client.socket.sendMsg(PacketMap.CLIENT_TO_SERVER.SELECT_TO_BUILD, id, false);
         Client.socket.sendMsg(PacketMap.CLIENT_TO_SERVER.SEND_HIT, 1, angle);
-        CombatController.selectWeapon();
+        this.lastPlacedId = id;
+
+        if (!this.weaponReselectPending) {
+            this.weaponReselectPending = true;
+            // runs when the current tick's code finishes, before any other network or timer task
+            queueMicrotask(this.flushWeaponReselect);
+        }
         return count;
     }
+
+    // Measured on moomodding (2026-12-10): a used item puts the weapon back in hand by itself, a failed one stays held,
+    // selecting a different item switches to it, and selecting the held item again puts it away.
+    // So the weapon re-select is skipped when a different item comes next, and sent once when the run ends.
+    private static weaponReselectPending = false;
+    private static lastPlacedId = -1;
+
+    private static flushWeaponReselect = () => {
+        if (!PlacementSystem.weaponReselectPending) return;
+        PlacementSystem.weaponReselectPending = false;
+        CombatController.selectWeapon();
+    };
 
     static addMarkerRaw(x: number, y: number, angle: number, id: number, placementType: PlacementType) {
         for (let i = 0; i < Client.markers.length; i++) {

@@ -10,6 +10,8 @@ export default class WindowResizer {
         const screenWidth = window.innerWidth;
         const screenHeight = window.innerHeight;
 
+        // Performance Mode: draw at 1 canvas pixel per CSS pixel (fewer pixels on high-DPI screens, softer image)
+        RendererSystem.pixelDensity = Menu.getValue("performanceMode") ? 1 : RendererSystem.nativePixelDensity;
         gameCanvas.width = screenWidth * RendererSystem.pixelDensity;
         gameCanvas.height = screenHeight * RendererSystem.pixelDensity;
         gameCanvas.style.width = `${screenWidth}px`;

@@ -25,6 +25,7 @@ export default class GatherAnimationEvent extends MessageHandler<GatherAnimation
 
             const wpn = items.weapons[index];
             if (!wpn) return;
+            player.pendingHitWeapons.push(index);
             player.animTime = player.animSpeed = wpn.speed;
             player.targetAngle = (didHit ? -ScriptConfig.HIT_ANGLE : -Math.PI);
             player.tmpRatio = 0;

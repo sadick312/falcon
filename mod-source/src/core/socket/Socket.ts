@@ -35,6 +35,7 @@ export default class Socket extends WebSocket {
     } = {};
 
     private manager = new PacketManager();
+    private serverDisconnectReason = "";
 
     constructor(url: string) {
         super(url);
@@ -58,7 +59,9 @@ export default class Socket extends WebSocket {
         deathText.style.display = "none";
         gameUI.style.display = "none";
 
-        disconnectedReason.innerText = ev.reason || "No reason provided";
+        // 4001 = "Invalid Connection" in moomodding's own client
+        disconnectedReason.innerText = ev.reason || this.serverDisconnectReason ||
+            (ev.code === 4001 ? "Invalid Connection" : "No reason provided");
         // nothing left to lose once disconnected: don't block the reload with "Are you sure?"
         window.onbeforeunload = null;
     }
@@ -116,6 +119,15 @@ export default class Socket extends WebSocket {
             return;
         }
         if (data === null) return;
+
+        // Kick/disconnect: ["B", [reason]]. moomodding's own client runs disconnect(reason) and closes.
+        // Handled before batching: PacketBatcher.stop() in onClose drops buffered packets, and the reason with them.
+        if (type === PacketMap.SERVER_TO_CLIENT.DISCONNECT) {
+            this.serverDisconnectReason = String(data[0] ?? "");
+            console.warn(`[Falcon] Server disconnected us: '${this.serverDisconnectReason}'`);
+            this.close();
+            return;
+        }
 
         if (PacketBatcher.UI_PACKETS.has(type)) {
             this.processPacket(type, data);

@@ -6,11 +6,6 @@ export default class GameEventTracker {
     private static records = new Set<number>();
     private static confirmations = new Set<number>();
 
-    static readonly TRACKABLE_PACKETS = new Set<TrackableGameEvents>([
-        PacketMap.SERVER_TO_CLIENT.GATHER_ANIMATION,
-        PacketMap.SERVER_TO_CLIENT.ADD_PROJECTILE
-    ]);
-
     static prepare() {
         this.records.clear();
     }

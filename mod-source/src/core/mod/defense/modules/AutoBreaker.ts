@@ -307,24 +307,30 @@ export default class AutoBreaker {
 
     static currentBestGroup: 0 | 1 | 2 = 0;
     static currentBestId = 0;
-    private static twoHitRequireTank = false;
 
     // ready ticks in a row where we skipped hitting the trap to keep the soldier helmet on
     private static holdOffTicks = 0;
     private static readonly MAX_HOLD_OFF_TICKS = 2;
 
+    // The forced Soldier outlasted a whole hold-off: the enemy keeps the threat up. Until a ready tick without it
+    // (or the trap is gone), hit with Soldier at once instead of losing 2 ticks before every hit (user report
+    // 2026-12-10: breaker slows down with an enemy close). Soldier stays on either way, so safety is the same.
+    private static underPressure = false;
+
     // Under constant pressure the hold-offs below repeat every tick and the trap never breaks
     // (seen in death logs). After a few, hit anyway with the soldier helmet kept on.
-    private static holdOffOrHit(reason: string) {
+    private static holdOffOrHit(reason: string, hitNow = false) {
         CombatController.skinIndex = STORE_HAT_MAP.SOLDIER_HELMET;
         CombatController.mustBeSoldier = true;
         ModManager.activityList.push(reason);
 
-        if (++this.holdOffTicks > this.MAX_HOLD_OFF_TICKS) {
+        if (hitNow || ++this.holdOffTicks > this.MAX_HOLD_OFF_TICKS) {
             this.holdOffTicks = 0;
             ModManager.activityList.push("soldierBreakHit");
             CombatController.hitOnce();
+            return true;
         }
+        return false;
     }
 
     static preTick() {
@@ -353,13 +359,10 @@ export default class AutoBreaker {
             }
         }
 
-        const buf = ObjectBreaker.getDoubleHitId(bestWpnId, bestWpnGroup, this.targetObject);
-        const id = buf[0];
-        const twoHitRequireTank = buf[1];
+        const id = ObjectBreaker.getDoubleHitId(bestWpnId, bestWpnGroup, this.targetObject);
 
         this.currentBestGroup = id < 9 ? 0 : 1;
         this.currentBestId = id;
-        this.twoHitRequireTank = twoHitRequireTank;
     }
 
     static main() {
@@ -368,13 +371,12 @@ export default class AutoBreaker {
         if (!Menu.getValue("autoBreak")) return false;
         if (!player.trap) {
             this.holdOffTicks = 0;
+            this.underPressure = false;
             return false;
         }
 
-        const originalBestId = CombatController.bestWeaponForBreak();
         const group = this.currentBestGroup;
         const id = this.currentBestId;
-        const twoHitRequireTank = this.twoHitRequireTank;
         const bestWpnReload = player.getReload(group);
 
         CombatController.selectWeapon(id, true);
@@ -383,10 +385,22 @@ export default class AutoBreaker {
         if (bestWpnReload === 1) {
             this.aimAngle = getDir(this.targetObject, player.real_position);
 
-            if (!HatSystem.allowHatSwitch()) {
-                this.holdOffOrHit("tankHoldOff");
+            // Tank Gear only pays off when it saves a hit. If it doesn't (target already weak, Tank not owned),
+            // hit now with Soldier on: no hold-off, no pre-hit check, no hat swap. Before, an enemy close by
+            // cost up to 2 ticks per hit here waiting for a Tank Gear hit that changed nothing.
+            if (ObjectBreaker.breakHat(id, this.targetObject.health) !== STORE_HAT_MAP.TANK_GEAR) {
+                this.holdOffTicks = 0;
+                CombatController.skinIndex = STORE_HAT_MAP.SOLDIER_HELMET;
+                CombatController.mustBeSoldier = false;
+                CombatController.hitOnce();
                 return true;
             }
+
+            if (!HatSystem.allowHatSwitch()) {
+                if (this.holdOffOrHit("tankHoldOff", this.underPressure)) this.underPressure = true;
+                return true;
+            }
+            this.underPressure = false;
 
             if (!this.shouldUseTank()) {
                 this.holdOffOrHit("antiPreHit");
@@ -395,7 +409,8 @@ export default class AutoBreaker {
 
             this.holdOffTicks = 0;
             this.shouldUseTankLate = true;
-            CombatController.skinIndex = this.useKatana || id === originalBestId || twoHitRequireTank ? STORE_HAT_MAP.TANK_GEAR : STORE_HAT_MAP.SOLDIER_HELMET;
+            // Tank saves a hit here (the Soldier cases returned above, incl. a primary double hit that breaks without Tank)
+            CombatController.skinIndex = STORE_HAT_MAP.TANK_GEAR;
             CombatController.mustBeSoldier = false;
             CombatController.hitOnce();
         } else {

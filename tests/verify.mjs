@@ -578,7 +578,7 @@ function bench(label, fn) {
             return 0;
         }
         const isBreaking = (trapped || breaking) && !hitAction; // a real hit swaps off Monkey Tail even trapped/breaking
-        if (isBreaking && hasMonkey) return 11; // trapped/breaking: Monkey Tail even with enemy close
+        if (isBreaking && hasMonkey && !hasShadow && !hasBlood) return 11; // trapped/breaking (2026-12-10): combat wing; Monkey only without one
         if (isBreaking || hitAction || attacking) {
             if (hasShadow) return 19;
             if (hasBlood) return 18;
@@ -604,18 +604,20 @@ function bench(label, fn) {
     // Combo #3: in melee reach moving mid-cooldown -> Monkey Tail (11); Shadow Wings unowned -> Monkey Tail (11)
     assert.equal(chooseWing({ clowned: false, hurt: false, nearEnemy: true, moving: true, trapped: false, breaking: false, bullMelee: false, canHitSoon: true, primaryOnCooldown: true, hasShadow: true, hasBlood: true, hasAngel: false, hasMonkey: true }), 11);
     assert.equal(chooseWing({ clowned: false, hurt: false, nearEnemy: true, moving: true, trapped: false, breaking: false, bullMelee: false, canHitSoon: true, primaryOnCooldown: false, hasShadow: false, hasBlood: false, hasAngel: false, hasMonkey: true }), 11);
-    // Trapped / breaking: Monkey Tail (11) even with enemy close; no Monkey Tail -> combat wing (Shadow 19 -> Blood 18 -> None 0)
-    assert.equal(chooseWing({ clowned: false, hurt: false, nearEnemy: true, moving: true, trapped: true, breaking: false, bullMelee: false, canHitSoon: true, hasShadow: true, hasBlood: false, hasAngel: false, hasMonkey: true }), 11);
-    assert.equal(chooseWing({ clowned: false, hurt: false, nearEnemy: false, moving: true, trapped: true, breaking: false, bullMelee: false, canHitSoon: false, hasShadow: false, hasBlood: true, hasAngel: false, hasMonkey: true }), 11);
-    assert.equal(chooseWing({ clowned: false, hurt: false, nearEnemy: true, moving: true, trapped: true, breaking: false, bullMelee: false, canHitSoon: false, hasShadow: false, hasBlood: true, hasAngel: false, hasMonkey: true }), 11);
-    assert.equal(chooseWing({ clowned: false, hurt: false, nearEnemy: true, moving: true, trapped: false, breaking: true, bullMelee: false, canHitSoon: true, hasShadow: true, hasBlood: false, hasAngel: false, hasMonkey: true }), 11);
+    // Trapped / breaking (2026-12-10): combat wing (Shadow 19 -> Blood 18 -> None 0) even with Monkey owned; Monkey (11) only without a wing
+    assert.equal(chooseWing({ clowned: false, hurt: false, nearEnemy: true, moving: true, trapped: true, breaking: false, bullMelee: false, canHitSoon: true, hasShadow: true, hasBlood: false, hasAngel: false, hasMonkey: true }), 19);
+    assert.equal(chooseWing({ clowned: false, hurt: false, nearEnemy: false, moving: true, trapped: true, breaking: false, bullMelee: false, canHitSoon: false, hasShadow: false, hasBlood: true, hasAngel: false, hasMonkey: true }), 18);
+    assert.equal(chooseWing({ clowned: false, hurt: false, nearEnemy: true, moving: true, trapped: true, breaking: false, bullMelee: false, canHitSoon: false, hasShadow: false, hasBlood: true, hasAngel: false, hasMonkey: true }), 18);
+    assert.equal(chooseWing({ clowned: false, hurt: false, nearEnemy: true, moving: true, trapped: false, breaking: true, bullMelee: false, canHitSoon: true, hasShadow: true, hasBlood: false, hasAngel: false, hasMonkey: true }), 19);
     // Trapped but a non-Bull hit runs (Turret/Soldier step, syncer): Shadow Wings (19), no Shadow -> Blood (18) -> none (0)
     assert.equal(chooseWing({ nearEnemy: true, trapped: true, breaking: false, bullMelee: false, canHitSoon: true, hitAction: true, hasShadow: true, hasBlood: true, hasMonkey: true }), 19);
     assert.equal(chooseWing({ nearEnemy: true, trapped: true, breaking: false, bullMelee: false, canHitSoon: true, hitAction: true, hasShadow: false, hasBlood: false, hasMonkey: true }), 0);
     assert.equal(chooseWing({ clowned: false, hurt: false, nearEnemy: false, moving: true, trapped: true, breaking: false, bullMelee: false, canHitSoon: false, hasShadow: true, hasBlood: false, hasAngel: false, hasMonkey: false }), 19);
     assert.equal(chooseWing({ clowned: false, hurt: false, nearEnemy: false, moving: true, trapped: true, breaking: false, bullMelee: false, canHitSoon: false, hasShadow: false, hasBlood: false, hasAngel: false, hasMonkey: false }), 0);
-    assert.equal(chooseWing({ clowned: false, hurt: false, nearEnemy: false, moving: true, trapped: false, breaking: true, bullMelee: false, canHitSoon: false, hasShadow: true, hasBlood: false, hasAngel: false, hasMonkey: true }), 11);
+    assert.equal(chooseWing({ clowned: false, hurt: false, nearEnemy: false, moving: true, trapped: false, breaking: true, bullMelee: false, canHitSoon: false, hasShadow: true, hasBlood: false, hasAngel: false, hasMonkey: true }), 19);
     assert.equal(chooseWing({ clowned: false, hurt: false, nearEnemy: false, moving: true, trapped: false, breaking: true, bullMelee: false, canHitSoon: false, hasShadow: true, hasBlood: false, hasAngel: false, hasMonkey: false }), 19);
+    assert.equal(chooseWing({ nearEnemy: false, trapped: true, breaking: false, bullMelee: false, hasShadow: false, hasBlood: false, hasMonkey: true }), 11);
+    assert.equal(chooseWing({ nearEnemy: false, trapped: false, breaking: true, bullMelee: false, hasShadow: false, hasBlood: false, hasMonkey: true }), 11);
     // Clowned & hurt no longer forces heal wings: normal rule, not attacking -> Monkey Tail (11)
     assert.equal(chooseWing({ clowned: true, hurt: true, nearEnemy: true, moving: true, trapped: false, breaking: false, bullMelee: false, canHitSoon: true, hasShadow: true, hasBlood: true, hasAngel: true, hasMonkey: true }), 11);
     // Idle hurt: Angel Wings removed, Monkey Tail (11) like old Falcon
@@ -627,6 +629,7 @@ function bench(label, fn) {
     assert.ok(!hatSysSrc.includes("ANGEL_WINGS"), "Angel Wings combos were removed (old Falcon order)");
     assert.ok(!hatSysSrc.includes("isBreaking && enemyDistSq > this.CLOSE_DISTANCE_SQ"), "Breaker Monkey Tail must not depend on enemy distance");
     assert.ok(hatSysSrc.includes('const isAttacking = hasHitAction || (mode !== "none" && !isBreaking);'), "Shadow Wings only for attacking, not breaking");
+    assert.ok(hatSysSrc.includes("if (isBreaking && hasMonkeyTail && !hasShadowWings && !hasBloodWings) {"), "trapped/breaking wears the combat wing; Monkey Tail only without one");
     const buyerSrc = fs.readFileSync(path.join(MOD_SRC, "core", "mod", "utils", "AutoBuyer.ts"), "utf8");
     assert.ok(!buyerSrc.includes("ANGEL_WINGS"), "AutoBuyer must not buy Angel Wings nobody wears");
     console.log("PASS: HatSystem clown-guard, defensiveHatSwitching toggle, ownership fallback, & Hat+Wing synergy");
@@ -1050,7 +1053,7 @@ function bench(label, fn) {
     console.log("PASS: immediate MOVE on input, camera sync order, and MovementManager death reset");
 }
 
-// 28. tankSpam: standing still it swings every reload with Tank Gear on the hit tick (Soldier between, Monkey Tail);
+// 28. tankSpam: standing still it swings every reload with Tank Gear on the hit tick (Soldier between, combat wing);
 // walking it swings / equips Tank Gear only with a target in range; resets on death
 {
     // Mirror of CombatController.main tankSpam: [swings, tankGearOnHit]
@@ -1066,12 +1069,12 @@ function bench(label, fn) {
     assert.ok(ccSrc.includes("if (targets.hasAny || isStill) {"), "tankSpam swings with a target, or every reload while standing still");
     assert.ok(ccSrc.includes("if (targets.hasBuilding || isStill) this.skinIndex = STORE_HAT_MAP.TANK_GEAR;"), "Tank Gear on the hit tick: building in range, or standing still");
     const hatSrc = fs.readFileSync(path.join(MOD_SRC, "core", "mod", "defense", "defense-modules", "HatSystem.ts"), "utf8");
-    assert.ok(hatSrc.includes('mode === "pit object breaking" || mode === "tankspam");'), "tankSpam counts as breaking, so it keeps Monkey Tail");
+    assert.ok(hatSrc.includes('mode === "pit object breaking" || mode === "tankspam");'), "tankSpam counts as breaking, so it keeps the combat wing");
 
     const modMgrSrc = fs.readFileSync(path.join(MOD_SRC, "core", "ModManager.ts"), "utf8");
     const onDeathMatch = modMgrSrc.match(/static onDeath\(\)[\s\S]*?\n    \}/);
     assert.ok(onDeathMatch && onDeathMatch[0].includes("CombatController.tankSpam = false"), "ModManager.onDeath() must reset CombatController.tankSpam");
-    console.log("PASS: tankSpam standing = Soldier/Tank flip + Monkey Tail; walking skips empty air; resets on death");
+    console.log("PASS: tankSpam standing = Soldier/Tank flip + combat wing; walking skips empty air; resets on death");
 }
 
 // 29. Sandbox (mm_exp) spawn detection unlocks trap (6) and spike (15) caps without affecting normal servers
@@ -1244,7 +1247,7 @@ function bench(label, fn) {
     // module names are written out (the build minifies class names); each key must name its module
     const modulesSrc = pick(/static modules: Record<string, ModModule> = \{[\s\S]*?\n    \};/, "modules record");
     const entries = [...modulesSrc.matchAll(/^\s+(\w+): (?:new (\w+)\(\)|this\.(\w+)),?$/gm)];
-    assert.equal(entries.length, 14, "AttackManager must register 14 combat modules");
+    assert.equal(entries.length, 15, "AttackManager must register 15 combat modules (ShameGrinder added 2026-12-10)");
     for (const [, key, cls, prop] of entries) assert.equal(key.toLowerCase(), (cls ?? prop).toLowerCase(), `module key ${key} must name its module`);
 
     // compile the real state fields + methods and run them with stub modules
@@ -1394,9 +1397,12 @@ ${methods}
     assert.ok(resources.size > 0, "no item costs found in items.ts");
     for (const r of resources) assert.ok(new RegExp(`^\\s+${r} = \\d+;`, "m").test(playerSrc), `Player must have a numeric "${r}" field for canAfford`);
 
-    const methods = pick(/    static canAfford\([\s\S]*?\n    \}/, "canAfford") + "\n" + pick(/    static place\([\s\S]*?\n    \}/, "place");
-    const js = transformSync(`class PS {\n${methods}\n}\nthis.PS = PS;`, { loader: "ts" }).code;
+    const methods = pick(/    static canAfford\([\s\S]*?\n    \}/, "canAfford") + "\n" + pick(/    static place\([\s\S]*?\n    \}/, "place") + "\n" +
+        pick(/    private static weaponReselectPending[\s\S]*?\n    \};/, "weapon re-select state");
+    const js = transformSync(`class PlacementSystem {\n${methods}\n}\nthis.PS = PlacementSystem;`, { loader: "ts" }).code;
     const sent = [];
+    const microtasks = [];
+    const endTick = () => { while (microtasks.length) microtasks.shift()(); };
     const spikes = { limit: 15, id: 2 };
     const ctx = {
         items: { list: { 6: { req: ["wood", 20, "stone", 5], group: spikes }, 0: { req: ["food", 10], group: { id: 0 } } } },
@@ -1408,7 +1414,8 @@ ${methods}
         },
         CombatController: { selectWeapon: () => sent.push("weapon") },
         PacketMap: { CLIENT_TO_SERVER: { SELECT_TO_BUILD: "build", SEND_HIT: "hit" } },
-        Input: { getAttackDir: () => 0 }
+        Input: { getAttackDir: () => 0 },
+        queueMicrotask: fn => microtasks.push(fn)
     };
     vm.runInNewContext(js, ctx);
     const PS = ctx.PS, player = ctx.Client.player;
@@ -1420,6 +1427,7 @@ ${methods}
 
     player.stone = 5; // exact cost is enough
     assert.equal(PS.place(6, 0), 4, "affordable place returns the new count");
+    endTick();
     assert.deepEqual(sent.splice(0), ["build", "hit", "weapon"], "affordable place sends select, hit, weapon re-select");
 
     player.itemCounts[2] = 15;
@@ -1430,6 +1438,7 @@ ${methods}
     ctx.Client.unlimitedBuilds = true;
     assert.equal(PS.canAfford(6), true, "sandbox (unlimitedBuilds) never blocks on resources");
     PS.place(6, 0);
+    endTick();
     assert.deepEqual(sent.splice(0), ["build", "hit", "weapon"], "sandbox place is sent even with 0 resources");
     console.log("PASS: unaffordable places send nothing; exact cost, caps and sandbox behave as before");
 }
@@ -1819,4 +1828,415 @@ ${requestBlock}
     assert.ok(upd.indexOf("this.getAttackDir(true)") > 0 && upd.indexOf("this.getAttackDir(true)") < loopAt, "aim is read before the object loop");
     assert.equal(upd.split("getAttackDir(").length - 1, 2, "aim and mouse direction are read once each per tick");
     console.log("PASS: breaker spike lists unchanged, trap replace check only with a spike, aim read once per tick");
+}
+
+// 49. Kick/disconnect packet "B" [reason] is shown on the disconnected page (moomodding's client: "B" -> disconnect(reason))
+{
+    // Mirrors Socket.onClose reason pick
+    const pick = (evReason, serverReason, code) => evReason || serverReason || (code === 4001 ? "Invalid Connection" : "No reason provided");
+    assert.equal(pick("", "Kicked for spam", 1005), "Kicked for spam");
+    assert.equal(pick("server full", "Kicked", 1000), "server full", "a close-frame reason still wins");
+    assert.equal(pick("", "", 4001), "Invalid Connection");
+    assert.equal(pick("", "", 1006), "No reason provided");
+
+    const sock = fs.readFileSync(path.join(MOD_SRC, "core", "socket", "Socket.ts"), "utf8");
+    const onMsg = sock.slice(sock.indexOf("private onMessage("), sock.indexOf("private handlerErrorCounts"));
+    const at = onMsg.indexOf("type === PacketMap.SERVER_TO_CLIENT.DISCONNECT");
+    assert.ok(at > 0, "Socket.onMessage must handle DISCONNECT");
+    assert.ok(at < onMsg.indexOf("PacketBatcher.UI_PACKETS.has(type)") && at < onMsg.indexOf("PacketBatcher.add("), "DISCONNECT is handled before batching (PacketBatcher.stop() would drop it)");
+    assert.ok(/this\.serverDisconnectReason = String\(data\[0\] \?\? ""\);[\s\S]*?this\.close\(\);\s*return;/.test(onMsg), "store the reason, then close like moomodding's own client");
+    assert.ok(sock.includes('ev.reason || this.serverDisconnectReason ||'), "disconnected page shows the server reason");
+    console.log("PASS: server kick reason ('B') is kept and shown; close code 4001 reads 'Invalid Connection'");
+}
+
+// 50. Auto Save off keeps the saved settings (only records "off"); Development Analytics is off by default, old saves migrate
+{
+    // Mirrors Menu.saveSettings with Auto Save off
+    const saveOff = (stored) => {
+        const saved = stored ? JSON.parse(stored) : {};
+        if (saved.autoSaveSettings !== false) {
+            if (Object.keys(saved).length === 0) saved.__version = 2;
+            saved.autoSaveSettings = false;
+            return JSON.stringify(saved);
+        }
+        return stored;
+    };
+    const kept = JSON.parse(saveOff(JSON.stringify({ __version: 2, autoSaveSettings: true, autoPlacing: true, angleFinderLevel: "3" })));
+    assert.deepEqual(kept, { __version: 2, autoSaveSettings: false, autoPlacing: true, angleFinderLevel: "3" }, "other settings stay saved");
+    assert.deepEqual(JSON.parse(saveOff(null)), { __version: 2, autoSaveSettings: false }, "fresh install: the off switch alone is saved");
+    const already = JSON.stringify({ __version: 2, autoSaveSettings: false, x: 1 });
+    assert.equal(saveOff(already), already, "already off: nothing is rewritten");
+
+    const menu = fs.readFileSync(path.join(MOD_SRC, "core", "menu", "Menu.ts"), "utf8");
+    const save = menu.slice(menu.indexOf("static async saveSettings()"), menu.indexOf("static collectSettings()"));
+    assert.ok(!save.includes("removeItem"), "Auto Save off must not delete saved settings");
+    const analytics = menu.slice(menu.indexOf('id: "improvementLogging"'), menu.indexOf('id: "autoSaveSettings"'));
+    assert.ok(/\}\],\s*\/\/[^\n]*\n\s*status: false/.test(analytics), "Development Analytics defaults to off");
+    assert.ok(menu.includes("static readonly SETTINGS_VERSION = 2;"), "settings version bumped for the migration");
+    assert.ok(menu.includes("1: (data) => { delete data.improvementLogging; }"), "v1 saves drop the old analytics default");
+    console.log("PASS: Auto Save off keeps saved settings; Development Analytics off by default (old saves migrated)");
+}
+
+// 51. Weapon re-select after place/heal is skipped only before a different item (server facts measured on moomodding 2026-12-10)
+{
+    // Server model from the live test: used item -> weapon in hand; failed -> item stays held;
+    // select a different item -> switch; select the held item -> put away (-1)
+    const server = (sent) => {
+        let build = -1, swings = 0;
+        const tried = [];
+        for (const p of sent) {
+            if (p[0] === "w") build = -1;
+            else if (p[0] === "z") build = build === p[1] ? -1 : p[1];
+            else if (build < 0) swings++;
+            else { tried.push(build); if (p[1].ok) build = -1; }
+        }
+        return { build, swings, tried };
+    };
+    const runOld = (uses) => uses.flatMap(u => [["z", u.id], ["F", u], ["w"]]);
+    // Mirrors PlacementSystem.place + flushWeaponReselect (the final flush is the queued microtask)
+    const runNew = (uses) => {
+        const sent = [];
+        let pending = false, last = -1;
+        const flush = () => { if (!pending) return; pending = false; sent.push(["w"]); };
+        for (const u of uses) {
+            if (pending && last === u.id) flush();
+            sent.push(["z", u.id], ["F", u]);
+            last = u.id;
+            pending = true;
+        }
+        flush();
+        return sent;
+    };
+
+    let rng = 51;
+    const rand = () => (rng = (rng * 1103515245 + 12345) % 2147483648) / 2147483648;
+    let savedTotal = 0;
+    for (let n = 0; n < 5000; n++) {
+        const uses = Array.from({ length: 1 + Math.floor(rand() * 6) }, () => ({ id: [0, 0, 6, 15, 10][Math.floor(rand() * 5)], ok: rand() < 0.7 }));
+        const oldS = runOld(uses), newS = runNew(uses);
+        const a = server(oldS), b = server(newS);
+        assert.equal(b.swings, 0, "a place/heal must never turn into a weapon swing");
+        assert.equal(b.build, -1, "weapon is in hand when the run ends");
+        assert.deepEqual(b.tried, a.tried, "every use tries the intended item, same as before");
+        const switches = uses.filter((u, i) => i > 0 && uses[i - 1].id !== u.id).length;
+        assert.equal(oldS.length - newS.length, switches, "saves exactly one packet per change of item");
+        savedTotal += switches;
+    }
+    assert.equal(runNew([{ id: 0, ok: true }, { id: 0, ok: false }, { id: 0, ok: true }]).length, 9, "3 heals of one food: same 9 packets as before");
+    assert.equal(runNew([{ id: 0, ok: true }, { id: 15, ok: true }]).length, 5, "heal + trap: 5 packets instead of 6");
+
+    const ps = fs.readFileSync(path.join(MOD_SRC, "core", "mod", "combat", "core", "PlacementSystem.ts"), "utf8");
+    const place = ps.slice(ps.indexOf("static place("), ps.indexOf("private static weaponReselectPending"));
+    assert.ok(!place.includes("CombatController.selectWeapon()"), "place() no longer re-selects after every use");
+    assert.ok(/if \(this\.weaponReselectPending && this\.lastPlacedId === id\) this\.flushWeaponReselect\(\);\s*\n\s*Client\.socket\.sendMsg\(PacketMap\.CLIENT_TO_SERVER\.SELECT_TO_BUILD/.test(place), "same item again: weapon re-selected first");
+    assert.ok(place.includes("queueMicrotask(this.flushWeaponReselect)"), "re-select still sent when the tick's code ends");
+    assert.ok(/flushWeaponReselect = \(\) => \{\s*if \(!PlacementSystem\.weaponReselectPending\) return;\s*PlacementSystem\.weaponReselectPending = false;\s*CombatController\.selectWeapon\(\);/.test(ps), "flush sends the weapon select once");
+    console.log(`PASS: weapon re-select skipped only before a different item (5000 runs, ${savedTotal} packets saved, 0 swings)`);
+}
+
+// 52. Shame Grind works again: fakes bull hits on a trapped enemy, holds Apple Insta until shamed / stopped healing / 12 fakes
+{
+    const { transformSync } = await import("esbuild");
+    const src = fs.readFileSync(path.join(MOD_SRC, "core", "mod", "combat", "modules", "ShameGrinder.ts"), "utf8")
+        .replace(/^import .*$/gm, "").replace("export default class", "class");
+    const js = transformSync(`${src}\nthis.ShameGrinder = ShameGrinder;`, { loader: "ts" }).code;
+
+    const settings = { shameGrind: true, appleInsta: true, autoPlacing: true, replacer: true };
+    const queued = [];
+    const enemy = { sid: 5, trap: {}, clowned: false, health: 100, shameCount: 0 };
+    const ctx = {
+        CombatModule: class { run() { if (this.canExecute()) this.execute(); } init() { if (!this.i) { this.i = 1; this.initialize(); } } },
+        Menu: { getValue: id => settings[id] },
+        ModManager: { tick: 0, enemyData: { nearest: enemy }, activityList: [] },
+        Client: { player: { weapons: [5, 10] } },
+        WEAPON_ID_MAP: { GREAT_HAMMER: 10 },
+        PlayerCombatManager: { fetch: () => ({ reload: 1, id: 5 }) },
+        CombatUtils: { canAttack: () => true },
+        HatSystem: { allowHatSwitch: () => true },
+        AttackManager: { isAttacking: () => false, checkForAutoPushingStatus: () => false, prepareBullHitSequence: () => { }, addAttackQueue: q => queued.push(q) },
+        AttackQueuePool: { createAttackQueue: () => ({ sequence: [], grade: 0, cost: 0 }) }
+    };
+    vm.runInNewContext(js, ctx);
+    const sg = new ctx.ShameGrinder();
+    const tick = () => { ctx.ModManager.tick++; sg.init(); sg.update(); sg.run(); };
+
+    tick();
+    assert.equal(queued.length, 1, "trapped enemy: first fake bull hit queued");
+    assert.equal(queued[0].grade, 2, "fake has grade 2 (below Apple Insta's 3)");
+    assert.ok(sg.holdsAppleInsta(), "Apple Insta waits while grinding");
+    enemy.health = 70; enemy.shameCount = 1; // hit landed, enemy ate right after
+    tick(); tick();
+    assert.equal(sg.finished, false, "shame rose: keep grinding");
+    assert.equal(queued.length, 2, "next fake after the judge");
+    enemy.health = 40; // landed, no shame gain: they stopped eating after hits
+    tick(); tick();
+    assert.ok(sg.finished && !sg.holdsAppleInsta(), "stopped healing after a landed fake: Apple Insta may go");
+    assert.ok(ctx.ModManager.activityList.includes("shameGrind:stoppedHealing"));
+
+    enemy.sid = 6; enemy.shameCount = 0; enemy.health = 100;
+    tick();
+    assert.ok(sg.holdsAppleInsta() && sg.fakes === 1, "new enemy: starts over");
+    enemy.clowned = true;
+    tick();
+    assert.ok(sg.finished, "shamed enemy (clowned): Apple Insta may go at once");
+
+    enemy.clowned = false; enemy.trap = undefined; tick();
+    enemy.trap = {}; queued.length = 0;
+    for (let i = 0; i < 40 && !sg.finished; i++) { enemy.shameCount++; tick(); }
+    assert.ok(sg.finished && sg.fakes === ctx.ShameGrinder.MAX_FAKES, "gives up after 12 fakes, never stalls the kill");
+
+    enemy.trap = undefined; tick(); enemy.trap = {}; queued.length = 0;
+    ctx.Client.player.weapons[1] = 7; tick();
+    assert.equal(queued.length, 0, "no great hammer: no fake");
+    settings.shameGrind = false;
+    assert.equal(sg.holdsAppleInsta(), false, "toggle off: never holds Apple Insta");
+
+    const am = fs.readFileSync(path.join(MOD_SRC, "core", "mod", "combat", "core", "AttackManager.ts"), "utf8");
+    assert.ok(am.indexOf("ShameGrinder: this.shameGrinder") > 0 && am.indexOf("ShameGrinder: this.shameGrinder") < am.indexOf("AppleInstakiller: this.appleInstakiller"), "Shame Grind runs before Apple Insta");
+    const ai = fs.readFileSync(path.join(MOD_SRC, "core", "mod", "combat", "modules", "AppleInstakiller.ts"), "utf8");
+    assert.ok(ai.includes("if (AttackManager.shameGrinder.holdsAppleInsta()) return false;"), "Apple Insta waits for Shame Grind");
+    const menu = fs.readFileSync(path.join(MOD_SRC, "core", "menu", "Menu.ts"), "utf8");
+    const item = menu.slice(menu.indexOf('id: "shameGrind"'), menu.indexOf('id: "appleInsta"'));
+    assert.ok(!item.includes("disabled: true") && item.includes("status: false"), "toggle usable again, off by default");
+    console.log("PASS: Shame Grind fakes on trapped enemies and releases Apple Insta (shamed / stopped healing / 12 fakes)");
+}
+
+// 53. Release flags: death logs need Development Analytics; IS_DEVELOPMENT_MODE stays true (it only blocks webhook sending)
+{
+    // Mirrors SocketListener.sendFplToDiscord: what happens on death / "!plog"
+    const outcome = ({ manual, analytics, localCopy, dev }) => {
+        if (!manual && !analytics) return "nothing";
+        const download = manual || localCopy;
+        const send = analytics && !dev && !manual;
+        return [download && "download", send && "send"].filter(Boolean).join("+") || "nothing";
+    };
+    assert.equal(outcome({ manual: false, analytics: false, localCopy: true, dev: true }), "nothing", "analytics off: no download on death even with Local Copy on");
+    assert.equal(outcome({ manual: false, analytics: true, localCopy: true, dev: true }), "download", "analytics + Local Copy: download, dev mode blocks sending");
+    assert.equal(outcome({ manual: false, analytics: true, localCopy: false, dev: true }), "nothing");
+    assert.equal(outcome({ manual: true, analytics: false, localCopy: false, dev: true }), "download", "!plog always downloads");
+
+    const sl = fs.readFileSync(path.join(MOD_SRC, "core", "socket", "SocketListener.ts"), "utf8");
+    const fn = sl.slice(sl.indexOf("static sendFplToDiscord("), sl.indexOf("static resetWorld()"));
+    const gate = fn.indexOf('if (!manual && !Menu.getValue("improvementLogging")) return;');
+    assert.ok(gate > 0 && gate < fn.indexOf("compileBinaryLog") && gate < fn.indexOf("link.click()"), "analytics gate runs before the log is built or downloaded");
+    const cfg = JSON.parse(fs.readFileSync(path.join(MOD_SRC, "utils", "utils", "config", "scriptConfiguration.json"), "utf8"));
+    assert.equal(cfg.IS_DEVELOPMENT_MODE, true, "IS_DEVELOPMENT_MODE stays true: false would let the webhook send (needs the user's OK)");
+    console.log("PASS: death logs need Development Analytics; IS_DEVELOPMENT_MODE keeps webhook sending blocked");
+}
+
+// 54. Chat :shortname: -> emoji matches emojione 4.5.0 exactly, without bundling emojione (~650 KB of the old 1.1 MB bundle)
+{
+    const { buildSync } = await import("esbuild");
+    const { createRequire } = await import("node:module");
+    const emojione = createRequire(path.join(ROOT, "mod-source", "package.json"))("emojione");
+    const built = buildSync({
+        entryPoints: [path.join(MOD_SRC, "utils", "utils", "text", "shortnameToUnicode.ts")],
+        tsconfig: path.join(ROOT, "mod-source", "tsconfig.json"),
+        bundle: true, format: "cjs", platform: "neutral", write: false
+    }).outputFiles[0].text;
+    const mod = { exports: {} };
+    vm.runInNewContext(built, { module: mod, exports: mod.exports });
+    const ours = mod.exports.default;
+    const same = (s) => assert.equal(ours(s), emojione.shortnameToUnicode(s), `differs on ${JSON.stringify(s)}`);
+
+    const names = [];
+    for (const key in emojione.emojioneList) names.push(key, ...emojione.emojioneList[key].shortnames);
+    for (const n of names) { same(n); same(n.toUpperCase()); same(`a${n}b ${n}${n}`); }
+    for (const s of ["", "no emoji", ":smile:", "::smile::", ":a:smile:", ":smile", "<span>:smile:</span>", "<img src=x>:fire:",
+        "<a href=':joy:'>:joy:</a>", ":+1: :-1: :thumbsup:", ":SMILE: :Smile:", "/shrug :shrug:", ":__proto__: :constructor:"]) same(s);
+
+    // random chat lines from names, colons, tags and text (seeded LCG so failures repeat)
+    let seed = 7;
+    const rnd = (n) => (seed = (seed * 1103515245 + 12345) % 2147483648) % n;
+    const parts = [":", "::", " ", "x", "<span>", "</span>", "<p>", "smile", "+1", ...names.slice(0, 300), ...names.slice(-300)];
+    for (let i = 0; i < 5000; i++) {
+        let s = "";
+        for (let j = 0, len = 1 + rnd(8); j < len; j++) s += parts[rnd(parts.length)];
+        same(s);
+    }
+
+    const sl = fs.readFileSync(path.join(MOD_SRC, "core", "socket", "SocketListener.ts"), "utf8");
+    assert.ok(!sl.includes("emojione") && sl.includes("msg = shortnameToUnicode(msg);"), "chat uses the local shortnameToUnicode");
+    const bundlePath = path.join(ROOT, "mod-source", "dist", "bundle.js");
+    if (fs.existsSync(bundlePath)) assert.ok(!fs.readFileSync(bundlePath, "utf8").includes("emojioneList"), "emojione must not be in the bundle (rebuild?)");
+    console.log(`PASS: chat shortnames identical to emojione on ${names.length * 3 + 5013} inputs; emojione not bundled`);
+}
+
+// 55. Performance Mode: off keeps the screen's pixel density (old behavior), on draws 1 canvas px per CSS px
+{
+    const { transformSync } = await import("esbuild");
+    const wr = fs.readFileSync(path.join(MOD_SRC, "rendering", "core", "WindowResizer.ts"), "utf8");
+    const resize = wr.match(/    static resize\(\) \{[\s\S]*?\n    \}/)?.[0];
+    assert.ok(resize, "WindowResizer.resize not found");
+    const js = transformSync(`class WindowResizer {\n${resize}\n}\nthis.WindowResizer = WindowResizer;`, { loader: "ts" }).code;
+    const settings = { performanceMode: false };
+    const ctx = {
+        Menu: { menuElement: { style: {} }, getValue: (id) => settings[id] },
+        window: { innerWidth: 1920, innerHeight: 1080 },
+        RendererSystem: { nativePixelDensity: 1.25, pixelDensity: 1.25 },
+        RenderingConfig: { maxScreenWidth: 1920, maxScreenHeight: 1080 },
+        gameCanvas: { style: {} },
+        mainContext: { setTransform() { }, getTransform() { return null; } }
+    };
+    vm.runInNewContext(js, ctx);
+    ctx.WindowResizer.resize();
+    assert.deepEqual([ctx.gameCanvas.width, ctx.gameCanvas.height, ctx.RendererSystem.pixelDensity], [2400, 1350, 1.25], "off: native density");
+    settings.performanceMode = true;
+    ctx.WindowResizer.resize();
+    assert.deepEqual([ctx.gameCanvas.width, ctx.gameCanvas.height, ctx.RendererSystem.pixelDensity], [1920, 1080, 1], "on: 1x density");
+
+    const rs = fs.readFileSync(path.join(MOD_SRC, "rendering", "RendererSystem.ts"), "utf8");
+    assert.ok(rs.includes('if ((Menu.getValue("performanceMode") ? 1 : this.nativePixelDensity) !== this.pixelDensity) WindowResizer.resize();'), "renderGame applies a toggle change");
+    console.log("PASS: Performance Mode switches canvas density 1.25x -> 1x (2400x1350 -> 1920x1080) and back");
+}
+
+// 56. Breaker near an enemy: Tank Gear only when it saves a hit; a forced-Soldier threat that outlasts one
+//     hold-off stops the 2-tick wait before every hit (user report 2026-12-10: breaker slows with an enemy close)
+{
+    // Mirrors BreakerUtils.getObjectDamage/hitsUntilBreak + ObjectBreaker.breakHat (items.ts: great hammer dmg 10 sDmg 7.5, polearm 45)
+    const hits = (dmg, hp) => (dmg <= 0 ? Infinity : Math.ceil(hp / dmg));
+    const breakHat = (dmg, hp, ownsTank = true) => (hits(ownsTank ? dmg * 3.3 : dmg, hp) < hits(dmg, hp) ? "tank" : "soldier");
+    assert.equal(breakHat(10 * 7.5, 500), "tank", "full pit trap with a hammer: Tank saves hits (3 vs 7)");
+    assert.equal(breakHat(10 * 7.5, 70), "soldier", "a hit that finishes the trap anyway must not wait for Tank");
+    assert.equal(breakHat(10 * 7.5, 500, false), "soldier", "no Tank Gear owned: never wait for it");
+    assert.equal(breakHat(45, 400), "tank", "polearm on spikes: Tank saves hits");
+
+    // Mirrors AutoBreaker.main ready-tick logic while the defense forces Soldier (hammer, reload 4 ticks)
+    const sim = (pressureRule, threat, R = 4, ticks = 40) => {
+        let ready = 0, hold = 0, pressure = false;
+        const out = [];
+        for (let t = 0; t < ticks; t++) {
+            if (t < ready) continue;
+            if (threat(t)) {
+                if ((pressureRule && pressure) || ++hold > 2) { hold = 0; pressure = true; out.push([t, "soldier"]); ready = t + R; }
+                continue;
+            }
+            pressure = false; hold = 0; out.push([t, "tank"]); ready = t + R;
+        }
+        return out;
+    };
+    const always = sim(true, () => true), alwaysOld = sim(false, () => true);
+    assert.deepEqual(always.slice(0, 4).map(h => h[0]), [2, 6, 10, 14], "holding enemy: one 2-tick wait, then a hit every reload");
+    assert.deepEqual(alwaysOld.slice(0, 4).map(h => h[0]), [2, 8, 14, 20], "old: 2 lost ticks before every hit");
+    const clears = sim(true, t => t < 8);
+    assert.deepEqual(clears.slice(0, 3), [[2, "soldier"], [6, "soldier"], [10, "tank"]], "threat gone: Tank again on the next ready tick");
+    assert.deepEqual(sim(true, t => t < 7).slice(0, 2), [[2, "soldier"], [6, "soldier"]], "known trade-off: a threat ending right after a ready tick costs that Tank window");
+
+    const src = (p) => fs.readFileSync(path.join(MOD_SRC, ...p.split("/")), "utf8");
+    const ab = src("core/mod/defense/modules/AutoBreaker.ts");
+    const main = ab.slice(ab.indexOf("static main()"));
+    const at = (s) => main.indexOf(s);
+    assert.ok(at("ObjectBreaker.breakHat(") > 0 && at("ObjectBreaker.breakHat(") < at("HatSystem.allowHatSwitch()"), "Tank check comes before the hold-offs");
+    assert.ok(at("HatSystem.allowHatSwitch()") < at("this.shouldUseTank()"), "hold-off order unchanged");
+    assert.ok(/this\.holdOffOrHit\("tankHoldOff", this\.underPressure\)\) this\.underPressure = true;/.test(main), "a failed tank hold-off sets pressure");
+    assert.ok(/this\.underPressure = true;\s*\n\s*return true;\s*\n\s*\}\s*\n\s*this\.underPressure = false;/.test(main), "pressure clears on a ready tick without the forced Soldier");
+    assert.ok(/if \(!player\.trap\) \{[\s\S]*?this\.underPressure = false;/.test(main), "pressure clears when the trap is gone");
+    assert.ok(!main.includes("holdOffOrHit(\"antiPreHit\", this.underPressure"), "the 1-tick anti pre-hit wait is not skipped");
+    const ob = src("core/mod/defense/modules/ObjectBreaker.ts");
+    assert.ok(ob.includes("CombatController.skinIndex = this.breakHat(id, this.targetObject.health);"), "walk breaker uses the same Tank rule");
+    for (const f of ["core/mod/defense/modules/AutoBreaker.ts", "core/mod/defense/modules/ObjectBreaker.ts"])
+        assert.ok(!src(f).includes("twoHitRequireTank"), `${f}: twoHitRequireTank is gone (breakHat covers it)`);
+    console.log("PASS: breaker uses Tank only when it saves a hit; a holding enemy no longer costs 2 ticks per hit");
+}
+
+// 57. TickProfiler: !prof toggles timing; report sorts by total time; off = callers record nothing
+{
+    const { transformSync } = await import("esbuild");
+    const profSrc = fs.readFileSync(path.join(MOD_SRC, "core", "utils", "TickProfiler.ts"), "utf8")
+        .replace(/export default class/, "class");
+    const ctx = { performance: { now: () => ctx.clock }, clock: 0 };
+    vm.runInNewContext(transformSync(`${profSrc}\nthis.TickProfiler = TickProfiler;`, { loader: "ts" }).code, ctx);
+    const P = ctx.TickProfiler;
+    assert.equal(P.enabled, false, "profiler starts off");
+    assert.equal(P.toggle(), null, "first toggle starts a run");
+    assert.equal(P.enabled, true);
+    P.record("fast", 0.1); P.record("fast", 0.3);
+    P.record("slow", 2); P.record("slow", 4);
+    ctx.clock = 5000;
+    const report = P.toggle();
+    assert.equal(P.enabled, false, "second toggle stops the run");
+    assert.equal(report[0], "profile 5.0 s (avg / max ms, calls)");
+    assert.equal(report[1], "slow: 3.000 / 4.00, 2", "slowest total first");
+    assert.equal(report[2], "fast: 0.200 / 0.30, 2");
+    P.toggle();
+    assert.equal(P.toggle().length, 1, "a new run starts from zero (old rows are hidden, not summed)");
+
+    const mm = fs.readFileSync(path.join(MOD_SRC, "core", "ModManager.ts"), "utf8");
+    assert.ok(mm.includes("const t0 = TickProfiler.enabled ? performance.now() : 0;"), "safe() only reads the clock while profiling");
+    assert.ok(mm.includes("if (TickProfiler.enabled) TickProfiler.record(name, performance.now() - t0);"), "safe() records every step");
+    const pm = fs.readFileSync(path.join(MOD_SRC, "core", "utils", "PacketManager.ts"), "utf8");
+    assert.ok(/data\[0\] === "!prof"[\s\S]*?return false;/.test(pm), "!prof is handled locally and never sent as chat");
+    console.log("PASS: TickProfiler toggles with !prof, sorts by total time, and costs one boolean check while off");
+}
+
+// 58. Reload uses the hat worn at the hit: Samurai Armor (atkSpd 0.78) shortens that reload; other hats and unseen weapons keep weapon speed
+{
+    const { transformSync } = await import("esbuild");
+    const read = rel => fs.readFileSync(path.join(MOD_SRC, ...rel.split("/")), "utf8");
+    const pcmSrc = read("core/logic/players/core/PlayerCombatManager.ts");
+    const playerSrc = read("constants/Player.ts");
+    const pick = (src, re, name) => { const m = src.match(re)?.[0]; assert.ok(m, `${name} not found`); return m; };
+    const pcm = pick(pcmSrc, /    private static resolveHitReloads\([\s\S]*?\n    \}/, "resolveHitReloads") + "\n" +
+        pick(pcmSrc, /    static updateReloads\([\s\S]*?\n    \}/, "updateReloads");
+    const getter = pick(playerSrc, /    getReloadSpeed\([\s\S]*?\n    \}/, "getReloadSpeed");
+    const ctx = {
+        items: { weapons: { 3: { speed: 300 }, 9: { speed: 600 } } },
+        hatMap: new Map([[20, { id: 20, atkSpd: 0.78 }], [6, { id: 6 }]]),
+        ModManager: { tick: 0 },
+        ScriptConfig: { TURRET_GEAR_RELOAD: 2500 }
+    };
+    vm.runInNewContext(transformSync(`class PCM {\n${pcm}\n}\nclass P {\n${getter}\n}\nthis.PCM = PCM; this.P = P;`, { loader: "ts" }).code, ctx);
+
+    const mk = skin => Object.assign(new ctx.P(), {
+        reloads: { 3: 0, 9: 1, 53: 1 }, reloadSpeeds: {}, pendingHitWeapons: [3], skinIndex: skin, weaponIndex: 3, buildIndex: -1,
+        weaponData: { primary: 3, secondary: 9, lastPrimaryTickHit: 0, lastSecondaryTickHit: -10, lastTurretTickHit: -10 }
+    });
+
+    const samurai = mk(20);
+    ctx.ModManager.tick = 1; // the update in the hit's batch: hat is known, reload does not grow yet
+    ctx.PCM.updateReloads(samurai, 111);
+    assert.ok(Math.abs(samurai.reloadSpeeds[3] - 234) < 1e-9, "Samurai hit: 300 ms × 0.78 = 234 ms");
+    assert.equal(samurai.pendingHitWeapons.length, 0, "pending hits are consumed");
+    assert.equal(samurai.reloads[3], 0);
+    samurai.skinIndex = 6; // switching hats after the hit does not change the running reload
+    ctx.ModManager.tick = 2;
+    ctx.PCM.updateReloads(samurai, 111);
+    assert.ok(Math.abs(samurai.reloads[3] - 111 / 234) < 1e-9, "reload grows by 111 / 234 per tick");
+    ctx.ModManager.tick = 3;
+    ctx.PCM.updateReloads(samurai, 111);
+    ctx.ModManager.tick = 4;
+    ctx.PCM.updateReloads(samurai, 111);
+    assert.equal(samurai.reloads[3], 1, "Samurai katana ready after 3 growth ticks (same tick as plain 300 ms: 111 ms tick steps)");
+
+    // where it changes the tick: polearm 700 ms -> 546 ms is ready after 5 growth ticks instead of 7
+    ctx.items.weapons[5] = { speed: 700 };
+    const growTicks = skin => {
+        const p = Object.assign(mk(skin), { reloads: { 5: 0, 53: 1 }, pendingHitWeapons: [5], weaponIndex: 5 });
+        p.weaponData.primary = 5;
+        let n = 0;
+        for (let t = 1; p.reloads[5] < 1 && t < 50; t++) {
+            ctx.ModManager.tick = t;
+            ctx.PCM.updateReloads(p, 111);
+            if (t > 1) n++;
+        }
+        return n;
+    };
+    assert.equal(growTicks(20), 5, "Samurai polearm: 546 / 111 -> 5 ticks");
+    assert.equal(growTicks(6), 7, "plain polearm: 700 / 111 -> 7 ticks");
+
+    const soldier = mk(6);
+    ctx.ModManager.tick = 1;
+    ctx.PCM.updateReloads(soldier, 111);
+    assert.equal(soldier.reloadSpeeds[3], 300, "hat without atkSpd keeps weapon speed");
+    assert.equal(mk(0).getReloadSpeed(9), 600, "weapon never seen hitting uses its plain speed");
+
+    const def = read("core/mod/defense/DefenseSystem.ts");
+    assert.ok(def.includes("isReloadThreat(primary.reload, primary.reloadSpeed)") && def.includes("isReloadThreat(secondary.reload, secondary.reloadSpeed)"), "defense threat uses the hit's reload time");
+    assert.ok(!/items\.weapons\[(primary|secondary)\.id\]\.speed/.test(def + read("core/ModManager.ts")), "no reload check reads plain weapon speed");
+    assert.ok(read("core/socket/events/core/GatherAnimationEvent.ts").includes("player.pendingHitWeapons.push(index);"), "melee hits are queued");
+    assert.ok(read("core/logic/ProjectileManager.ts").includes("source.pendingHitWeapons.push(weaponID);"), "ranged hits are queued");
+    assert.ok(read("core/mod/combat/modules/OneTicker.ts").includes("enemy.getReloadSpeed(wpnIndex)"), "OneTicker uses the hit's reload time");
+    assert.ok(read("core/mod/defense/defense-modules/HatSystem.ts").includes("enemy.getReloadSpeed(WEAPON_ID_MAP.POLEARM)"), "polearm Soldier check uses the hit's reload time");
+    assert.ok(pcmSrc.includes("data.reloadSpeed = group === 2 ? ScriptConfig.TURRET_GEAR_RELOAD : player.getReloadSpeed(id);"), "fetch() exposes reloadSpeed");
+    console.log("PASS: reload time uses the hat at the hit (Samurai ×0.78); other hats and unseen weapons keep weapon speed");
 }

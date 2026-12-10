@@ -20,8 +20,8 @@ export default class BreakerUtils {
         return dmg;
     }
 
-    static hitsUntilBreak(player: Player, id: number, health: number) {
-        const damage = this.getObjectDamage(player, id < 9 ? 0 : 1);
+    static hitsUntilBreak(player: Player, id: number, health: number, dontUseTank?: boolean) {
+        const damage = this.getObjectDamage(player, id < 9 ? 0 : 1, dontUseTank);
         if (damage <= 0) return Infinity;
         return Math.ceil(health / damage);
     }
