@@ -1394,9 +1394,12 @@ ${methods}
     assert.ok(resources.size > 0, "no item costs found in items.ts");
     for (const r of resources) assert.ok(new RegExp(`^\\s+${r} = \\d+;`, "m").test(playerSrc), `Player must have a numeric "${r}" field for canAfford`);
 
-    const methods = pick(/    static canAfford\([\s\S]*?\n    \}/, "canAfford") + "\n" + pick(/    static place\([\s\S]*?\n    \}/, "place");
-    const js = transformSync(`class PS {\n${methods}\n}\nthis.PS = PS;`, { loader: "ts" }).code;
+    const methods = pick(/    static canAfford\([\s\S]*?\n    \}/, "canAfford") + "\n" + pick(/    static place\([\s\S]*?\n    \}/, "place") + "\n" +
+        pick(/    private static weaponReselectPending[\s\S]*?\n    \};/, "weapon re-select state");
+    const js = transformSync(`class PlacementSystem {\n${methods}\n}\nthis.PS = PlacementSystem;`, { loader: "ts" }).code;
     const sent = [];
+    const microtasks = [];
+    const endTick = () => { while (microtasks.length) microtasks.shift()(); };
     const spikes = { limit: 15, id: 2 };
     const ctx = {
         items: { list: { 6: { req: ["wood", 20, "stone", 5], group: spikes }, 0: { req: ["food", 10], group: { id: 0 } } } },
@@ -1408,7 +1411,8 @@ ${methods}
         },
         CombatController: { selectWeapon: () => sent.push("weapon") },
         PacketMap: { CLIENT_TO_SERVER: { SELECT_TO_BUILD: "build", SEND_HIT: "hit" } },
-        Input: { getAttackDir: () => 0 }
+        Input: { getAttackDir: () => 0 },
+        queueMicrotask: fn => microtasks.push(fn)
     };
     vm.runInNewContext(js, ctx);
     const PS = ctx.PS, player = ctx.Client.player;
@@ -1420,6 +1424,7 @@ ${methods}
 
     player.stone = 5; // exact cost is enough
     assert.equal(PS.place(6, 0), 4, "affordable place returns the new count");
+    endTick();
     assert.deepEqual(sent.splice(0), ["build", "hit", "weapon"], "affordable place sends select, hit, weapon re-select");
 
     player.itemCounts[2] = 15;
@@ -1430,6 +1435,7 @@ ${methods}
     ctx.Client.unlimitedBuilds = true;
     assert.equal(PS.canAfford(6), true, "sandbox (unlimitedBuilds) never blocks on resources");
     PS.place(6, 0);
+    endTick();
     assert.deepEqual(sent.splice(0), ["build", "hit", "weapon"], "sandbox place is sent even with 0 resources");
     console.log("PASS: unaffordable places send nothing; exact cost, caps and sandbox behave as before");
 }
@@ -1866,4 +1872,61 @@ ${requestBlock}
     assert.ok(menu.includes("static readonly SETTINGS_VERSION = 2;"), "settings version bumped for the migration");
     assert.ok(menu.includes("1: (data) => { delete data.improvementLogging; }"), "v1 saves drop the old analytics default");
     console.log("PASS: Auto Save off keeps saved settings; Development Analytics off by default (old saves migrated)");
+}
+
+// 51. Weapon re-select after place/heal is skipped only before a different item (server facts measured on moomodding 2026-12-10)
+{
+    // Server model from the live test: used item -> weapon in hand; failed -> item stays held;
+    // select a different item -> switch; select the held item -> put away (-1)
+    const server = (sent) => {
+        let build = -1, swings = 0;
+        const tried = [];
+        for (const p of sent) {
+            if (p[0] === "w") build = -1;
+            else if (p[0] === "z") build = build === p[1] ? -1 : p[1];
+            else if (build < 0) swings++;
+            else { tried.push(build); if (p[1].ok) build = -1; }
+        }
+        return { build, swings, tried };
+    };
+    const runOld = (uses) => uses.flatMap(u => [["z", u.id], ["F", u], ["w"]]);
+    // Mirrors PlacementSystem.place + flushWeaponReselect (the final flush is the queued microtask)
+    const runNew = (uses) => {
+        const sent = [];
+        let pending = false, last = -1;
+        const flush = () => { if (!pending) return; pending = false; sent.push(["w"]); };
+        for (const u of uses) {
+            if (pending && last === u.id) flush();
+            sent.push(["z", u.id], ["F", u]);
+            last = u.id;
+            pending = true;
+        }
+        flush();
+        return sent;
+    };
+
+    let rng = 51;
+    const rand = () => (rng = (rng * 1103515245 + 12345) % 2147483648) / 2147483648;
+    let savedTotal = 0;
+    for (let n = 0; n < 5000; n++) {
+        const uses = Array.from({ length: 1 + Math.floor(rand() * 6) }, () => ({ id: [0, 0, 6, 15, 10][Math.floor(rand() * 5)], ok: rand() < 0.7 }));
+        const oldS = runOld(uses), newS = runNew(uses);
+        const a = server(oldS), b = server(newS);
+        assert.equal(b.swings, 0, "a place/heal must never turn into a weapon swing");
+        assert.equal(b.build, -1, "weapon is in hand when the run ends");
+        assert.deepEqual(b.tried, a.tried, "every use tries the intended item, same as before");
+        const switches = uses.filter((u, i) => i > 0 && uses[i - 1].id !== u.id).length;
+        assert.equal(oldS.length - newS.length, switches, "saves exactly one packet per change of item");
+        savedTotal += switches;
+    }
+    assert.equal(runNew([{ id: 0, ok: true }, { id: 0, ok: false }, { id: 0, ok: true }]).length, 9, "3 heals of one food: same 9 packets as before");
+    assert.equal(runNew([{ id: 0, ok: true }, { id: 15, ok: true }]).length, 5, "heal + trap: 5 packets instead of 6");
+
+    const ps = fs.readFileSync(path.join(MOD_SRC, "core", "mod", "combat", "core", "PlacementSystem.ts"), "utf8");
+    const place = ps.slice(ps.indexOf("static place("), ps.indexOf("private static weaponReselectPending"));
+    assert.ok(!place.includes("CombatController.selectWeapon()"), "place() no longer re-selects after every use");
+    assert.ok(/if \(this\.weaponReselectPending && this\.lastPlacedId === id\) this\.flushWeaponReselect\(\);\s*\n\s*Client\.socket\.sendMsg\(PacketMap\.CLIENT_TO_SERVER\.SELECT_TO_BUILD/.test(place), "same item again: weapon re-selected first");
+    assert.ok(place.includes("queueMicrotask(this.flushWeaponReselect)"), "re-select still sent when the tick's code ends");
+    assert.ok(/flushWeaponReselect = \(\) => \{\s*if \(!PlacementSystem\.weaponReselectPending\) return;\s*PlacementSystem\.weaponReselectPending = false;\s*CombatController\.selectWeapon\(\);/.test(ps), "flush sends the weapon select once");
+    console.log(`PASS: weapon re-select skipped only before a different item (5000 runs, ${savedTotal} packets saved, 0 swings)`);
 }
