@@ -259,7 +259,8 @@ export default class HatSystem {
         return STORE_ACCESSORY_MAP.NO_ACCESSORY;
     }
 
-    // User rule 2026-12-09: Shadow Wings only while attacking, Monkey Tail otherwise. main() sends the swap off
+    // User rule 2026-12-09: Shadow Wings only while attacking, Monkey Tail otherwise (2026-12-10: trapped/breaking
+    // keeps the combat wing). main() sends the swap off
     // Monkey Tail before the hat and before the attack packet, so every hit lands at 100% (Monkey dmgMultO 0.2).
     private static fetchBestAccessory(): STORE_ACCESSORY_ID {
         const currentKillAction = AttackManager.currentAttackAction;
@@ -312,9 +313,10 @@ export default class HatSystem {
             if (canUseCXWings) return STORE_ACCESSORY_MAP.CORRUPT_X_WINGS;
         }
 
-        // Trapped or breaking (user choice 2026-12-09): Monkey Tail for speed. Break damage has no tail
-        // factor (BreakerUtils.getObjectDamage); a real hit is a hit action and takes the attacking branch.
-        if (isBreaking && hasMonkeyTail) {
+        // Trapped or breaking (user choice 2026-12-10, replaces the 2026-12-09 Monkey rule): keep the combat wing on
+        // the whole time instead of flipping Monkey <-> wing every hit. Monkey Tail only if no combat wing is owned.
+        // Break damage has no tail factor (BreakerUtils.getObjectDamage); a real hit takes the attacking branch.
+        if (isBreaking && hasMonkeyTail && !hasShadowWings && !hasBloodWings) {
             ModManager.activityList.push("breakerMonkeyTail");
             return STORE_ACCESSORY_MAP.MONKEY_TAIL;
         }

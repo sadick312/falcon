@@ -578,7 +578,7 @@ function bench(label, fn) {
             return 0;
         }
         const isBreaking = (trapped || breaking) && !hitAction; // a real hit swaps off Monkey Tail even trapped/breaking
-        if (isBreaking && hasMonkey) return 11; // trapped/breaking: Monkey Tail even with enemy close
+        if (isBreaking && hasMonkey && !hasShadow && !hasBlood) return 11; // trapped/breaking (2026-12-10): combat wing; Monkey only without one
         if (isBreaking || hitAction || attacking) {
             if (hasShadow) return 19;
             if (hasBlood) return 18;
@@ -604,18 +604,20 @@ function bench(label, fn) {
     // Combo #3: in melee reach moving mid-cooldown -> Monkey Tail (11); Shadow Wings unowned -> Monkey Tail (11)
     assert.equal(chooseWing({ clowned: false, hurt: false, nearEnemy: true, moving: true, trapped: false, breaking: false, bullMelee: false, canHitSoon: true, primaryOnCooldown: true, hasShadow: true, hasBlood: true, hasAngel: false, hasMonkey: true }), 11);
     assert.equal(chooseWing({ clowned: false, hurt: false, nearEnemy: true, moving: true, trapped: false, breaking: false, bullMelee: false, canHitSoon: true, primaryOnCooldown: false, hasShadow: false, hasBlood: false, hasAngel: false, hasMonkey: true }), 11);
-    // Trapped / breaking: Monkey Tail (11) even with enemy close; no Monkey Tail -> combat wing (Shadow 19 -> Blood 18 -> None 0)
-    assert.equal(chooseWing({ clowned: false, hurt: false, nearEnemy: true, moving: true, trapped: true, breaking: false, bullMelee: false, canHitSoon: true, hasShadow: true, hasBlood: false, hasAngel: false, hasMonkey: true }), 11);
-    assert.equal(chooseWing({ clowned: false, hurt: false, nearEnemy: false, moving: true, trapped: true, breaking: false, bullMelee: false, canHitSoon: false, hasShadow: false, hasBlood: true, hasAngel: false, hasMonkey: true }), 11);
-    assert.equal(chooseWing({ clowned: false, hurt: false, nearEnemy: true, moving: true, trapped: true, breaking: false, bullMelee: false, canHitSoon: false, hasShadow: false, hasBlood: true, hasAngel: false, hasMonkey: true }), 11);
-    assert.equal(chooseWing({ clowned: false, hurt: false, nearEnemy: true, moving: true, trapped: false, breaking: true, bullMelee: false, canHitSoon: true, hasShadow: true, hasBlood: false, hasAngel: false, hasMonkey: true }), 11);
+    // Trapped / breaking (2026-12-10): combat wing (Shadow 19 -> Blood 18 -> None 0) even with Monkey owned; Monkey (11) only without a wing
+    assert.equal(chooseWing({ clowned: false, hurt: false, nearEnemy: true, moving: true, trapped: true, breaking: false, bullMelee: false, canHitSoon: true, hasShadow: true, hasBlood: false, hasAngel: false, hasMonkey: true }), 19);
+    assert.equal(chooseWing({ clowned: false, hurt: false, nearEnemy: false, moving: true, trapped: true, breaking: false, bullMelee: false, canHitSoon: false, hasShadow: false, hasBlood: true, hasAngel: false, hasMonkey: true }), 18);
+    assert.equal(chooseWing({ clowned: false, hurt: false, nearEnemy: true, moving: true, trapped: true, breaking: false, bullMelee: false, canHitSoon: false, hasShadow: false, hasBlood: true, hasAngel: false, hasMonkey: true }), 18);
+    assert.equal(chooseWing({ clowned: false, hurt: false, nearEnemy: true, moving: true, trapped: false, breaking: true, bullMelee: false, canHitSoon: true, hasShadow: true, hasBlood: false, hasAngel: false, hasMonkey: true }), 19);
     // Trapped but a non-Bull hit runs (Turret/Soldier step, syncer): Shadow Wings (19), no Shadow -> Blood (18) -> none (0)
     assert.equal(chooseWing({ nearEnemy: true, trapped: true, breaking: false, bullMelee: false, canHitSoon: true, hitAction: true, hasShadow: true, hasBlood: true, hasMonkey: true }), 19);
     assert.equal(chooseWing({ nearEnemy: true, trapped: true, breaking: false, bullMelee: false, canHitSoon: true, hitAction: true, hasShadow: false, hasBlood: false, hasMonkey: true }), 0);
     assert.equal(chooseWing({ clowned: false, hurt: false, nearEnemy: false, moving: true, trapped: true, breaking: false, bullMelee: false, canHitSoon: false, hasShadow: true, hasBlood: false, hasAngel: false, hasMonkey: false }), 19);
     assert.equal(chooseWing({ clowned: false, hurt: false, nearEnemy: false, moving: true, trapped: true, breaking: false, bullMelee: false, canHitSoon: false, hasShadow: false, hasBlood: false, hasAngel: false, hasMonkey: false }), 0);
-    assert.equal(chooseWing({ clowned: false, hurt: false, nearEnemy: false, moving: true, trapped: false, breaking: true, bullMelee: false, canHitSoon: false, hasShadow: true, hasBlood: false, hasAngel: false, hasMonkey: true }), 11);
+    assert.equal(chooseWing({ clowned: false, hurt: false, nearEnemy: false, moving: true, trapped: false, breaking: true, bullMelee: false, canHitSoon: false, hasShadow: true, hasBlood: false, hasAngel: false, hasMonkey: true }), 19);
     assert.equal(chooseWing({ clowned: false, hurt: false, nearEnemy: false, moving: true, trapped: false, breaking: true, bullMelee: false, canHitSoon: false, hasShadow: true, hasBlood: false, hasAngel: false, hasMonkey: false }), 19);
+    assert.equal(chooseWing({ nearEnemy: false, trapped: true, breaking: false, bullMelee: false, hasShadow: false, hasBlood: false, hasMonkey: true }), 11);
+    assert.equal(chooseWing({ nearEnemy: false, trapped: false, breaking: true, bullMelee: false, hasShadow: false, hasBlood: false, hasMonkey: true }), 11);
     // Clowned & hurt no longer forces heal wings: normal rule, not attacking -> Monkey Tail (11)
     assert.equal(chooseWing({ clowned: true, hurt: true, nearEnemy: true, moving: true, trapped: false, breaking: false, bullMelee: false, canHitSoon: true, hasShadow: true, hasBlood: true, hasAngel: true, hasMonkey: true }), 11);
     // Idle hurt: Angel Wings removed, Monkey Tail (11) like old Falcon
@@ -627,6 +629,7 @@ function bench(label, fn) {
     assert.ok(!hatSysSrc.includes("ANGEL_WINGS"), "Angel Wings combos were removed (old Falcon order)");
     assert.ok(!hatSysSrc.includes("isBreaking && enemyDistSq > this.CLOSE_DISTANCE_SQ"), "Breaker Monkey Tail must not depend on enemy distance");
     assert.ok(hatSysSrc.includes('const isAttacking = hasHitAction || (mode !== "none" && !isBreaking);'), "Shadow Wings only for attacking, not breaking");
+    assert.ok(hatSysSrc.includes("if (isBreaking && hasMonkeyTail && !hasShadowWings && !hasBloodWings) {"), "trapped/breaking wears the combat wing; Monkey Tail only without one");
     const buyerSrc = fs.readFileSync(path.join(MOD_SRC, "core", "mod", "utils", "AutoBuyer.ts"), "utf8");
     assert.ok(!buyerSrc.includes("ANGEL_WINGS"), "AutoBuyer must not buy Angel Wings nobody wears");
     console.log("PASS: HatSystem clown-guard, defensiveHatSwitching toggle, ownership fallback, & Hat+Wing synergy");
@@ -1050,7 +1053,7 @@ function bench(label, fn) {
     console.log("PASS: immediate MOVE on input, camera sync order, and MovementManager death reset");
 }
 
-// 28. tankSpam: standing still it swings every reload with Tank Gear on the hit tick (Soldier between, Monkey Tail);
+// 28. tankSpam: standing still it swings every reload with Tank Gear on the hit tick (Soldier between, combat wing);
 // walking it swings / equips Tank Gear only with a target in range; resets on death
 {
     // Mirror of CombatController.main tankSpam: [swings, tankGearOnHit]
@@ -1066,12 +1069,12 @@ function bench(label, fn) {
     assert.ok(ccSrc.includes("if (targets.hasAny || isStill) {"), "tankSpam swings with a target, or every reload while standing still");
     assert.ok(ccSrc.includes("if (targets.hasBuilding || isStill) this.skinIndex = STORE_HAT_MAP.TANK_GEAR;"), "Tank Gear on the hit tick: building in range, or standing still");
     const hatSrc = fs.readFileSync(path.join(MOD_SRC, "core", "mod", "defense", "defense-modules", "HatSystem.ts"), "utf8");
-    assert.ok(hatSrc.includes('mode === "pit object breaking" || mode === "tankspam");'), "tankSpam counts as breaking, so it keeps Monkey Tail");
+    assert.ok(hatSrc.includes('mode === "pit object breaking" || mode === "tankspam");'), "tankSpam counts as breaking, so it keeps the combat wing");
 
     const modMgrSrc = fs.readFileSync(path.join(MOD_SRC, "core", "ModManager.ts"), "utf8");
     const onDeathMatch = modMgrSrc.match(/static onDeath\(\)[\s\S]*?\n    \}/);
     assert.ok(onDeathMatch && onDeathMatch[0].includes("CombatController.tankSpam = false"), "ModManager.onDeath() must reset CombatController.tankSpam");
-    console.log("PASS: tankSpam standing = Soldier/Tank flip + Monkey Tail; walking skips empty air; resets on death");
+    console.log("PASS: tankSpam standing = Soldier/Tank flip + combat wing; walking skips empty air; resets on death");
 }
 
 // 29. Sandbox (mm_exp) spawn detection unlocks trap (6) and spike (15) caps without affecting normal servers
