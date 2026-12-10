@@ -46,12 +46,6 @@ export default class Vec2 {
         return new Vec2(this.x * s, this.y * s);
     }
 
-    normalize() {
-        const mag = this.mag();
-        if (mag === 0) return new Vec2(0, 0);
-        return new Vec2(this.x / mag, this.y / mag);
-    }
-
     dot(other: Vec2) {
         return this.x * other.x + this.y * other.y;
     }
@@ -65,13 +59,5 @@ export default class Vec2 {
             this.x + (other.x - this.x) * t,
             this.y + (other.y - this.y) * t
         );
-    }
-
-    clone() {
-        return new Vec2(this.x, this.y);
-    }
-
-    equals(other: Vec2) {
-        return this.x === other.x && this.y === other.y;
     }
 }

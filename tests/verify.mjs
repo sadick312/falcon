@@ -578,7 +578,7 @@ function bench(label, fn) {
             return 0;
         }
         const isBreaking = (trapped || breaking) && !hitAction; // a real hit swaps off Monkey Tail even trapped/breaking
-        if (isBreaking && hasMonkey) return 11; // trapped/breaking: Monkey Tail even with enemy close
+        if (isBreaking && hasMonkey && !hasShadow && !hasBlood) return 11; // trapped/breaking (2026-12-10): combat wing; Monkey only without one
         if (isBreaking || hitAction || attacking) {
             if (hasShadow) return 19;
             if (hasBlood) return 18;
@@ -604,18 +604,20 @@ function bench(label, fn) {
     // Combo #3: in melee reach moving mid-cooldown -> Monkey Tail (11); Shadow Wings unowned -> Monkey Tail (11)
     assert.equal(chooseWing({ clowned: false, hurt: false, nearEnemy: true, moving: true, trapped: false, breaking: false, bullMelee: false, canHitSoon: true, primaryOnCooldown: true, hasShadow: true, hasBlood: true, hasAngel: false, hasMonkey: true }), 11);
     assert.equal(chooseWing({ clowned: false, hurt: false, nearEnemy: true, moving: true, trapped: false, breaking: false, bullMelee: false, canHitSoon: true, primaryOnCooldown: false, hasShadow: false, hasBlood: false, hasAngel: false, hasMonkey: true }), 11);
-    // Trapped / breaking: Monkey Tail (11) even with enemy close; no Monkey Tail -> combat wing (Shadow 19 -> Blood 18 -> None 0)
-    assert.equal(chooseWing({ clowned: false, hurt: false, nearEnemy: true, moving: true, trapped: true, breaking: false, bullMelee: false, canHitSoon: true, hasShadow: true, hasBlood: false, hasAngel: false, hasMonkey: true }), 11);
-    assert.equal(chooseWing({ clowned: false, hurt: false, nearEnemy: false, moving: true, trapped: true, breaking: false, bullMelee: false, canHitSoon: false, hasShadow: false, hasBlood: true, hasAngel: false, hasMonkey: true }), 11);
-    assert.equal(chooseWing({ clowned: false, hurt: false, nearEnemy: true, moving: true, trapped: true, breaking: false, bullMelee: false, canHitSoon: false, hasShadow: false, hasBlood: true, hasAngel: false, hasMonkey: true }), 11);
-    assert.equal(chooseWing({ clowned: false, hurt: false, nearEnemy: true, moving: true, trapped: false, breaking: true, bullMelee: false, canHitSoon: true, hasShadow: true, hasBlood: false, hasAngel: false, hasMonkey: true }), 11);
+    // Trapped / breaking (2026-12-10): combat wing (Shadow 19 -> Blood 18 -> None 0) even with Monkey owned; Monkey (11) only without a wing
+    assert.equal(chooseWing({ clowned: false, hurt: false, nearEnemy: true, moving: true, trapped: true, breaking: false, bullMelee: false, canHitSoon: true, hasShadow: true, hasBlood: false, hasAngel: false, hasMonkey: true }), 19);
+    assert.equal(chooseWing({ clowned: false, hurt: false, nearEnemy: false, moving: true, trapped: true, breaking: false, bullMelee: false, canHitSoon: false, hasShadow: false, hasBlood: true, hasAngel: false, hasMonkey: true }), 18);
+    assert.equal(chooseWing({ clowned: false, hurt: false, nearEnemy: true, moving: true, trapped: true, breaking: false, bullMelee: false, canHitSoon: false, hasShadow: false, hasBlood: true, hasAngel: false, hasMonkey: true }), 18);
+    assert.equal(chooseWing({ clowned: false, hurt: false, nearEnemy: true, moving: true, trapped: false, breaking: true, bullMelee: false, canHitSoon: true, hasShadow: true, hasBlood: false, hasAngel: false, hasMonkey: true }), 19);
     // Trapped but a non-Bull hit runs (Turret/Soldier step, syncer): Shadow Wings (19), no Shadow -> Blood (18) -> none (0)
     assert.equal(chooseWing({ nearEnemy: true, trapped: true, breaking: false, bullMelee: false, canHitSoon: true, hitAction: true, hasShadow: true, hasBlood: true, hasMonkey: true }), 19);
     assert.equal(chooseWing({ nearEnemy: true, trapped: true, breaking: false, bullMelee: false, canHitSoon: true, hitAction: true, hasShadow: false, hasBlood: false, hasMonkey: true }), 0);
     assert.equal(chooseWing({ clowned: false, hurt: false, nearEnemy: false, moving: true, trapped: true, breaking: false, bullMelee: false, canHitSoon: false, hasShadow: true, hasBlood: false, hasAngel: false, hasMonkey: false }), 19);
     assert.equal(chooseWing({ clowned: false, hurt: false, nearEnemy: false, moving: true, trapped: true, breaking: false, bullMelee: false, canHitSoon: false, hasShadow: false, hasBlood: false, hasAngel: false, hasMonkey: false }), 0);
-    assert.equal(chooseWing({ clowned: false, hurt: false, nearEnemy: false, moving: true, trapped: false, breaking: true, bullMelee: false, canHitSoon: false, hasShadow: true, hasBlood: false, hasAngel: false, hasMonkey: true }), 11);
+    assert.equal(chooseWing({ clowned: false, hurt: false, nearEnemy: false, moving: true, trapped: false, breaking: true, bullMelee: false, canHitSoon: false, hasShadow: true, hasBlood: false, hasAngel: false, hasMonkey: true }), 19);
     assert.equal(chooseWing({ clowned: false, hurt: false, nearEnemy: false, moving: true, trapped: false, breaking: true, bullMelee: false, canHitSoon: false, hasShadow: true, hasBlood: false, hasAngel: false, hasMonkey: false }), 19);
+    assert.equal(chooseWing({ nearEnemy: false, trapped: true, breaking: false, bullMelee: false, hasShadow: false, hasBlood: false, hasMonkey: true }), 11);
+    assert.equal(chooseWing({ nearEnemy: false, trapped: false, breaking: true, bullMelee: false, hasShadow: false, hasBlood: false, hasMonkey: true }), 11);
     // Clowned & hurt no longer forces heal wings: normal rule, not attacking -> Monkey Tail (11)
     assert.equal(chooseWing({ clowned: true, hurt: true, nearEnemy: true, moving: true, trapped: false, breaking: false, bullMelee: false, canHitSoon: true, hasShadow: true, hasBlood: true, hasAngel: true, hasMonkey: true }), 11);
     // Idle hurt: Angel Wings removed, Monkey Tail (11) like old Falcon
@@ -627,6 +629,7 @@ function bench(label, fn) {
     assert.ok(!hatSysSrc.includes("ANGEL_WINGS"), "Angel Wings combos were removed (old Falcon order)");
     assert.ok(!hatSysSrc.includes("isBreaking && enemyDistSq > this.CLOSE_DISTANCE_SQ"), "Breaker Monkey Tail must not depend on enemy distance");
     assert.ok(hatSysSrc.includes('const isAttacking = hasHitAction || (mode !== "none" && !isBreaking);'), "Shadow Wings only for attacking, not breaking");
+    assert.ok(hatSysSrc.includes("if (isBreaking && hasMonkeyTail && !hasShadowWings && !hasBloodWings) {"), "trapped/breaking wears the combat wing; Monkey Tail only without one");
     const buyerSrc = fs.readFileSync(path.join(MOD_SRC, "core", "mod", "utils", "AutoBuyer.ts"), "utf8");
     assert.ok(!buyerSrc.includes("ANGEL_WINGS"), "AutoBuyer must not buy Angel Wings nobody wears");
     console.log("PASS: HatSystem clown-guard, defensiveHatSwitching toggle, ownership fallback, & Hat+Wing synergy");
@@ -1050,7 +1053,7 @@ function bench(label, fn) {
     console.log("PASS: immediate MOVE on input, camera sync order, and MovementManager death reset");
 }
 
-// 28. tankSpam: standing still it swings every reload with Tank Gear on the hit tick (Soldier between, Monkey Tail);
+// 28. tankSpam: standing still it swings every reload with Tank Gear on the hit tick (Soldier between, combat wing);
 // walking it swings / equips Tank Gear only with a target in range; resets on death
 {
     // Mirror of CombatController.main tankSpam: [swings, tankGearOnHit]
@@ -1066,12 +1069,12 @@ function bench(label, fn) {
     assert.ok(ccSrc.includes("if (targets.hasAny || isStill) {"), "tankSpam swings with a target, or every reload while standing still");
     assert.ok(ccSrc.includes("if (targets.hasBuilding || isStill) this.skinIndex = STORE_HAT_MAP.TANK_GEAR;"), "Tank Gear on the hit tick: building in range, or standing still");
     const hatSrc = fs.readFileSync(path.join(MOD_SRC, "core", "mod", "defense", "defense-modules", "HatSystem.ts"), "utf8");
-    assert.ok(hatSrc.includes('mode === "pit object breaking" || mode === "tankspam");'), "tankSpam counts as breaking, so it keeps Monkey Tail");
+    assert.ok(hatSrc.includes('mode === "pit object breaking" || mode === "tankspam");'), "tankSpam counts as breaking, so it keeps the combat wing");
 
     const modMgrSrc = fs.readFileSync(path.join(MOD_SRC, "core", "ModManager.ts"), "utf8");
     const onDeathMatch = modMgrSrc.match(/static onDeath\(\)[\s\S]*?\n    \}/);
     assert.ok(onDeathMatch && onDeathMatch[0].includes("CombatController.tankSpam = false"), "ModManager.onDeath() must reset CombatController.tankSpam");
-    console.log("PASS: tankSpam standing = Soldier/Tank flip + Monkey Tail; walking skips empty air; resets on death");
+    console.log("PASS: tankSpam standing = Soldier/Tank flip + combat wing; walking skips empty air; resets on death");
 }
 
 // 29. Sandbox (mm_exp) spawn detection unlocks trap (6) and spike (15) caps without affecting normal servers
@@ -2085,4 +2088,155 @@ ${requestBlock}
     const rs = fs.readFileSync(path.join(MOD_SRC, "rendering", "RendererSystem.ts"), "utf8");
     assert.ok(rs.includes('if ((Menu.getValue("performanceMode") ? 1 : this.nativePixelDensity) !== this.pixelDensity) WindowResizer.resize();'), "renderGame applies a toggle change");
     console.log("PASS: Performance Mode switches canvas density 1.25x -> 1x (2400x1350 -> 1920x1080) and back");
+}
+
+// 56. Breaker near an enemy: Tank Gear only when it saves a hit; a forced-Soldier threat that outlasts one
+//     hold-off stops the 2-tick wait before every hit (user report 2026-12-10: breaker slows with an enemy close)
+{
+    // Mirrors BreakerUtils.getObjectDamage/hitsUntilBreak + ObjectBreaker.breakHat (items.ts: great hammer dmg 10 sDmg 7.5, polearm 45)
+    const hits = (dmg, hp) => (dmg <= 0 ? Infinity : Math.ceil(hp / dmg));
+    const breakHat = (dmg, hp, ownsTank = true) => (hits(ownsTank ? dmg * 3.3 : dmg, hp) < hits(dmg, hp) ? "tank" : "soldier");
+    assert.equal(breakHat(10 * 7.5, 500), "tank", "full pit trap with a hammer: Tank saves hits (3 vs 7)");
+    assert.equal(breakHat(10 * 7.5, 70), "soldier", "a hit that finishes the trap anyway must not wait for Tank");
+    assert.equal(breakHat(10 * 7.5, 500, false), "soldier", "no Tank Gear owned: never wait for it");
+    assert.equal(breakHat(45, 400), "tank", "polearm on spikes: Tank saves hits");
+
+    // Mirrors AutoBreaker.main ready-tick logic while the defense forces Soldier (hammer, reload 4 ticks)
+    const sim = (pressureRule, threat, R = 4, ticks = 40) => {
+        let ready = 0, hold = 0, pressure = false;
+        const out = [];
+        for (let t = 0; t < ticks; t++) {
+            if (t < ready) continue;
+            if (threat(t)) {
+                if ((pressureRule && pressure) || ++hold > 2) { hold = 0; pressure = true; out.push([t, "soldier"]); ready = t + R; }
+                continue;
+            }
+            pressure = false; hold = 0; out.push([t, "tank"]); ready = t + R;
+        }
+        return out;
+    };
+    const always = sim(true, () => true), alwaysOld = sim(false, () => true);
+    assert.deepEqual(always.slice(0, 4).map(h => h[0]), [2, 6, 10, 14], "holding enemy: one 2-tick wait, then a hit every reload");
+    assert.deepEqual(alwaysOld.slice(0, 4).map(h => h[0]), [2, 8, 14, 20], "old: 2 lost ticks before every hit");
+    const clears = sim(true, t => t < 8);
+    assert.deepEqual(clears.slice(0, 3), [[2, "soldier"], [6, "soldier"], [10, "tank"]], "threat gone: Tank again on the next ready tick");
+    assert.deepEqual(sim(true, t => t < 7).slice(0, 2), [[2, "soldier"], [6, "soldier"]], "known trade-off: a threat ending right after a ready tick costs that Tank window");
+
+    const src = (p) => fs.readFileSync(path.join(MOD_SRC, ...p.split("/")), "utf8");
+    const ab = src("core/mod/defense/modules/AutoBreaker.ts");
+    const main = ab.slice(ab.indexOf("static main()"));
+    const at = (s) => main.indexOf(s);
+    assert.ok(at("ObjectBreaker.breakHat(") > 0 && at("ObjectBreaker.breakHat(") < at("HatSystem.allowHatSwitch()"), "Tank check comes before the hold-offs");
+    assert.ok(at("HatSystem.allowHatSwitch()") < at("this.shouldUseTank()"), "hold-off order unchanged");
+    assert.ok(/this\.holdOffOrHit\("tankHoldOff", this\.underPressure\)\) this\.underPressure = true;/.test(main), "a failed tank hold-off sets pressure");
+    assert.ok(/this\.underPressure = true;\s*\n\s*return true;\s*\n\s*\}\s*\n\s*this\.underPressure = false;/.test(main), "pressure clears on a ready tick without the forced Soldier");
+    assert.ok(/if \(!player\.trap\) \{[\s\S]*?this\.underPressure = false;/.test(main), "pressure clears when the trap is gone");
+    assert.ok(!main.includes("holdOffOrHit(\"antiPreHit\", this.underPressure"), "the 1-tick anti pre-hit wait is not skipped");
+    const ob = src("core/mod/defense/modules/ObjectBreaker.ts");
+    assert.ok(ob.includes("CombatController.skinIndex = this.breakHat(id, this.targetObject.health);"), "walk breaker uses the same Tank rule");
+    for (const f of ["core/mod/defense/modules/AutoBreaker.ts", "core/mod/defense/modules/ObjectBreaker.ts"])
+        assert.ok(!src(f).includes("twoHitRequireTank"), `${f}: twoHitRequireTank is gone (breakHat covers it)`);
+    console.log("PASS: breaker uses Tank only when it saves a hit; a holding enemy no longer costs 2 ticks per hit");
+}
+
+// 57. TickProfiler: !prof toggles timing; report sorts by total time; off = callers record nothing
+{
+    const { transformSync } = await import("esbuild");
+    const profSrc = fs.readFileSync(path.join(MOD_SRC, "core", "utils", "TickProfiler.ts"), "utf8")
+        .replace(/export default class/, "class");
+    const ctx = { performance: { now: () => ctx.clock }, clock: 0 };
+    vm.runInNewContext(transformSync(`${profSrc}\nthis.TickProfiler = TickProfiler;`, { loader: "ts" }).code, ctx);
+    const P = ctx.TickProfiler;
+    assert.equal(P.enabled, false, "profiler starts off");
+    assert.equal(P.toggle(), null, "first toggle starts a run");
+    assert.equal(P.enabled, true);
+    P.record("fast", 0.1); P.record("fast", 0.3);
+    P.record("slow", 2); P.record("slow", 4);
+    ctx.clock = 5000;
+    const report = P.toggle();
+    assert.equal(P.enabled, false, "second toggle stops the run");
+    assert.equal(report[0], "profile 5.0 s (avg / max ms, calls)");
+    assert.equal(report[1], "slow: 3.000 / 4.00, 2", "slowest total first");
+    assert.equal(report[2], "fast: 0.200 / 0.30, 2");
+    P.toggle();
+    assert.equal(P.toggle().length, 1, "a new run starts from zero (old rows are hidden, not summed)");
+
+    const mm = fs.readFileSync(path.join(MOD_SRC, "core", "ModManager.ts"), "utf8");
+    assert.ok(mm.includes("const t0 = TickProfiler.enabled ? performance.now() : 0;"), "safe() only reads the clock while profiling");
+    assert.ok(mm.includes("if (TickProfiler.enabled) TickProfiler.record(name, performance.now() - t0);"), "safe() records every step");
+    const pm = fs.readFileSync(path.join(MOD_SRC, "core", "utils", "PacketManager.ts"), "utf8");
+    assert.ok(/data\[0\] === "!prof"[\s\S]*?return false;/.test(pm), "!prof is handled locally and never sent as chat");
+    console.log("PASS: TickProfiler toggles with !prof, sorts by total time, and costs one boolean check while off");
+}
+
+// 58. Reload uses the hat worn at the hit: Samurai Armor (atkSpd 0.78) shortens that reload; other hats and unseen weapons keep weapon speed
+{
+    const { transformSync } = await import("esbuild");
+    const read = rel => fs.readFileSync(path.join(MOD_SRC, ...rel.split("/")), "utf8");
+    const pcmSrc = read("core/logic/players/core/PlayerCombatManager.ts");
+    const playerSrc = read("constants/Player.ts");
+    const pick = (src, re, name) => { const m = src.match(re)?.[0]; assert.ok(m, `${name} not found`); return m; };
+    const pcm = pick(pcmSrc, /    private static resolveHitReloads\([\s\S]*?\n    \}/, "resolveHitReloads") + "\n" +
+        pick(pcmSrc, /    static updateReloads\([\s\S]*?\n    \}/, "updateReloads");
+    const getter = pick(playerSrc, /    getReloadSpeed\([\s\S]*?\n    \}/, "getReloadSpeed");
+    const ctx = {
+        items: { weapons: { 3: { speed: 300 }, 9: { speed: 600 } } },
+        hatMap: new Map([[20, { id: 20, atkSpd: 0.78 }], [6, { id: 6 }]]),
+        ModManager: { tick: 0 },
+        ScriptConfig: { TURRET_GEAR_RELOAD: 2500 }
+    };
+    vm.runInNewContext(transformSync(`class PCM {\n${pcm}\n}\nclass P {\n${getter}\n}\nthis.PCM = PCM; this.P = P;`, { loader: "ts" }).code, ctx);
+
+    const mk = skin => Object.assign(new ctx.P(), {
+        reloads: { 3: 0, 9: 1, 53: 1 }, reloadSpeeds: {}, pendingHitWeapons: [3], skinIndex: skin, weaponIndex: 3, buildIndex: -1,
+        weaponData: { primary: 3, secondary: 9, lastPrimaryTickHit: 0, lastSecondaryTickHit: -10, lastTurretTickHit: -10 }
+    });
+
+    const samurai = mk(20);
+    ctx.ModManager.tick = 1; // the update in the hit's batch: hat is known, reload does not grow yet
+    ctx.PCM.updateReloads(samurai, 111);
+    assert.ok(Math.abs(samurai.reloadSpeeds[3] - 234) < 1e-9, "Samurai hit: 300 ms × 0.78 = 234 ms");
+    assert.equal(samurai.pendingHitWeapons.length, 0, "pending hits are consumed");
+    assert.equal(samurai.reloads[3], 0);
+    samurai.skinIndex = 6; // switching hats after the hit does not change the running reload
+    ctx.ModManager.tick = 2;
+    ctx.PCM.updateReloads(samurai, 111);
+    assert.ok(Math.abs(samurai.reloads[3] - 111 / 234) < 1e-9, "reload grows by 111 / 234 per tick");
+    ctx.ModManager.tick = 3;
+    ctx.PCM.updateReloads(samurai, 111);
+    ctx.ModManager.tick = 4;
+    ctx.PCM.updateReloads(samurai, 111);
+    assert.equal(samurai.reloads[3], 1, "Samurai katana ready after 3 growth ticks (same tick as plain 300 ms: 111 ms tick steps)");
+
+    // where it changes the tick: polearm 700 ms -> 546 ms is ready after 5 growth ticks instead of 7
+    ctx.items.weapons[5] = { speed: 700 };
+    const growTicks = skin => {
+        const p = Object.assign(mk(skin), { reloads: { 5: 0, 53: 1 }, pendingHitWeapons: [5], weaponIndex: 5 });
+        p.weaponData.primary = 5;
+        let n = 0;
+        for (let t = 1; p.reloads[5] < 1 && t < 50; t++) {
+            ctx.ModManager.tick = t;
+            ctx.PCM.updateReloads(p, 111);
+            if (t > 1) n++;
+        }
+        return n;
+    };
+    assert.equal(growTicks(20), 5, "Samurai polearm: 546 / 111 -> 5 ticks");
+    assert.equal(growTicks(6), 7, "plain polearm: 700 / 111 -> 7 ticks");
+
+    const soldier = mk(6);
+    ctx.ModManager.tick = 1;
+    ctx.PCM.updateReloads(soldier, 111);
+    assert.equal(soldier.reloadSpeeds[3], 300, "hat without atkSpd keeps weapon speed");
+    assert.equal(mk(0).getReloadSpeed(9), 600, "weapon never seen hitting uses its plain speed");
+
+    const def = read("core/mod/defense/DefenseSystem.ts");
+    assert.ok(def.includes("isReloadThreat(primary.reload, primary.reloadSpeed)") && def.includes("isReloadThreat(secondary.reload, secondary.reloadSpeed)"), "defense threat uses the hit's reload time");
+    assert.ok(!/items\.weapons\[(primary|secondary)\.id\]\.speed/.test(def + read("core/ModManager.ts")), "no reload check reads plain weapon speed");
+    assert.ok(read("core/socket/events/core/GatherAnimationEvent.ts").includes("player.pendingHitWeapons.push(index);"), "melee hits are queued");
+    assert.ok(read("core/logic/ProjectileManager.ts").includes("source.pendingHitWeapons.push(weaponID);"), "ranged hits are queued");
+    assert.ok(read("core/mod/combat/modules/OneTicker.ts").includes("enemy.getReloadSpeed(wpnIndex)"), "OneTicker uses the hit's reload time");
+    assert.ok(read("core/mod/defense/defense-modules/HatSystem.ts").includes("enemy.getReloadSpeed(WEAPON_ID_MAP.POLEARM)"), "polearm Soldier check uses the hit's reload time");
+    assert.ok(pcmSrc.includes("data.reloadSpeed = group === 2 ? ScriptConfig.TURRET_GEAR_RELOAD : player.getReloadSpeed(id);"), "fetch() exposes reloadSpeed");
+    console.log("PASS: reload time uses the hat at the hit (Samurai ×0.78); other hats and unseen weapons keep weapon speed");
 }

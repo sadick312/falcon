@@ -21,30 +21,29 @@ export default class ObjectBreaker {
     private static targetObject = new GameObject(0, 0, 0, 0, 0, 0, 0);
     private static midPoint = { x: 0, y: 0 };
     private static inQueueObjects = new Set<number>();
-    private static doubleHitIdBuffer: [number, boolean] = [0, false];
-
-    static getDoubleHitId(originalId: number, originalGroup: 0 | 1 | 2, targetObject: GameObject): [number, boolean] {
+    /** Weapon for this break hit: the primary when it can finish the target while the best weapon reloads. */
+    static getDoubleHitId(originalId: number, originalGroup: 0 | 1 | 2, targetObject: GameObject): number {
         const player = Client.player;
 
         const primaryId = player.weapons[0];
         const primaryIsNotBest = primaryId !== originalId;
         const primaryReloaded = player.getReload(0) === 1;
-        const canBreakWithoutTank = BreakerUtils.getObjectDamage(player, 0, true) >= targetObject.health;
-        const canBreakWithTank = BreakerUtils.getObjectDamage(player, 0) >= targetObject.health;
+        // With-Tank damage is never below the no-Tank damage, so this alone covers both
+        const canBreak = BreakerUtils.getObjectDamage(player, 0) >= targetObject.health;
         const canAttack = BreakerUtils.getObjectAttackDistance(player, targetObject, items.weapons[primaryId].range - 1);
         const bestWeaponReloaded = player.getReload(originalGroup) === 1;
         const shouldDoubleHit = BreakerUtils.isDoubleHitPrimary(primaryId, targetObject.id);
-        const canBreak = canBreakWithTank || canBreakWithoutTank;
 
-        if (!bestWeaponReloaded && shouldDoubleHit && primaryIsNotBest && primaryReloaded && canBreak && canAttack) {
-            this.doubleHitIdBuffer[0] = primaryId;
-            this.doubleHitIdBuffer[1] = canBreakWithTank && !canBreakWithoutTank;
-            return this.doubleHitIdBuffer;
-        }
+        if (!bestWeaponReloaded && shouldDoubleHit && primaryIsNotBest && primaryReloaded && canBreak && canAttack) return primaryId;
+        return originalId;
+    }
 
-        this.doubleHitIdBuffer[0] = originalId;
-        this.doubleHitIdBuffer[1] = false;
-        return this.doubleHitIdBuffer;
+    /** Tank Gear (spdMult 0.3, no damage cut) only when it saves a hit; otherwise keep Soldier on. */
+    static breakHat(id: number, health: number) {
+        const player = Client.player;
+        return BreakerUtils.hitsUntilBreak(player, id, health) < BreakerUtils.hitsUntilBreak(player, id, health, true)
+            ? STORE_HAT_MAP.TANK_GEAR
+            : STORE_HAT_MAP.SOLDIER_HELMET;
     }
 
     private static processPitSpikeModule(wpn: Weapon) {
@@ -151,13 +150,11 @@ export default class ObjectBreaker {
         }
 
         const bestWpnGroup = CombatController.bestWeaponForBreak("group");
-        const buf = ObjectBreaker.getDoubleHitId(bestWpnId, bestWpnGroup, this.targetObject);
-        const id = buf[0];
-        const twoHitRequireTank = buf[1];
+        const id = ObjectBreaker.getDoubleHitId(bestWpnId, bestWpnGroup, this.targetObject);
 
         CombatController.selectWeapon(id, true);
         if (player.getReload(id < 9 ? 0 : 1) === 1) {
-            CombatController.skinIndex = bestWpnId === id || twoHitRequireTank ? STORE_HAT_MAP.TANK_GEAR : STORE_HAT_MAP.SOLDIER_HELMET;
+            CombatController.skinIndex = this.breakHat(id, this.targetObject.health);
             this.aimAngle = getDir(this.targetObject, player.real_position);
             CombatController.hitOnce();
         }

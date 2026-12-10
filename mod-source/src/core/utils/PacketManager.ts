@@ -1,6 +1,8 @@
 import items from "@constants/items";
 import Client from "@core/Client";
 import SocketListener from "@core/socket/SocketListener";
+import TickProfiler from "@core/utils/TickProfiler";
+import Menu, { ChatLog } from "@menu/Menu";
 import PacketMap from "@root/utils/socket/PacketMap";
 
 const profanityList = [
@@ -41,6 +43,18 @@ export default class PacketManager {
 
             if (data[0] === "!plog" || data[0] === "!pl") {
                 SocketListener.sendFplToDiscord(true);
+                return false;
+            }
+
+            // !prof: first use starts timing every tick step and frame, second use prints the report
+            if (data[0] === "!prof") {
+                const report = TickProfiler.toggle();
+                if (!report) {
+                    Menu.addChatLog(new ChatLog("Profiler on. Type !prof again to see the result."));
+                } else {
+                    console.log(`[Falcon] ${report.join("\n")}`);
+                    for (const line of report.slice(0, 8)) Menu.addChatLog(new ChatLog(line));
+                }
                 return false;
             }
 
