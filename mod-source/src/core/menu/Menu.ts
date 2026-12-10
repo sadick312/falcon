@@ -1058,7 +1058,8 @@ export const menuContent: IMenuContent = {
             status: false,
             type: "toggle"
         }],
-        status: true
+        // off by default: setting a webhook URL later must never start sending data without opt-in
+        status: false
     }, {
         label: "Auto Save Configs",
         description: "Automatically saves setting configurations to local storage.",
@@ -1139,13 +1140,16 @@ export default class Menu {
     }
 
     // bump when saved setting ids/values change meaning, and add a step to SETTINGS_MIGRATIONS
-    static readonly SETTINGS_VERSION = 1;
+    static readonly SETTINGS_VERSION = 2;
     static readonly SETTINGS_VERSION_KEY = "__version";
 
     // SETTINGS_MIGRATIONS[n] upgrades data saved at version n to version n + 1.
     // version 0 = saves from before versioning; same format as version 1.
     private static readonly SETTINGS_MIGRATIONS: Record<number, (data: Record<string, any>) => void> = {
-        0: () => { }
+        0: () => { },
+        // v2: Development Analytics default became off. Older saves hold the old default (on), never a
+        // real choice (it sent nothing), so drop it and let the new default apply.
+        1: (data) => { delete data.improvementLogging; }
     };
 
     // corrupt storage must not stop the client from loading: log and fall back to defaults
@@ -1251,8 +1255,15 @@ export default class Menu {
     }
 
     static async saveSettings() {
+        // Auto Save off keeps the saved copy (it used to be deleted; user decision 2026-12-10).
+        // Only the off switch itself is written, so Auto Save stays off after a reload.
         if (!Menu.getValue("autoSaveSettings")) {
-            localStorage.removeItem("falcon-settings");
+            const saved = this.readStorageJSON("falcon-settings");
+            if (saved.autoSaveSettings !== false) {
+                if (Object.keys(saved).length === 0) saved[this.SETTINGS_VERSION_KEY] = this.SETTINGS_VERSION;
+                saved.autoSaveSettings = false;
+                localStorage.setItem("falcon-settings", JSON.stringify(saved));
+            }
             return;
         }
 

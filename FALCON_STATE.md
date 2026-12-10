@@ -67,7 +67,7 @@
   - Açık: Medic Gear güvenli bekleme.
   - Medic Gear (+3 HP/s), Samurai Armor (atkSpd 0.78), Bloodthirster, Dark Knight, Apple Basket `store.ts` dışında hiç kullanılmıyor.
 - **Shame Grind:** çalışan sürüm `fe8cbb7` ("Build Shame Grind (B2)", `ShameGrinder.ts` 136 satır + test) uzak dallarda var (`origin/improve/master`, `origin/classic-upgrades` vb.), HEAD'de yok; taşımak uyarlama ister.
-- **Development Analytics:** `WebhookSender` URL boş → hiçbir şey gönderilmez; ayar varsayılan açık ama etkisiz.
+- (Düzeltildi 2026-12-10, `fix/config-autosave-analytics`: Development Analytics varsayılan kapalı; ayar sürümü 2, v1 kayıtlarındaki eski varsayılan `improvementLogging` silinir (yeni varsayılan uygulanır). Auto Save Configs kapatılınca kayıtlı ayarlar artık silinmez; sadece `autoSaveSettings:false` yazılır (yeniden yüklemede kapalı kalır). Kullanıcı kararı 2026-12-10. Test #50.)
 
 ## Test Durumu
 - `npx tsc --noEmit` (`mod-source`, `backend`): Çalıştırılıyor / doğrulandı.

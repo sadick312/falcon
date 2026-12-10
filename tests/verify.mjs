@@ -1839,3 +1839,31 @@ ${requestBlock}
     assert.ok(sock.includes('ev.reason || this.serverDisconnectReason ||'), "disconnected page shows the server reason");
     console.log("PASS: server kick reason ('B') is kept and shown; close code 4001 reads 'Invalid Connection'");
 }
+
+// 50. Auto Save off keeps the saved settings (only records "off"); Development Analytics is off by default, old saves migrate
+{
+    // Mirrors Menu.saveSettings with Auto Save off
+    const saveOff = (stored) => {
+        const saved = stored ? JSON.parse(stored) : {};
+        if (saved.autoSaveSettings !== false) {
+            if (Object.keys(saved).length === 0) saved.__version = 2;
+            saved.autoSaveSettings = false;
+            return JSON.stringify(saved);
+        }
+        return stored;
+    };
+    const kept = JSON.parse(saveOff(JSON.stringify({ __version: 2, autoSaveSettings: true, autoPlacing: true, angleFinderLevel: "3" })));
+    assert.deepEqual(kept, { __version: 2, autoSaveSettings: false, autoPlacing: true, angleFinderLevel: "3" }, "other settings stay saved");
+    assert.deepEqual(JSON.parse(saveOff(null)), { __version: 2, autoSaveSettings: false }, "fresh install: the off switch alone is saved");
+    const already = JSON.stringify({ __version: 2, autoSaveSettings: false, x: 1 });
+    assert.equal(saveOff(already), already, "already off: nothing is rewritten");
+
+    const menu = fs.readFileSync(path.join(MOD_SRC, "core", "menu", "Menu.ts"), "utf8");
+    const save = menu.slice(menu.indexOf("static async saveSettings()"), menu.indexOf("static collectSettings()"));
+    assert.ok(!save.includes("removeItem"), "Auto Save off must not delete saved settings");
+    const analytics = menu.slice(menu.indexOf('id: "improvementLogging"'), menu.indexOf('id: "autoSaveSettings"'));
+    assert.ok(/\}\],\s*\/\/[^\n]*\n\s*status: false/.test(analytics), "Development Analytics defaults to off");
+    assert.ok(menu.includes("static readonly SETTINGS_VERSION = 2;"), "settings version bumped for the migration");
+    assert.ok(menu.includes("1: (data) => { delete data.improvementLogging; }"), "v1 saves drop the old analytics default");
+    console.log("PASS: Auto Save off keeps saved settings; Development Analytics off by default (old saves migrated)");
+}
