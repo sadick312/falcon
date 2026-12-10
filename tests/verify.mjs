@@ -1823,3 +1823,52 @@ ${requestBlock}
     assert.equal(upd.split("getAttackDir(").length - 1, 2, "aim and mouse direction are read once each per tick");
     console.log("PASS: breaker spike lists unchanged, trap replace check only with a spike, aim read once per tick");
 }
+
+// 49. Breaker near an enemy: Tank Gear only when it saves a hit; a forced-Soldier threat that outlasts one
+//     hold-off stops the 2-tick wait before every hit (user report 2026-12-10: breaker slows with an enemy close)
+{
+    // Mirrors BreakerUtils.getObjectDamage/hitsUntilBreak + ObjectBreaker.breakHat (items.ts: great hammer dmg 10 sDmg 7.5, polearm 45)
+    const hits = (dmg, hp) => (dmg <= 0 ? Infinity : Math.ceil(hp / dmg));
+    const breakHat = (dmg, hp, ownsTank = true) => (hits(ownsTank ? dmg * 3.3 : dmg, hp) < hits(dmg, hp) ? "tank" : "soldier");
+    assert.equal(breakHat(10 * 7.5, 500), "tank", "full pit trap with a hammer: Tank saves hits (3 vs 7)");
+    assert.equal(breakHat(10 * 7.5, 70), "soldier", "a hit that finishes the trap anyway must not wait for Tank");
+    assert.equal(breakHat(10 * 7.5, 500, false), "soldier", "no Tank Gear owned: never wait for it");
+    assert.equal(breakHat(45, 400), "tank", "polearm on spikes: Tank saves hits");
+
+    // Mirrors AutoBreaker.main ready-tick logic while the defense forces Soldier (hammer, reload 4 ticks)
+    const sim = (pressureRule, threat, R = 4, ticks = 40) => {
+        let ready = 0, hold = 0, pressure = false;
+        const out = [];
+        for (let t = 0; t < ticks; t++) {
+            if (t < ready) continue;
+            if (threat(t)) {
+                if ((pressureRule && pressure) || ++hold > 2) { hold = 0; pressure = true; out.push([t, "soldier"]); ready = t + R; }
+                continue;
+            }
+            pressure = false; hold = 0; out.push([t, "tank"]); ready = t + R;
+        }
+        return out;
+    };
+    const always = sim(true, () => true), alwaysOld = sim(false, () => true);
+    assert.deepEqual(always.slice(0, 4).map(h => h[0]), [2, 6, 10, 14], "holding enemy: one 2-tick wait, then a hit every reload");
+    assert.deepEqual(alwaysOld.slice(0, 4).map(h => h[0]), [2, 8, 14, 20], "old: 2 lost ticks before every hit");
+    const clears = sim(true, t => t < 8);
+    assert.deepEqual(clears.slice(0, 3), [[2, "soldier"], [6, "soldier"], [10, "tank"]], "threat gone: Tank again on the next ready tick");
+    assert.deepEqual(sim(true, t => t < 7).slice(0, 2), [[2, "soldier"], [6, "soldier"]], "known trade-off: a threat ending right after a ready tick costs that Tank window");
+
+    const src = (p) => fs.readFileSync(path.join(MOD_SRC, ...p.split("/")), "utf8");
+    const ab = src("core/mod/defense/modules/AutoBreaker.ts");
+    const main = ab.slice(ab.indexOf("static main()"));
+    const at = (s) => main.indexOf(s);
+    assert.ok(at("ObjectBreaker.breakHat(") > 0 && at("ObjectBreaker.breakHat(") < at("HatSystem.allowHatSwitch()"), "Tank check comes before the hold-offs");
+    assert.ok(at("HatSystem.allowHatSwitch()") < at("this.shouldUseTank()"), "hold-off order unchanged");
+    assert.ok(/this\.holdOffOrHit\("tankHoldOff", this\.underPressure\)\) this\.underPressure = true;/.test(main), "a failed tank hold-off sets pressure");
+    assert.ok(/this\.underPressure = true;\s*\n\s*return true;\s*\n\s*\}\s*\n\s*this\.underPressure = false;/.test(main), "pressure clears on a ready tick without the forced Soldier");
+    assert.ok(/if \(!player\.trap\) \{[\s\S]*?this\.underPressure = false;/.test(main), "pressure clears when the trap is gone");
+    assert.ok(!main.includes("holdOffOrHit(\"antiPreHit\", this.underPressure"), "the 1-tick anti pre-hit wait is not skipped");
+    const ob = src("core/mod/defense/modules/ObjectBreaker.ts");
+    assert.ok(ob.includes("CombatController.skinIndex = this.breakHat(id, this.targetObject.health);"), "walk breaker uses the same Tank rule");
+    for (const f of ["core/mod/defense/modules/AutoBreaker.ts", "core/mod/defense/modules/ObjectBreaker.ts"])
+        assert.ok(!src(f).includes("twoHitRequireTank"), `${f}: twoHitRequireTank is gone (breakHat covers it)`);
+    console.log("PASS: breaker uses Tank only when it saves a hit; a holding enemy no longer costs 2 ticks per hit");
+}
