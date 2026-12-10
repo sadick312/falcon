@@ -1311,7 +1311,7 @@ ${methods}
 
 // 36. Every menu toggle has an explicit boolean default (status), so fresh installs/resets get a typed, visible value
 {
-    const menuSrc = fs.readFileSync(path.join(MOD_SRC, "core", "menu", "Menu.ts"), "utf8");
+    const menuSrc = fs.readFileSync(path.join(MOD_SRC, "core", "menu", "menuContent.ts"), "utf8");
     // blank out template literals (SVG icons) so only object braces are counted
     const masked = menuSrc.replace(/`[^`]*`/g, m => "`" + " ".repeat(m.length - 2) + "`");
     const enclosingObject = pos => {
