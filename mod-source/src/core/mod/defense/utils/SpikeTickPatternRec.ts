@@ -19,7 +19,7 @@ export default class SpikeTickPatternRec {
         resolveOccurances: 0,
         hasOccuredBefore: false,
         reset: false,
-        lastOccured: Date.now(),
+        lastOccured: performance.now(),
         currentMax: 3,
         resetTicks: 0,
         max: 3
