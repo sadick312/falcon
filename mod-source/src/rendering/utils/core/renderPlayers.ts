@@ -5,6 +5,8 @@ import CameraManager from "@rendering/core/CameraManager";
 import { mainContext } from "@rendering/RendererSystem";
 import { Input } from "@ui/Hook";
 
+const failedSids = new Set<number>();
+
 export default function renderPlayers(delta: number, layer: number) {
     const players = PlayerManager.players.visible.all;
     const buf = CameraManager.getOffset();
@@ -22,7 +24,17 @@ export default function renderPlayers(delta: number, layer: number) {
 
             const dir = Client.mode === "normal" && Client.mySID === player.sid ? Menu.getValue("renderRealDir") ? player.dir : Input.getAttackDir() : player.dir;
             mainContext.rotate(dir + player.dirPlus);
-            player.render(mainContext);
+
+            // one bad player (unknown weapon/hat id) must not stop the others from being drawn
+            try {
+                player.render(mainContext);
+            } catch (error) {
+                if (!failedSids.has(player.sid)) {
+                    failedSids.add(player.sid);
+                    console.error(`[Falcon] failed to render player ${player.sid} (weapon ${player.weaponIndex}, skin ${player.skinIndex}, tail ${player.tailIndex}):`, error);
+                }
+            }
+
             mainContext.restore();
         }
     }
