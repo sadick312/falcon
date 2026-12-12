@@ -1,9 +1,9 @@
 # Falcon V1.0.0
 
-A high performance, stable, low-latency custom client for moomodding.io (MooMod). 
+A high performance, stable, low-latency custom client for MooMoo.io. 
 Built from the ground up, the client offers high-level automation features as well as QoL improvements. 
 With over 50+ toggles, the client offers customization for all play styles.
-> Targets MooMoo v1.8.2 on moomodding.io only (including sandbox.moomodding.io).
+> Client is unpatched for v1.9.0 but not optimized for v1.9.0 combat.
 
 ## Installation
 Below are the instructions to download a local copy of the client.

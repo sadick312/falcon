@@ -1,8 +1,13 @@
 import items, { WEAPON_ID_MAP } from "@constants/items";
 import Player from "@constants/Player";
+import { STORE_ACCESSORY_MAP, STORE_HAT_MAP } from "@constants/store";
 import Client from "@core/Client";
 import ObjectManager from "@core/logic/ObjectManager";
+import MovementUtils from "@core/mod/defense/utils/MovementUtils";
+import { Point } from "@mod-types/index";
 import { PlayerSimulationState } from "@simulation/SimulationStates";
+import getDir from "@utils/angle/getDir";
+import ScriptConfig from "@utils/config/ScriptConfig";
 import lineInRect from "@utils/geometry/lineInRect";
 
 export default class CombatUtils {
@@ -14,32 +19,27 @@ export default class CombatUtils {
         return WEAPON_ID_MAP.KATANA === id || WEAPON_ID_MAP.POLEARM === id;
     }
 
+    static getMonkeyDamage(dmg: number, isProjectile: boolean = false) {
+        if (isProjectile) return dmg;
+        return dmg * (Client.player.tailIndex === STORE_ACCESSORY_MAP.MONKEY_TAIL ? .2 : 1);
+    }
+
     static canTurretHit(victim: Player) {
-        const playerPos = Client.player.real_position;
-        const victimPos = victim.real_position;
-        const minX = Math.min(playerPos.x, victimPos.x);
-        const maxX = Math.max(playerPos.x, victimPos.x);
-        const minY = Math.min(playerPos.y, victimPos.y);
-        const maxY = Math.max(playerPos.y, victimPos.y);
+        const player = Client.player;
         const closeObjects = ObjectManager.pool.closeObjects;
 
-        for (let i = 0, len = closeObjects.length; i < len; i++) {
+        for (let i = 0; i < closeObjects.length; i++) {
             const gameObject = closeObjects[i];
-            if (gameObject.ignoreCollision || gameObject.layer < 1) continue;
-
             const tmpScale = gameObject.getScale();
-            if (
-                gameObject.x + tmpScale < minX ||
-                gameObject.x - tmpScale > maxX ||
-                gameObject.y + tmpScale < minY ||
-                gameObject.y - tmpScale > maxY
-            ) continue;
+
+            if (gameObject.ignoreCollision) continue;
+            if (1 > gameObject.layer) continue;
 
             if (lineInRect(
                 gameObject.x - tmpScale, gameObject.y - tmpScale,
                 gameObject.x + tmpScale, gameObject.y + tmpScale,
-                playerPos.x, playerPos.y,
-                victimPos.x, victimPos.y
+                player.real_position.x, player.real_position.y,
+                victim.real_position.x, victim.real_position.y
             )) {
                 return false;
             }
@@ -59,6 +59,39 @@ export default class CombatUtils {
         const dy = posA.y - posB.y;
 
         return (dx * dx + dy * dy) <= (totalRange * totalRange);
+    }
+
+    static projectKnockback(
+        player: Player, source: Player,
+        force: number, ignore: boolean = false,
+        factorFriction: boolean = false
+    ): Point | undefined {
+        if (player.trap) return;
+
+        const delta = ScriptConfig.SERVER_UPDATE_SPEED;
+        const playerPos = player.real_position;
+        const dir = getDir(playerPos, source.real_position);
+        const totalForce = (Number(ignore) * .3) + force;
+        const totalDelta = totalForce * delta;
+
+        let accelX = Math.cos(dir) * totalDelta;
+        let accelY = Math.sin(dir) * totalDelta;
+
+        if (factorFriction) {
+            const frictionMult = MovementUtils.getFrictionMult(accelX, accelY, delta);
+
+            accelX *= frictionMult;
+            accelY *= frictionMult;
+        }
+
+        return {
+            x: playerPos.x + accelX,
+            y: playerPos.y + accelY
+        };
+    }
+
+    static soldierRound(player: Player, dmg: number) {
+        return player.skinIndex === STORE_HAT_MAP.SOLDIER_HELMET ? dmg * .75 : dmg;
     }
 
     static canAttack(victim: Player, attacker: Player, weaponId: number) {

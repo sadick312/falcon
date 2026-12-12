@@ -2,8 +2,8 @@ class MinHeap {
     constructor() { this.heap = []; }
 
     push(node) {
-        this.heap.push(node);
         let i = this.heap.length - 1;
+        this.heap.push(node);
 
         while (i > 0) {
             const p = (i - 1) >> 1;
@@ -46,12 +46,12 @@ class MinHeap {
     }
 }
 
-let cachedGScore = new Float64Array(0);
+let cachedGScore = new Float32Array(0);
 let cachedParentIdx = new Int32Array(0);
 
 function getBuffers(requiredSize) {
     if (requiredSize > cachedGScore.length) {
-        cachedGScore = new Float64Array(requiredSize);
+        cachedGScore = new Float32Array(requiredSize);
         cachedParentIdx = new Int32Array(requiredSize);
     }
 
@@ -75,18 +75,14 @@ function findPath(grid, xCells, yCells, start, goal) {
 
     const startIdx = (start.y * xCells) + start.x;
     const goalIdx = (goal.y * xCells) + goal.x;
-    const goalX = goal.x;
-    const goalY = goal.y;
 
     if (startIdx < 0 || startIdx >= totalCells || goalIdx < 0 || goalIdx >= totalCells) return [];
 
     gScore[startIdx] = 0;
-    openSet.push({ idx: startIdx, g: 0, f: heuristic(start.x, start.y, goalX, goalY) });
+    openSet.push({ idx: startIdx, f: heuristic(start, goal) });
 
     while (!openSet.isEmpty()) {
-        const top = openSet.pop();
-        const curIdx = top.idx;
-        if (top.g > gScore[curIdx]) continue;
+        const { idx: curIdx } = openSet.pop();
 
         if (curIdx === goalIdx) return reconstructPath(parentIdx, goalIdx, xCells);
 
@@ -100,9 +96,8 @@ function findPath(grid, xCells, yCells, start, goal) {
 
             if (nx >= 0 && nx < xCells && ny >= 0 && ny < yCells) {
                 const nIdx = (ny * xCells) + nx;
-                const cell = grid[nIdx];
-                if (cell === 1) continue;
-                const costMlt = cell === 2 ? 4 : 1;
+                const costMlt = grid[nIdx] === 2 ? 4 : 1;
+                if (grid[nIdx] === 1) continue;
 
                 const tentativeG = gScore[curIdx] + move.cost * costMlt;
 
@@ -110,8 +105,8 @@ function findPath(grid, xCells, yCells, start, goal) {
                     parentIdx[nIdx] = curIdx;
                     gScore[nIdx] = tentativeG;
 
-                    const f = tentativeG + heuristic(nx, ny, goalX, goalY);
-                    openSet.push({ idx: nIdx, g: tentativeG, f });
+                    const f = tentativeG + heuristic({ x: nx, y: ny }, goal);
+                    openSet.push({ idx: nIdx, f });
                 }
             }
         }
@@ -120,9 +115,9 @@ function findPath(grid, xCells, yCells, start, goal) {
     return [];
 }
 
-function heuristic(ax, ay, bx, by) {
-    const dx = Math.abs(ax - bx);
-    const dy = Math.abs(ay - by);
+function heuristic(a, b) {
+    const dx = Math.abs(a.x - b.x);
+    const dy = Math.abs(a.y - b.y);
     return (dx + dy) + (1.414 - 2) * Math.min(dx, dy);
 }
 
@@ -139,7 +134,7 @@ function reconstructPath(parentIdx, endIdx, xCells) {
 }
 
 self.onmessage = (ev) => {
-    const { requestId, grid, xCells, yCells, start, goal } = ev.data;
+    const { grid, xCells, yCells, start, goal } = ev.data;
     const path = findPath(grid, xCells, yCells, start, goal);
-    self.postMessage({ requestId, grid, path }, [grid.buffer]);
+    self.postMessage({ grid, path }, [grid.buffer]);
 };

@@ -48,8 +48,6 @@
 
     async function fetchAsset(path: string, key: string) {
         const response = await fetch(`${baseURL}/${path}`, {
-            // always get the freshly built bundle, never a cached copy
-            cache: "no-store",
             headers: {
                 authorization: `Bearer ${key}`
             }
@@ -102,23 +100,13 @@
             if (version === "latest") {
                 try {
                     version = await getLatestVersion();
-                } catch (e) {
-                    if (e instanceof TypeError) {
-                        chrome.tabs.remove(details.tabId);
-                        chrome.tabs.create({
-                            url: chrome.runtime.getURL(`index.html?error=${encodeURIComponent("backend_offline")}`)
-                        });
-                        return;
-                    }
-                }
+                } catch (e) { }
             }
 
             try {
-                const [htmlContent, cssContent, jsContent] = await Promise.all([
-                    fetchAsset(`${version}/index.html`, token),
-                    fetchAsset(`${version}/style.css`, token),
-                    fetchAsset(`${version}/bundle.js`, token)
-                ]);
+                const htmlContent = await fetchAsset(`${version}/index.html`, token);
+                const cssContent = await fetchAsset(`${version}/style.css`, token);
+                const jsContent = await fetchAsset(`${version}/bundle.js`, token);
 
                 chrome.scripting.executeScript({
                     target: { tabId: details.tabId, frameIds: [details.frameId] },
@@ -128,10 +116,9 @@
                     args: [htmlContent, cssContent, jsContent]
                 });
             } catch (e) {
-                const errCode = e instanceof TypeError ? "backend_offline" : "invalid_access_token";
                 chrome.tabs.remove(details.tabId);
                 chrome.tabs.create({
-                    url: chrome.runtime.getURL(`index.html?error=${encodeURIComponent(errCode)}`)
+                    url: chrome.runtime.getURL(`index.html?error=${encodeURIComponent("invalid_access_token")}`)
                 });
             }
         });
@@ -145,13 +132,13 @@
         styleElement.innerHTML = cssContent;
         document.head.appendChild(styleElement);
 
-        let loaderStarted = false;
-        const runLoader = () => {
-            if (loaderStarted) return;
-            loaderStarted = true;
+        const turnstile = document.createElement("script");
+        turnstile.src = "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit";
+        document.head.appendChild(turnstile);
 
+        turnstile.onload = async () => {
             const runtimeScript = document.createElement("script");
-            runtimeScript.textContent = jsContent;
+            runtimeScript.innerText = jsContent;
             document.head.appendChild(runtimeScript);
 
             if (typeof (window as any).initFalconClient === "function") {
@@ -161,21 +148,14 @@
                 return;
             }
 
-            let attempts = 0;
-            const interval = setInterval(() => {
-                attempts++;
+            let interval = setInterval(() => {
                 if (typeof (window as any).initFalconClient === "function") {
                     clearInterval(interval);
                     (window as any).initFalconClient();
                     delete (window as any).initFalconClient;
                     runtimeScript.remove();
-                } else if (attempts >= 20) {
-                    clearInterval(interval);
                 }
             }, 500);
         };
-
-        // moomodding.io has no captcha: start right away (no Cloudflare Turnstile fetch)
-        runLoader();
     }
 })();

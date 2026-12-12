@@ -12,7 +12,7 @@ function isBreakingMode() {
         CombatController.currentMode === "autogrind" || CombatController.currentMode === "pit object breaking";
 }
 
-function getHexCode() {
+function getHexCode(obj: GameObject) {
     if (CombatController.currentMode === "object breaking")
         return "#e10000";
 
@@ -26,17 +26,16 @@ function getHexCode() {
 }
 
 export default function renderObjectBreakerVisuals(gameObject: GameObject, mainContext: CanvasRenderingContext2D) {
-    if (!gameObject.isBreaking || !isBreakingMode()) return;
     if (Client.socket instanceof FakeSocket) return;
     if (!Client.player) return;
 
-    const wpn = items.weapons[Client.weaponIndex];
-    if (!wpn) return;
+    const isObjectBreakingMode = isBreakingMode();
+    const isWithinRange = BreakerUtils.getObjectAttackDistance(Client.player, gameObject, items.weapons[Client.weaponIndex].range);
 
-    if (BreakerUtils.getObjectAttackDistance(Client.player, gameObject, wpn.range)) {
+    if (isObjectBreakingMode && gameObject.isBreaking && isWithinRange) {
         mainContext.save();
         mainContext.globalAlpha = 1;
-        mainContext.strokeStyle = getHexCode();
+        mainContext.strokeStyle = getHexCode(gameObject);
         mainContext.lineWidth = 5.5;
         RendererUtils.drawCircle(0, 0, mainContext, gameObject.scale, false, true);
         mainContext.restore();

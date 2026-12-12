@@ -5,7 +5,7 @@ export default class CustomEncoder {
     private static DATA_BUFFER = new Uint8Array(256);
     private static DATA_VIEW = new DataView(CustomEncoder.DATA_BUFFER.buffer);
 
-    private static TEMP_ARRAY: any[] = [null, null];
+    private static TEMP_ARRAY: any[] = [null, null, null];
     private static textEncoder = new TextEncoder();
 
     private static stringByteCache: Record<string, Uint8Array> = {};
@@ -15,56 +15,45 @@ export default class CustomEncoder {
         [PacketMap.CLIENT_TO_SERVER.SEND_HIT]: 2,
         [PacketMap.CLIENT_TO_SERVER.STORE]: 3,
         [PacketMap.CLIENT_TO_SERVER.SEND_AIM]: 1,
-        [PacketMap.CLIENT_TO_SERVER.AUTO_GATHER]: 1,
         [PacketMap.CLIENT_TO_SERVER.PING_SOCKET]: 0,
         [PacketMap.CLIENT_TO_SERVER.PING_MAP]: 0
     };
 
-    private static writeSmallInt(buf: Uint8Array, offset: number, val: number) {
-        if (val >= 0 && val <= 127) {
-            buf[offset++] = val;
-        } else if (val > 127 && val <= 255) {
-            buf[offset++] = 0xCC;
-            buf[offset++] = val;
-        } else if (val >= -32 && val < 0) {
-            buf[offset++] = val & 0xFF;
-        } else {
-            buf[offset++] = 0xD0;
-            buf[offset++] = val & 0xFF;
-        }
-        return offset;
-    }
-
-    static encode(type: keyof MOOMOO_CLIENT_TO_SERVER_MAP, data: any[]) {
+    static encode(type: keyof MOOMOO_CLIENT_TO_SERVER_MAP, encryptType: any, data: any[], seq?: number) {
         let offset = 0;
+        const isSeqDefined = typeof seq === "number";
         const buf = this.DATA_BUFFER;
         const view = this.DATA_VIEW;
-        const dataLen = this.packetDataLength[type as keyof typeof CustomEncoder.packetDataLength];
 
-        if (dataLen !== undefined) {
-            buf[offset++] = 0x92; // main array header: [type, data]
+        if (type in this.packetDataLength) {
+            buf[offset++] = 0x90 | (isSeqDefined ? 3 : 2); // main array header
 
-            // packet id (fixstr)
-            let bytes = this.stringByteCache[type];
-            if (!bytes) {
-                bytes = this.textEncoder.encode(type);
-                this.stringByteCache[type] = bytes;
+            // packet id
+            if (typeof encryptType === "number") {
+                buf[offset++] = encryptType;
+            } else {
+                let bytes = this.stringByteCache[encryptType];
+
+                if (!bytes) {
+                    bytes = this.textEncoder.encode(encryptType);
+                    this.stringByteCache[encryptType] = bytes;
+                }
+
+                buf[offset++] = 0xA0 | bytes.length;
+                buf.set(bytes, offset);
+                offset += bytes.length;
             }
 
-            buf[offset++] = 0xA0 | bytes.length;
-            buf.set(bytes, offset);
-            offset += bytes.length;
-
             // data array header
-            buf[offset++] = 0x90 | dataLen;
+            buf[offset++] = 0x90 | this.packetDataLength[type as keyof typeof CustomEncoder.packetDataLength];
 
             if (type === PacketMap.CLIENT_TO_SERVER.STORE) {
                 // v1.8.2 client sends 0/1 ints here, not booleans
                 buf[offset++] = data[0] ? 1 : 0; // isbuy
-                offset = this.writeSmallInt(buf, offset, data[1]); // id
+                buf[offset++] = data[1]; // id
                 buf[offset++] = data[2] ? 1 : 0; // is acc
             } else if (type === PacketMap.CLIENT_TO_SERVER.SELECT_TO_BUILD) {
-                offset = this.writeSmallInt(buf, offset, data[0]); // id
+                buf[offset++] = data[0]; // id
                 buf[offset++] = data[1] ? 0xC3 : 0xC2; // weapon or not
             } else if (type === PacketMap.CLIENT_TO_SERVER.SEND_HIT) {
                 buf[offset++] = data[0]; // either 1 or 0
@@ -76,8 +65,6 @@ export default class CustomEncoder {
                 buf[offset++] = 0xCA;
                 view.setFloat32(offset, data[0], false);
                 offset += 4;
-            } else if (type === PacketMap.CLIENT_TO_SERVER.AUTO_GATHER) {
-                buf[offset++] = data[0] ? 1 : 0;
             } else if (type === PacketMap.CLIENT_TO_SERVER.MOVE) {
                 if (typeof data[0] === "number") {
                     buf[offset++] = 0xCA; // moveDir
@@ -88,11 +75,25 @@ export default class CustomEncoder {
                 }
             }
 
+            if (isSeqDefined) {
+                buf[offset++] = 0xCE;
+                view.setUint32(offset, seq, false);
+                offset += 4;
+            }
+
             return buf.subarray(0, offset);
         }
 
-        this.TEMP_ARRAY[0] = type;
+        this.TEMP_ARRAY[0] = encryptType;
         this.TEMP_ARRAY[1] = data;
+
+        if (isSeqDefined) {
+            this.TEMP_ARRAY[2] = seq;
+            this.TEMP_ARRAY.length = 3;
+        } else {
+            this.TEMP_ARRAY.length = 2;
+        }
+
         return encode(this.TEMP_ARRAY);
     }
 }

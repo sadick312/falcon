@@ -229,10 +229,6 @@ export default class Player implements Entity {
 
     weaponXP: number[] = [];
     reloads: Record<number, number> = {};
-    // reload time (ms) of the last hit per weapon id: weapon speed × atkSpd of the hat worn at that hit (Samurai Armor 0.78)
-    reloadSpeeds: Record<number, number> = {};
-    // weapons that hit this batch; their reload time is set once UPDATE_PLAYERS shows the hat worn on that server tick
-    pendingHitWeapons: number[] = [];
     itemCounts: Record<number, number> = {};
 
     potentialTrap?: GameObject;
@@ -282,11 +278,6 @@ export default class Player implements Entity {
         return this.reloads[group === 1 ? this.weaponData.secondary : this.weaponData.primary];
     }
 
-    /** Reload time (ms) of the weapon's last hit; plain weapon speed until we have seen it hit. */
-    getReloadSpeed(id: number) {
-        return this.reloadSpeeds[id] ?? items.weapons[id].speed;
-    }
-
     getLastReload(group: 0 | 1) {
         return group === 1 ? this.weaponData.lastSecondaryReload : this.weaponData.lastPrimaryReload;
     }
@@ -334,9 +325,6 @@ export default class Player implements Entity {
 
         this.chatMessages.length = 0;
         this.shameCount = 0;
-        // shame and damage history belong to the previous life
-        this.clowned = false;
-        this.damages.length = 0;
 
         for (let i = 0; i < this.weaponXP.length; i++) {
             this.weaponXP[i] = 0;
@@ -392,7 +380,7 @@ export default class Player implements Entity {
         const oHandDist = (this.buildIndex === -1) ? (weapon.hndD ?? 1) : 1;
 
         if (this.tailIndex > 0) {
-            RendererUtils.renderTail(this.tailIndex, mainContext);
+            RendererUtils.renderTail(this.tailIndex, mainContext, this);
         }
 
         // RENDER WEAPON BELOW HANDS:

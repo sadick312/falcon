@@ -5,7 +5,6 @@ import AngleFinder from "@placing/AngleFinder";
 import getDir from "@utils/angle/getDir";
 import normalizeAngle from "@utils/angle/normalizeAngle";
 import getDistSq from "@utils/geometry/getDistSq";
-import placeDistance from "@utils/geometry/placeDistance";
 
 export type Interval = [start: number, end: number];
 
@@ -56,7 +55,7 @@ export default class IntervalHelper {
 
     static computeInterval(playerPos: Point, obj: GameObject, item: ListItem): number {
         const itemScale = item.scale;
-        const placementOffset = placeDistance(item);
+        const placementOffset = 35 + itemScale + (item.placeOffset ?? 0);
         const placeDistanceSq = placementOffset * placementOffset;
 
         const objScale = obj.blocker ? obj.blocker : (obj.getScale(0.6, obj.isItem) - 0.05);

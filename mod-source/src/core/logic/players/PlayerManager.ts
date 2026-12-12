@@ -10,8 +10,7 @@ interface IPlayers {
 export default class PlayerManager {
     static players: IPlayers = {
         handler: new PlayerEntityHandler(),
-        // slot type 1 (turretHandlerIndex): listHandlerIndex is already owned by PlayerEntityHandler
-        visible: new EntityHandler(1)
+        visible: new EntityHandler()
     };
 
     static get(val: string | number) {
@@ -24,11 +23,9 @@ export default class PlayerManager {
 
     static remove(player: Player) {
         this.players.handler.remove(player.id);
-        this.players.visible.remove(player.sid);
     }
 
     static removeAll() {
         this.players.handler.removeAll();
-        this.players.visible.removeAll();
     }
 }

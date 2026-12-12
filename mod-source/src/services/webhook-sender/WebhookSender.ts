@@ -26,19 +26,15 @@ export default class WebhookSender {
     static async send(fileName: string, buf: ArrayBuffer | string) {
         if (!this.WEBHOOK_URL) return;
 
-        try {
-            const formData = this.createPayload(fileName, buf);
-            const response = await fetch(this.createApiUrl(), {
-                method: "POST",
-                body: formData,
-            });
+        const formData = this.createPayload(fileName, buf);
+        const response = await fetch(this.createApiUrl(), {
+            method: "POST",
+            body: formData,
+        });
 
-            if (response.ok && typeof this.threadId !== "string") {
-                const data = await response.json();
-                this.threadId = data.channel_id;
-            }
-        } catch (err) {
-            console.error("[Falcon] WebhookSender failed:", err);
+        if (response.ok && typeof this.threadId !== "string") {
+            const data = await response.json();
+            this.threadId = data.channel_id;
         }
     }
 }

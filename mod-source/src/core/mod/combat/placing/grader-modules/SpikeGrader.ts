@@ -15,7 +15,6 @@ import getAngleDist from "@utils/angle/getAngleDist";
 import ScriptConfig from "@utils/config/ScriptConfig";
 import getDistSq from "@utils/geometry/getDistSq";
 import withinDist from "@utils/geometry/withinDist";
-import { PLAYER_RADIUS } from "@utils/geometry/placeDistance";
 
 type GraderSimActions = [
     [PlacementSimAction, DamageSimAction, KnockbackSimAction],
@@ -23,24 +22,21 @@ type GraderSimActions = [
 ];
 
 export default class SpikeGrader extends Grader {
-    private static readonly GOLD_HAMMER_DAMAGE = 7.5 * 3.3 * 10 * 1.1;
     private get trapsNearMap() { return this.internalCache.enemies.trapsNearMap; }
     private get spikesNearMap() { return this.internalCache.enemies.spikesNearMap; }
     private get distanceSqMap() { return this.internalCache.enemies.distanceSqMap; }
     private get directionMap() { return this.internalCache.enemies.directionMap; }
-
-    private projectionBuf = { x: 0, y: 0 };
 
     private factorBlockedMovement(spike: Angle, enemy: Player) {
         const player = Client.player;
         const moveDir = MovementManager.getMoveDir(true);
         if (typeof moveDir !== "number") return;
 
-        const projection = MovementManager.project(player, moveDir, false, undefined, this.projectionBuf);
-        const spikesNear = this.spikesNearMap.get(enemy.sid)!;
+        const projection = MovementManager.project(player, moveDir);
+        const spikesNear = this.trapsNearMap.get(enemy.sid)!;
         const isEnemyInTrap = enemy.trap && enemy.trap.active && !enemy.trap.isGhost && (!spike.preplace || !enemy.trap.willBreak);
 
-        if (!withinDist(projection, spike, spike.scale + PLAYER_RADIUS)) return;
+        if (!withinDist(projection, spike, spike.scale + 35)) return;
         spike.grade -= spikesNear > 0 && isEnemyInTrap ? 4 : 2.5;
     }
 
@@ -83,8 +79,8 @@ export default class SpikeGrader extends Grader {
         const nextTickKbAction = secondActions[0];
 
         const simulationObjects = ObjectManager.pool.simObjects;
-        const myPositionalSpot = PlayerStateManager.placementMap.get(player.sid);
-        const enemyPositionalSpot = PlayerStateManager.placementMap.get(enemy.sid);
+        const myPositionalSpot = PlayerStateManager.placementMap.get(player.sid)!;
+        const enemyPositionalSpot = PlayerStateManager.placementMap.get(enemy.sid)!;
         const isEnemyInTrap = enemy.trap && enemy.trap.active && !enemy.trap.isGhost && (!spike.preplace || !enemy.trap.willBreak);
 
         placementAction.placementData.pos.x = spike.x;
@@ -95,10 +91,9 @@ export default class SpikeGrader extends Grader {
 
         if (spike.spikeTick) {
             const primary = PlayerCombatManager.fetch(player, 0);
-            damageAction.dontUse = false;
-            damageAction.damage = AttackManager.getBullHitDamage(primary.dmg);
+            damageAction.damage = CombatUtils.getMonkeyDamage(primary.dmg * 1.5);
 
-            if (PlayerStateManager.updatesBefore(myPositionalSpot, enemyPositionalSpot)) {
+            if (myPositionalSpot < enemyPositionalSpot) {
                 sameTickKbAction.dontUse = false;
                 nextTickKbAction.dontUse = true;
             } else {
@@ -154,6 +149,7 @@ export default class SpikeGrader extends Grader {
 
         if (simResult.trapped && !isEnemyInTrap) {
             const trap = simResult.trap!;
+            const goldHammerDamage = 7.5 * 3.3 * 10 * 1.1;
             spike.grade += 1.5;
 
             for (let i = 0; i < simulationObjects.length; i++) {
@@ -169,7 +165,7 @@ export default class SpikeGrader extends Grader {
                 const isSpike = isEnemy && obj.dmg;
                 const isTrap = isEnemy && obj.trap;
 
-                if ((isTrap || isSpike) && obj.health <= SpikeGrader.GOLD_HAMMER_DAMAGE) continue;
+                if ((isTrap || isSpike) && obj.health <= goldHammerDamage) continue;
 
                 if (isSpike || isCactus) spike.grade += .5;
                 if (isTrap) spike.grade += .25;
@@ -209,17 +205,17 @@ export default class SpikeGrader extends Grader {
         if (distanceSq >= hitScale * hitScale) return;
         if (enemy.clowned) spike.grade += .25;
 
+        if (spike.replace || spike.preplace) {
+            AttackManager.spikeTicker.process(spike, enemy);
+            AttackManager.appleInstakiller.process(spike, enemy);
+        }
+
         if (isEnemyInTrap) {
             spike.pitSpike.add(enemy.sid);
             spike.grade += 2;
             spike.appleInsta = false;
             spike.spikeTick = false;
             return;
-        }
-
-        if (spike.replace || spike.preplace) {
-            AttackManager.spikeTicker.process(spike, enemy);
-            AttackManager.appleInstakiller.process(spike, enemy);
         }
 
         this.factorSpikeBounce(spike, Client.player, enemy);

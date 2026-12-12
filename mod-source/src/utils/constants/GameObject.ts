@@ -142,11 +142,6 @@ export default class GameObject implements Entity {
         willBreak: false
     };
 
-    deactivate() {
-        this.active = false;
-        this.simulationState.active = false;
-    }
-
     getSimulationState(): Readonly<GameObjectSimulationState> {
         this.simulationState.active = this.isGhost ? false : this.active;
         this.simulationState.sid = this.sid;
@@ -165,6 +160,26 @@ export default class GameObject implements Entity {
         this.simulationState.willBreak = this.willBreak;
 
         return this.simulationState;
+    }
+
+    getSimulationStateClone(): GameObjectSimulationState {
+        return {
+            active: this.isGhost ? false : this.active,
+            sid: this.sid,
+            x: this.x,
+            y: this.y,
+            type: this.type,
+            dmg: this.dmg,
+            teleport: this.teleport,
+            boostSpeed: this.boostSpeed,
+            scale: this.getScale(),
+            trap: this.trap,
+            health: this.health,
+            ignoreCollision: this.ignoreCollision,
+            dir: this.dir,
+            ownerSID: this.ownerSID,
+            willBreak: this.willBreak
+        };
     }
 
     update(delta: number) {

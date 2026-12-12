@@ -1,11 +1,5 @@
 {
     "extends": "../tsconfig.json",
-    "include": [
-        "index.ts"
-    ],
-    "exclude": [
-        "../node_modules"
-    ],
     "compilerOptions": {
         "types": [
             "node"

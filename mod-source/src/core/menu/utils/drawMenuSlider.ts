@@ -3,7 +3,7 @@ import drawItemBody from "./drawItemBody";
 import drawItemLabel from "./drawItemLabel";
 
 export default function drawMenuSlider(item: IMenuItem, contentElement: HTMLElement) {
-    const body = drawItemBody();
+    const body = drawItemBody(item);
     body.style.pointerEvents = "none";
 
     const iconHolderElem = document.createElement("div");
@@ -37,17 +37,11 @@ export default function drawMenuSlider(item: IMenuItem, contentElement: HTMLElem
 
     sliderDisplay.innerText = item.status || "0";
 
-    item.update = () => {
-        slider.value = String(item.status);
-        sliderDisplay.innerText = String(item.status ?? "0");
-    };
-
     slider.addEventListener("input", () => {
         item.status = slider.value;
         sliderDisplay.innerText = item.status;
+        Menu.saveSettings();
     });
-    // save once on release, not on every drag step (each save serializes all settings)
-    slider.addEventListener("change", () => Menu.saveSettings());
 
     contentElement.appendChild(body);
 }

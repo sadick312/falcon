@@ -23,18 +23,10 @@ export default class AutoHealer {
 
         const player = Client.player;
         const remainingHealth = player.maxHealth - player.health;
-        if (remainingHealth <= 0) return;
 
         const foodId = player.items[0];
-        if (typeof foodId !== "number" || !player.items.includes(foodId)) return;
-
         const amount = HealerUtils.getFoodValue(foodId);
-        if (amount <= 0) return;
-
-        const foodCost = HealerUtils.getFoodCost(foodId);
-        const maxAffordable = foodCost > 0 ? Math.floor(player.food / foodCost) : Infinity;
-        const times = Math.min(Math.ceil(remainingHealth / amount), maxAffordable);
-        if (times <= 0) return;
+        const times = Math.ceil(remainingHealth / amount);
 
         DefenseSystem.alreadyHealed = true;
         for (let i = 0; i < times; i++) PlacementSystem.place(foodId);
@@ -53,12 +45,11 @@ export default class AutoHealer {
     static main(ctx: DefenseContext) {
         const player = Client.player;
         ModManager.brainState.healingInternal.currentHealth = player.health;
-        if (player.health <= 0 || player.clowned) return;
+        if (player.health === 100 || player.health <= 0 || player.clowned) return;
 
         const healthAfterDamage = player.health - ctx.totalDamage;
         const willDieIfDoNothing = healthAfterDamage <= 0;
         const alreadyForcedHat = DefenseSystem.skinIndex !== STORE_HAT_MAP.IGNORE;
-        const allowDefensiveHats = !!Menu.getValue("defensiveHatSwitching");
 
         ModManager.brainState.healingInternal.healthAfterDamage = healthAfterDamage;
         ModManager.brainState.healingInternal.willDieIfDoNothing = willDieIfDoNothing;
@@ -68,7 +59,7 @@ export default class AutoHealer {
         ModManager.brainState.healingInternal.expectedDamage = ctx.totalDamage;
 
         if (willDieIfDoNothing && alreadyForcedHat) {
-            if (allowDefensiveHats && DefenseSystem.skinIndex === STORE_HAT_MAP.SOLDIER_HELMET && player.skins[STORE_HAT_MAP.SOLDIER_HELMET]) {
+            if (DefenseSystem.skinIndex === STORE_HAT_MAP.SOLDIER_HELMET) {
                 if (player.health - ctx.totalDamage * .75 <= 0) {
                     this.heal();
                     ModManager.brainState.healingResponse = "instant soldier + heal";
@@ -85,10 +76,10 @@ export default class AutoHealer {
         }
 
         if (willDieIfDoNothing) {
-            if (allowDefensiveHats && ctx.canEMP && ctx.empDamage > 0 && healthAfterDamage + ctx.empDamage > 0 && player.skins[STORE_HAT_MAP.EMP_HELMET]) {
+            if (ctx.canEMP && ctx.empDamage > 0 && healthAfterDamage + ctx.empDamage > 0 && player.skins[STORE_HAT_MAP.EMP_HELMET]) {
                 DefenseSystem.skinIndex = STORE_HAT_MAP.EMP_HELMET;
                 ModManager.brainState.healingResponse = "0shame emp anti";
-            } else if (allowDefensiveHats && ctx.canSoldier && player.health - ctx.totalDamage * .75 > 0 && player.skins[STORE_HAT_MAP.SOLDIER_HELMET]) {
+            } else if (ctx.canSoldier && player.health - ctx.totalDamage * .75 > 0 && player.skins[STORE_HAT_MAP.SOLDIER_HELMET]) {
                 DefenseSystem.skinIndex = STORE_HAT_MAP.SOLDIER_HELMET;
                 ModManager.brainState.healingResponse = "0shame soldier anti";
             } else {
@@ -98,8 +89,6 @@ export default class AutoHealer {
             }
         }
 
-        if (player.health < player.maxHealth) {
-            this.healIfNoShame();
-        }
+        this.healIfNoShame();
     }
 }

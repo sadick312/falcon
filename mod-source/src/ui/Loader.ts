@@ -66,7 +66,6 @@ const largestRecentMultiplayerBtn = getElem<"button">("largest-recent-multiplaye
 function hookMainMenuBtns() {
     singleplayerBtn.onclick = () => {
         loadingCirclePage.style.display = "flex";
-        ServerBrowser.selectedOption = undefined; // a stale multiplayer pick would override localhost
         Client.connect();
     };
 
@@ -74,21 +73,20 @@ function hookMainMenuBtns() {
         ServerBrowser.start();
     };
 
-    if (!ServerBrowser.readRecent()) {
+    if (typeof localStorage.getItem("falcon-recent-server") !== "string") {
         recentMultiplayerBtn.style.display = "none";
         largestRecentMultiplayerBtn.style.display = "none";
     }
 
     largestRecentMultiplayerBtn.onclick = async () => {
-        const recent = ServerBrowser.readRecent();
-        if (!recent) return;
-        const region = recent.region;
+        const serverKey = localStorage.getItem("falcon-recent-server")!;
+        const [_, region] = serverKey.split(":");
         loadingCirclePage.style.display = "flex";
 
-        const bestServer = await ServerBrowser.getBest(region);
-        if (bestServer) {
-            ServerBrowser.selectedOption = bestServer;
-            Client.connect(bestServer.key, region, bestServer.name);
+        const mostActiveServer = await ServerBrowser.getHighest(region);
+        if (mostActiveServer) {
+            ServerBrowser.selectedOption = mostActiveServer;
+            Client.connect(mostActiveServer.key, region, mostActiveServer.name);
         } else {
             loadingCirclePage.style.display = "none";
             largestRecentMultiplayerBtn.style.display = "none";
@@ -96,14 +94,12 @@ function hookMainMenuBtns() {
     };
 
     recentMultiplayerBtn.onclick = async () => {
-        const recent = ServerBrowser.readRecent();
-        if (!recent) return;
+        const serverKey = localStorage.getItem("falcon-recent-server")!;
         loadingCirclePage.style.display = "flex";
 
-        const server = await ServerBrowser.find(recent.key, recent.region);
-        if (server) {
-            ServerBrowser.selectedOption = server;
-            Client.connect(server.key, recent.region, recent.name);
+        if (await ServerBrowser.doesExist(serverKey)) {
+            const [key, region, name] = serverKey.split(":");
+            Client.connect(key, region, name);
         } else {
             loadingCirclePage.style.display = "none";
             recentMultiplayerBtn.style.display = "none";
@@ -145,20 +141,20 @@ function hookMainMenuBtns() {
 
             if (result instanceof ArrayBuffer) {
                 PacketReplayer.start(result);
+                loadingCirclePage.style.display = "none";
             }
-            loadingCirclePage.style.display = "none";
-        };
-
-        fileReader.onerror = () => {
-            loadingCirclePage.style.display = "none";
         };
 
         fileReader.readAsArrayBuffer(file);
     };
 
-    openLogsFolderBtn.onclick = () => { };
+    openLogsFolderBtn.onclick = () => {
+        loadingCirclePage.style.display = "flex";
+    };
 
-    clearAllLogsBtn.onclick = () => { };
+    clearAllLogsBtn.onclick = () => {
+        loadingCirclePage.style.display = "flex";
+    };
 
     quitClientBtn.onclick = () => { };
 }

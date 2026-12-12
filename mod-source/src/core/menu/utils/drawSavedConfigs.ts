@@ -8,7 +8,7 @@ const ICON = `
 `;
 
 export default async function drawSavedConfigs() {
-    const savedConfigs = Menu.readStorageJSON("falcon-configs");
+    const savedConfigs = localStorage.getItem("falcon-configs") ? JSON.parse(localStorage.getItem("falcon-configs")!) : {};
 
     for (const key in savedConfigs) {
         if (!savedConfigs[key]) continue;
@@ -29,7 +29,7 @@ export default async function drawSavedConfigs() {
         name.style.marginLeft = "7px";
         name.classList.add("menuItemLabel");
         labelHolder.appendChild(name);
-        name.innerText = `Load '${key}' Config`;
+        name.innerHTML = `Load '${key}' Config`;
 
         body.appendChild(labelHolder);
 
@@ -42,8 +42,7 @@ export default async function drawSavedConfigs() {
         `;
         body.appendChild(deleteButton);
 
-        deleteButton.onclick = async (ev) => {
-            ev.stopPropagation();
+        deleteButton.onclick = async () => {
             savedConfigs[key] = undefined;
             localStorage.setItem("falcon-configs", JSON.stringify(savedConfigs));
             Menu.renderItems(menuContent.configs);
@@ -60,10 +59,8 @@ export default async function drawSavedConfigs() {
         `;
         body.appendChild(settingButton);
 
-        body.onclick = async () => {
-            await Menu.loadSettings(savedConfigs[key]);
-            // persist it, otherwise a page reload brings the previous settings back
-            Menu.saveSettings();
+        body.onclick = () => {
+            Menu.loadSettings(savedConfigs[key]);
         };
 
         Menu.contentElement.appendChild(body);

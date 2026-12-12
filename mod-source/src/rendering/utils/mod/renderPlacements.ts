@@ -12,7 +12,7 @@ export default function renderPlacements(dt: number) {
     const xOffset = buf[0];
     const yOffset = buf[1];
 
-    const shouldDraw = !!Menu.getValue("renderPlacements");
+    if (!Menu.getValue("renderPlacements")) return;
     const markers = Client.markers;
 
     for (let i = 0, len = markers.length; i < len; i++) {
@@ -20,15 +20,11 @@ export default function renderPlacements(dt: number) {
         if (!marker || !marker.active) continue;
 
         marker.life -= dt;
-        if (marker.life <= 0) {
-            marker.active = false;
-            continue;
-        }
-
-        if (!shouldDraw) continue;
+        if (marker.life <= 0) marker.active = false;
 
         const item = items.list[marker.id];
         if (!item) continue;
+        const sprite = SpriteCache.getItemSprite(item);
 
         mainContext.save();
         mainContext.translate(marker.x - xOffset, marker.y - yOffset);
@@ -53,11 +49,10 @@ export default function renderPlacements(dt: number) {
 
             RendererUtils.drawCircle(0, 0, mainContext, item.scale);
         } else {
-            const sprite = SpriteCache.getItemSprite(item);
             mainContext.drawImage(
                 sprite,
                 -sprite.width / 2,
-                -sprite.height / 2
+                -sprite.width / 2
             );
         }
 

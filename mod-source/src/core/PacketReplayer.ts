@@ -107,8 +107,7 @@ document.addEventListener("keyup", (ev) => {
             ObjectManager.removeAll();
             ProjectileManager.projectiles.removeAll();
             ais.removeAll();
-            const fps = RendererSystem.fps > 0 ? RendererSystem.fps : 60;
-            PacketReplayer.slowTime = Math.max(0, PacketReplayer.currentDelta - (1e3 / fps));
+            PacketReplayer.slowTime = PacketReplayer.currentDelta - (1e3 / RendererSystem.fps);
             PacketReplayer.runForOneTick = true;
             PacketReplayer.currentDelta = 0;
             PacketReplayer.currentIndex = 0;
@@ -147,20 +146,17 @@ export default class PacketReplayer {
             const packetLength = viewer.getInt32(offset, true);
             offset += 4;
 
-            if (packetLength < 0 || offset + packetLength > bytes.byteLength) break;
+            if (offset + packetLength > bytes.byteLength) break;
             const packetRawBytes = new Uint8Array(bytes, offset, packetLength);
             offset += packetLength;
 
             let packetData: any = null;
-            try {
-                const decoded = decode(packetRawBytes) as [string, any];
-                packetData = {
-                    type: decoded[0],
-                    data: decoded[1]
-                };
-            } catch {
-                break;
-            }
+            const decoded = decode(packetRawBytes) as [string, any];
+
+            packetData = {
+                type: decoded[0],
+                data: decoded[1]
+            };
 
             if (offset + 4 > bytes.byteLength) break;
             const brainLength = viewer.getInt32(offset, true);
@@ -171,14 +167,8 @@ export default class PacketReplayer {
                 if (offset + brainLength > bytes.byteLength) break;
 
                 const brainRawBytes = new Uint8Array(bytes, offset, brainLength);
-                try {
-                    brainState = decode(brainRawBytes);
-                } catch {
-                    brainState = null;
-                }
+                brainState = decode(brainRawBytes);
                 offset += brainLength;
-            } else if (brainLength < 0) {
-                break;
             }
 
             this.allData.push({
@@ -245,8 +235,7 @@ export default class PacketReplayer {
             }
 
             setDurationNow(this.currentDelta);
-            const pct = this.totalDuration > 0 ? (this.currentDelta / this.totalDuration) * 100 : 0;
-            durationSliderPadding.style.width = `${pct}%`;
+            durationSliderPadding.style.width = `${(this.currentDelta / this.totalDuration) * 100}%`;
 
             for (let i = this.currentIndex; i < this.allData.length; i++) {
                 const logData = this.allData[i];
@@ -267,34 +256,34 @@ export default class PacketReplayer {
                     const raw = logData.brainState as Partial<ModBrainState>;
                     const state = { ...this.defaultVisualState, ...raw };
 
-                    brainStateDump.style.whiteSpace = "pre-line";
-                    brainStateDump.textContent =
-                        `activityList: [${state.activityList.join(",")}]\n` +
-                        `canPlaceOnMe: ${state.canPlaceOnMe}\n` +
-                        `damages: [${state.damages.join(",")}]\n` +
-                        `packets: ${state.packets}\n` +
-                        `healingResponse: ${state.healingResponse}\n` +
-                        `healingUsed: ${state.healingUsed}\n` +
-                        `sources: [${state.sources.join(",")}]\n` +
-                        `tick: ${state.tick}\n` +
-                        `storeData: { hat: ${state.hatUsed}, acc: ${state.accUsed} }\n` +
-                        `trapHitState: ${state.trapHitState}\n` +
-                        `preHitChances: ${state.preHitChances}\n` +
-                        `preHitStates: ${JSON.stringify(state.preHitStates)}\n` +
-                        `randomHitStates: ${JSON.stringify(state.randomHitStates)}\n` +
-                        `latePreHitStates: ${JSON.stringify(state.latePreHitStates)}\n` +
-                        `effectiveBatchWindow: ${state.effectiveBatchWindow}\n` +
-                        `realBatchWindow: ${state.realBatchWindow}\n` +
-                        `health: ${state.healingInternal.currentHealth}\n` +
-                        `totalDamage: ${state.totalDamage.toFixed(2)}\n` +
-                        `breakerInternal: { ${!state.breakerInternal.isConsidering ? `` : `rSpike: ${state.breakerInternal.replaceSpike}, rTrap: ${state.breakerInternal.replaceTrap}, tBreakFaster: ${state.breakerInternal.trapBreakFaster}`} }\n` +
-                        `healingInternal: { pDmg: ${state.healingInternal.expectedDamage}, hpADmg: ${state.healingInternal.healthAfterDamage}, fHat: ${state.healingInternal.alreadyForcedHat}, empDmg: ${state.healingInternal.empDamage}, hpAS: ${state.healingInternal.healthAfterSoldier}, willDie: ${state.healingInternal.willDieIfDoNothing} }\n` +
-                        `spikeTickPot: { amt: ${state.spikeTickPot.amount}, max: ${state.spikeTickPot.currentMax}, res: ${state.spikeTickPot.resolveOccurances}, occured: ${state.spikeTickPot.hasOccuredBefore}, reTicks: ${state.spikeTickPot.resetTicks} }\n` +
-                        `trapState: { is: ${state.isTrapped}, was: ${state.wasTrapped} }\n` +
-                        `trap: { x: ${state.trapData.x}, y: ${state.trapData.y} }\n` +
-                        `pingTime: ${state.pingTime.toFixed(3)}\n` +
-                        `modRunTime: ${state.modBrainRuntime}\n` +
-                        `modVersion: ${state.modVersion}`;
+                    brainStateDump.innerHTML = `
+                    activityList: [${state.activityList.join(",")}]<br>
+                    canPlaceOnMe: ${state.canPlaceOnMe}<br>
+                    damages: [${state.damages.join(",")}]<br>
+                    packets: ${state.packets}<br>
+                    healingResponse: ${state.healingResponse}<br>
+                    healingUsed: ${state.healingUsed}<br>
+                    sources: [${state.sources.join(",")}]<br>
+                    tick: ${state.tick}<br>
+                    storeData: { hat: ${state.hatUsed}, acc: ${state.accUsed} }<br>
+                    trapHitState: ${state.trapHitState}<br>
+                    preHitChances: ${state.preHitChances}<br>
+                    preHitStates: ${JSON.stringify(state.preHitStates)}<br>
+                    randomHitStates: ${JSON.stringify(state.randomHitStates)}<br>
+                    latePreHitStates: ${JSON.stringify(state.latePreHitStates)}<br>
+                    effectiveBatchWindow: ${state.effectiveBatchWindow}<br>
+                    realBatchWindow: ${state.realBatchWindow}<br>
+                    health: ${state.healingInternal.currentHealth}<br>
+                    totalDamage: ${state.totalDamage.toFixed(2)}<br>
+                    breakerInternal: { ${!state.breakerInternal.isConsidering ? `` : `rSpike: ${state.breakerInternal.replaceSpike}, rTrap: ${state.breakerInternal.replaceTrap}, tBreakFaster: ${state.breakerInternal.trapBreakFaster}`} }<br>
+                    healingInternal: { pDmg: ${state.healingInternal.expectedDamage}, hpADmg: ${state.healingInternal.healthAfterDamage}, fHat: ${state.healingInternal.alreadyForcedHat}, empDmg: ${state.healingInternal.empDamage}, hpAS: ${state.healingInternal.healthAfterSoldier}, willDie: ${state.healingInternal.willDieIfDoNothing} }<br>
+                    spikeTickPot: { amt: ${state.spikeTickPot.amount}, max: ${state.spikeTickPot.currentMax}, res: ${state.spikeTickPot.resolveOccurances}, occured: ${state.spikeTickPot.hasOccuredBefore}, reTicks: ${state.spikeTickPot.resetTicks} }<br>
+                    trapState: { is: ${state.isTrapped}, was: ${state.wasTrapped} }<br>
+                    trap: { x: ${state.trapData.x}, y: ${state.trapData.y} }<br>
+                    pingTime: ${state.pingTime.toFixed(3)}<br>
+                    modRunTime: ${state.modBrainRuntime}<br>
+                    modVersion: ${state.modVersion}
+                    `;
                 }
             }
         } finally {
@@ -305,10 +294,8 @@ export default class PacketReplayer {
     static start(bytes: ArrayBuffer) {
         Client.mode = "replay";
         this.decompileBinaryFormat(bytes);
-        if (!this.allData.length) return;
 
-        const firstTimed = this.allData.find(e => e.timestamp > 0);
-        const startTimestamp = firstTimed ? firstTimed.timestamp : 0;
+        const startTimestamp = this.allData.find(e => e.timestamp > 0)!.timestamp;
         const endTimestamp = this.allData[this.allData.length - 1].timestamp;
         const replayStart = Math.max(startTimestamp, endTimestamp - this.MAX_DURATION);
 
