@@ -251,101 +251,81 @@ export default class HatSystem {
 
     private static readonly BLOOD_WINGS_SHAME = 4;
 
-    private static bestCombatWing(player: Player, hasShadowWings: boolean): STORE_ACCESSORY_ID {
-        if (hasShadowWings) return STORE_ACCESSORY_MAP.SHADOW_WINGS;
-        if (player.tails[STORE_ACCESSORY_MAP.BLOOD_WINGS]) return STORE_ACCESSORY_MAP.BLOOD_WINGS;
-        return STORE_ACCESSORY_MAP.NO_ACCESSORY;
+    // Reused synchronously by main. No per-tick allocation or retained player references.
+    private static readonly accessoryState = {
+        hit: false, breaking: false, antiBull: false, useBlood: false,
+        hasMonkey: false, hasShadow: false, hasBlood: false,
+        requested: STORE_ACCESSORY_MAP.IGNORE as STORE_ACCESSORY_ID,
+        idle: false, isCloseFighter: false, speedNearEnemy: false, shadowTick: false, hasBudget: false
+    };
+
+    private static selectAccessory(s: Readonly<typeof HatSystem.accessoryState>): STORE_ACCESSORY_ID {
+        if (s.antiBull) return STORE_ACCESSORY_MAP.CORRUPT_X_WINGS;
+
+        const bestCombatWing = s.hasShadow ? STORE_ACCESSORY_MAP.SHADOW_WINGS :
+            s.hasBlood ? STORE_ACCESSORY_MAP.BLOOD_WINGS : STORE_ACCESSORY_MAP.NO_ACCESSORY;
+        const breakerFallback = s.hasMonkey && bestCombatWing === STORE_ACCESSORY_MAP.NO_ACCESSORY;
+        if (s.breaking) return breakerFallback ? STORE_ACCESSORY_MAP.MONKEY_TAIL : bestCombatWing;
+        if (s.hit) return s.useBlood ? STORE_ACCESSORY_MAP.BLOOD_WINGS : bestCombatWing;
+        if (s.requested !== STORE_ACCESSORY_MAP.IGNORE) return s.requested;
+
+        if (!s.hasMonkey) return s.hasShadow ? STORE_ACCESSORY_MAP.SHADOW_WINGS : STORE_ACCESSORY_MAP.IGNORE;
+        if (!s.hasShadow || !s.isCloseFighter) return STORE_ACCESSORY_MAP.MONKEY_TAIL;
+        if (!s.speedNearEnemy) return STORE_ACCESSORY_MAP.SHADOW_WINGS;
+
+        // Monkey +35%, Shadow +10%: about +22% on average, possibly less with packet delay.
+        return s.shadowTick && s.hasBudget ? STORE_ACCESSORY_MAP.SHADOW_WINGS : STORE_ACCESSORY_MAP.MONKEY_TAIL;
     }
 
-    // User rule 2026-12-09: Shadow Wings only while attacking, Monkey Tail otherwise (2026-12-10: trapped/breaking
-    // keeps the combat wing). main() sends the swap off
-    // Monkey Tail before the hat and before the attack packet, so every hit lands at 100% (Monkey dmgMultO 0.2).
     private static fetchBestAccessory(): STORE_ACCESSORY_ID {
-        const currentKillAction = AttackManager.currentAttackAction;
+        const s = this.accessoryState;
         const player = Client.player;
-        const nearestEnemy = ModManager.enemyData.nearest;
-        const primaryId = player.weapons[0];
-        const hasShadowWings = !!player.tails[STORE_ACCESSORY_MAP.SHADOW_WINGS];
-        const hasBloodWings = !!player.tails[STORE_ACCESSORY_MAP.BLOOD_WINGS];
-        const hasMonkeyTail = !!player.tails[STORE_ACCESSORY_MAP.MONKEY_TAIL];
-        const enemyDistSq = nearestEnemy ? getDistSq(player.real_position, nearestEnemy.real_position) : Infinity;
-        const hasHitAction = !!currentKillAction && !currentKillAction.noAttack;
+        const tails = player.tails;
+        const action = AttackManager.currentAttackAction;
         const mode = CombatController.currentMode;
-        // A real hit never rides Monkey Tail: it swaps to a combat wing this tick, even trapped or breaking
-        const isBreaking = !hasHitAction && (!!player.trap || mode === "autobreak" || mode === "autobreakspike" || mode === "object breaking" || mode === "pit object breaking" || mode === "tankspam");
-        const isAttacking = hasHitAction || (mode !== "none" && !isBreaking);
-        const isBullMelee =
-            (mode === "bullspam" && primaryId !== WEAPON_ID_MAP.DAGGERS) ||
-            (hasHitAction && currentKillAction.skinData[0] === STORE_HAT_MAP.BULL_HELMET);
+        const enemy = ModManager.enemyData.nearest;
+        const primaryId = player.weapons[0];
 
-        if (currentKillAction) {
-            const id = currentKillAction.skinData[0];
-            const isAccessory = currentKillAction.skinData[1];
-            if (isAccessory) return id as STORE_ACCESSORY_ID;
+        // CombatController has already resolved cancellations and reloads. A queued action can be preparation only.
+        s.hit = CombatController.attackState.confirm;
+        // A queued player hit still leaves Monkey while trapped. Breaker swings keep the breaker fallback.
+        const hasHitAction = s.hit && !!action;
+        s.breaking = !hasHitAction && (!!player.trap || mode === "autobreak" || mode === "autobreakspike" ||
+            mode === "object breaking" || mode === "pit object breaking" || mode === "tankspam");
+        s.hasMonkey = !!tails[STORE_ACCESSORY_MAP.MONKEY_TAIL];
+        s.hasShadow = !!tails[STORE_ACCESSORY_MAP.SHADOW_WINGS];
+        s.hasBlood = !!tails[STORE_ACCESSORY_MAP.BLOOD_WINGS];
+
+        const distSq = enemy ? getDistSq(player.real_position, enemy.real_position) : Infinity;
+        const inRange = distSq <= this.CLOSE_DISTANCE_SQ;
+        s.isCloseFighter = inRange && CombatUtils.isAttackPrimary(primaryId);
+        s.antiBull = false;
+        if (enemy && s.isCloseFighter && distSq <= this.SUPER_CLOSE_DISTANCE_SQ &&
+            tails[STORE_ACCESSORY_MAP.CORRUPT_X_WINGS] && Menu.getValue("antiBull") &&
+            CombatUtils.isAttackPrimary(player.weaponData.primary)) {
+            const enemyPrimary = enemy.weaponData.primary;
+            s.antiBull = CombatUtils.isAntiBullablePrimary(enemyPrimary) ||
+                (enemyPrimary === WEAPON_ID_MAP.DAGGERS && primaryId === WEAPON_ID_MAP.POLEARM &&
+                    player.weaponData.primaryVariant >= WEAPON_VARIANT_MAP.DIAMOND);
         }
 
-        if (hasShadowWings && AttackManager.currentAttackAction?.tickMode) {
-            return STORE_ACCESSORY_MAP.SHADOW_WINGS;
+        // Healing on hit avoids eating at high shame. Range here does not require an attack primary.
+        s.useBlood = s.hit && !s.antiBull && !s.breaking && s.hasBlood && inRange &&
+            player.shameCount >= this.BLOOD_WINGS_SHAME && !!Menu.getValue("bloodWingsOptimizations");
+
+        // Preserve explicit preparation requests without treating them as hits.
+        s.requested = action?.tickMode && s.hasShadow ? STORE_ACCESSORY_MAP.SHADOW_WINGS : STORE_ACCESSORY_MAP.IGNORE;
+        if (action?.skinData[1]) {
+            const id = action.skinData[0] as STORE_ACCESSORY_ID;
+            if (id === STORE_ACCESSORY_MAP.NO_ACCESSORY || tails[id]) s.requested = id;
         }
 
-        // Melee combo (old Falcon, user choice 2026-12-09): Bull Helmet + Shadow Wings; Blood Wings only if Shadow is unowned
-        if (isBullMelee) return this.bestCombatWing(player, hasShadowWings);
-
-        const isCloseFighter = !!nearestEnemy && CombatUtils.isAttackPrimary(primaryId) && enemyDistSq <= this.CLOSE_DISTANCE_SQ;
-        if (isCloseFighter) {
-            const isWithinClosestRange = enemyDistSq <= this.SUPER_CLOSE_DISTANCE_SQ;
-
-            const enemyPrimaryId = nearestEnemy.weaponData.primary;
-            const isAntiBullable = CombatUtils.isAntiBullablePrimary(enemyPrimaryId) ||
-                (enemyPrimaryId === WEAPON_ID_MAP.DAGGERS && primaryId === WEAPON_ID_MAP.POLEARM && player.weaponData.primaryVariant >= WEAPON_VARIANT_MAP.DIAMOND);
-
-            const hasAntiBullWeapon = CombatUtils.isAttackPrimary(player.weaponData.primary);
-            const isAntiBullOn = Menu.getValue("antiBull");
-            const canUseCXWings =
-                isWithinClosestRange &&
-                isAntiBullOn &&
-                hasAntiBullWeapon &&
-                isAntiBullable &&
-                player.tails[STORE_ACCESSORY_MAP.CORRUPT_X_WINGS];
-
-            if (canUseCXWings) return STORE_ACCESSORY_MAP.CORRUPT_X_WINGS;
-        }
-
-        // Trapped or breaking (user choice 2026-12-10, replaces the 2026-12-09 Monkey rule): keep the combat wing on
-        // the whole time instead of flipping Monkey <-> wing every hit. Monkey Tail only if no combat wing is owned.
-        // Break damage has no tail factor (BreakerUtils.getObjectDamage); a real hit takes the attacking branch.
-        if (isBreaking && hasMonkeyTail && !hasShadowWings && !hasBloodWings) {
-            ModManager.activityList.push("breakerMonkeyTail");
-            return STORE_ACCESSORY_MAP.MONKEY_TAIL;
-        }
-
-        if (isBreaking || isAttacking) {
-            // Anti shame grind: eating right after a hit raises shame (7 = clown). With high shame,
-            // Blood Wings (heal 20% of damage dealt) let us heal by hitting instead of eating.
-            if (
-                isAttacking &&
-                nearestEnemy &&
-                Menu.getValue("bloodWingsOptimizations") &&
-                hasBloodWings &&
-                player.shameCount >= this.BLOOD_WINGS_SHAME &&
-                enemyDistSq <= this.CLOSE_DISTANCE_SQ
-            ) {
-                ModManager.activityList.push("bloodWings");
-                return STORE_ACCESSORY_MAP.BLOOD_WINGS;
-            }
-            return this.bestCombatWing(player, hasShadowWings);
-        }
-
-        // Speed Near Enemy off: old behavior, Shadow Wings whenever a close enemy is in fight range
-        if (isCloseFighter && hasShadowWings && !Menu.getValue("speedNearEnemy")) return STORE_ACCESSORY_MAP.SHADOW_WINGS;
-
-        // Not attacking: Monkey Tail for speed (+35%; Shadow Wings only give +10%)
-        if (hasMonkeyTail) {
-            if (isCloseFighter) ModManager.activityList.push("speedNearEnemy");
-            return STORE_ACCESSORY_MAP.MONKEY_TAIL;
-        }
-        if (hasShadowWings) return STORE_ACCESSORY_MAP.SHADOW_WINGS;
-        return STORE_ACCESSORY_MAP.IGNORE;
+        s.idle = !s.antiBull && !s.breaking && !s.hit && s.requested === STORE_ACCESSORY_MAP.IGNORE;
+        s.speedNearEnemy = s.idle && s.isCloseFighter && s.hasMonkey && s.hasShadow && !!Menu.getValue("speedNearEnemy");
+        s.shadowTick = (ModManager.tick & 1) !== 0;
+        // PacketTracker scans history. Only an optional odd-tick swap needs spare headroom.
+        s.hasBudget = s.speedNearEnemy && s.shadowTick && PacketTracker.request("HAT_SWITCH", 1) > 0;
+        return this.selectAccessory(s);
     }
 
     // Equips we sent that the server has not echoed back yet, per slot [hat, accessory].
@@ -361,9 +341,13 @@ export default class HatSystem {
         const pending = this.pendingId[slot];
         if (pending === -1) return serverId;
 
-        // Clear once the server shows it, or after the echo is overdue (lost/rejected: trust the server again)
+        const age = ModManager.tick - this.pendingTick[slot];
+        // Alternating swaps never need the ping median on the send tick or the next one.
+        if (isAccessory && age <= 1) return pending;
         const echoTicks = Math.ceil(PingTracker.getSmoothedPing() / ScriptConfig.SERVER_UPDATE_SPEED) + 1;
-        if (serverId === pending || ModManager.tick - this.pendingTick[slot] > echoTicks) {
+        // In A -> B -> A the first A can still be on screen. Keep the latest tail through the echo window.
+        if (isAccessory && age < echoTicks) return pending;
+        if (serverId === pending || age > echoTicks) {
             this.pendingId[slot] = -1;
             return serverId;
         }
@@ -380,12 +364,11 @@ export default class HatSystem {
         return this.wornId(false);
     }
 
-    static storeEquip(id: number, isAccessory: boolean, allowExtraPacket = false) {
+    static storeEquip(id: number, isAccessory: boolean) {
+        if (this.sentHatPacket) return;
         const player = Client.player;
         const pool = isAccessory ? player.tails : player.skins;
         if ((id !== 0 && !pool[id]) || this.wornId(isAccessory) === id) return;
-
-        if (this.sentHatPacket && (!allowExtraPacket || PacketTracker.request("HAT_SWITCH", 1) < 1)) return;
 
         this.sentHatPacket = true;
         Client.socket.sendMsg(PacketMap.CLIENT_TO_SERVER.STORE, false, id, isAccessory);
@@ -404,30 +387,25 @@ export default class HatSystem {
         // Dead (we left the update list): equips are pointless and only burn packets
         if (!Client.player.visible) return;
 
+        const accId = this.fetchBestAccessory();
+        const state = this.accessoryState;
+        if (state.useBlood) ModManager.activityList.push("bloodWings");
+        else if (state.breaking && accId === STORE_ACCESSORY_MAP.MONKEY_TAIL) ModManager.activityList.push("breakerMonkeyTail");
+        else if (state.speedNearEnemy) ModManager.activityList.push("speedNearEnemy");
+
         // Server locks hat to Clown Hat (45) while clowned, so hat packets are mostly wasted (accessories still switch).
         // But hat 45 can outlive the clown (seen right after respawn): `clowned` comes only from hat 45, and with no hat
         // ever sent we stayed "clowned" all life (no hats, no AutoHealer). Probe once a second: a real clown ignores
         // the equip, an expired one takes it and clears `clowned`.
-        // Leaving Monkey Tail (hits at 20%) takes the tick's equip slot before the hat, so a hit this tick
-        // always lands at 100%; the hat then needs an extra packet from the budget.
-        const accId = this.fetchBestAccessory();
-        const leaveMonkey =
-            accId !== STORE_ACCESSORY_MAP.IGNORE &&
-            accId !== STORE_ACCESSORY_MAP.MONKEY_TAIL &&
-            this.wornTail() === STORE_ACCESSORY_MAP.MONKEY_TAIL;
-        if (leaveMonkey) this.storeEquip(accId, true);
-
         const clowned = Client.player.clowned;
         const probeClown = clowned && ModManager.tick - this.lastClownProbeTick >= this.CLOWN_PROBE_TICKS;
         const hatId = clowned && !probeClown ? STORE_HAT_MAP.IGNORE : this.fetchBestHat();
-        if (hatId !== STORE_HAT_MAP.IGNORE) {
-            if (probeClown) this.lastClownProbeTick = ModManager.tick;
-            this.storeEquip(hatId, false, leaveMonkey);
-        }
 
-        if (leaveMonkey) return;
-        const urgentWingSwap = accId === STORE_ACCESSORY_MAP.BLOOD_WINGS;
-        if (this.sentHatPacket && !urgentWingSwap) return;
-        if (accId !== STORE_ACCESSORY_MAP.IGNORE) this.storeEquip(accId, true, urgentWingSwap);
+        // A combat swap owns the reserved slot before resolveAttackState. Idle speed never delays a hat.
+        if (hatId !== STORE_HAT_MAP.IGNORE && (state.idle || this.wornTail() === accId)) {
+            if (probeClown) this.lastClownProbeTick = ModManager.tick;
+            this.storeEquip(hatId, false);
+        }
+        if (accId !== STORE_ACCESSORY_MAP.IGNORE) this.storeEquip(accId, true);
     }
 }
