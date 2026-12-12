@@ -28,8 +28,6 @@ export const PlacementTypes = {
 
 export type PlacementType = typeof PlacementTypes[keyof typeof PlacementTypes];
 
-const sortCandidates = (a: Angle, b: Angle) => b.grade - a.grade || +(b.isTrap) - +(a.isTrap);
-
 export default abstract class Placer {
     protected shouldSkip(item: RawPlacement) {
         const placementBlock = PlacementSystem.getTrapPlacementBlock();
@@ -64,39 +62,41 @@ export default abstract class Placer {
             candidates.push(angle);
         }
 
+        const sortCandidates = (a: Angle, b: Angle) => b.grade - a.grade || +(b.isTrap) - +(a.isTrap);
         candidates.sort(sortCandidates);
 
         const oldUsedAnglesCount = PlacementSystem.usedAnglesCount;
         if (speedMag >= 25) PlacementSystem.usedAnglesCount = 0;
         const currentTick = ModManager.tick;
 
-        for (let pass = 0; pass < 2; pass++) {
-            allowOverlap = pass === 1;
-            if (allowOverlap && (options.replace || bestAnglesSet.size >= 4 || bestAnglesSet.size >= totalAngles)) break;
+        for (let i = 0, len = candidates.length; i < len; i++) {
+            const currentAngle = candidates[i];
+            const isPreemptive = currentAngle.preplace;
 
-            for (let i = 0, len = candidates.length; i < len; i++) {
-                const currentAngle = candidates[i];
-                const isPreemptive = currentAngle.preplace;
+            if (PlacementSystem.totalPlacements + bestAngles.length >= 4) break;
+            if (isPreemptive && PlacerUtils.checkPreplacementOverlap(bestAngles, currentAngle)) continue;
+            if (!isPreemptive && PlacerUtils.checkForPreplacements(preplacements, currentAngle, currentTick)) continue;
+            if (bestAnglesSet.size >= totalAngles) break;
+            if (PlacerUtils.filterOverlapWithReplacements(replacements, currentAngle, currentTick)) continue;
+            if (bestAnglesSet.has(currentAngle)) continue;
+            if (allowOverlap && currentAngle.grade <= 0) continue;
+            if (options.replace && allowOverlap) break;
 
-                if (PlacementSystem.totalPlacements + bestAngles.length >= 4) break;
-                if (isPreemptive && PlacerUtils.checkPreplacementOverlap(bestAngles, currentAngle)) continue;
-                if (!isPreemptive && PlacerUtils.checkForPreplacements(preplacements, currentAngle, currentTick)) continue;
-                if (bestAnglesSet.size >= totalAngles) break;
-                if (PlacerUtils.filterOverlapWithReplacements(replacements, currentAngle, currentTick)) continue;
-                if (bestAnglesSet.has(currentAngle)) continue;
-                if (allowOverlap && currentAngle.grade <= 0) continue;
-
-                if (!allowOverlap) {
-                    if (!PlacerUtils.filterWithoutOverlap(bestAngles, currentAngle)) {
-                        bestAngles.push(currentAngle);
-                        bestAnglesSet.add(currentAngle);
-                    }
-                } else {
-                    if (!PlacerUtils.filterWithOverlap(bestAngles, currentAngle)) {
-                        bestAngles.push(currentAngle);
-                        bestAnglesSet.add(currentAngle);
-                    }
+            if (!allowOverlap) {
+                if (!PlacerUtils.filterWithoutOverlap(bestAngles, currentAngle)) {
+                    bestAngles.push(currentAngle);
+                    bestAnglesSet.add(currentAngle);
                 }
+            } else {
+                if (!PlacerUtils.filterWithOverlap(bestAngles, currentAngle)) {
+                    bestAngles.push(currentAngle);
+                    bestAnglesSet.add(currentAngle);
+                }
+            }
+
+            if (!allowOverlap && i + 1 >= len && bestAnglesSet.size < 4) {
+                allowOverlap = true;
+                i = -1;
             }
         }
 
@@ -105,15 +105,10 @@ export default abstract class Placer {
     }
 
     protected place(item: Angle | Replacement | Preplacement, placementType: PlacementType = PlacementTypes.NORMAL) {
-        // nothing is placed when we can't pay for it: don't record the angle, count it or draw a marker
-        if (!PlacementSystem.canAfford(item.id)) return;
-
         PlacementSystem.usedAngles[PlacementSystem.usedAnglesHead].redefine(item.angle, ModManager.tick);
         PlacementSystem.usedAnglesHead = (PlacementSystem.usedAnglesHead + 1) % PlacementSystem.usedAngles.length;
         PlacementSystem.usedAnglesCount = Math.min(PlacementSystem.usedAnglesCount + 1, PlacementSystem.usedAngles.length);
-        if (placementType !== PlacementTypes.PREPLACE && placementType !== PlacementTypes.PREDICTIVE) {
-            PlacementSystem.totalPlacements++;
-        }
+        if (placementType !== PlacementTypes.PREPLACE) PlacementSystem.totalPlacements++;
 
         PlacementSystem.place(item.id, item.angle);
         PlacementSystem.sendMarker(item, placementType);

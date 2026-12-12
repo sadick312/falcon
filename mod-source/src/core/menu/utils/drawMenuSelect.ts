@@ -6,7 +6,7 @@ export default function drawMenuSelect(item: IMenuItem, contentElement: HTMLElem
     if (!item.options) return;
     const isInDropdownContent = contentElement !== Menu.contentElement;
 
-    const body = drawItemBody();
+    const body = drawItemBody(item);
     body.style.pointerEvents = "none";
 
     const iconHolderElem = document.createElement("div");
@@ -35,10 +35,6 @@ export default function drawMenuSelect(item: IMenuItem, contentElement: HTMLElem
 
         selector.appendChild(elem);
     }
-
-    item.update = () => {
-        selector.value = String(item.status);
-    };
 
     body.appendChild(selector);
     selector.onchange = (ev) => {

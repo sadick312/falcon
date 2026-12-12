@@ -1,9 +1,6 @@
-import { decode } from "@msgpack/msgpack";
 import Client from "@core/Client";
-import CustomEncoder from "@core/socket/CustomEncoder";
 import { mainMenu } from "@ui/Loader";
 import getElem from "@utils/dom/getElem";
-import PacketMap from "@root/utils/socket/PacketMap";
 
 export const serverBrowserPage = getElem<"div">("server-browser-page");
 const connectToServerBtn = getElem<"button">("connection-server-btn");
@@ -19,10 +16,9 @@ interface MooMooPublicServer {
     regionName: string;
     region: string;
     url: string; // full websocket url
-    ping?: number; // best measured round trip in ms; Infinity = no reply
 }
 
-// Shape returned by /serverData on moomodding.io or sandbox.moomodding.io
+// Shape returned by https://moomodding.io/serverData
 interface MooModdingServer {
     ip: string;
     port?: number;
@@ -42,82 +38,8 @@ const regionDescriptions: Record<string, string[]> = {
     mm: ["moomodding.io server"]
 };
 
-// Connects, sends PING_SOCKET `count` times, closes. No join packet, so we never spawn.
-// Best of N: the first reply can still carry the connection setup delay.
-export function probePing(url: string, count = 3, timeoutMs = 3e3): Promise<number> {
-    return new Promise(resolve => {
-        let best = Infinity;
-        let left = count;
-        let sentAt = 0;
-        let ws: WebSocket;
-
-        const finish = () => {
-            clearTimeout(timer);
-            ws.onopen = ws.onmessage = ws.onerror = ws.onclose = null;
-            ws.close();
-            resolve(best);
-        };
-        const timer = setTimeout(() => finish(), timeoutMs);
-
-        try {
-            ws = new WebSocket(url);
-        } catch (err) {
-            clearTimeout(timer);
-            console.warn(`[Falcon] Ping probe could not open '${url}':`, err);
-            resolve(Infinity);
-            return;
-        }
-
-        const ping = () => {
-            sentAt = performance.now();
-            ws.send(CustomEncoder.encode(PacketMap.CLIENT_TO_SERVER.PING_SOCKET, []));
-        };
-
-        ws.binaryType = "arraybuffer";
-        ws.onopen = ping;
-        ws.onerror = ws.onclose = () => finish();
-        ws.onmessage = (ev: MessageEvent<ArrayBuffer>) => {
-            let msg: unknown;
-            try {
-                msg = decode(new Uint8Array(ev.data));
-            } catch {
-                return; // not msgpack; ignore it, only ping replies matter here
-            }
-            if (!Array.isArray(msg) || msg[0] !== PacketMap.SERVER_TO_CLIENT.PING_RESPONSE) return;
-
-            best = Math.min(best, performance.now() - sentAt);
-            if (--left > 0) ping();
-            else finish();
-        };
-    });
-}
-
-// Lowest ping wins; if no server answered, the fullest one (the old quick-join rule)
-export function pickBestServer<T extends { ping?: number, playerCount: number }>(servers: T[]): T | undefined {
-    let best: T | undefined;
-    for (const s of servers) {
-        if (!best) {
-            best = s;
-            continue;
-        }
-        const ping = s.ping ?? Infinity;
-        const bestPing = best.ping ?? Infinity;
-        if (ping < bestPing || (ping === bestPing && s.playerCount > best.playerCount)) best = s;
-    }
-    return best;
-}
-
 export default class ServerBrowser {
-    private static cachedServers: MooMooPublicServer[] = [];
-    private static cachedAt = 0;
-    private static readonly CACHE_TTL_MS = 5e3;
-
-    private static async getData(forceRefresh = false) {
-        const now = performance.now();
-        if (!forceRefresh && this.cachedServers.length > 0 && now - this.cachedAt < this.CACHE_TTL_MS) {
-            return this.cachedServers;
-        }
-
+    private static async getData() {
         try {
             const host = window.location.hostname;
             const serverDataBase = (host === "moomodding.io" || host.endsWith(".moomodding.io"))
@@ -127,7 +49,7 @@ export default class ServerBrowser {
             if (!res.ok) return [];
 
             const data = await res.json() as { servers?: MooModdingServer[] };
-            const servers = (data.servers ?? []).map((srv): MooMooPublicServer => ({
+            return (data.servers ?? []).map((srv): MooMooPublicServer => ({
                 key: srv.ip,
                 name: srv.name,
                 playerCount: srv.playerCount ?? 0,
@@ -135,26 +57,16 @@ export default class ServerBrowser {
                 region: MOOMODDING_REGION,
                 url: buildServerUrl(srv.ip, srv.port, srv.scheme)
             }));
-            this.cachedServers = servers;
-            this.cachedAt = performance.now();
-            return servers;
         } catch (err) {
             console.error("[Falcon] Failed to load moomodding server list:", err);
-            return this.cachedServers;
+            return [];
         }
-    }
-
-    // Pings stay on the cached server objects, so the list and quick join share one probe per refresh
-    private static async measurePings(servers: MooMooPublicServer[]) {
-        await Promise.all(servers.map(async s => {
-            if (s.ping === undefined) s.ping = await probePing(s.url);
-        }));
     }
 
     static selectedOption: MooMooPublicServer | undefined;
     static selectionIndex = -1;
 
-    private static appendOption(serverData: MooMooPublicServer, index: number, isBest: boolean) {
+    private static appendOption(serverData: MooMooPublicServer, index: number) {
         const button = document.createElement("button");
         button.id = `server-option-button-${index}`;
         button.classList.add("server-browser-option");
@@ -172,11 +84,7 @@ export default class ServerBrowser {
         const regionDescription = document.createElement("div");
         const descriptions = regionDescriptions[serverData.region] ?? regionDescriptions.mm;
         regionDescription.style = `text-align: left; max-width: 500px; color: var(--generic-white-2); font-size: 12px;`;
-        const ping = serverData.ping;
-        regionDescription.innerText = ping === undefined
-            ? descriptions[Math.floor(descriptions.length * Math.random())]
-            : Number.isFinite(ping) ? `Ping: ${Math.round(ping)} ms${isBest ? " (lowest)" : ""}` : "Ping: no reply";
-        if (isBest && Number.isFinite(ping)) regionDescription.style.color = "#8ecc51";
+        regionDescription.innerText = descriptions[Math.floor(descriptions.length * Math.random())];
 
         const playerCountLabel = document.createElement("div");
         playerCountLabel.classList.add("server-browser-option-player-count");
@@ -206,72 +114,38 @@ export default class ServerBrowser {
         serverBrowser.appendChild(button);
     }
 
-    private static isRendering = false;
+    private static async render() {
+        this.selectionIndex = -1;
+        this.selectedOption = undefined;
+        connectToServerBtn.classList.add("disabled");
 
-    private static async render(forceRefresh = false) {
-        if (this.isRendering) return;
-        this.isRendering = true;
-
-        try {
-            this.selectionIndex = -1;
-            this.selectedOption = undefined;
-            connectToServerBtn.classList.add("disabled");
-
-            serverBrowserLoadingText.style.display = "flex";
-            for (let i = 1; i < serverBrowser.children.length; i++) {
-                serverBrowser.children[i].remove();
-                i--;
-            }
-
-            const data = (await this.getData(forceRefresh)).slice();
-            data.sort((a, b) => b.playerCount - a.playerCount);
-            await this.measurePings(data);
-            const best = pickBestServer(data);
-
-            for (let i = 0; i < data.length; i++) {
-                this.appendOption(data[i], i, data[i] === best);
-            }
-        } finally {
-            serverBrowserLoadingText.style.display = "none";
-            refreshServersBtn.classList.remove("disabled");
-            this.isRendering = false;
+        serverBrowserLoadingText.style.display = "flex";
+        for (let i = 1; i < serverBrowser.children.length; i++) {
+            serverBrowser.children[i].remove();
+            i--;
         }
-    }
 
-    static async getBest(region: string) {
-        const data = (await this.getData()).filter(e => e.region === region);
-        await this.measurePings(data);
-        return pickBestServer(data);
-    }
-
-    static async find(key: string, region: string) {
         const data = await this.getData();
-        return data.find(e => e.key === key && e.region === region);
-    }
+        data.sort((a, b) => b.playerCount - a.playerCount);
 
-    private static readonly RECENT_SERVER_KEY = "falcon-recent-server";
-
-    // JSON, because a server name (or a host with a port) can contain ':'
-    static saveRecent(key: string, region: string, name: string) {
-        localStorage.setItem(this.RECENT_SERVER_KEY, JSON.stringify({ key, region, name }));
-    }
-
-    static readRecent(): { key: string, region: string, name: string } | null {
-        const raw = localStorage.getItem(this.RECENT_SERVER_KEY);
-        if (raw === null) return null;
-
-        let parsed: unknown;
-        try {
-            parsed = JSON.parse(raw);
-        } catch {
-            // older saves: "key:region:name" (the name itself may contain ':')
-            const [key, region, ...name] = raw.split(":");
-            return region === undefined ? null : { key, region, name: name.join(":") };
+        for (let i = 0; i < data.length; i++) {
+            this.appendOption(data[i], i);
         }
 
-        const v = parsed as { key?: unknown, region?: unknown, name?: unknown } | null;
-        if (!v || typeof v.key !== "string" || typeof v.region !== "string" || typeof v.name !== "string") return null;
-        return { key: v.key, region: v.region, name: v.name };
+        serverBrowserLoadingText.style.display = "none";
+        refreshServersBtn.classList.remove("disabled");
+    }
+
+    static async getHighest(region: string) {
+        const data = await this.getData();
+        const filtered = data.filter(e => e.region === region);
+        return filtered.sort((a, b) => b.playerCount - a.playerCount)[0];
+    }
+
+    static async doesExist(serverKey: string) {
+        const [key, region] = serverKey.split(":");
+        const data = await this.getData();
+        return data.some(e => e.key === key && e.region === region);
     }
 
     static async start() {
@@ -281,13 +155,12 @@ export default class ServerBrowser {
         this.render();
 
         connectToServerBtn.onclick = () => {
-            if (!this.selectedOption) return;
             Client.connect();
         };
 
         refreshServersBtn.onclick = () => {
             refreshServersBtn.classList.add("disabled");
-            this.render(true);
+            this.render();
         };
 
         cancelServerBrowser.onclick = () => {

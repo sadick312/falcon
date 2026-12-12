@@ -21,29 +21,30 @@ export default class ObjectBreaker {
     private static targetObject = new GameObject(0, 0, 0, 0, 0, 0, 0);
     private static midPoint = { x: 0, y: 0 };
     private static inQueueObjects = new Set<number>();
-    /** Weapon for this break hit: the primary when it can finish the target while the best weapon reloads. */
-    static getDoubleHitId(originalId: number, originalGroup: 0 | 1 | 2, targetObject: GameObject): number {
+    private static doubleHitIdBuffer: [number, boolean] = [0, false];
+
+    static getDoubleHitId(originalId: number, originalGroup: 0 | 1 | 2, targetObject: GameObject): [number, boolean] {
         const player = Client.player;
 
         const primaryId = player.weapons[0];
         const primaryIsNotBest = primaryId !== originalId;
         const primaryReloaded = player.getReload(0) === 1;
-        // With-Tank damage is never below the no-Tank damage, so this alone covers both
-        const canBreak = BreakerUtils.getObjectDamage(player, 0) >= targetObject.health;
+        const canBreakWithoutTank = BreakerUtils.getObjectDamage(player, 0, true) >= targetObject.health;
+        const canBreakWithTank = BreakerUtils.getObjectDamage(player, 0) >= targetObject.health;
         const canAttack = BreakerUtils.getObjectAttackDistance(player, targetObject, items.weapons[primaryId].range - 1);
         const bestWeaponReloaded = player.getReload(originalGroup) === 1;
         const shouldDoubleHit = BreakerUtils.isDoubleHitPrimary(primaryId, targetObject.id);
+        const canBreak = canBreakWithTank || canBreakWithoutTank;
 
-        if (!bestWeaponReloaded && shouldDoubleHit && primaryIsNotBest && primaryReloaded && canBreak && canAttack) return primaryId;
-        return originalId;
-    }
+        if (!bestWeaponReloaded && shouldDoubleHit && primaryIsNotBest && primaryReloaded && canBreak && canAttack) {
+            this.doubleHitIdBuffer[0] = primaryId;
+            this.doubleHitIdBuffer[1] = canBreakWithTank && !canBreakWithoutTank;
+            return this.doubleHitIdBuffer;
+        }
 
-    /** Tank Gear (spdMult 0.3, no damage cut) only when it saves a hit; otherwise keep Soldier on. */
-    static breakHat(id: number, health: number) {
-        const player = Client.player;
-        return BreakerUtils.hitsUntilBreak(player, id, health) < BreakerUtils.hitsUntilBreak(player, id, health, true)
-            ? STORE_HAT_MAP.TANK_GEAR
-            : STORE_HAT_MAP.SOLDIER_HELMET;
+        this.doubleHitIdBuffer[0] = originalId;
+        this.doubleHitIdBuffer[1] = false;
+        return this.doubleHitIdBuffer;
     }
 
     private static processPitSpikeModule(wpn: Weapon) {
@@ -59,26 +60,34 @@ export default class ObjectBreaker {
         const enemyTrap = nearestEnemy.trap!;
         const trapDir = getDir(enemyTrap, player.real_position);
 
-        const allSpikes = ObjectManager.pool.allSpikes;
-        for (let i = 0, len = allSpikes.length; i < len; i++) {
-            const gameObject = allSpikes[i];
+        for (let i = 0, len = closeObjects.length; i < len; i++) {
+            const gameObject = closeObjects[i];
 
-            if (Client.isTeam(nearestEnemy, gameObject.ownerSID ?? -1)) continue;
-            if (withinDist(enemyTrap, gameObject, AutoPusher.AUTO_PUSH_DISTANCE + gameObject.scale)) return;
+            const isSpike = gameObject.dmg && !Client.isTeam(nearestEnemy, gameObject.ownerSID ?? -1);
+            const isCactus = gameObject.type === 1 && gameObject.y >= ScriptConfig.MAP_SIZE - ScriptConfig.SNOW_BIOME_TOP;
+            const isWithinRange = withinDist(enemyTrap, gameObject, AutoPusher.AUTO_PUSH_DISTANCE + gameObject.scale);
+
+            if (!isSpike && !isCactus) continue;
+            if (!isWithinRange) continue;
+            return;
         }
 
         const canAttackTrap = BreakerUtils.getObjectAttackDistance(player, enemyTrap, wpn.range - 1);
 
         for (let i = 0, len = closeObjects.length; i < len; i++) {
             const gameObject = closeObjects[i];
-            if (gameObject === enemyTrap) continue;
-            if (!gameObject.hasHealth || !isFinite(gameObject.health) || isNaN(gameObject.health)) continue;
-            if (this.inQueueObjects.has(gameObject.sid)) continue;
-            if (gameObject.dmg && !Client.isTeam(nearestEnemy, gameObject.ownerSID ?? -1)) continue;
-            if (!withinDist(enemyTrap, gameObject, 75 + gameObject.scale)) continue;
-            if (!BreakerUtils.getObjectAttackDistance(player, gameObject, wpn.range - 1)) continue;
+            const isNearEnemyTrap = withinDist(enemyTrap, gameObject, 75 + gameObject.scale);
+            const isNotEnemyTrap = gameObject !== enemyTrap;
+            const canAttack = BreakerUtils.getObjectAttackDistance(player, gameObject, wpn.range - 1);
+            const isSpike = gameObject.dmg && !Client.isTeam(nearestEnemy, gameObject.ownerSID ?? -1);
+
             if (withinDist(gameObject, player.real_position, 30 + gameObject.scale)) continue;
             if (withinDist(gameObject, player.next_position, 30 + gameObject.scale)) continue;
+            if (isSpike) continue;
+            if (!canAttack) continue;
+            if (!gameObject.hasHealth || !isFinite(gameObject.health) || isNaN(gameObject.health)) continue;
+            if (!isNearEnemyTrap || !isNotEnemyTrap) continue;
+            if (this.inQueueObjects.has(gameObject.sid)) continue;
 
             const withinArc = getAngleDist(trapDir, getDir(gameObject, player.real_position)) <= ScriptConfig.GATHER_ANGLE;
             if (canAttackTrap && withinArc) continue;
@@ -102,15 +111,22 @@ export default class ObjectBreaker {
             const gameObject = closeObjects[i];
 
             const isSpike = gameObject.dmg;
-            if (!isSpike && !gameObject.teleport && !gameObject.boostSpeed && !gameObject.trap) continue;
-            if (Client.isFriendly(gameObject.ownerSID ?? -1)) continue;
-            if (!BreakerUtils.getObjectAttackDistance(player, gameObject, wpn.range - 1)) continue;
+            const isTeleport = gameObject.teleport;
+            const isBoost = gameObject.boostSpeed;
+            const isTrap = gameObject.trap;
+            const isNotFriendly = !Client.isFriendly(gameObject.ownerSID ?? -1);
 
-            this.inQueueObjects.add(gameObject.sid);
-            if (isSpike) {
-                this.gameObjectQueue.unshift(gameObject);
-            } else {
-                this.gameObjectQueue.push(gameObject);
+            const isTarget = isSpike || isTeleport || isBoost || isTrap;
+            const canAttack = BreakerUtils.getObjectAttackDistance(player, gameObject, wpn.range - 1);
+
+            if (isTarget && isNotFriendly && canAttack) {
+                this.inQueueObjects.add(gameObject.sid);
+
+                if (isSpike) {
+                    this.gameObjectQueue.unshift(gameObject);
+                } else {
+                    this.gameObjectQueue.push(gameObject);
+                }
             }
         }
 
@@ -121,7 +137,6 @@ export default class ObjectBreaker {
         const currentTarget = this.gameObjectQueue[0];
         const toTarget = getDir(currentTarget, playerPos);
 
-        this.targetObject.id = currentTarget.id;
         this.targetObject.x = currentTarget.x;
         this.targetObject.y = currentTarget.y;
         this.targetObject.scale = currentTarget.scale;
@@ -150,11 +165,13 @@ export default class ObjectBreaker {
         }
 
         const bestWpnGroup = CombatController.bestWeaponForBreak("group");
-        const id = ObjectBreaker.getDoubleHitId(bestWpnId, bestWpnGroup, this.targetObject);
+        const buf = ObjectBreaker.getDoubleHitId(bestWpnId, bestWpnGroup, this.targetObject);
+        const id = buf[0];
+        const twoHitRequireTank = buf[1];
 
         CombatController.selectWeapon(id, true);
         if (player.getReload(id < 9 ? 0 : 1) === 1) {
-            CombatController.skinIndex = this.breakHat(id, this.targetObject.health);
+            CombatController.skinIndex = bestWpnId === id || twoHitRequireTank ? STORE_HAT_MAP.TANK_GEAR : STORE_HAT_MAP.SOLDIER_HELMET;
             this.aimAngle = getDir(this.targetObject, player.real_position);
             CombatController.hitOnce();
         }

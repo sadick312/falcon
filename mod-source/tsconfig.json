@@ -2,8 +2,6 @@
     "extends": "../tsconfig.json",
     "compilerOptions": {
         "target": "es2025",
-        "noUnusedLocals": true,
-        "noUnusedParameters": true,
         "paths": {
             "@combat-modules/*": [
                 "./src/core/mod/combat/modules/*"

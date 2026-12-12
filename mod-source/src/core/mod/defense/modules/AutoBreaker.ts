@@ -24,7 +24,6 @@ import ScriptConfig from "@utils/config/ScriptConfig";
 import getDistSq from "@utils/geometry/getDistSq";
 import getMagSq from "@utils/geometry/getMagSq";
 import withinDist from "@utils/geometry/withinDist";
-import placeDistance, { PLAYER_RADIUS } from "@utils/geometry/placeDistance";
 
 export interface AutoBreakerInternal {
     replaceSpike: boolean;
@@ -49,22 +48,19 @@ export default class AutoBreaker {
         const allSpikes = ObjectManager.pool.allSpikes;
         const allSpikesBuffer = this.allSpikesBuffer;
         const allKatanaSpikesBuffer = this.allKatanaSpikesBuffer;
-        const bestRange = items.weapons[CombatController.bestWeaponForBreak()].range - 1;
-        const katanaRange = items.weapons[WEAPON_ID_MAP.KATANA].range - 1;
-        // The katana list is only read by processKatanaSpikes, which needs a katana primary
-        const hasKatana = Client.player.weapons[0] === WEAPON_ID_MAP.KATANA;
+        const bestId = CombatController.bestWeaponForBreak();
 
         for (let i = 0, len = allSpikes.length; i < len; i++) {
             const gameObject = allSpikes[i];
-            if (!gameObject.hasHealth) continue;
-            if (Client.isFriendly(gameObject.ownerSID ?? -1)) continue;
+            const isDangerous = !Client.isFriendly(gameObject.ownerSID ?? -1);
+            const withinRange = BreakerUtils.getObjectAttackDistance(playerPos, gameObject, items.weapons[bestId].range - 1);
+            const isWithinAutoPushRange = withinDist(playerPos, gameObject, gameObject.scale + AutoPusher.AUTO_PUSH_DISTANCE);
+            const canKatanaHit = BreakerUtils.getObjectAttackDistance(playerPos, gameObject, items.weapons[WEAPON_ID_MAP.KATANA].range - 1);
 
-            const withinRange = BreakerUtils.getObjectAttackDistance(playerPos, gameObject, bestRange);
-            if (withinRange) {
-                if (withinDist(playerPos, gameObject, gameObject.scale + AutoPusher.AUTO_PUSH_DISTANCE)) allSpikesBuffer.push(gameObject);
-            } else if (hasKatana && BreakerUtils.getObjectAttackDistance(playerPos, gameObject, katanaRange)) {
-                allKatanaSpikesBuffer.push(gameObject);
-            }
+            if (!isDangerous) continue;
+            if (!gameObject.hasHealth) continue;
+            if (canKatanaHit && !withinRange) allKatanaSpikesBuffer.push(gameObject);
+            if (withinRange && isWithinAutoPushRange) allSpikesBuffer.push(gameObject);
         }
 
         allSpikesBuffer.sort((a, b) => getDistSq(a, playerPos) - getDistSq(b, playerPos));
@@ -75,8 +71,6 @@ export default class AutoBreaker {
         this.targetObject.x = x;
         this.targetObject.y = y;
         this.targetObject.id = id;
-        // dmg is only set in the GameObject constructor; without this main() never saw a spike target
-        this.targetObject.dmg = items.list[id]?.dmg ?? 0;
         this.targetObject.scale = scale;
         this.targetObject.health = health;
     }
@@ -90,20 +84,14 @@ export default class AutoBreaker {
 
         if (!nearest) return false;
 
-        const buffer = AngleFinder.angleBuffer;
-        let count = 0;
-
-        // finally: if compute throws, the object must not stay a ghost (ignored) forever
         obj.isGhost = true;
-        try {
-            count = AngleFinder.compute(nearest, this.angleFinderOptions);
-        } finally {
-            obj.isGhost = false;
-        }
+        const buffer = AngleFinder.angleBuffer;
+        const count = AngleFinder.compute(nearest, this.angleFinderOptions);
+        obj.isGhost = false;
 
         for (let i = 0; i < count; i++) {
             const item = buffer[i];
-            if (withinDist(playerPos, item, PLAYER_RADIUS + obj.scale)) return true;
+            if (withinDist(playerPos, item, 35 + obj.scale)) return true;
         }
 
         return false;
@@ -128,9 +116,9 @@ export default class AutoBreaker {
         const enemyPos = nearestEnemy.real_position;
         const playerPos = player.real_position;
 
-        const myPositionalSpot = PlayerStateManager.placementMap.get(player.sid);
-        const enemyPositionalSpot = PlayerStateManager.placementMap.get(nearestEnemy.sid);
-        const placementRadius = placeDistance(spikeData);
+        const myPositionalSpot = PlayerStateManager.placementMap.get(player.sid)!;
+        const enemyPositionalSpot = PlayerStateManager.placementMap.get(nearestEnemy.sid)!;
+        const placementRadius = spikeData.scale + 30;
 
         const sampleSteps = 5;
         const dt = ScriptConfig.SERVER_UPDATE_SPEED;
@@ -147,7 +135,7 @@ export default class AutoBreaker {
 
         for (let i = 0, len = katanaSpikesBuffer.length; i < len; i++) {
             const spike = katanaSpikesBuffer[i];
-            const hitRadius = PLAYER_RADIUS + spike.scale;
+            const hitRadius = 35 + spike.scale;
             const hitRadiusSq = hitRadius * hitRadius;
 
             for (let j = 0; j < arcCount; j++) {
@@ -167,7 +155,7 @@ export default class AutoBreaker {
                     let projX = playerPos.x + kbVelX * dt;
                     let projY = playerPos.y + kbVelY * dt;
 
-                    if (PlayerStateManager.updatesBefore(enemyPositionalSpot, myPositionalSpot)) {
+                    if (myPositionalSpot > enemyPositionalSpot) {
                         projX += enemyToPlayerCos * enemyPrimary.totalKnock * dt;
                         projY += enemyToPlayerSin * enemyPrimary.totalKnock * dt;
                     }
@@ -198,14 +186,12 @@ export default class AutoBreaker {
         );
     }
 
-    private static processSpikes(player: Player, trap: GameObject, originalBestId: number) {
+    private static processSpikes(player: Player, trap: GameObject, originalBestId: number, canEnemyReplaceTrap: boolean) {
         ModManager.brainState.breakerInternal.isConsidering = true;
         const targetSpike = this.allSpikesBuffer[0];
         if (!targetSpike) return;
 
         const playerPos = player.real_position;
-        // Only needed when a spike competes with the trap: AngleFinder.compute is the costliest call here
-        const canEnemyReplaceTrap = this.isReplaceable(playerPos, trap);
         const spikesHitsUntilBreak = BreakerUtils.hitsUntilBreak(player, originalBestId, targetSpike.health);
         const trapHitsUntilBreak = BreakerUtils.hitsUntilBreak(player, originalBestId, trap.health);
 
@@ -285,7 +271,7 @@ export default class AutoBreaker {
         }
 
         if (checkingForLatePre && this.shouldUseTankLate) {
-            if (!peek) this.shouldUseTankLate = false;
+            this.shouldUseTankLate = false;
             return false;
         }
 
@@ -294,7 +280,7 @@ export default class AutoBreaker {
 
         for (let i = 0; i < allSpikesBuffer.length; i++) {
             const spike = allSpikesBuffer[i];
-            const willHitSpike = withinDist(player.next_position, spike, spike.scale + PLAYER_RADIUS);
+            const willHitSpike = withinDist(player.next_position, spike, spike.scale + 35);
             const isHittingSpike = withinDist(player.real_position, spike, spike.scale + 36);
 
             if (!willHitSpike && !isHittingSpike) continue;
@@ -307,31 +293,7 @@ export default class AutoBreaker {
 
     static currentBestGroup: 0 | 1 | 2 = 0;
     static currentBestId = 0;
-
-    // ready ticks in a row where we skipped hitting the trap to keep the soldier helmet on
-    private static holdOffTicks = 0;
-    private static readonly MAX_HOLD_OFF_TICKS = 2;
-
-    // The forced Soldier outlasted a whole hold-off: the enemy keeps the threat up. Until a ready tick without it
-    // (or the trap is gone), hit with Soldier at once instead of losing 2 ticks before every hit (user report
-    // 2026-12-10: breaker slows down with an enemy close). Soldier stays on either way, so safety is the same.
-    private static underPressure = false;
-
-    // Under constant pressure the hold-offs below repeat every tick and the trap never breaks
-    // (seen in death logs). After a few, hit anyway with the soldier helmet kept on.
-    private static holdOffOrHit(reason: string, hitNow = false) {
-        CombatController.skinIndex = STORE_HAT_MAP.SOLDIER_HELMET;
-        CombatController.mustBeSoldier = true;
-        ModManager.activityList.push(reason);
-
-        if (hitNow || ++this.holdOffTicks > this.MAX_HOLD_OFF_TICKS) {
-            this.holdOffTicks = 0;
-            ModManager.activityList.push("soldierBreakHit");
-            CombatController.hitOnce();
-            return true;
-        }
-        return false;
-    }
+    private static twoHitRequireTank = false;
 
     static preTick() {
         const player = Client.player;
@@ -342,6 +304,7 @@ export default class AutoBreaker {
         this.gatherAllSpikes(playerPos);
 
         const originalBestId = CombatController.bestWeaponForBreak();
+        const canEnemyReplaceTrap = this.isReplaceable(playerPos, player.trap);
 
         let bestWpnId = originalBestId;
         let bestWpnGroup = CombatController.bestWeaponForBreak("group");
@@ -350,7 +313,7 @@ export default class AutoBreaker {
         this.setTarget(player.trap.x, player.trap.y, LIST_ID_MAP.PIT_TRAP, 50, player.trap.health);
 
         if (!Input.keys["ShiftLeft"]) {
-            this.processSpikes(player, player.trap, originalBestId);
+            this.processSpikes(player, player.trap, originalBestId, canEnemyReplaceTrap);
             if (!this.allSpikesBuffer.length) this.processKatanaSpikes(player, player.trap);
 
             if (this.useKatana) {
@@ -359,24 +322,25 @@ export default class AutoBreaker {
             }
         }
 
-        const id = ObjectBreaker.getDoubleHitId(bestWpnId, bestWpnGroup, this.targetObject);
+        const buf = ObjectBreaker.getDoubleHitId(bestWpnId, bestWpnGroup, this.targetObject);
+        const id = buf[0];
+        const twoHitRequireTank = buf[1];
 
         this.currentBestGroup = id < 9 ? 0 : 1;
         this.currentBestId = id;
+        this.twoHitRequireTank = twoHitRequireTank;
     }
 
     static main() {
         const player = Client.player;
 
         if (!Menu.getValue("autoBreak")) return false;
-        if (!player.trap) {
-            this.holdOffTicks = 0;
-            this.underPressure = false;
-            return false;
-        }
+        if (!player.trap) return false;
 
+        const originalBestId = CombatController.bestWeaponForBreak();
         const group = this.currentBestGroup;
         const id = this.currentBestId;
+        const twoHitRequireTank = this.twoHitRequireTank;
         const bestWpnReload = player.getReload(group);
 
         CombatController.selectWeapon(id, true);
@@ -385,32 +349,22 @@ export default class AutoBreaker {
         if (bestWpnReload === 1) {
             this.aimAngle = getDir(this.targetObject, player.real_position);
 
-            // Tank Gear only pays off when it saves a hit. If it doesn't (target already weak, Tank not owned),
-            // hit now with Soldier on: no hold-off, no pre-hit check, no hat swap. Before, an enemy close by
-            // cost up to 2 ticks per hit here waiting for a Tank Gear hit that changed nothing.
-            if (ObjectBreaker.breakHat(id, this.targetObject.health) !== STORE_HAT_MAP.TANK_GEAR) {
-                this.holdOffTicks = 0;
-                CombatController.skinIndex = STORE_HAT_MAP.SOLDIER_HELMET;
-                CombatController.mustBeSoldier = false;
-                CombatController.hitOnce();
-                return true;
-            }
-
             if (!HatSystem.allowHatSwitch()) {
-                if (this.holdOffOrHit("tankHoldOff", this.underPressure)) this.underPressure = true;
+                CombatController.skinIndex = STORE_HAT_MAP.SOLDIER_HELMET;
+                CombatController.mustBeSoldier = true;
+                ModManager.activityList.push("tankHoldOff");
                 return true;
             }
-            this.underPressure = false;
 
             if (!this.shouldUseTank()) {
-                this.holdOffOrHit("antiPreHit");
+                CombatController.skinIndex = STORE_HAT_MAP.SOLDIER_HELMET;
+                CombatController.mustBeSoldier = true;
+                ModManager.activityList.push("antiPreHit");
                 return true;
             }
 
-            this.holdOffTicks = 0;
             this.shouldUseTankLate = true;
-            // Tank saves a hit here (the Soldier cases returned above, incl. a primary double hit that breaks without Tank)
-            CombatController.skinIndex = STORE_HAT_MAP.TANK_GEAR;
+            CombatController.skinIndex = this.useKatana || id === originalBestId || twoHitRequireTank ? STORE_HAT_MAP.TANK_GEAR : STORE_HAT_MAP.SOLDIER_HELMET;
             CombatController.mustBeSoldier = false;
             CombatController.hitOnce();
         } else {

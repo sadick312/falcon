@@ -5,7 +5,7 @@ import drawItemLabel from "./drawItemLabel";
 export default function drawMenuGroup(item: IMenuItem, contentElement: HTMLElement) {
     if (!item.settings) return;
 
-    const body = drawItemBody();
+    const body = drawItemBody(item);
     body.classList.add("menuGroup");
 
     const iconHolderElem = document.createElement("div");

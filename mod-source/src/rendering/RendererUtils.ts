@@ -102,7 +102,7 @@ export const itemRenderers: Record<string, (obj: GameObject | ListItem, ctx: Can
 
         let tmpX = -(obj.scale / 2);
 
-        for (let i = 0; i < tmpCount; ++i) {
+        for (var i = 0; i < tmpCount; ++i) {
             RendererUtils.drawRect(ctx, tmpX - (tmpW / 2), 0, tmpW, obj.scale * 2);
             tmpX += tmpS / tmpCount;
         }
@@ -177,7 +177,7 @@ export const resRenderers: Record<number, (obj: GameObject, ctx: CanvasRendering
             const berries = 4;
             const rotVal = Math.PI * 2 / berries;
 
-            for (let i = 0; i < berries; ++i) {
+            for (var i = 0; i < berries; ++i) {
                 const tmpRange = randInt(obj.scale / 3.5, obj.scale / 2.3);
 
                 RendererUtils.drawCircle(
@@ -192,6 +192,51 @@ export const resRenderers: Record<number, (obj: GameObject, ctx: CanvasRendering
 
     2: (obj, ctx, biomeID) => renderStone(obj, ctx, biomeID == 2 ? "#938d77" : "#939393", biomeID == 2 ? "#b2ab90" : "#bcbcbc"),
     3: (obj, ctx) => renderStone(obj, ctx, "#e0c655", "#ebdca3")
+};
+
+export const buildingHealthRenders: Record<string, (obj: GameObject, ctx: CanvasRenderingContext2D) => void> = {
+    "wood wall": (obj, ctx) => {
+        const angleRot = Math.PI / 6;
+
+        ctx.rotate(angleRot);
+        RendererUtils.drawPartialPolygonStroke(ctx, 6, 0, 0, obj.scale * 1.1, obj.health / obj.maxHealth);
+        ctx.rotate(-angleRot);
+    },
+    "stone wall": (obj, ctx) => {
+        const angleRot = Math.PI / 6;
+
+        ctx.rotate(angleRot);
+        RendererUtils.drawPartialPolygonStroke(ctx, 6, 0, 0, obj.scale * 1.1, obj.health / obj.maxHealth);
+        ctx.rotate(-angleRot);
+    },
+    "castle wall": (obj, ctx) => {
+        const angleRot = Math.PI / 8;
+
+        ctx.rotate(angleRot);
+        RendererUtils.drawPartialPolygonStroke(ctx, 8, 0, 0, obj.scale * 1.1, obj.health / obj.maxHealth);
+        ctx.rotate(-angleRot);
+    },
+
+    spikes: (obj, ctx) => RendererUtils.drawPartialCircleStroke(0, 0, ctx, obj.scale * .6, obj.health / obj.maxHealth),
+    "greater spikes": (obj, ctx) => RendererUtils.drawPartialCircleStroke(0, 0, ctx, obj.scale * .6, obj.health / obj.maxHealth),
+    "poison spikes": (obj, ctx) => RendererUtils.drawPartialCircleStroke(0, 0, ctx, obj.scale * .6, obj.health / obj.maxHealth),
+    "spinning spikes": (obj, ctx) => RendererUtils.drawPartialCircleStroke(0, 0, ctx, obj.scale * .6, obj.health / obj.maxHealth),
+
+    "pit trap": (obj, ctx) => {
+        const angleRot = Math.PI / 6;
+
+        ctx.rotate(angleRot);
+        RendererUtils.drawPartialPolygonStroke(ctx, 6, 0, 0, obj.scale * 1.1, obj.health / obj.maxHealth);
+        ctx.rotate(-angleRot);
+    },
+    "boost pad": (obj, ctx) => {
+        const angleRot = Math.PI / 4;
+        const rectSize = obj.scale * 1.425;
+
+        ctx.rotate(angleRot);
+        RendererUtils.drawPartialPolygonStroke(ctx, 4, 0, 0, rectSize, obj.health / obj.maxHealth)
+        ctx.rotate(-angleRot);
+    },
 };
 
 export default class RendererUtils {
@@ -216,7 +261,7 @@ export default class RendererUtils {
         "#bf8f54", "#cbb091", "#896c4b",
         "#fadadc", "#ececec", "#c37373",
         "#4c4c4c", "#ecaff7", "#738cc3",
-        "#8bc373", "#91b2db"
+        "#8bc373"
     ];
 
     static cowNames = [
@@ -290,10 +335,22 @@ export default class RendererUtils {
         return `#${toHex(darkR)}${toHex(darkG)}${toHex(darkB)}`;
     }
 
+    static drawPartialCircleStroke(
+        x: number,
+        y: number,
+        mainContext: CanvasRenderingContext2D,
+        radius: number,
+        percent: number
+    ) {
+        mainContext.beginPath();
+        mainContext.arc(x, y, radius, 0, Math.PI * 2 * percent);
+        mainContext.stroke();
+    }
+
     static accessSprites: Record<number, HTMLImageElement> = {};
     static accessPointers: Record<number, Accessory> = {};
 
-    static renderTail(id: number, mainContext: CanvasRenderingContext2D) {
+    static renderTail(id: number, mainContext: CanvasRenderingContext2D, owner: Player) {
         let tmpAccessory = this.accessSprites[id];
 
         if (!tmpAccessory) {
@@ -387,6 +444,46 @@ export default class RendererUtils {
         ctx.closePath();
         ctx.fill();
         ctx.stroke();
+    }
+
+    static drawPartialPolygonStroke(
+        ctx: CanvasRenderingContext2D,
+        sides: number,
+        centerX: number,
+        centerY: number,
+        radius: number,
+        percent: number
+    ) {
+        if (sides < 3) {
+            throw new Error("Polygon must have at least 3 sides");
+        }
+
+        const angleStep = (2 * Math.PI) / sides;
+
+        ctx.beginPath();
+        for (let i = 0; i < sides; i++) {
+            const x = centerX + radius * Math.cos(i * angleStep - Math.PI / 2);
+            const y = centerY + radius * Math.sin(i * angleStep - Math.PI / 2);
+
+            if (i === 0) {
+                ctx.moveTo(x, y);
+            } else {
+                ctx.lineTo(x, y);
+            }
+        }
+        ctx.closePath();
+
+        if (percent < 1) {
+            const sideLength = Math.sqrt(2 * radius * radius * (1 - Math.cos(angleStep)));
+            const totalPerimeter = sideLength * sides;
+
+            ctx.setLineDash([totalPerimeter * percent, totalPerimeter]);
+        } else {
+            ctx.setLineDash([]);
+        }
+
+        ctx.stroke();
+        ctx.setLineDash([]);
     }
 
     static drawPolygon(ctx: CanvasRenderingContext2D, sides: number, centerX: number, centerY: number, radius: number, dontFill?: boolean, dontStroke?: boolean) {

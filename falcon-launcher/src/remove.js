@@ -3,15 +3,17 @@ const observer = new MutationObserver((mutations) => {
         const mutation = mutations[i];
 
         mutation.addedNodes.forEach((node) => {
-            if (node.nodeName === "SCRIPT" && (node.src || (node.textContent || "").toLowerCase().includes("frvr"))) {
+            if (node.nodeName === "SCRIPT" && (node.src || node.textContent.toLowerCase().includes("frvr"))) {
                 window.loadedScript = true;
-                if (node.parentNode) node.parentNode.removeChild(node);
+                node.parentNode.removeChild(node);
             }
         });
     }
 });
 
 observer.observe(document, {
+    attributes: true,
+    characterData: true,
     childList: true,
     subtree: true
 });

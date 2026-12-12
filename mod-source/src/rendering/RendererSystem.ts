@@ -1,7 +1,6 @@
 import Client, { pingDisplay } from "@core/Client";
 import PacketReplayer, { pauseIcon } from "@core/PacketReplayer";
 import PacketBatcher from "@core/utils/PacketBatcher";
-import TickProfiler from "@core/utils/TickProfiler";
 import Menu from "@menu/Menu";
 import CameraManager from "@rendering/core/CameraManager";
 import SpriteCache from "@rendering/core/SpriteCache";
@@ -46,14 +45,13 @@ export const gameCanvas = getElem<"canvas">("game-canvas");
 export const mainContext = gameCanvas.getContext("2d")!;
 
 export default class RendererSystem {
-    static readonly nativePixelDensity = window.devicePixelRatio || 1;
-    static pixelDensity = RendererSystem.nativePixelDensity;
+    static pixelDensity = window.devicePixelRatio || 1;
 
     private static waterMult = 1;
     private static waterPlus = 0;
 
-    // performance.now(): monotonic, so a system clock change can't make a frame delta jump or go negative
-    private static lastUpdate = performance.now();
+    private static lastUpdate = Date.now();
+    private static lastSent = Date.now();
 
     static fps = 0;
     private static fpsCount = 0;
@@ -62,12 +60,19 @@ export default class RendererSystem {
     private static updateFPS() {
         this.fpsCount++;
 
-        if (performance.now() - this.lastUpdateFrames >= 1e3) {
+        if (Date.now() - this.lastUpdateFrames >= 1e3) {
             this.fps = this.fpsCount;
-            this.lastUpdateFrames = performance.now();
+            this.lastUpdateFrames = Date.now();
             this.fpsCount = 0;
 
             pingDisplay.innerText = `Ping: ${Client.pingTime} ms | FPS: ${this.fps} | BWin: ${PacketBatcher.effectiveBatchWindow.toFixed(1)} ms`;
+        }
+    }
+
+    private static updateDirection(now: number) {
+        if (!this.lastSent || now - this.lastSent >= 200) {
+            this.lastSent = now;
+            //   Client.socket.sendMsg(PacketMap.MOOMOO.CLIENT_TO_SERVER.UPDATE_DIRECTION, Input.getAttackDir());
         }
     }
 
@@ -83,7 +88,7 @@ export default class RendererSystem {
     }
 
     static renderGame() {
-        const now = performance.now();
+        const now = Date.now();
         let delta = Client.mode === "replay" && PacketReplayer.isPaused ? 0 : now - this.lastUpdate;
 
         if (Client.mode === "replay" && !PacketReplayer.runForOneTick)
@@ -94,7 +99,6 @@ export default class RendererSystem {
         }
 
         this.lastUpdate = now;
-        const frameStart = TickProfiler.enabled ? performance.now() : 0;
 
         try {
             if (Client.mode === "replay")
@@ -102,8 +106,8 @@ export default class RendererSystem {
 
             this.updateFPS();
 
-            // Performance Mode toggled (menu click or config load): resize picks the new pixel density
-            if ((Menu.getValue("performanceMode") ? 1 : this.nativePixelDensity) !== this.pixelDensity) WindowResizer.resize();
+            const player = Client.player;
+            if (player) this.updateDirection(now);
 
             CameraManager.lerpEntities(delta);
             const buf = CameraManager.getOffset();
@@ -115,10 +119,10 @@ export default class RendererSystem {
 
             mainContext.globalAlpha = 1;
             mainContext.fillStyle = "#dbc666";
-            renderWaterBodies(yOffset, mainContext, RendererUtils.riverPadding);
+            renderWaterBodies(xOffset, yOffset, mainContext, RendererUtils.riverPadding);
 
             mainContext.fillStyle = "#91b2db";
-            renderWaterBodies(yOffset, mainContext, (this.waterMult - 1) * 250);
+            renderWaterBodies(xOffset, yOffset, mainContext, (this.waterMult - 1) * 250);
 
             renderGrid(xOffset, yOffset);
 
@@ -168,20 +172,7 @@ export default class RendererSystem {
             }
 
             renderMinimap();
-        } catch (err) {
-            this.renderErrorCount++;
-            if (this.renderErrorCount === 1 || this.renderErrorCount % 120 === 0) {
-                console.error(`[Falcon] renderGame error (x${this.renderErrorCount}):`, err);
-            }
-            // A throw can skip restore(): unwind leaked save()s (restore on an empty stack is a no-op) and put the
-            // screen transform back; identity here left the whole game mis-scaled until the window was resized
-            for (let i = 0; i < 32; i++) mainContext.restore();
-            if (WindowResizer.screenTransform) mainContext.setTransform(WindowResizer.screenTransform);
-            else mainContext.setTransform(1, 0, 0, 1, 0, 0);
-            mainContext.globalAlpha = 1;
         } finally {
-            if (TickProfiler.enabled) TickProfiler.record("render frame", performance.now() - frameStart);
-
             if (PacketReplayer.slowTime !== 0)
                 PacketReplayer.slowTime = 0;
 
@@ -193,12 +184,9 @@ export default class RendererSystem {
                 if (pauseMaterialIcon) pauseMaterialIcon.innerHTML = "play_arrow";
             }
 
-            requestAnimationFrame(this.boundRenderGame);
+            requestAnimationFrame(() => this.renderGame());
         }
     }
-
-    private static renderErrorCount = 0;
-    private static readonly boundRenderGame = () => RendererSystem.renderGame();
 
     static async init() {
         drawVolcanoImages();

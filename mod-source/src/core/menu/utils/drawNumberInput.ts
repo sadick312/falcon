@@ -5,7 +5,7 @@ import drawItemLabel from "@menu/utils/drawItemLabel";
 export default function drawNumberInput(item: IMenuItem, contentElement: HTMLElement) {
     const isInDropdownContent = contentElement !== Menu.contentElement;
 
-    const body = drawItemBody();
+    const body = drawItemBody(item);
     body.style.pointerEvents = "none";
 
     const iconHolderElem = document.createElement("div");
@@ -30,10 +30,6 @@ export default function drawNumberInput(item: IMenuItem, contentElement: HTMLEle
     if (typeof item.min === "number") input.min = String(item.min);
     if (typeof item.step === "number") input.step = String(item.step);
     if (typeof item.max === "number") input.max = String(item.max);
-
-    item.update = () => {
-        input.value = String(item.status);
-    };
 
     input.addEventListener("input", () => {
         item.status = input.value;
