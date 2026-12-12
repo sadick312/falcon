@@ -25,6 +25,7 @@
 10. Arayüz & Çevre (`Menu`, `ServerBrowser`, `Hook`, `Loader`, `falcon-launcher`, `backend`)
 
 ## Tamamlanan Değişiklikler
+- 2026-12-12 `feat/accessory-tick-priority` (taban `a5ffc69`): Speed Near Enemy açıkken yakın dövüşte boşta çift tick Monkey, tek tick Shadow, bütçe yoksa Monkey. Kapalıyken yakında Shadow. Anti Bull önce, ardından mevcut breaker kuralı, onaylı vuruşta Blood koşulu veya savaş kanadı, sonra hazırlık istekleri. Gecikmiş eski echo artık yeni tail isteğini erken silmez. Şapka seçimi aynı.
 - 2026-12-09: `main` güncellendi: #54 (merge commit `b5bb2ba`) ile `fix/tankspam-standing` yığını (#31–#53, #9) ve içerdiği #5, #8, #10–#30 `main`'de; GitHub #5/#8/#10–#30'u kendisi "merged" yaptı, #9 ve #31–#53 "Included in main via #54" notuyla kapatıldı (dallar duruyor). Açık kalan: #1–#4 (dependabot), #7 (`npm audit fix`), #6 (eski dokümanlar). Yeni işler `main`'den yeni dalla.
   - 2026-12-10 kontrol: #1–#4 gereksiz (`main` kilidinde vite 8.4.2, body-parser 2.4.0, qs 6.17.1, follow-redirects 1.16.3 zaten var); #6 ve #7 `main` ile çakışıyor, #6'nın TESTING.md/FALCON_STATE.md'si `main`'de var. `npm audit` şimdi 6 (2 low esbuild, 4 moderate css-what zinciri @crxjs/vite-plugin üzerinden; hepsi build aracı). `npm audit fix` @crxjs/vite-plugin'i 2.7.1→2.3.0 düşürüp 2 high ekledi → geri alındı. Kapatma kullanıcı onayı bekliyor.
 - 2026-12-10 `feat/server-ping`: Sunucu listesi her sunucuya kısa ping probu atar (bağlan, 3× PING_SOCKET "0", kapat; join yok) ve `Ping: N ms` gösterir, en düşüğü yeşil "(lowest)". Hızlı katıl (travel_explore butonu) en kalabalık yerine en düşük pingli sunucuyu seçer; hiç cevap yoksa eskisi gibi en kalabalık. Canlı: Frankfurt 1 95 ms (lowest), Virginia 1 156 ms; son oynanan Virginia iken hızlı katıl Frankfurt'a bağlandı. Test #47.
@@ -89,6 +90,7 @@
 - (Düzeltildi 2026-12-10, `fix/config-autosave-analytics`: Development Analytics varsayılan kapalı; ayar sürümü 2, v1 kayıtlarındaki eski varsayılan `improvementLogging` silinir (yeni varsayılan uygulanır). Auto Save Configs kapatılınca kayıtlı ayarlar artık silinmez; sadece `autoSaveSettings:false` yazılır (yeniden yüklemede kapalı kalır). Kullanıcı kararı 2026-12-10. Test #50.)
 
 ## Test Durumu
+- 2026-12-12 Speed Near Enemy: `mod:build`, `ext:build`, `tsc --noEmit -p mod-source`, `node tests/verify.mjs` ve `node tests/accessory.mjs` başarılı (16 sahiplik kombinasyonu, 1–4 tick echo, bütçe ve aynı tick paket sırası). Oxlint 1.97.0 değişen dosyalarda 0 hata, `verify.mjs` içinde 3 eski uyarı. Node mikrotestinde 10 milyon saf seçim sırasında GC gözlenmedi. Oyunda test edilmedi.
 - `npx tsc --noEmit` (`mod-source`, `backend`): Çalıştırılıyor / doğrulandı.
 - `npm run mod:build` & `npm run ext:build`: Çalıştırılıyor / doğrulandı.
 - `node tests/verify.mjs`: Otomatik birim testleri + bundle geçerlilik + benchmarklar.
@@ -97,6 +99,7 @@
 - Baseline 2026-12-09 (`fix/clown-respawn-stuck`; `main`'den 126 commit ileri, 30 açık PR): `npm install` ok; `npm audit` 9 açık (critical: proxy-addr; high: axios, body-parser, follow-redirects, source-map-js, vite; moderate: qs; low: esbuild, esbuild-plugin-inline-worker); `ext:build`, `mod:build` ok; `tsc --noEmit` backend / falcon-launcher / mod-source / packaging 0 hata; `node tests/verify.mjs` exit 0.
 
 ## Teknik Borç & Sonraki İşler
+- Speed Near Enemy: Tek HAT_SWITCH sınırında savaş kanadı değişirse aynı tick şapka paketi gönderilemez. Tek tick süren şapka isteği kaçabilir. Sonraki iş `sandbox.moomodding.io` üzerinde eşzamanlı Bull/kanat, tuzak, Anti Bull, bütçe doluyken ve yüksek pingde vuruş anındaki ekipmanı kontrol etmek. Kapsam dışı gözlem: `PacketTracker.ts:120,142` tek `request` içinde `maxCapacity` üzerinden `packetBudgetLimit` ayarını her tahmin adımında tekrar okuyor.
 - `DefenseSystem.scanEnvironment` (~320 satır) sınıfın ~20 özel alanını paylaşıyor; ayrı dosyaya taşımak hepsini açmayı gerektirir (risk > kazanç), bu yüzden bırakıldı (2026-12-10).
 - (Gözden geçirildi 2026-12-10, `chore/release-flags`: `IS_DEVELOPMENT_MODE` tek etkisi webhook gönderimini engellemek → `true` kalır (false yapmak veri gönderimini açar, kullanıcı onayı gerekir). Ölümde `.fpl` indirme/gönderme artık Development Analytics açıkken çalışır (önce "Download Local Copy" tek başına yetiyordu; log her ölümde boşuna derleniyordu). `!plog` her zaman indirir. Test #53.)
 - (2026-12-10: `shameGrind` artık `ShameGrinder` modülüne bağlı; `disabled` kaldırıldı.)
