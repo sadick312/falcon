@@ -17,7 +17,7 @@
                 ]
             },
             condition: {
-                urlFilter: "sandbox.moomodding.io",
+                urlFilter: "||moomodding.io",
                 resourceTypes: [
                     chrome.declarativeNetRequest.ResourceType.MAIN_FRAME,
                     chrome.declarativeNetRequest.ResourceType.SUB_FRAME
@@ -77,7 +77,9 @@
     });
 
     chrome.webNavigation.onCommitted.addListener((details) => {
-        if (!details.url.includes("sandbox.moomodding.io")) return;
+        let hostname = "";
+        try { hostname = new URL(details.url).hostname; } catch { return; }
+        if (hostname !== "moomodding.io" && !hostname.endsWith(".moomodding.io")) return;
         if (details.frameId !== 0) return;
 
         chrome.storage.local.get(["accessToken", "versionSelection"], async (items: SettingsSchema) => {

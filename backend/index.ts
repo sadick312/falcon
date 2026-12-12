@@ -12,7 +12,8 @@ app.use((_req, res, next) => {
 });
 
 app.use(cors({
-    origin: "https://sandbox.moomodding.io",
+    // moomodding.io and any of its subdomains (anchored: "evilmoomodding.io" must not match)
+    origin: ["https://moomodding.io", /^https:\/\/([a-z0-9-]+\.)+moomodding\.io$/],
     allowedHeaders: ["authorization", "hardware_fingerprint", "content-type"]
 }));
 
