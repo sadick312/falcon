@@ -26,6 +26,7 @@ export interface IMenuItem {
     unchangable?: boolean;
     neverSave?: boolean;
     update?: () => void;
+    onChange?: () => void;
 }
 
 export interface IMenuContent {

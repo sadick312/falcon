@@ -1,3 +1,4 @@
+import { refreshWeaponChoices } from "@core/events/updateUpgrades";
 import {
     BUILDING_ICON,
     CONSOLE_ICON,
@@ -375,6 +376,14 @@ export const menuContent: IMenuContent = {
             `,
             type: "toggle",
             status: true
+        }, {
+            label: "All Weapon Upgrades",
+            id: "allWeaponUpgrades",
+            description: "Show every weapon at ages 8 and 9 even without its prerequisite.",
+            icon: SWORD_ICON,
+            type: "toggle",
+            status: true,
+            onChange: () => refreshWeaponChoices()
         }, {
             label: "Auto Upgrade",
             id: "autoUpgrade",

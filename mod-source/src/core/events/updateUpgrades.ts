@@ -7,8 +7,22 @@ import getElem from "@utils/dom/getElem";
 const upgradeHolder = getElem<"div">("upgrade-holder");
 const upgradeCounter = getElem<"div">("upgrade-counter");
 const tmpUpgradeList: number[] = [];
+let selectionSent = false;
+
+function isWeaponChoiceAge(age: number) {
+    return age === 8 || age === 9;
+}
+
+export function refreshWeaponChoices() {
+    const player = Client.player;
+    if (player?.upgradePoints > 0 && isWeaponChoiceAge(player.upgrAge)) {
+        updateUpgrades(player.upgradePoints, player.upgrAge);
+    }
+}
 
 export default function updateUpgrades(points: number, age: number) {
+    // A repeated U packet or a toggle redraw must not unlock a second choice.
+    if (age !== Client.player.upgrAge) selectionSent = false;
     Client.player.upgradePoints = points;
     Client.player.upgrAge = age;
     if (age === 2) Client.upgradesObtained.clear();
@@ -18,10 +32,12 @@ export default function updateUpgrades(points: number, age: number) {
         tmpUpgradeList.length = 0;
         upgradeHolder.innerHTML = "";
 
+        const manualChoice = isWeaponChoiceAge(age);
+        const requirePre = manualChoice && !Menu.getValue("allWeaponUpgrades");
         for (let i = 0; i < items.weapons.length; i++) {
             const wpn = items.weapons[i];
-            // show every weapon of this age, even without its "pre" weapon (old Falcon behavior on moomodding)
             if (wpn.age === age) {
+                if (requirePre && wpn.pre !== undefined && !Client.player.weapons.includes(wpn.pre)) continue;
                 const elem = document.createElement("div");
                 elem.id = `upgrade-item-${i}`;
                 elem.className = "action-bar-item";
@@ -47,7 +63,7 @@ export default function updateUpgrades(points: number, age: number) {
             }
         }
 
-        if (Menu.getValue("autoUpgrade")) {
+        if (!manualChoice && Menu.getValue("autoUpgrade")) {
             if (tmpList.length === 1) {
                 Client.socket.sendMsg(PacketMap.CLIENT_TO_SERVER.SEND_UPGRADE, tmpList[0]);
                 return;
@@ -68,6 +84,10 @@ export default function updateUpgrades(points: number, age: number) {
             const elem = getElem(`upgrade-item-${tmpId}`);
 
             elem.onclick = () => {
+                if (manualChoice) {
+                    if (selectionSent || Client.player?.upgrAge !== age || Client.player.upgradePoints <= 0) return;
+                    selectionSent = true;
+                }
                 Client.socket.sendMsg(
                     PacketMap.CLIENT_TO_SERVER.SEND_UPGRADE,
                     tmpId

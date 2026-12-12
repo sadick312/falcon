@@ -137,6 +137,7 @@ export default function drawMenuToggle(item: IMenuItem, contentElement: HTMLElem
         item.status = !item.status;
         Menu.saveSettings();
         if (typeof item.update === "function") item.update();
+        item.onChange?.();
     };
 
     toggleHolder.appendChild(toggleCircle);
