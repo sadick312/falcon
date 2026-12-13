@@ -1,120 +1,79 @@
-const NOOP = () => {};
-
-interface ITaskAction {
+interface Task {
     deadline: number;
-    active: boolean;
     callback: () => void;
 }
 
+// Short per-connection queue. Incoming and outgoing latency simulation share
+// this clock with preplacements, so a late wake must still honor wire order.
 export default class TaskScheduler {
-    private static lastPolled = performance.now();
-    private static timers: ITaskAction[] = [];
-    private static isRunning = false;
+    private static readonly timers: Task[] = [];
+    private static readonly channel = new MessageChannel();
     private static sleepTimer: ReturnType<typeof setTimeout> | null = null;
-    private static channel = new MessageChannel();
-
-    // Yield via setTimeout until the final 18ms so MessageChannel doesn't saturate 100% CPU
-    // and starve WebSocket onmessage / rAF while waiting for ~70-100ms preplacements.
+    private static isRunning = false;
+    private static generation = 0;
     private static readonly SPIN_THRESHOLD_MS = 18;
-    static minDt = Infinity;
 
     static init() {
-        this.channel.port1.onmessage = () => this.poll();
+        this.stop();
+        this.channel.port1.onmessage = event => {
+            if (event.data === this.generation) this.poll();
+        };
     }
 
-    static setTimeout(cb: () => void, speed: number) {
-        if (speed <= this.minDt && isFinite(this.minDt)) return cb();
+    static stop() {
+        this.generation++;
+        this.timers.length = 0;
+        this.isRunning = false;
+        if (this.sleepTimer !== null) clearTimeout(this.sleepTimer);
+        this.sleepTimer = null;
+    }
 
-        const now = performance.now();
-        const deadline = now + speed;
-        const timers = this.timers;
-        let hasScheduled = false;
-
-        for (let i = 0, len = timers.length; i < len; i++) {
-            const timer = timers[i];
-
-            if (!timer.active) {
-                timer.deadline = deadline;
-                timer.callback = cb;
-                timer.active = true;
-                hasScheduled = true;
-                break;
-            }
+    static setTimeout(callback: () => void, speed: number) {
+        if (!(speed > 0) || !Number.isFinite(speed)) return callback();
+        const deadline = performance.now() + speed;
+        const queue = this.timers;
+        let i = queue.length;
+        while (i > 0 && queue[i - 1].deadline > deadline) {
+            queue[i] = queue[i - 1];
+            i--;
         }
+        queue[i] = { deadline, callback };
 
-        if (!hasScheduled)
-            this.timers.push({ callback: cb, deadline, active: true });
-
-        if (!this.isRunning) {
-            this.isRunning = true;
-            this.lastPolled = now;
-            this.channel.port2.postMessage(null);
-        } else if (this.sleepTimer !== null) {
-            // Wake immediately so a shorter timer is never delayed by an earlier sleep
+        if (this.isRunning) {
+            if (i !== 0 || this.sleepTimer === null) return;
             clearTimeout(this.sleepTimer);
             this.sleepTimer = null;
-            this.channel.port2.postMessage(null);
         }
+        this.isRunning = true;
+        this.channel.port2.postMessage(this.generation);
     }
 
     private static poll() {
+        const generation = this.generation;
         const now = performance.now();
-        const dt = now - this.lastPolled;
-
-        if (dt > 0 && dt < this.minDt) {
-            this.minDt = dt;
-        }
-
-        const threshold = isFinite(this.minDt) ? this.minDt : 0;
-        this.lastPolled = now;
-
-        const timers = this.timers;
-        let minRemaining = Infinity;
-
-        for (let i = 0, len = timers.length; i < len; i++) {
-            const timer = timers[i];
-            if (!timer.active) continue;
-
-            const remaining = timer.deadline - now;
-            if (remaining <= threshold) {
-                timer.active = false;
-                const cb = timer.callback;
-                timer.callback = NOOP;
-
-                // a throwing callback must not stop the loop: isRunning would stay true and no timer would ever fire again
-                try {
-                    cb();
-                } catch (error) {
-                    console.error("[Falcon] TaskScheduler callback threw:", error);
-                }
-            } else if (remaining < minRemaining) {
-                minRemaining = remaining;
+        const queue = this.timers;
+        while (queue.length && queue[0].deadline <= now) {
+            const task = queue.shift()!;
+            try {
+                task.callback();
+            } catch (error) {
+                console.error("[Falcon] TaskScheduler callback threw:", error);
             }
+            if (generation !== this.generation) return;
         }
-
-        // Re-check in case a callback scheduled a new timer synchronously
-        for (let i = 0, len = timers.length; i < len; i++) {
-            const timer = timers[i];
-            if (timer.active) {
-                const rem = timer.deadline - performance.now();
-                if (rem < minRemaining) minRemaining = rem;
-            }
-        }
-
-        if (!isFinite(minRemaining)) {
+        if (!queue.length) {
             this.isRunning = false;
             return;
         }
 
-        if (minRemaining > this.SPIN_THRESHOLD_MS) {
-            const sleepMs = Math.max(1, Math.floor(minRemaining - this.SPIN_THRESHOLD_MS));
+        const remaining = queue[0].deadline - performance.now();
+        if (remaining > this.SPIN_THRESHOLD_MS) {
             this.sleepTimer = setTimeout(() => {
                 this.sleepTimer = null;
                 this.poll();
-            }, sleepMs);
-            return;
+            }, Math.max(1, Math.floor(remaining - this.SPIN_THRESHOLD_MS)));
+        } else {
+            this.channel.port2.postMessage(generation);
         }
-
-        this.channel.port2.postMessage(null);
     }
 }

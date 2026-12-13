@@ -4,42 +4,17 @@ import TickProfiler from "@core/utils/TickProfiler";
 import Menu, { ChatLog } from "@menu/Menu";
 import PacketMap from "@root/utils/socket/PacketMap";
 
-const profanityList = [
-    "cunt", "whore", "fuck", "shit", "faggot", "nigger", "mohmoh", "moh ",
-    "nigga", "dick", "vagina", "minge", "cock", "rape", "cum", "sex",
-    "tits", "penis", "clit", "pussy", "meatcurtain", "jizz", "prune",
-    "douche", "wanker", "damn", "bitch", "dick", "fag", "bastard"
-];
-
 /** Outgoing packet filter: drops duplicate MOVE/AIM/upgrade packets and handles chat commands. */
 export default class PacketManager {
-    private data: Record<string, any> = {};
-    private aimDirection: number = 0;
+    private moveDirection: number | null | undefined;
+    private aimDirection?: number;
+
+    reset() {
+        this.moveDirection = this.aimDirection = undefined;
+    }
 
     manage(type: string, data: any[]) {
         if (type === PacketMap.CLIENT_TO_SERVER.SEND_CHAT) {
-            let chatInput = data[0] as string;
-
-            for (const profanity of profanityList) {
-                if (chatInput.indexOf(profanity) > -1) {
-                    const tmp = profanity[0] + String.fromCharCode(0) + profanity.slice(1);
-                    const regex = new RegExp(profanity, "g");
-                    chatInput = chatInput.replace(regex, tmp);
-                }
-            }
-
-            if (chatInput.split("").filter(e => e !== " ").join("").includes("moh")) {
-                const escapedProfanity = "moh".split("").map(char =>
-                    char.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
-                ).join("\\s*");
-
-                const regex = new RegExp(escapedProfanity, "gi");
-
-                chatInput = chatInput.replace(regex, (match) => {
-                    return match[0] + "\0" + match.slice(1);
-                });
-            }
-
             if (data[0] === "!plog" || data[0] === "!pl") {
                 SocketListener.sendFplToDiscord(true);
                 return false;
@@ -56,32 +31,18 @@ export default class PacketManager {
                 }
                 return false;
             }
-
-            data[0] = chatInput;
         } else if (type === PacketMap.CLIENT_TO_SERVER.SEND_UPGRADE) {
             return claimUpgrade(data[0]);
         } else if (type === PacketMap.CLIENT_TO_SERVER.MOVE) {
-            if (typeof this.data[type] == "undefined") this.data[type] = Infinity;
-
-            if (this.data[type] !== data[0]) {
-                this.data[type] = data[0];
-            } else {
-                return false;
-            }
+            if (this.moveDirection === data[0]) return false;
+            this.moveDirection = data[0];
+        } else if (type === PacketMap.CLIENT_TO_SERVER.RESET_MOVEMENT_DIR) {
+            this.moveDirection = undefined;
         } else if (type === PacketMap.CLIENT_TO_SERVER.SEND_AIM) {
-            if (typeof this.aimDirection == "undefined") this.aimDirection = Infinity;
-
-            if (this.aimDirection !== data[0]) {
-                this.aimDirection = data[0];
-            } else {
-                return false;
-            }
+            if (this.aimDirection === data[0]) return false;
+            this.aimDirection = data[0];
         } else if (type === PacketMap.CLIENT_TO_SERVER.SEND_HIT) {
-            if (typeof this.aimDirection == "undefined") this.aimDirection = Infinity;
-
-            if (this.aimDirection !== data[1]) {
-                this.aimDirection = data[1];
-            }
+            this.aimDirection = data[1];
         }
 
         return true;

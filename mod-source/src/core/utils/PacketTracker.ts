@@ -32,6 +32,7 @@ export default class PacketTracker {
     private static BASELINE = 14;
     private static currentBaseline = 14;
     private static reservedPackets = 0;
+    private static queuedPackets = 0;
     static TOTAL_FOOD = 3;
 
     private static get maxCapacity() {
@@ -53,6 +54,7 @@ export default class PacketTracker {
         this.head = 0;
         this.count = 0;
         this.reservedPackets = 0;
+        this.queuedPackets = 0;
         this.history.fill(0);
         this.allocate();
     }
@@ -116,8 +118,9 @@ export default class PacketTracker {
         const realNow = performance.now() - halfAvgPing;
         const unitCost = PacketAllocationPool[type];
 
-        const currentUsage = this.getCurrent() + this.currentBaseline + this.reservedPackets;
-        let maxAllowedCost = this.maxCapacity - currentUsage;
+        const reserved = this.currentBaseline + this.reservedPackets + this.queuedPackets;
+        const capacity = this.maxCapacity;
+        const maxAllowedCost = capacity - this.getCurrent() - reserved;
         if (maxAllowedCost < unitCost) return 0;
 
         amount = Math.min(amount, Math.floor(maxAllowedCost / unitCost));
@@ -126,20 +129,7 @@ export default class PacketTracker {
 
         for (let i = 1; i <= ticksToPredict; i++) {
             const futureTime = realNow + (ScriptConfig.SERVER_UPDATE_SPEED * i) - (halfAvgPing * i);
-            const totalLength = this.history.length;
-            let survivingHistory = 0;
-
-            for (let j = 0; j < this.count; j++) {
-                const index = (this.head - 1 - j + totalLength) % totalLength;
-                const time = this.history[index];
-
-                if (futureTime - time > 1e3) break;
-                survivingHistory++;
-            }
-
-            const futureGuaranteedBaseline = this.currentBaseline + this.reservedPackets + (i * this.BASELINE);
-            const futureLoadBeforeRequest = survivingHistory + futureGuaranteedBaseline;
-            const futureHeadroom = this.maxCapacity - futureLoadBeforeRequest;
+            const futureHeadroom = capacity - this.countAt(futureTime) - reserved - i * this.BASELINE;
 
             if (futureHeadroom < unitCost + paddingAmount) return 0;
             amount = Math.min(amount, Math.floor(futureHeadroom / unitCost));
@@ -160,20 +150,23 @@ export default class PacketTracker {
     }
 
     static getCurrent() {
-        if (!this.isInitialized) return 0;
+        return this.isInitialized ? this.countAt(performance.now()) : 0;
+    }
 
-        const now = performance.now();
-        const totalLength = this.history.length;
-        let packets = 0;
+    static queue() { this.queuedPackets++; }
+    static dequeue() { this.queuedPackets--; }
 
-        for (let i = 0; i < this.count; i++) {
-            const index = (this.head - 1 - i + totalLength) % totalLength;
-            const time = this.history[index];
-
-            if (now - time > 1e3) break;
-            packets++;
+    // The history is chronological, even across wrap. Do not discard expired
+    // entries here: a high-ping prediction may query an earlier instant.
+    private static countAt(now: number) {
+        let lo = 0, hi = this.count;
+        while (lo < hi) {
+            const mid = (lo + hi) >>> 1;
+            const index = this.head - 1 - mid;
+            const time = this.history[index < 0 ? index + this.history.length : index];
+            if (now - time > 1000) hi = mid;
+            else lo = mid + 1;
         }
-
-        return packets;
+        return lo;
     }
 }

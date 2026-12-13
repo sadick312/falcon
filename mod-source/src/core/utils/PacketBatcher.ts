@@ -29,6 +29,7 @@ export default class PacketBatcher {
     private static emptyPacketData = [[], [], []];
 
     static stop() {
+        this.channel.port1.onmessage = null;
         if (this.watchdogTimer !== null) {
             clearTimeout(this.watchdogTimer);
             this.watchdogTimer = null;
@@ -154,6 +155,7 @@ export default class PacketBatcher {
     }
 
     private static poll() {
+        if (!this.isPolling || !this.bufferCount) return;
         const dt = performance.now() - this.lastPacketCollected;
 
         if (dt >= this.BATCH_WINDOW) {

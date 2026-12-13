@@ -35,6 +35,13 @@ export default class Socket extends WebSocket {
     } = {};
 
     private manager = new PacketManager();
+    private life = 0;
+
+    resetInputs() {
+        this.life++;
+        this.manager.reset();
+    }
+
     private serverDisconnectReason = "";
 
     constructor(url: string) {
@@ -49,8 +56,6 @@ export default class Socket extends WebSocket {
     }
 
     private onClose(ev: CloseEvent) {
-        PacketBatcher.stop();
-        PacketRecorder.destroy();
         SocketListener.unhook();
 
         respawnPage.style.display = "flex";
@@ -67,8 +72,8 @@ export default class Socket extends WebSocket {
     }
 
     private onOpen(_ev: Event) {
-        // Client.connect() nulls the old socket's onclose, so destroy() may not have run: start a clean recording
-        PacketRecorder.destroy();
+        disconnectedPage.style.display = "none";
+        respawnMainCard.style.display = "flex";
         PacketRecorder.init();
         PacketBatcher.init(this);
         enterGameBtn.classList.remove("disabled");
@@ -211,7 +216,11 @@ export default class Socket extends WebSocket {
         arg2 = this.DATA_BUFFER[1];
         arg3 = this.DATA_BUFFER[2];
 
+        const life = this.life;
+        PacketTracker.queue();
         TaskScheduler.setTimeout(() => {
+            PacketTracker.dequeue();
+            if (life !== this.life && type !== PacketMap.CLIENT_TO_SERVER.PING_SOCKET) return;
             if (this.readyState !== WebSocket.OPEN) return;
             this.populateBuffer(arg1, arg2, arg3);
             this.sendActualMsg(type);

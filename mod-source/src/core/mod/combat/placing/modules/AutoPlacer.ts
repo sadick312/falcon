@@ -83,8 +83,8 @@ export default class AutoPlacer extends Placer {
         preplacement.tick = ModManager.tick;
     }
 
-    private executePreplaceBatch(arr: Preplacement[], count: number, originalWaitMs: number) {
-        const isAlive = !!Client.player && Client.player.health > 0;
+    private executePreplaceBatch(arr: Preplacement[], count: number) {
+        const isAlive = Client.alive && !!Client.player && Client.player.health > 0;
         let placedAny = false;
 
         for (let i = 0; i < count; i++) {
@@ -93,7 +93,6 @@ export default class AutoPlacer extends Placer {
                 this.place(arr[i], arr[i].predict ? PlacementTypes.PREDICTIVE : PlacementTypes.PREPLACE);
                 placedAny = true;
             }
-            if (originalWaitMs > 0) PacketTracker.freeAfterUse("PLACE", 1);
         }
 
         if (placedAny) ModManager.updateDirection();
@@ -111,13 +110,20 @@ export default class AutoPlacer extends Placer {
         waitMs -= performance.now() - PlayerUpdateEvent.lastReceive;
 
         if (waitMs <= 0) {
-            this.executePreplaceBatch(arr, count, 0);
+            this.executePreplaceBatch(arr, count);
             return;
         }
 
+        const tick = ModManager.tick;
         PacketTracker.use("PLACE", count);
         TaskScheduler.setTimeout(() => {
-            this.executePreplaceBatch(arr, count, waitMs);
+            // Discard expired predictions after a stalled frame or a reused queue.
+            try {
+                if (tick === ModManager.tick && Menu.getValue("autoPlacing"))
+                    this.executePreplaceBatch(arr, count);
+            } finally {
+                PacketTracker.freeAfterUse("PLACE", count);
+            }
         }, waitMs);
     }
 

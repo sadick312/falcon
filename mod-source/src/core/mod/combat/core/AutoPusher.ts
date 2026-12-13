@@ -225,6 +225,16 @@ export default class AutoPusher {
     static currentPath: Point[] = [];
     private static findingPath = false; // reset every tick by resetState
     private static pathRequestPending = false; // true while a worker request is in flight
+    private static generation = 0;
+
+    static reset() {
+        this.generation++;
+        this.pathRequestPending = false;
+        this.currentPath.length = 0;
+        this.moveDir = null;
+        this.stopTicks = 0;
+        this.resetState();
+    }
 
     private static async pathfind(start: Point, goal: Point): Promise<void> {
         const activityList = ModManager.activityList;
@@ -235,15 +245,16 @@ export default class AutoPusher {
             activityList.push("calculatingPath");
             if (this.pathRequestPending) return;
             this.pathRequestPending = true;
+            const generation = this.generation;
 
             let path: Point[] | undefined;
             try {
                 path = await Pathfinder.find(start, goal);
             } catch {
                 path = [];
-            } finally {
-                this.pathRequestPending = false;
             }
+            if (generation !== this.generation) return;
+            this.pathRequestPending = false;
 
             if (path) {
                 this.currentPath = path;

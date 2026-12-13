@@ -9,6 +9,7 @@ import updatePlayerValue from "@core/events/updatePlayerValue";
 import updateUpgrades from "@core/events/updateUpgrades";
 import ObjectManager from "@core/logic/ObjectManager";
 import PlayerManager from "@core/logic/players/PlayerManager";
+import PlayerStateManager from "@core/logic/players/core/PlayerStateManager";
 import PotentialObjectManager from "@core/logic/PotentialObjectManager";
 import ProjectileManager from "@core/logic/ProjectileManager";
 import TextManager from "@core/logic/TextManager";
@@ -34,6 +35,7 @@ import RendererSystem from "@rendering/RendererSystem";
 import { IncomingServerPackets } from "@root/utils/socket/PacketLogging";
 import PacketMap, { MOOMOO_SERVER_TO_CLIENT_MAP } from "@root/utils/socket/PacketMap";
 import PacketRecorder from "@services/packet-recorder/PacketRecorder";
+import TaskScheduler from "@services/event-timer/TaskScheduler";
 import WebhookSender from "@services/webhook-sender/WebhookSender";
 import { enterGameBtn } from "@ui/Hook";
 import { gameUI, loadingCirclePage, respawnPage } from "@ui/Loader";
@@ -69,6 +71,8 @@ export default class SocketListener {
     private static socket: Socket | FakeSocket;
     private static lastPingSocket = 0;
     private static pingIntervalId: ReturnType<typeof setInterval> | null = null;
+    private static deathLogTimer?: ReturnType<typeof setTimeout>;
+    private static respawnTimer?: ReturnType<typeof setTimeout>;
 
     static pingSocket() {
         if (!this.isInitialized) return;
@@ -144,6 +148,10 @@ export default class SocketListener {
 
     /** Drops every entity of the previous session (players, objects, ais, projectiles, texts, markers); the server re-sends what is in view. */
     static resetWorld() {
+        PlayerStateManager.placementMap.clear();
+        ModManager.enemyData.nearest = null;
+        ModManager.enemyData.all.length = 0;
+        ModManager.enemyData.nearby.length = 0;
         PlayerManager.removeAll();
         ObjectManager.removeAll();
         PotentialObjectManager.allObjects.length = 0;
@@ -156,6 +164,20 @@ export default class SocketListener {
     }
 
     static unhook() {
+        clearTimeout(this.deathLogTimer);
+        clearTimeout(this.respawnTimer);
+        PacketBatcher.stop();
+        TaskScheduler.stop();
+        PacketRecorder.destroy();
+        PingTracker.reset();
+        if (this.isInitialized) {
+            ModManager.onDeath();
+            ModManager.resetSafeMode();
+            Client.alive = false;
+            CombatController.attackState.confirm = false;
+            CombatController.attackState.status = false;
+            window.onbeforeunload = null;
+        }
         if (this.pingIntervalId !== null) {
             clearInterval(this.pingIntervalId);
             this.pingIntervalId = null;
@@ -340,6 +362,8 @@ export default class SocketListener {
             tmpPlayer.visible = false;
 
             if (isYou) {
+                if (socket instanceof Socket) socket.resetInputs();
+                clearTimeout(this.respawnTimer);
                 Client.upgradesObtained.clear();
                 Client.mySID = tmpPlayer.sid;
                 Client.player = tmpPlayer;
@@ -403,7 +427,8 @@ export default class SocketListener {
                     Client.socket.sendMsg(PacketMap.CLIENT_TO_SERVER.SEND_CHAT, `Dumbasses Down: ${value}`);
 
                     setTimeout(() => {
-                        Client.socket.sendMsg(PacketMap.CLIENT_TO_SERVER.SEND_CHAT, `I'm Super Pro`);
+                        if (socket === Client.socket && Client.alive && Menu.getValue("killChat"))
+                            socket.sendMsg(PacketMap.CLIENT_TO_SERVER.SEND_CHAT, `I'm Super Pro`);
                     }, 750);
                 }
 
@@ -495,6 +520,7 @@ export default class SocketListener {
 
         this.socket.on(PacketMap.SERVER_TO_CLIENT.KILL_PLAYER, () => {
             Client.alive = false;
+            if (socket instanceof Socket) socket.resetInputs();
             ModManager.onDeath();
             Client.upgradesObtained.clear();
             ModManager.resetSafeMode();
@@ -513,11 +539,15 @@ export default class SocketListener {
             respawnMainCard.style.display = "none";
             deathText.style.display = "flex";
 
-            setTimeout(() => {
+            if (Client.mode !== "normal") return;
+            clearTimeout(this.deathLogTimer);
+            clearTimeout(this.respawnTimer);
+            this.deathLogTimer = setTimeout(() => {
                 if (!document.documentElement.hasAttribute("uhohboring")) this.sendFplToDiscord();
             }, 1e3);
 
-            if (Client.mode === "normal") setTimeout(() => {
+            this.respawnTimer = setTimeout(() => {
+                if (socket !== Client.socket || Client.alive) return;
                 deathText.style.display = "none";
                 respawnMainCard.style.display = "flex";
 

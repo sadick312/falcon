@@ -47,7 +47,10 @@ export const deathText = getElem("death-text");
 
 export default class Client {
     static socket: Socket | FakeSocket;
-    static player: Player;
+    private static sessionPlayer?: Player;
+    // Existing in-game callers read player after the ADD_PLAYER spawn barrier.
+    static get player(): Player { return this.sessionPlayer!; }
+    static set player(value: Player | undefined) { this.sessionPlayer = value; }
 
     static mySID: number = -1;
     /** True from our spawn (ADD_PLAYER isYou) until KILL_PLAYER or reconnect. */
@@ -78,15 +81,24 @@ export default class Client {
     }
 
     static async connect(key?: string, region?: string, name?: string) {
-        if (this.socket instanceof Socket && (this.socket.readyState === WebSocket.OPEN || this.socket.readyState === WebSocket.CONNECTING)) {
+        if (this.socket instanceof Socket) {
+            this.socket.onopen = null;
             this.socket.onclose = null;
             // the closing socket can still deliver packets from the old server
             this.socket.onmessage = null;
-            this.socket.close();
+            if (this.socket.readyState < WebSocket.CLOSING) this.socket.close();
         }
         SocketListener.unhook();
         SocketListener.resetWorld();
+        this.player = undefined;
+        this.weaponIndex = 0;
+        this.lastMoveDir = null;
+        this.pingTime = 0;
+        this.minimapData.length = 0;
         this.allianceMap.clear();
+        this.alliances.length = 0;
+        this.allianceNotifications.length = 0;
+        this.alliancePlayers.length = 0;
         this.upgradesObtained.clear();
         this.unlimitedBuilds = typeof window !== "undefined" && window.location.hostname === "sandbox.moomodding.io";
         this.mySID = -1;
