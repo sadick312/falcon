@@ -247,7 +247,21 @@ export default class MovementPhysicsSimulator {
         }
     }
 
-    private static handleCollision(victim: PlayerSimulationState, gameObject: Readonly<GameObjectSimulationState>, tMlt: number, result: SimulationResult, options: SimulationOptions) {
+    private static collideObjects(victim: PlayerSimulationState, objects: readonly Readonly<GameObjectSimulationState>[], tMlt: number, result: SimulationResult, options: SimulationOptions) {
+        for (let i = 0, len = objects.length; i < len; i++) {
+            const obj = objects[i];
+            if (obj.sid === options.ignoreObjectSID || !obj.active) continue;
+
+            // Even an enemy spike adds at most one unit. Check the current position
+            // for each object because earlier collisions can move the victim.
+            const maxScale = victim.scale + obj.scale + 1;
+            const distSq = getDistSq(obj, victim);
+            if (distSq > maxScale * maxScale) continue;
+            this.handleCollision(victim, obj, tMlt, result, options, distSq);
+        }
+    }
+
+    private static handleCollision(victim: PlayerSimulationState, gameObject: Readonly<GameObjectSimulationState>, tMlt: number, result: SimulationResult, options: SimulationOptions, distSq: number) {
         const ownerSID = gameObject.ownerSID ?? -1;
         const isEnemy = !Client.isTeam(victim, ownerSID);
         const isCactus = gameObject.type === 1 && gameObject.y >= ScriptConfig.MAP_SIZE - ScriptConfig.SNOW_BIOME_TOP;
@@ -258,10 +272,9 @@ export default class MovementPhysicsSimulator {
 
         const scalePadding = isMeAndEnemySpike ? 1 : !isMe && (gameObject.trap || isDangerous) ? .5 : 0;
         const totalScale = victim.scale + gameObject.scale;
-        const totalEffectiveScale = totalScale + scalePadding
+        const totalEffectiveScale = totalScale + scalePadding;
 
         const totalEffectiveScaleSq = totalEffectiveScale * totalEffectiveScale;
-        const distSq = getDistSq(gameObject, victim);
         if (distSq > totalEffectiveScaleSq) return;
 
         const dir = getDirComp(victim, gameObject);
@@ -409,7 +422,6 @@ export default class MovementPhysicsSimulator {
         const tmpSpeed = getMag(newState.velX * dt, newState.velY * dt);
         const depth = Math.min(4, Math.max(1, Math.round(tmpSpeed / 40)));
         const tMlt = 1 / depth;
-        const totalLength = gameObjects.length;
         newState.lockMove = false;
         this.clearCollisionMap();
 
@@ -417,11 +429,7 @@ export default class MovementPhysicsSimulator {
             if (newState.velX) newState.x += newState.velX * tMlt * dt;
             if (newState.velY) newState.y += newState.velY * tMlt * dt;
 
-            for (let j = 0; j < totalLength; j++) {
-                const item = gameObjects[j];
-                if (item.sid === options.ignoreObjectSID || !item.active) continue;
-                this.handleCollision(newState, item, tMlt, result, options);
-            }
+            this.collideObjects(newState, gameObjects, tMlt, result, options);
         }
 
         const players = this.collectLaterPlayers(newState.sid);
@@ -444,7 +452,6 @@ export default class MovementPhysicsSimulator {
 
         const internalTmpObjects = this.internalTmpObjects;
         const gameObjects = this.getGameObjects();
-        const gameObjectsLength = gameObjects.length;
         internalTmpObjects.length = 0;
 
         victim = (victim instanceof Player ? victim.getSimulationState() : victim) as PlayerSimulationState;
@@ -471,7 +478,6 @@ export default class MovementPhysicsSimulator {
             const tmpSpeed = getMag(victim.velX * dt, victim.velY * dt);
             const depth = Math.min(4, Math.max(1, Math.round(tmpSpeed / 40)));
             const tMlt = 1 / depth;
-            const internalTmpObjectsLength = internalTmpObjects.length;
 
             victim.lockMove = false;
             currentSpikeHits = result.spikesHit;
@@ -481,17 +487,8 @@ export default class MovementPhysicsSimulator {
                 if (victim.velX) victim.x += victim.velX * tMlt * dt;
                 if (victim.velY) victim.y += victim.velY * tMlt * dt;
 
-                for (let j = 0; j < gameObjectsLength; j++) {
-                    const item = gameObjects[j];
-                    if (item.sid === options.ignoreObjectSID || !item.active) continue;
-                    this.handleCollision(victim, item, tMlt, result, options);
-                }
-
-                for (let j = 0; j < internalTmpObjectsLength; j++) {
-                    const item = internalTmpObjects[j];
-                    if (item.sid === options.ignoreObjectSID || !item.active) continue;
-                    this.handleCollision(victim, item, tMlt, result, options);
-                }
+                this.collideObjects(victim, gameObjects, tMlt, result, options);
+                this.collideObjects(victim, internalTmpObjects, tMlt, result, options);
             }
 
             for (let i = 0; i < playersLength; i++) {

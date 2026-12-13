@@ -1635,7 +1635,7 @@ ${requestBlock}
     }
 
     const sites = {
-        "core/mod/combat/core/PlacementSystem.ts": 1, "core/mod/combat/placing/AngleFinder.ts": 2,
+        "core/mod/combat/core/PlacementSystem.ts": 1, "core/mod/combat/placing/AngleFinder.ts": 4,
         "core/mod/defense/modules/AutoBreaker.ts": 1, "core/mod/defense/utils/ObjectUtils.ts": 1,
         "utils/utils/geometry/IntervalHelper.ts": 1, "core/logic/players/core/PlayerPlacementManager.ts": 1
     };

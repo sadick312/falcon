@@ -66,13 +66,14 @@ export default class ObjectManager {
         const key = this.getKey(x, y);
         if (!this.gridMap.has(key)) this.gridMap.set(key, []);
         this.gridMap.get(key)!.push(gameObject);
+        this.pool.invalidate();
     }
 
     static getObject(sid: number) {
         return gameObjects.get(sid);
     }
 
-    private static getKey(x: number, y: number) {
+    static getKey(x: number, y: number) {
         const cx = (x / this.chunkSize) | 0;
         const cy = (y / this.chunkSize) | 0;
 
@@ -133,6 +134,7 @@ export default class ObjectManager {
             if (index >= 0) {
                 objects[index] = objects[objects.length - 1];
                 objects.pop();
+                this.pool.invalidate();
             }
         }
     }
@@ -168,8 +170,9 @@ export default class ObjectManager {
         const gameObject = gameObjects.get(sid);
 
         if (gameObject) {
-            const playerTrap = Client.player.trap;
+            const playerTrap = Client.player?.trap;
             gameObject.deactivate();
+            this.removeObjectFromChunks(gameObject);
             gameObjects.remove(sid);
 
             if (gameObject.id === LIST_ID_MAP.TURRET)
@@ -204,12 +207,11 @@ export default class ObjectManager {
                 }
             }
         }
-
-        this.removeObjectFromChunks(gameObject);
     }
 
     static removeAll(ownerSID?: number) {
         if (typeof ownerSID !== "number") {
+            this.pool.clear();
             this.gridMap.clear();
             this.allTurrets.removeAll();
             gameObjects.removeAll();
@@ -223,6 +225,7 @@ export default class ObjectManager {
             const obj = allObjects[i];
 
             if (obj && obj.ownerSID === ownerSID) {
+                obj.deactivate();
                 this.removeObjectFromChunks(obj);
                 gameObjects.remove(obj.sid);
 

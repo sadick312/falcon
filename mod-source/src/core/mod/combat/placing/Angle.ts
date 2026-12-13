@@ -52,9 +52,10 @@ export default class Angle {
         this.replace = false;
         this.predictBoost = 0;
 
-        this.spikePush.clear();
-        this.pitSpike.clear();
-        this.kill.clear();
+        // Most placement predictions skip grading, so these sets stay empty.
+        if (this.spikePush.size) this.spikePush.clear();
+        if (this.pitSpike.size) this.pitSpike.clear();
+        if (this.kill.size) this.kill.clear();
 
         this.reasons.length = 0;
         this.spikeTick = false;

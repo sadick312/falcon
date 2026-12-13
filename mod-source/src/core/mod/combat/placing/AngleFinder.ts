@@ -551,18 +551,28 @@ export default class AngleFinder {
 
         const playerPos = player.real_position;
         const playerNextPos = isOurPlayer ? player.next_state : player.next_position;
-        const blockableObjects = ObjectManager.pool.blockableObjects;
-        const riverPos = options.replace ? playerNextPos : playerPos;
-        this.riverObject.x = riverPos.x;
+        const normalOrigin = options.replace ? playerNextPos : playerPos;
+        this.riverObject.x = normalOrigin.x;
 
         const ctx = this.data;
         this.resetCtx(ctx);
 
         const activeSpikeItem = spikeItem ?? items.list[6];
+        // Objects can block placements outside a local 300-unit circle. Test the
+        // correct origin and round up to cover computeInterval's .01 padding.
+        const reach = Math.ceil(Math.max(
+            skipSpike ? 0 : placeDistance(activeSpikeItem) + activeSpikeItem.scale,
+            skipTrap ? 0 : placeDistance(trapItem) + trapItem.scale
+        ) + .01);
+        const blockableObjects = ObjectManager.pool.placementCandidates(normalOrigin, reach, options.preplace ? playerNextPos : undefined);
         const maxBufLen = AngleFinder.MAX_INTERVALS * 2;
         for (let i = 0, len = blockableObjects.length; i < len; i++) {
             const gameObject = blockableObjects[i];
             if (!gameObject || !gameObject.active || gameObject.isGhost) continue;
+            const opening = options.preplace && gameObject.willBreak;
+            const origin = opening ? playerNextPos : normalOrigin;
+            const radius = reach + (gameObject.blocker || gameObject.scale);
+            if (getDistSq(origin, gameObject) > radius * radius) continue;
 
             if (
                 (!skipSpike && ctx.spike.rawIndex + 4 > maxBufLen) ||
@@ -572,25 +582,24 @@ export default class AngleFinder {
                 break;
             }
 
-            const requireNextPosition = options.replace || (options.preplace && gameObject.willBreak);
             if (!skipSpike) {
-                if (gameObject.willBreak && options.preplace) {
-                    ctx.spike.openIndex = this.computeInterval(requireNextPosition ? playerNextPos : playerPos, gameObject, activeSpikeItem, ctx.spike.open, ctx.spike.openIndex, isOurPlayer, true);
+                if (opening) {
+                    ctx.spike.openIndex = this.computeInterval(origin, gameObject, activeSpikeItem, ctx.spike.open, ctx.spike.openIndex, isOurPlayer, true);
                 } else {
-                    ctx.spike.rawIndex = this.computeInterval(requireNextPosition ? playerNextPos : playerPos, gameObject, activeSpikeItem, ctx.spike.raw, ctx.spike.rawIndex, isOurPlayer);
+                    ctx.spike.rawIndex = this.computeInterval(origin, gameObject, activeSpikeItem, ctx.spike.raw, ctx.spike.rawIndex, isOurPlayer);
                 }
             }
             if (!skipTrap) {
-                if (gameObject.willBreak && options.preplace) {
-                    ctx.trap.openIndex = this.computeInterval(requireNextPosition ? playerNextPos : playerPos, gameObject, trapItem, ctx.trap.open, ctx.trap.openIndex, isOurPlayer, true);
+                if (opening) {
+                    ctx.trap.openIndex = this.computeInterval(origin, gameObject, trapItem, ctx.trap.open, ctx.trap.openIndex, isOurPlayer, true);
                 } else {
-                    ctx.trap.rawIndex = this.computeInterval(requireNextPosition ? playerNextPos : playerPos, gameObject, trapItem, ctx.trap.raw, ctx.trap.rawIndex, isOurPlayer);
+                    ctx.trap.rawIndex = this.computeInterval(origin, gameObject, trapItem, ctx.trap.raw, ctx.trap.rawIndex, isOurPlayer);
                 }
             }
         }
 
-        if (!skipSpike) ctx.spike.rawIndex = this.computeInterval(riverPos, this.riverObject, activeSpikeItem, ctx.spike.raw, ctx.spike.rawIndex, isOurPlayer);
-        if (!skipTrap) ctx.trap.rawIndex = this.computeInterval(riverPos, this.riverObject, trapItem, ctx.trap.raw, ctx.trap.rawIndex, isOurPlayer);
+        if (!skipSpike) ctx.spike.rawIndex = this.computeInterval(normalOrigin, this.riverObject, activeSpikeItem, ctx.spike.raw, ctx.spike.rawIndex, isOurPlayer);
+        if (!skipTrap) ctx.trap.rawIndex = this.computeInterval(normalOrigin, this.riverObject, trapItem, ctx.trap.raw, ctx.trap.rawIndex, isOurPlayer);
 
         if (options.preplace) {
             if (!skipSpike) this.mergeRawInterval(ctx.spike, "open", "openIndex", "open", "openIndex");
