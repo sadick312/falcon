@@ -9,6 +9,7 @@ async function run() {
         minify: true,
         minifySyntax: true,
         platform: "browser",
+        define: { __FALCON_ADAPTIVE_ACCESSORIES__: String(process.env.FALCON_ADAPTIVE_ACCESSORIES === "1") },
         plugins: [cssModulesPlugin(), inlineWorkerPlugin({
             format: "iife"
         })],
