@@ -1,3 +1,4 @@
+import ClientStorage from "@utils/config/ClientStorage";
 import getElem from "@utils/dom/getElem";
 
 const disclaimerHolder = getElem("disclaimer-holder");
@@ -5,7 +6,7 @@ const disclaimerBtn = getElem("disclaimer-btn");
 
 export default class DisclaimerDisplay {
     static async check() {
-        return localStorage.getItem("falcon-is-first-join") === "ok3";
+        return ClientStorage.getItem("falcon-is-first-join") === "ok3";
     }
 
     static async show() {
@@ -15,7 +16,7 @@ export default class DisclaimerDisplay {
         disclaimerHolder.style.display = "flex";
 
         disclaimerBtn.onclick = () => {
-            localStorage.setItem("falcon-is-first-join", "ok3");
+            ClientStorage.setItem("falcon-is-first-join", "ok3");
             disclaimerHolder.style.display = "none";
         };
     }

@@ -1,3 +1,4 @@
+import ClientStorage from "@utils/config/ClientStorage";
 import Menu, { menuContent } from "../Menu";
 import drawItemBody from "./drawItemBody";
 
@@ -44,8 +45,8 @@ export default async function drawSavedConfigs() {
 
         deleteButton.onclick = async (ev) => {
             ev.stopPropagation();
-            savedConfigs[key] = undefined;
-            localStorage.setItem("falcon-configs", JSON.stringify(savedConfigs));
+            delete savedConfigs[key];
+            ClientStorage.setItem("falcon-configs", JSON.stringify(savedConfigs));
             Menu.renderItems(menuContent.configs);
         };
 

@@ -1,9 +1,4 @@
-import { ais } from "@constants/Ai";
 import Client from "@core/Client";
-import ObjectManager from "@core/logic/ObjectManager";
-import PlayerManager from "@core/logic/players/PlayerManager";
-import ProjectileManager from "@core/logic/ProjectileManager";
-import TextManager from "@core/logic/TextManager";
 import { ModBrainState } from "@core/ModManager";
 import Socket from "@core/socket/Socket";
 import { decode } from "@msgpack/msgpack";
@@ -51,7 +46,7 @@ durationSlider.oninput = (ev) => {
     const delta = parseInt(durationSlider.value);
 
     setDurationNow(delta);
-    durationSliderPadding.style.width = `${(delta / PacketReplayer.totalDuration) * 100}%`;
+    durationSliderPadding.style.width = `${PacketReplayer.totalDuration ? delta / PacketReplayer.totalDuration * 100 : 0}%`;
 };
 
 replaySpeed.onclick = (ev) => {
@@ -75,15 +70,11 @@ durationSlider.onchange = (ev) => {
 
     const pauseMaterialIcon = pauseIcon.querySelector(".material-symbols-outlined");
     if (pauseMaterialIcon) pauseMaterialIcon.innerHTML = "pause";
-    durationSliderPadding.style.width = `${(delta / PacketReplayer.totalDuration) * 100}%`;
+    durationSliderPadding.style.width = `${PacketReplayer.totalDuration ? delta / PacketReplayer.totalDuration * 100 : 0}%`;
     durationSlider.blur();
 
     if (delta < PacketReplayer.currentDelta) {
-        PlayerManager.removeAll();
-        TextManager.texts.clear();
-        ObjectManager.removeAll();
-        ProjectileManager.projectiles.removeAll();
-        ais.removeAll();
+        void Client.connect();
 
         PacketReplayer.currentDelta = 0;
         PacketReplayer.currentIndex = 0;
@@ -102,11 +93,7 @@ document.addEventListener("keyup", (ev) => {
         if (ev.code === "ArrowRight") {
             PacketReplayer.runForOneTick = true;
         } else {
-            PlayerManager.removeAll();
-            TextManager.texts.clear();
-            ObjectManager.removeAll();
-            ProjectileManager.projectiles.removeAll();
-            ais.removeAll();
+            void Client.connect();
             const fps = RendererSystem.fps > 0 ? RendererSystem.fps : 60;
             PacketReplayer.slowTime = Math.max(0, PacketReplayer.currentDelta - (1e3 / fps));
             PacketReplayer.runForOneTick = true;
@@ -135,12 +122,13 @@ export default class PacketReplayer {
 
     private static decompileBinaryFormat(bytes: ArrayBuffer) {
         let offset = 0;
-        this.allData.length = 0;
+        const logs: PacketLog[] = [];
         const viewer = new DataView(bytes);
 
         while (offset < bytes.byteLength) {
             if (offset + 8 > bytes.byteLength) break;
             const timestamp = viewer.getFloat64(offset, true);
+            if (!Number.isFinite(timestamp) || timestamp < 0) break;
             offset += 8;
 
             if (offset + 4 > bytes.byteLength) break;
@@ -154,6 +142,7 @@ export default class PacketReplayer {
             let packetData: any = null;
             try {
                 const decoded = decode(packetRawBytes) as [string, any];
+                if (!Array.isArray(decoded) || typeof decoded[0] !== "string" || !Array.isArray(decoded[1])) break;
                 packetData = {
                     type: decoded[0],
                     data: decoded[1]
@@ -181,12 +170,13 @@ export default class PacketReplayer {
                 break;
             }
 
-            this.allData.push({
+            logs.push({
                 timestamp,
                 packetData,
                 brainState
             } as unknown as PacketLog);
         }
+        return logs;
     }
 
     private static readonly IGNORE_PACKETS = new Set<string>([
@@ -303,9 +293,11 @@ export default class PacketReplayer {
     }
 
     static start(bytes: ArrayBuffer) {
+        const logs = this.decompileBinaryFormat(bytes);
+        if (!logs.length) return false;
+        this.allData = logs;
         Client.mode = "replay";
-        this.decompileBinaryFormat(bytes);
-        if (!this.allData.length) return;
+        this.runForOneTick = false;
 
         const firstTimed = this.allData.find(e => e.timestamp > 0);
         const startTimestamp = firstTimed ? firstTimed.timestamp : 0;
@@ -330,6 +322,7 @@ export default class PacketReplayer {
         durationTotal.innerText = `00:${parsed < 10 ? "0" : ""}${parsed}`;
 
         packetReplayerOptionsPage.style.display = "none";
-        Client.connect();
+        void Client.connect();
+        return true;
     }
 }

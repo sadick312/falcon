@@ -1,3 +1,4 @@
+import ClientStorage from "@utils/config/ClientStorage";
 import Menu, { menuContent } from "../Menu";
 import drawItemBody from "./drawItemBody";
 
@@ -21,9 +22,8 @@ export default function drawConfigUI() {
 
     saveButton.onclick = async () => {
         if (nameInput.value) {
-            const savedConfigs = Menu.readStorageJSON("falcon-configs");
-            savedConfigs[nameInput.value] = Menu.collectSettings();
-            localStorage.setItem("falcon-configs", JSON.stringify(savedConfigs));
+            const savedConfigs = { ...Menu.readStorageJSON("falcon-configs"), [nameInput.value]: Menu.collectSettings() };
+            ClientStorage.setItem("falcon-configs", JSON.stringify(savedConfigs));
             Menu.renderItems(menuContent.configs);
         }
     };

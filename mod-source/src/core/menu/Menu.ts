@@ -1,3 +1,4 @@
+import ClientStorage from "@utils/config/ClientStorage";
 import drawNumberInput from "@menu/utils/drawNumberInput";
 import getElem from "@utils/dom/getElem";
 import "./menu.css";
@@ -71,7 +72,7 @@ export default class Menu {
 
     // corrupt storage must not stop the client from loading: log and fall back to defaults
     static readStorageJSON(key: string): Record<string, any> {
-        const raw = localStorage.getItem(key);
+        const raw = ClientStorage.getItem(key);
         if (!raw) return {};
 
         try {
@@ -79,7 +80,7 @@ export default class Menu {
             if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) return parsed;
         } catch (error) { }
 
-        console.error(`[Falcon] localStorage "${key}" is corrupt, using defaults. Raw value:`, raw);
+        console.warn(`[Falcon] Invalid settings in "${key}". Using defaults.`);
         return {};
     }
 
@@ -93,7 +94,7 @@ export default class Menu {
         if (item.type === "slider" || item.type === "number") {
             if (typeof value !== "number" && typeof value !== "string") return false;
             const num = Number(value);
-            if (value === "" || !Number.isFinite(num)) return false;
+            if (String(value).trim() === "" || !Number.isFinite(num)) return false;
             if (item.min !== undefined && num < item.min) return false;
             if (item.max !== undefined && num > item.max) return false;
             return true;
@@ -105,7 +106,9 @@ export default class Menu {
     static async loadSettings(customSettings?: Record<string, any>) {
         const data: Record<string, any> = { ...(customSettings || this.readStorageJSON("falcon-settings")) };
 
-        let version = Number(data[this.SETTINGS_VERSION_KEY]) || 0;
+        const rawVersion = Number(data[this.SETTINGS_VERSION_KEY]);
+        // A very large negative value may not even change when incremented.
+        let version = Number.isSafeInteger(rawVersion) && rawVersion >= 0 ? rawVersion : 0;
         delete data[this.SETTINGS_VERSION_KEY];
 
         if (version > this.SETTINGS_VERSION)
@@ -139,7 +142,7 @@ export default class Menu {
     }
 
     static loadFavorites() {
-        const favorites = localStorage.getItem("falcon-favorites");
+        const favorites = ClientStorage.getItem("falcon-favorites");
         if (!favorites) return;
 
         let allFavorites: unknown;
@@ -168,7 +171,7 @@ export default class Menu {
             allFavorites.push(item.id);
         }
 
-        localStorage.setItem("falcon-favorites", JSON.stringify(allFavorites));
+        ClientStorage.setItem("falcon-favorites", JSON.stringify(allFavorites));
     }
 
     static async saveSettings() {
@@ -179,12 +182,12 @@ export default class Menu {
             if (saved.autoSaveSettings !== false) {
                 if (Object.keys(saved).length === 0) saved[this.SETTINGS_VERSION_KEY] = this.SETTINGS_VERSION;
                 saved.autoSaveSettings = false;
-                localStorage.setItem("falcon-settings", JSON.stringify(saved));
+                ClientStorage.setItem("falcon-settings", JSON.stringify(saved));
             }
             return;
         }
 
-        localStorage.setItem("falcon-settings", JSON.stringify(this.collectSettings()));
+        ClientStorage.setItem("falcon-settings", JSON.stringify(this.collectSettings()));
     }
 
     static collectSettings() {
@@ -199,7 +202,7 @@ export default class Menu {
         return savedCache;
     }
 
-    static itemMap: Record<string, IMenuItem> = {};
+    static itemMap: Record<string, IMenuItem> = Object.create(null);
 
     static buildItemMap(items?: IMenuItem[]) {
         if (!items) items = Object.values(menuContent).flat() as IMenuItem[];

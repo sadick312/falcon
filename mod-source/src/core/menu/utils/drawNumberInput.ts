@@ -36,9 +36,11 @@ export default function drawNumberInput(item: IMenuItem, contentElement: HTMLEle
     };
 
     input.addEventListener("input", () => {
+        if (!input.validity.valid || !Number.isFinite(input.valueAsNumber)) return;
         item.status = input.value;
-        Menu.saveSettings();
+        if (!item.neverSave) Menu.saveSettings();
     });
 
+    input.addEventListener("change", () => { input.value = String(item.status); });
     contentElement.appendChild(body);
 }

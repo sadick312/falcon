@@ -137,3 +137,66 @@ assert(pm.manage("9",[1]),"manual move after stop");
 pm.reset();
 assert(pm.manage("9",[1]),"respawn starts a fresh movement history");
 console.log("PASS: first aim, repeated inputs, reset and respawn");
+
+const profiler = load("core/utils/TickProfiler");
+profiler.toggle();
+for(let i=1;i<=2048;i++) profiler.record("test",i);
+const row=profiler.toggle()[1];
+assert.match(row,/1536.000 \/ 1997.000 \/ 2038.000/);
+console.log("PASS: profiler percentiles use the latest 1,024 samples");
+
+const listeners = {};
+const controls = new Map();
+imports["@utils/dom/getElem"] = id => {
+    if(!controls.has(id)) controls.set(id,{style:{},querySelector:()=>null,blur(){}});
+    return controls.get(id);
+};
+let replayConnections=0;
+const client=imports["@core/Client"]={mode:"normal",connect(){replayConnections++;}};
+imports["@ui/Loader"]={packetReplayerOptionsPage:element};
+imports["@msgpack/msgpack"]=await import("@msgpack/msgpack");
+const R=load("core/PacketReplayer",false,{document:{addEventListener:(k,fn)=>listeners[k]=fn}});
+const {encode}=await import("@msgpack/msgpack");
+function frame(t,packet=["C",[7]]) {
+    const data=encode(packet);
+    const buf=Buffer.alloc(16+data.length);
+    buf.writeDoubleLE(t); buf.writeInt32LE(data.length,8);buf.set(data,12);
+    return buf;
+}
+for(const b of [Buffer.alloc(0),frame(NaN),frame(1,{}),frame(1,["C",{}]),frame(0).subarray(0,10)]) {
+    R.start(Uint8Array.from(b).buffer);
+    assert.equal(client.mode,"normal","invalid logs cannot change live mode");
+}
+R.start(Uint8Array.from(Buffer.concat([frame(20),frame(120),frame(140).subarray(0,7)])).buffer);
+assert.equal(client.mode,"replay");
+assert.equal(R.totalDuration,100);
+assert.equal(replayConnections,1);
+const slider=controls.get("duration-slider");
+R.currentDelta=80;
+slider.value="20";slider.onchange({isTrusted:true});
+assert.equal(replayConnections,2);
+assert.equal(R.slowTime,20);
+assert.equal(R.currentIndex,0);
+console.log("PASS: invalid replay rejection, intact prefix recovery and rewind");
+
+const warnings=[];
+const blocked = load("utils/utils/config/ClientStorage",false,{
+    localStorage:{getItem(){throw Error("blocked")},setItem(){throw Error("quota")}},
+    console:{warn:line=>warnings.push(line)}
+});
+assert.equal(blocked.getItem("falcon-settings"),null);
+blocked.setItem("falcon-settings","{}");
+assert.equal(blocked.getItem("falcon-settings"),"{}");
+assert.equal(warnings.length,1);
+console.log("PASS: session-only storage when browser storage is unavailable");
+
+// Static game-data checks from sandbox.moomodding.io/assets/bundle.js?v=1796913616.
+const db=load("utils/constants/items");
+const shop=load("utils/constants/store");
+for(const rows of [db.list,db.weapons,db.groups]) {
+    for(const [i,row] of rows.entries()) assert.equal(row.id,i);
+}
+for(const rows of [shop.hats,shop.accessories]) assert.equal(rows.length,new Set(rows.map(r=>r.id)).size);
+assert.deepEqual(db.list.slice(9,13).map(item=>item.turnSpeed),[.003,.0016,.0025,.005]);
+assert.deepEqual([11,19].map(id=>shop.accessories.find(a=>a.id===id).spdMult),[1.35,1.1]);
+console.log("PASS: v1.8.2 table indexing, store IDs and movement values");

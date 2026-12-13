@@ -6,17 +6,19 @@
 export default class TickProfiler {
     static enabled = false;
     private static startedAt = 0;
-    // name -> [totalMs, maxMs, count]; one array per step name, reused for the whole session
+    // Header [totalMs, maxMs, count], then a bounded ring. Sort only on stop.
+    private static readonly SAMPLES = 1024;
     private static readonly stats = new Map<string, Float64Array>();
 
     static record(name: string, ms: number) {
         let s = this.stats.get(name);
         if (!s) {
-            s = new Float64Array(3);
+            s = new Float64Array(3 + this.SAMPLES);
             this.stats.set(name, s);
         }
         s[0] += ms;
         if (ms > s[1]) s[1] = ms;
+        s[3 + s[2] % this.SAMPLES] = ms;
         s[2]++;
     }
 
@@ -35,9 +37,11 @@ export default class TickProfiler {
             .filter(([, s]) => s[2] > 0)
             .sort((a, b) => b[1][0] - a[1][0]);
 
-        const lines = [`profile ${seconds.toFixed(1)} s (avg / max ms, calls)`];
+        const lines = [`profile ${seconds.toFixed(1)} s (avg / max ms, calls, p50 / p95 / p99 ms over last ${this.SAMPLES})`];
         for (const [name, s] of rows) {
-            lines.push(`${name}: ${(s[0] / s[2]).toFixed(3)} / ${s[1].toFixed(2)}, ${s[2]}`);
+            const sorted = s.subarray(3, 3 + Math.min(this.SAMPLES, s[2])).sort();
+            const pct = (q: number) => sorted[Math.ceil(q * sorted.length) - 1].toFixed(3);
+            lines.push(`${name}: ${(s[0] / s[2]).toFixed(3)} / ${s[1].toFixed(2)}, ${s[2]}, ${pct(.5)} / ${pct(.95)} / ${pct(.99)}`);
         }
         return lines;
     }

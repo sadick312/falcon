@@ -1,3 +1,4 @@
+import ClientStorage from "@utils/config/ClientStorage";
 import items from "@constants/items";
 import Client from "@core/Client";
 import ObjectManager from "@core/logic/ObjectManager";
@@ -46,7 +47,7 @@ function updateSkinColorPicker() {
         buttonItem.style.backgroundColor = RenderingConfig.skinColors[i];
 
         buttonItem.onclick = () => {
-            localStorage.setItem("moo_skin", i.toString());
+            ClientStorage.setItem("moo_skin", i.toString());
             Loader.skinColor = i;
             updateSkinColorPicker();
         };
@@ -143,9 +144,10 @@ function hookMainMenuBtns() {
         fileReader.onload = () => {
             const result = fileReader.result;
 
-            if (result instanceof ArrayBuffer) {
-                PacketReplayer.start(result);
+            if (!(result instanceof ArrayBuffer) || !PacketReplayer.start(result)) {
+                packetReplayerFileBtn.innerText = "Invalid replay. Choose another file";
             }
+            packetReplayerFileInput.value = "";
             loadingCirclePage.style.display = "none";
         };
 
@@ -156,11 +158,9 @@ function hookMainMenuBtns() {
         fileReader.readAsArrayBuffer(file);
     };
 
-    openLogsFolderBtn.onclick = () => { };
-
-    clearAllLogsBtn.onclick = () => { };
-
-    quitClientBtn.onclick = () => { };
+    // Browser downloads do not grant Falcon filesystem access.
+    openLogsFolderBtn.hidden = clearAllLogsBtn.hidden = true;
+    quitClientBtn.onclick = () => window.location.assign("https://moomodding.io/");
 }
 
 function importTemporaryObjects() {
@@ -270,9 +270,10 @@ export default class Loader {
 
         Hook();
 
-        const moo_skin = localStorage.getItem("moo_skin");
-        if (typeof moo_skin === "string" && !isNaN(parseInt(moo_skin))) {
-            this.skinColor = parseInt(moo_skin);
+        const moo_skin = ClientStorage.getItem("moo_skin");
+        const skin = Number(moo_skin);
+        if (Number.isInteger(skin) && skin >= 0 && skin < RenderingConfig.skinColors.length) {
+            this.skinColor = skin;
         }
 
         updateSkinColorPicker();

@@ -12,6 +12,7 @@ export default function drawMenuToggle(item: IMenuItem, contentElement: HTMLElem
     const toggle = document.createElement("div");
     const iconHolderElem = document.createElement("div");
     toggle.classList.add("menuToggle");
+    toggle.dataset.setting = item.id;
     body.appendChild(toggle);
 
     if (item.icon) {

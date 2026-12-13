@@ -24,7 +24,7 @@ export default function drawMenuSelect(item: IMenuItem, contentElement: HTMLElem
     drawItemLabel(item, body, isInDropdownContent);
 
     const selector = document.createElement("select");
-    selector.id = JSON.stringify(item);
+    selector.id = `falcon-select-${item.id}`;
     selector.classList.add("menuSelector");
 
     for (const option of item.options) {

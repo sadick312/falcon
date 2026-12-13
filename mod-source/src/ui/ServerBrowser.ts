@@ -1,3 +1,4 @@
+import ClientStorage from "@utils/config/ClientStorage";
 import { decode } from "@msgpack/msgpack";
 import Client from "@core/Client";
 import CustomEncoder from "@core/socket/CustomEncoder";
@@ -253,11 +254,11 @@ export default class ServerBrowser {
 
     // JSON, because a server name (or a host with a port) can contain ':'
     static saveRecent(key: string, region: string, name: string) {
-        localStorage.setItem(this.RECENT_SERVER_KEY, JSON.stringify({ key, region, name }));
+        ClientStorage.setItem(this.RECENT_SERVER_KEY, JSON.stringify({ key, region, name }));
     }
 
     static readRecent(): { key: string, region: string, name: string } | null {
-        const raw = localStorage.getItem(this.RECENT_SERVER_KEY);
+        const raw = ClientStorage.getItem(this.RECENT_SERVER_KEY);
         if (raw === null) return null;
 
         let parsed: unknown;

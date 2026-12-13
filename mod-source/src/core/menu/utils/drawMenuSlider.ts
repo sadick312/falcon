@@ -21,7 +21,7 @@ export default function drawMenuSlider(item: IMenuItem, contentElement: HTMLElem
 
     const slider = document.createElement("input");
     slider.classList.add("menuSlider");
-    slider.id = JSON.stringify(item);
+    slider.id = `falcon-slider-${item.id}`;
     slider.type = "range";
 
     if (typeof item.min === "number") slider.min = String(item.min);
