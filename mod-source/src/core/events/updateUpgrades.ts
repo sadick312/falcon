@@ -1,90 +1,81 @@
-import items from "@constants/items";
+import items, { LIST_ID_MAP } from "@constants/items";
 import Client from "@core/Client";
+import { canUpgrade } from "@core/events/upgradeChoices";
 import Menu from "@menu/Menu";
 import PacketMap from "@root/utils/socket/PacketMap";
 import getElem from "@utils/dom/getElem";
 
 const upgradeHolder = getElem<"div">("upgrade-holder");
 const upgradeCounter = getElem<"div">("upgrade-counter");
-const tmpUpgradeList: number[] = [];
+const choices: number[] = [];
+
+function hideUpgrades() {
+    upgradeHolder.replaceChildren();
+    upgradeHolder.style.display = "none";
+    upgradeCounter.style.display = "none";
+}
+
+function submit(id: number) {
+    Client.socket.sendMsg(PacketMap.CLIENT_TO_SERVER.SEND_UPGRADE, id);
+    if (Client.upgradesObtained.has(Client.player.upgrAge)) hideUpgrades();
+}
 
 export default function updateUpgrades(points: number, age: number) {
-    Client.player.upgradePoints = points;
-    Client.player.upgrAge = age;
-    if (age === 2) Client.upgradesObtained.clear();
+    const player = Client.player;
+    if (!player || !Client.alive || !Number.isInteger(points) || points < 0 ||
+        !Number.isInteger(age) || age < player.upgrAge) return;
+    player.upgradePoints = points;
+    player.upgrAge = age;
+    renderUpgrades(true);
+}
 
-    if (points > 0) {
-        const tmpList = tmpUpgradeList;
-        tmpUpgradeList.length = 0;
-        upgradeHolder.innerHTML = "";
+export function renderUpgrades(allowAuto: boolean) {
+    const { upgradePoints: points, upgrAge: age } = Client.player;
+    if (!points || Client.mode !== "normal" || Client.upgradesObtained.has(age)) return hideUpgrades();
 
-        for (let i = 0; i < items.weapons.length; i++) {
-            const wpn = items.weapons[i];
-            // show every weapon of this age, even without its "pre" weapon (old Falcon behavior on moomodding)
-            if (wpn.age === age) {
-                const elem = document.createElement("div");
-                elem.id = `upgrade-item-${i}`;
-                elem.className = "action-bar-item";
-
-                elem.style.backgroundImage = getElem<"div">(`action-bar-item-${i}`).style.backgroundImage;
-                upgradeHolder.appendChild(elem);
-                tmpList.push(i);
-            }
-        }
-
-        for (let i = 0; i < items.list.length; i++) {
-            const item = items.list[i];
-
-            if (item.age == age) {
-                const tmpId = i + items.weapons.length;
-                const elem = document.createElement("div");
-                elem.id = `upgrade-item-${tmpId}`;
-                elem.className = "action-bar-item";
-
-                elem.style.backgroundImage = getElem<"div">(`action-bar-item-${tmpId}`).style.backgroundImage;
-                upgradeHolder.appendChild(elem);
-                tmpList.push(tmpId);
-            }
-        }
-
-        if (Menu.getValue("autoUpgrade")) {
-            if (tmpList.length === 1) {
-                Client.socket.sendMsg(PacketMap.CLIENT_TO_SERVER.SEND_UPGRADE, tmpList[0]);
-                return;
-            } else {
-                const _7thSlot = parseInt(Menu.getValue("7thSlot"));
-
-                for (const id of tmpList) {
-                    if (id === 17 || id === 31 || id === 23 || id === _7thSlot) {
-                        Client.socket.sendMsg(PacketMap.CLIENT_TO_SERVER.SEND_UPGRADE, id);
-                        return;
-                    }
-                }
-            }
-        }
-
-        for (let i = 0; i < tmpList.length; i++) {
-            const tmpId = tmpList[i];
-            const elem = getElem(`upgrade-item-${tmpId}`);
-
-            elem.onclick = () => {
-                Client.socket.sendMsg(
-                    PacketMap.CLIENT_TO_SERVER.SEND_UPGRADE,
-                    tmpId
-                );
-            };
-        }
-
-        if (tmpList.length) {
-            upgradeHolder.style.display = "flex";
-            upgradeCounter.style.display = "block";
-            upgradeCounter.innerHTML = `SELECT ITEMS (${Math.min(9, points)})`;
-        } else {
-            upgradeHolder.style.display = "none";
-            upgradeCounter.style.display = "none";
-        }
-    } else {
-        upgradeHolder.style.display = "none";
-        upgradeCounter.style.display = "none";
+    choices.length = 0;
+    const offset = items.weapons.length;
+    for (const weapon of items.weapons) {
+        if (canUpgrade(weapon.id, age)) choices.push(weapon.id);
     }
+    for (const item of items.list) {
+        if (canUpgrade(offset + item.id, age)) choices.push(offset + item.id);
+    }
+    if (!choices.length) return hideUpgrades();
+
+    // Preserve earlier Auto Upgrade preferences. Even a single Age 8/9 option
+    // needs a manual click, including when the preceding inventory is late.
+    if (allowAuto && age < 8 && Menu.getValue("autoUpgrade")) {
+        if (choices.length === 1) return submit(choices[0]);
+        const seventhSlot = Number(Menu.getValue("7thSlot"));
+        for (const id of choices) {
+            if (id === offset + LIST_ID_MAP.COOKIE || id === offset + LIST_ID_MAP.PIT_TRAP ||
+                id === offset + LIST_ID_MAP.GREATER_SPIKES || (age === 7 && id === seventhSlot)) {
+                return submit(id);
+            }
+        }
+    }
+
+    upgradeHolder.replaceChildren();
+    for (const id of choices) {
+        const weapon = items.weapons[id];
+        const elem = document.createElement("div");
+        elem.id = `upgrade-item-${id}`;
+        elem.className = "action-bar-item";
+        elem.title = (weapon ?? items.list[id - offset]).name;
+        // The age 6 secondary may be the last route to an eligible Age 8 pick.
+        if (age === 6 && !items.weapons.some(w => w.age === 8 && (w.pre === id || canUpgrade(w.id, 8))) &&
+            !items.list.some(item => canUpgrade(offset + item.id, 8))) {
+            elem.title += " — This loadout has no Age 8 upgrade.";
+        }
+        const image = getElem<"div">(`action-bar-item-${id}`).style.backgroundImage;
+        elem.style.backgroundImage = image || (weapon ? `url("../../img/weapons/${weapon.src}.png")` : "");
+        elem.onclick = () => {
+            if (document.getElementById(elem.id) === elem) submit(id);
+        };
+        upgradeHolder.appendChild(elem);
+    }
+    upgradeHolder.style.display = "flex";
+    upgradeCounter.style.display = "block";
+    upgradeCounter.textContent = `SELECT ITEMS (${Math.min(9, points)})`;
 }

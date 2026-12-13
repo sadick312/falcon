@@ -66,6 +66,7 @@ export default class Client {
 
     static allianceMap = new Map<string, Set<number>>();
     static mode: "replay" | "normal" = "normal";
+    /** Upgrade ages submitted this life. Only UPDATE_ITEMS confirms inventory. */
     static upgradesObtained = new Set<number>();
 
     // moomodding "mm_exp" sandbox servers ignore building caps (server canBuild() returns true)

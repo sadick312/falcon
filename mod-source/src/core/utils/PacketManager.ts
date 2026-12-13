@@ -1,5 +1,4 @@
-import items from "@constants/items";
-import Client from "@core/Client";
+import { claimUpgrade } from "@core/events/upgradeChoices";
 import SocketListener from "@core/socket/SocketListener";
 import TickProfiler from "@core/utils/TickProfiler";
 import Menu, { ChatLog } from "@menu/Menu";
@@ -60,18 +59,7 @@ export default class PacketManager {
 
             data[0] = chatInput;
         } else if (type === PacketMap.CLIENT_TO_SERVER.SEND_UPGRADE) {
-            if (Client.upgradesObtained.has(data[0])) return false;
-            Client.upgradesObtained.add(data[0]);
-
-            const id = data[0];
-            if (id < 16) {
-                const wpn = items.weapons[id];
-                const currWpn = items.weapons[Client.weaponIndex];
-
-                if (wpn && currWpn && currWpn.type === wpn.type) {
-                    Client.weaponIndex = id;
-                }
-            }
+            return claimUpgrade(data[0]);
         } else if (type === PacketMap.CLIENT_TO_SERVER.MOVE) {
             if (typeof this.data[type] == "undefined") this.data[type] = Infinity;
 
