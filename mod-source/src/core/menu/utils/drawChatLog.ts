@@ -1,6 +1,7 @@
 import Menu from "../Menu";
 
 export default function drawChatLog() {
+    if (!Menu.menuElement || Menu.menuElement.style.display === "none") return;
     const chatLogger = document.getElementById(`such_a_sigma_chat_logger`) || document.createElement("div");
 
     chatLogger.id = "such_a_sigma_chat_logger";

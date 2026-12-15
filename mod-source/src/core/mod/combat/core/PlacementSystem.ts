@@ -255,9 +255,13 @@ export default class PlacementSystem {
         CombatController.selectWeapon();
     };
 
+    private static readonly MAX_MARKERS = 64;
+    private static markerOverwriteIdx = 0;
+
     static addMarkerRaw(x: number, y: number, angle: number, id: number, placementType: PlacementType) {
-        for (let i = 0; i < Client.markers.length; i++) {
-            const marker = Client.markers[i];
+        const markers = Client.markers;
+        for (let i = 0; i < markers.length; i++) {
+            const marker = markers[i];
 
             if (marker && !marker.active) {
                 marker.redefine(x, y, angle, id, placementType);
@@ -265,7 +269,16 @@ export default class PlacementSystem {
             }
         }
 
-        Client.markers.push(new Marker(x, y, angle, id, placementType));
+        if (markers.length >= PlacementSystem.MAX_MARKERS) {
+            const slot = markers[PlacementSystem.markerOverwriteIdx % PlacementSystem.MAX_MARKERS];
+            PlacementSystem.markerOverwriteIdx = (PlacementSystem.markerOverwriteIdx + 1) % PlacementSystem.MAX_MARKERS;
+            if (slot) {
+                slot.redefine(x, y, angle, id, placementType);
+                return;
+            }
+        }
+
+        markers.push(new Marker(x, y, angle, id, placementType));
     }
 
     static addMarker(angleData: Angle | Replacement | Preplacement, placementType: PlacementType) {

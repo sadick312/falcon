@@ -20,29 +20,26 @@ export default class ProjectileManager {
 
     static update() {
         const projectiles = this.simulationProjectiles.all;
-        const len = projectiles.length;
-        let hasActive = false;
 
-        for (let i = 0; i < len; i++) {
+        for (let i = projectiles.length - 1; i >= 0; i--) {
             const projectile = projectiles[i];
             if (projectile.active) {
                 projectile.update();
-                if (projectile.active) hasActive = true;
+            }
+            if (!projectile.active) {
+                this.simulationProjectiles.remove(projectile.sid);
             }
         }
 
-        // Prevent unbounded projectile list growth during long sessions or hidden tabs
-        if (!hasActive && len > 64) {
-            this.simulationProjectiles.removeAll();
-            const visual = this.projectiles.all;
-            let anyVisualActive = false;
-            for (let i = 0, vlen = visual.length; i < vlen; i++) {
-                if (visual[i]?.active) {
-                    anyVisualActive = true;
-                    break;
+        // Prevent unbounded visual projectile list growth during sustained fire or hidden tabs
+        const visual = this.projectiles.all;
+        if (visual.length > 64) {
+            for (let i = visual.length - 1; i >= 0; i--) {
+                const proj = visual[i];
+                if (!proj || !proj.active) {
+                    if (proj) this.projectiles.remove(proj.sid);
                 }
             }
-            if (!anyVisualActive) this.projectiles.removeAll();
         }
     }
 
