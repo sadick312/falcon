@@ -46,7 +46,7 @@ provide("ObjectBreaker", {gameObjectQueue:[], main:noop});
 provide("PlacementSystem", {AutoPlacer:{preStart:noop,releasePlan:noop}, main:noop, flushWeaponReselect:noop});
 provide("PingTracker", {getCurrentPing:()=>55, getSmoothedPing:()=>55});
 const budget = provide("PacketTracker", {request:()=>1, free:noop, allocate:noop, adjustFoodAllocation:noop});
-for (const key of ["ModManager","CombatController","HatSystem","AttackManager","AutoHealer","DefenseSystem"])
+for (const key of ["AutoBuyer","ModManager","CombatController","HatSystem","AttackManager","AutoHealer","DefenseSystem"])
     provide(key, null);
 load("core/utils/TickArbiter");
 load("utils/constants/store");
@@ -61,6 +61,7 @@ const combat = load(core+"CombatController");
 const hats = load(def+"defense-modules/HatSystem");
 const healer = load(def+"defense-modules/AutoHealer");
 const defense = load(def+"DefenseSystem");
+const buyer = load("core/mod/utils/AutoBuyer");
 const mod = load("core/ModManager");
 const updateDirection = mod.updateDirection;
 mod.updateStates = mod.updateObjects = mod.autoPlayMovement = mod.updateDirection = mod.postTick = noop;
@@ -458,3 +459,21 @@ listeners.p();
 assert.ok(client.pingTime >= 49);
 assert.equal(imports.Client.pingDisplay.innerText,"unchanged");
 console.log("PASS: C5 socket updates ping data without writing the HUD");
+
+tracker.init();
+buyer.reset();
+options.autoBuy = true;
+options.autoPlacing = false;
+options.multiTrapRingPush = false;
+options["attackFactoringKB:hits"] = false;
+sent.length = 0;
+listeners.v("points",20000);
+listeners.v("points",21000);
+assert.equal(sent.length,0,"no purchase inside the points callback");
+tick(true);
+assert.ok(!sent.some(p=>p[0]==="c" && p[1]));
+tick();
+assert.equal(sent.filter(p=>p[0]==="c" && p[1]).length,1);
+tick();
+assert.ok(!sent.some(p=>p[0]==="c" && p[1]));
+console.log("PASS: A11 coalesced purchases on real ticks only");

@@ -140,3 +140,5 @@
 - 2026-12-16 `B6`: Visual sekmesinde Clamp Remote Motion isteğe bağlıdır. Gecikmede yalnız diğer oyuncuların çizim katsayısı 1 ile sınırlanır. Varsayılan 1,7 korunur.
 
 - 2026-12-16 `C5`: Soket yalnız ping değerini günceller. Ping, FPS ve paket aralığını ekrana tek noktadan RendererSystem yazar.
+
+- 2026-12-16 `A11`: Puan ve sahiplik değişimi yalnız bakiyeyi sıraya koyar. Satın alma gerçek tick sonunda bütçe varsa yapılır.

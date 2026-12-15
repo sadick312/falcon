@@ -22,6 +22,7 @@ import AutoBreaker, { AutoBreakerInternal } from "@core/mod/defense/modules/Auto
 import ObjectBreaker from "@core/mod/defense/modules/ObjectBreaker";
 import TurretManager from "@core/mod/defense/modules/TurretManager";
 import BreakerUtils from "@core/mod/defense/utils/BreakerUtils";
+import AutoBuyer from "@core/mod/utils/AutoBuyer";
 import GameEventTracker from "@core/mod/utils/GameEventTracker";
 import PingTracker from "@core/mod/utils/PingTracker";
 import PacketBatcher from "@core/utils/PacketBatcher";
@@ -800,6 +801,7 @@ export default class ModManager {
         this.safe("CombatController.postTick", CombatController.postTick, CombatController);
         this.safe("updateDirection", this.updateDirection, this);
         this.safe("resolveAttackState", this.resolveAttackState, this);
+        this.safe("AutoBuyer.main", AutoBuyer.main, AutoBuyer);
         this.safe("postTick", this.postTick, this);
 
         // prep the next tick

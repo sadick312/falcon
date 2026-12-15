@@ -490,7 +490,7 @@ export default class SocketListener {
                 }
 
                 Client.player[index] = value;
-                if (index === "points") AutoBuyer.main(value);
+                if (index === "points") AutoBuyer.queue(value);
             }
 
             updatePlayerValue();

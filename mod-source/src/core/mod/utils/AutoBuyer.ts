@@ -58,12 +58,21 @@ export default class AutoBuyer {
     private static expires = 0;
     private static balance = 0;
 
+    private static queuedPoints = 0;
+
+    static queue(points: number) {
+        this.queuedPoints = Number.isFinite(points) ? points : 0;
+    }
+
     static reset() {
+        this.queuedPoints = 0;
         this.pending = undefined;
     }
 
-    static main(points: number) {
+    static main() {
+        let points = this.queuedPoints;
         if (!Number.isFinite(points) || points <= 0) return;
+        this.queuedPoints = 0;
         if (!Menu.getValue("autoBuy")) return;
 
         const player = Client.player;
@@ -75,7 +84,10 @@ export default class AutoBuyer {
         const pending = this.pending;
         if (pending) {
             const owned = (pending.isAccessory ? player.tails : player.skins)[pending.id];
-            if ((!owned || points >= this.balance) && performance.now() < this.expires) return;
+            if ((!owned || points >= this.balance) && performance.now() < this.expires) {
+                this.queuedPoints = points;
+                return;
+            }
             this.pending = undefined;
         }
 
@@ -86,7 +98,11 @@ export default class AutoBuyer {
 
             const item = (entry.isAccessory ? accessoryMap : hatMap).get(entry.id);
             if (!item || !Number.isFinite(item.price) || item.price < 0) continue;
-            if (item.price <= points && PacketTracker.request("HAT_SWITCH", 1) > 0) {
+            if (item.price <= points) {
+                if (PacketTracker.request("HAT_SWITCH", 1) < 1) {
+                    this.queuedPoints = points;
+                    return;
+                }
                 this.pending = entry;
                 this.balance = points;
                 this.expires = performance.now() + 2000;
