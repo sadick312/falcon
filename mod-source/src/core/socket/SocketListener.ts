@@ -1,7 +1,7 @@
 import { ais } from "@constants/Ai";
 import items from "@constants/items";
 import Player, { ChatMessage } from "@constants/Player";
-import Client, { deathText, pingDisplay } from "@core/Client";
+import Client, { deathText } from "@core/Client";
 import updateClanMenu, { allianceHolder } from "@core/events/updateClanMenu";
 import updateItems from "@core/events/updateItems";
 import updateNotifications from "@core/events/updateNotifications";
@@ -32,7 +32,6 @@ import PacketBatcher from "@core/utils/PacketBatcher";
 import Menu, { ChatLog } from "@menu/Menu";
 import drawChatLog from "@menu/utils/drawChatLog";
 import CameraManager from "@rendering/core/CameraManager";
-import RendererSystem from "@rendering/RendererSystem";
 import { IncomingServerPackets } from "@root/utils/socket/PacketLogging";
 import PacketMap, { MOOMOO_SERVER_TO_CLIENT_MAP } from "@root/utils/socket/PacketMap";
 import PacketRecorder from "@services/packet-recorder/PacketRecorder";
@@ -323,7 +322,6 @@ export default class SocketListener {
             PingTracker.update(rawPing);
 
             Client.pingTime = Math.round(rawPing * 1e3) / 1e3;
-            pingDisplay.innerText = `Ping: ${Client.pingTime} ms | FPS: ${RendererSystem.fps} | BWin: ${PacketBatcher.effectiveBatchWindow.toFixed(1)} ms`;
         });
 
         this.socket.on(PacketMap.SERVER_TO_CLIENT.ADD_ALLIANCE, (data) => {

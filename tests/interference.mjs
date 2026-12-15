@@ -383,6 +383,7 @@ const map = imports.PacketMap.default;
 map.SERVER_TO_CLIENT.PING_RESPONSE = "p";
 map.SERVER_TO_CLIENT.UPDATE_PLAYER_VALUE = "v";
 map.CLIENT_TO_SERVER.PING_SOCKET = "0";
+imports.Client.pingDisplay = {innerText:"unchanged"};
 const listener = load("core/socket/SocketListener");
 const timer = globalThis.setInterval;
 let interval;
@@ -451,3 +452,9 @@ for (const clamp of [false,true]) {
     assert.deepEqual([player,other,animal].map(e=>e.render_position.x),[15,clamp ? 10 : 15,15]);
 }
 console.log("PASS: B6 optional clamp only for other players");
+
+listener.lastPingSocket = performance.now()-50;
+listeners.p();
+assert.ok(client.pingTime >= 49);
+assert.equal(imports.Client.pingDisplay.innerText,"unchanged");
+console.log("PASS: C5 socket updates ping data without writing the HUD");

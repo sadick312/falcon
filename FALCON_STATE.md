@@ -138,3 +138,5 @@
 - 2026-12-16 `C1`: Local Replay açık başlar. Analiz de yerel kayıt da kapalıysa bağlantıda kayıt başlamaz, !plog açıklama verir ve beyin verisi yeniden kullanılır.
 
 - 2026-12-16 `B6`: Visual sekmesinde Clamp Remote Motion isteğe bağlıdır. Gecikmede yalnız diğer oyuncuların çizim katsayısı 1 ile sınırlanır. Varsayılan 1,7 korunur.
+
+- 2026-12-16 `C5`: Soket yalnız ping değerini günceller. Ping, FPS ve paket aralığını ekrana tek noktadan RendererSystem yazar.
