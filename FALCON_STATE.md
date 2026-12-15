@@ -116,3 +116,5 @@
 - 2026-12-16 `A6`: Nesne silinince ek yemek payı yoksa en fazla dört ipucu sonraki tick’te yeniden değerlendirilir. Eski oturum ve yeniden kullanılan nesne elenir.
 
 - 2026-12-16 `A7`: Kurtulma, kırıcı, elle saldırı ve öğütme şapka istekleri tek öncelik alanını kullanır. Yakında rakip yoksa dururken Tank yeniden dolumda korunur.
+
+- 2026-12-16 `A8`: Gecikmeli yerleşim ikinci yön paketi üretmez. Kırıcı dolum sırasında nişan alır, gerekirse yön bir sonraki tick’te düzeltilir.

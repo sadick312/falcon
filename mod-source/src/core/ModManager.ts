@@ -181,7 +181,11 @@ export default class ModManager {
         return undefined;
     }
 
+    private static aimTick = -1;
+
     static updateDirection() {
+        // A delayed batch may request another restore. Leave aimDirty set for the next tick.
+        if (this.aimTick === this.tick) return;
         let aimAngle = this.getAttackDir(true);
         const restoreManualAim = PlacementSystem.aimDirty && (
             CombatController.manualAutoGather || CombatController.attackState.confirm
@@ -193,6 +197,7 @@ export default class ModManager {
 
         if (typeof aimAngle === "number" && Number.isFinite(aimAngle)) {
             Client.socket.sendMsg(PacketMap.CLIENT_TO_SERVER.SEND_AIM, aimAngle);
+            this.aimTick = this.tick;
             PlacementSystem.aimDirty = false;
         }
     }
