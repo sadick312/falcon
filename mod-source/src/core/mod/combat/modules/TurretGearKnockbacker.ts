@@ -52,7 +52,7 @@ export default class TurretGearKnockbacker extends CombatModule {
         if (AttackManager.isAttacking()) return false;
         if (!HatSystem.canUseHat(STORE_HAT_MAP.TURRET_GEAR)) return false;
         if (!ModManager.enemyData.nearest) return false;
-        if (AutoBreaker.allSpikesBuffer.length || DefenseSystem.canPlaceOnMe) return false;
+        if (AutoBreaker.yieldsToBreaker() || DefenseSystem.canPlaceOnMe) return false;
 
         const player = Client.player;
         if (!player || player.clowned || !player.skins[STORE_HAT_MAP.TURRET_GEAR]) return false;

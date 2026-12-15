@@ -286,4 +286,82 @@ const PlacementSystem = loadTs("core/mod/combat/core/PlacementSystem", {
     assert.deepEqual(sent[0], ["z", 5, true], "item in hand: weapon is selected again");
 }
 
-console.log("PASS: conflicts (in-flight placements, macro heal, ring re-place, AutoPlacer late overlap, AutoMiller blocked spot, item-in-hand weapon select)");
+// ---------- CombatController (real): a kill action does not resend a weapon already in hand ----------
+{
+    const activityList = [];
+    const CC = loadTs("core/mod/combat/core/CombatController", {
+        "@core/Client": { __esModule: true, default: Client },
+        "@core/ModManager": { __esModule: true, default: { enemyData: { nearest: null }, activityList } },
+        "@core/mod/defense/defense-modules/HatSystem": { __esModule: true, default: { canUseHat: () => true } },
+        "@root/utils/socket/PacketMap": { __esModule: true, default: { CLIENT_TO_SERVER: { SELECT_TO_BUILD: "z", AUTO_GATHER: "K" } } },
+        "@core/mod/combat/core/AttackManager": { __esModule: true, default: { currentAttackAction: undefined, stopAttackAction() { } } },
+        "@core/utils/TickArbiter": TickArbiter
+    }).default;
+    const action = { wpnId: 5, skinData: [0, true], reason: "test", noAttack: false };
+    Client.player = { weapons: [5, 10], weaponIndex: 5, buildIndex: -1, health: 100 };
+    Client.weaponIndex = 5;
+    sent.length = 0;
+    for (let i = 0; i < 3; i++) {
+        CC.beginTick();
+        assert.ok(CC.manageHitAction(action), "kill action runs");
+        assert.ok(CC.attackState.confirm, "kill action still hits");
+        assert.ok(!CC.weaponSelectRequested, "no select: WEAPON_SELECT budget stays free");
+    }
+    assert.equal(sent.length, 0, "weapon in hand: 3 kill-action ticks send 0 selects (was 3)");
+    action.wpnId = 10;
+    CC.beginTick();
+    CC.manageHitAction(action);
+    assert.deepEqual(sent[0], ["z", 10, true], "other weapon: selected once");
+}
+
+// ---------- AutoBreaker (real): shared trap gate + one swing for two overlapping traps ----------
+{
+    const pool = { allTraps: [] };
+    const menuValues = { autoBreak: true, trapBreakFirst: false };
+    class GO { constructor() { this.x = 0; this.y = 0; this.id = 0; this.scale = 0; this.health = 0; this.dmg = 0; } }
+    const AB = loadTs("core/mod/defense/modules/AutoBreaker", {
+        "@constants/GameObject": { __esModule: true, default: GO },
+        "@constants/items": { __esModule: true, default: { list: {}, weapons: {} }, LIST_ID_MAP: { PIT_TRAP: 15 }, WEAPON_ID_MAP: {} },
+        "@core/Client": { __esModule: true, default: Client },
+        "@core/logic/ObjectManager": { __esModule: true, default: { pool } },
+        "@menu/Menu": { __esModule: true, default: { getValue: k => menuValues[k] } },
+        "@utils/config/ScriptConfig": { __esModule: true, default: { GATHER_ANGLE: Math.PI / 2.6 } },
+        "@utils/angle/getAngleDist": { __esModule: true, default: getAngleDist },
+        "@utils/angle/getDir": { __esModule: true, default: getDir },
+        "@utils/geometry/withinDist": { __esModule: true, default: withinDist }
+    }).default;
+    const me = { real_position: { x: 0, y: 0 }, trap: null };
+    Client.player = me;
+    Client.isTeam = (_p, sid) => sid === 1;
+
+    // Gate truth table: same as the old `trap && spikes` with the toggle off.
+    assert.ok(!AB.yieldsToBreaker(), "not trapped: never yields");
+    me.trap = { x: 40, y: 0 };
+    assert.ok(!AB.yieldsToBreaker(), "trapped, no spike, toggle off: hit modules keep running (old behavior)");
+    AB.allSpikesBuffer.push({});
+    assert.ok(AB.yieldsToBreaker(), "trapped next to a spike: yields (old behavior)");
+    AB.allSpikesBuffer.length = 0;
+    menuValues.trapBreakFirst = true;
+    assert.ok(AB.yieldsToBreaker(), "Break Trap First on: yields");
+    menuValues.autoBreak = false;
+    assert.ok(!AB.yieldsToBreaker(), "Auto Break off: never yields (nobody would hit)");
+    menuValues.autoBreak = true;
+
+    const trapA = { x: 40, y: 0, health: 300, active: true, isGhost: false, ownerSID: 2 };
+    const trapB = { x: 30, y: 30, health: 500, active: true, isGhost: false, ownerSID: 2 };
+    const far = { x: 300, y: 0, health: 500, active: true, isGhost: false, ownerSID: 2 };
+    const ally = { x: 30, y: -30, health: 500, active: true, isGhost: false, ownerSID: 1 };
+    const behind = { x: -40, y: 0, health: 500, active: true, isGhost: false, ownerSID: 2 };
+    const t = AB.targetObject;
+    const aim = traps => { pool.allTraps = traps; t.x = trapA.x; t.y = trapA.y; t.health = trapA.health; AB.aimBetweenTraps(me, trapA); };
+
+    aim([trapA, trapB]);
+    assert.deepEqual([t.x, t.y, t.health], [35, 15, 500], "two touching traps in one arc: aim at the midpoint, hits = stronger trap");
+    aim([trapA, far, ally, behind]);
+    assert.deepEqual([t.x, t.y, t.health], [40, 0, 300], "far / allied / opposite-side trap: keep the single trap");
+    trapB.active = false;
+    aim([trapA, trapB]);
+    assert.deepEqual([t.x, t.y], [40, 0], "destroyed trap is ignored");
+}
+
+console.log("PASS: conflicts (in-flight placements, macro heal, ring re-place, AutoPlacer late overlap, AutoMiller blocked spot, item-in-hand weapon select, kill-action select dedup, trap gate, two-trap aim)");

@@ -142,3 +142,5 @@
 - 2026-12-16 `C5`: Soket yalnız ping değerini günceller. Ping, FPS ve paket aralığını ekrana tek noktadan RendererSystem yazar.
 
 - 2026-12-16 `A11`: Puan ve sahiplik değişimi yalnız bakiyeyi sıraya koyar. Satın alma gerçek tick sonunda bütçe varsa yapılır.
+
+- 2026-12-16 `fix/trap-breaker-hits`: (1) Öldürme eylemi silah zaten eldeyse her tick yeniden seçim paketi göndermez (`CombatController.manageHitAction` → `selectWeapon(id, true)`); kullanılmayan WEAPON_SELECT bütçesi yemek/yerleşime kalır. 3 tick: 3 → 0 paket. (2) İki düşman tuzağı birden değiyorsa ve orta nokta ikisinin de vuruş yayındaysa kırıcı ortaya nişan alır, tek vuruş ikisine gider (`AutoBreaker.aimBetweenTraps`). (3) Ortak kapı `AutoBreaker.yieldsToBreaker()` (AutoAttacker, AutoPushStriker, BarbarianKnockbacker, ShameGrinder, VelocityAttacker, TurretGearKnockbacker); yeni ayar Combat > "Break Trap First" (varsayılan kapalı = eski davranış) açıkken tuzakta normal vuruşlar kırıcıya yol verir, tuzak içi insta seçenekleri aynen. tsc 4 proje 0, build ok, `npm test` exit 0 (114 PASS, baseline 114). NEEDS MANUAL TEST: sandbox'ta çift tuzak + Break Trap First.

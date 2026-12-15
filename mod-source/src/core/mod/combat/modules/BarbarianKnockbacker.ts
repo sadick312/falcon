@@ -51,7 +51,7 @@ export default class BarbarianKnockbacker extends CombatModule {
         if (!ModManager.enemyData.nearest) return false;
         if (!Menu.getValue("barbKnockback")) return false;
         if (DefenseSystem.canPlaceOnMe) return false;
-        if (Client.player.trap && AutoBreaker.allSpikesBuffer.length) return false;
+        if (AutoBreaker.yieldsToBreaker()) return false;
         if (Client.player.clowned || !Client.player.skins[STORE_HAT_MAP.BARBARIAN_ARMOR]) return false;
         return true;
     }

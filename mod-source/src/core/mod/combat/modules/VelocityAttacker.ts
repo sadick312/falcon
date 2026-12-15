@@ -31,7 +31,7 @@ export default class VelocityAttacker extends CombatModule {
         if (!ModManager.enemyData.nearest) return false;
         if (!Menu.getValue("velocityHits")) return false;
         if (DefenseSystem.canPlaceOnMe) return false;
-        if (AutoBreaker.allSpikesBuffer.length) return false;
+        if (AutoBreaker.yieldsToBreaker()) return false;
         return true;
     }
 

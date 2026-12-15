@@ -1964,6 +1964,7 @@ ${requestBlock}
         Menu: { getValue: id => settings[id] },
         ModManager: { tick: 0, enemyData: { nearest: enemy }, activityList: [] },
         Client: { player: { weapons: [5, 10] } },
+        AutoBreaker: { yieldsToBreaker: () => false },
         WEAPON_ID_MAP: { GREAT_HAMMER: 10 },
         PlayerCombatManager: { fetch: () => ({ reload: 1, id: 5 }) },
         CombatUtils: { canAttack: () => true },
@@ -2296,7 +2297,8 @@ ${requestBlock}
     assert.ok(ab.includes("this.baseBestId") && ab.includes("ObjectBreaker.getDoubleHitId(this.baseBestId, this.baseBestGroup, this.targetObject)"), "AutoBreaker.main re-checks double-hit with fresh DefenseSystem hat state");
     assert.ok(ot.includes("Client.player.trap || AutoBreaker.allSpikesBuffer.length"), "OneTicker does not block AutoBreaker while trapped");
     for (const [name, src] of [["AutoAttacker", aa], ["AutoPushStriker", aps], ["ShameGrinder", sg], ["BarbarianKnockbacker", bk]]) {
-        assert.ok(src.includes("Client.player.trap && AutoBreaker.allSpikesBuffer.length"), `${name} must yield to AutoBreaker when trapped next to a spike`);
+        assert.ok(src.includes("if (AutoBreaker.yieldsToBreaker()) return false;"), `${name} must yield to AutoBreaker when trapped next to a spike`);
     }
+    assert.ok(/static yieldsToBreaker\(\) \{\s*if \(!Client\.player\.trap\) return false;\s*return this\.allSpikesBuffer\.length > 0 \|\|/.test(ab), "yieldsToBreaker keeps the trapped-next-to-a-spike rule");
     console.log("PASS: feature arbitration (AutoGrinder, AutoMiller, AutoPlacer, AutoPlay, AutoBreaker, weapon reselect)");
 }

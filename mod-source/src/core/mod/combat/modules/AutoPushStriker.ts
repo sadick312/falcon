@@ -26,7 +26,7 @@ export default class AutoPusherStriker extends CombatModule {
         if (!AutoPusher.theSpike?.active || AutoPusher.theSpike.isGhost) return false;
         if (!(AutoPusher.targetEnemy ?? ModManager.enemyData.nearest)) return false;
         if (AttackManager.isAttacking()) return false;
-        if (Client.player.trap && AutoBreaker.allSpikesBuffer.length) return false;
+        if (AutoBreaker.yieldsToBreaker()) return false;
         return true;
     }
 

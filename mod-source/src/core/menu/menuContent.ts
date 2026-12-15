@@ -511,6 +511,13 @@ export const menuContent: IMenuContent = {
         type: "toggle",
         status: true
     }, {
+        label: "Break Trap First",
+        id: "trapBreakFirst",
+        description: "While trapped, Auto Break hits the trap before normal attacks (in-trap instakill options still go first).",
+        icon: SHARED_MENU_SVG_2,
+        type: "toggle",
+        status: false
+    }, {
         id: "autoRespawn",
         status: false,
         label: "Auto Respawn",

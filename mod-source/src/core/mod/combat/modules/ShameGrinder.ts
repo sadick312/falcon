@@ -106,7 +106,7 @@ export default class ShameGrinder extends CombatModule {
     protected canExecute() {
         if (AttackManager.isAttacking()) return false;
         if (!HatSystem.canUseHat(AttackManager.getBullHitHat(Client.player.weapons[0]))) return false;
-        if (Client.player.trap && AutoBreaker.allSpikesBuffer.length) return false;
+        if (AutoBreaker.yieldsToBreaker()) return false;
         if (AttackManager.checkForAutoPushingStatus()) return false;
         return this.holdsAppleInsta();
     }

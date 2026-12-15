@@ -363,6 +363,42 @@ export default class AutoBreaker {
         );
     }
 
+    // A second enemy trap also touching us keeps us locked after the first breaks. If the midpoint lies inside
+    // the gather arc of both (same rule as the spike pair in processSpikes), one swing hits both traps.
+    private static aimBetweenTraps(player: Player, trap: GameObject) {
+        const playerPos = player.real_position;
+        const traps = ObjectManager.pool.allTraps;
+        const midPoint = this.midPoint;
+        const toTrap = getDir(trap, playerPos);
+
+        for (let i = 0, len = traps.length; i < len; i++) {
+            const other = traps[i];
+            if (other === trap || !other.active || other.isGhost) continue;
+            // 50.5 = own trap radius in PlayerStateManager.checkPlayer
+            if (!withinDist(playerPos, other, 50.5)) continue;
+            if (Client.isTeam(player, other.ownerSID ?? -1)) continue;
+
+            midPoint.x = (trap.x + other.x) / 2;
+            midPoint.y = (trap.y + other.y) / 2;
+            const toMidpoint = getDir(midPoint, playerPos);
+            if (!(getAngleDist(toMidpoint, toTrap) <= ScriptConfig.GATHER_ANGLE)) continue;
+            if (!(getAngleDist(toMidpoint, getDir(other, playerPos)) <= ScriptConfig.GATHER_ANGLE)) continue;
+
+            this.setTarget(midPoint.x, midPoint.y, LIST_ID_MAP.PIT_TRAP, 50, Math.max(trap.health, other.health));
+            return;
+        }
+    }
+
+    /**
+     * Trapped, and ordinary hit modules (AutoAttacker, push/knockback, shame grind) should leave the hit to the
+     * breaker: a spike is next to us, or Combat "Break Trap First" is on with Auto Break. Explicit in-trap
+     * instakill options keep their own gates.
+     */
+    static yieldsToBreaker() {
+        if (!Client.player.trap) return false;
+        return this.allSpikesBuffer.length > 0 || (!!Menu.getValue("trapBreakFirst") && !!Menu.getValue("autoBreak"));
+    }
+
     static hasAdjacentSpike() {
         const allSpikesBuffer = this.allSpikesBuffer;
         if (!allSpikesBuffer.length) return false;
@@ -506,6 +542,8 @@ export default class AutoBreaker {
                 bestWpnGroup = 0;
             }
         }
+
+        if (this.targetObject.id === LIST_ID_MAP.PIT_TRAP) this.aimBetweenTraps(player, player.trap);
 
         this.baseBestGroup = bestWpnGroup;
         this.baseBestId = bestWpnId;

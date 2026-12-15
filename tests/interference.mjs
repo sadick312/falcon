@@ -43,7 +43,7 @@ function fixture(baseline) {
     provide("TickProfiler", {enabled:false});
     provide("PacketRecorder", {isRecording:()=>false});
     provide("MovementManager", {main:noop, getMoveDir:()=>null});
-    provide("AutoBreaker", {allSpikesBuffer:[], preTick:noop});
+    provide("AutoBreaker", {allSpikesBuffer:[], preTick:noop, yieldsToBreaker:() => false});
     provide("ObjectBreaker", {gameObjectQueue:[], main:noop});
     provide("PlacementSystem", {AutoPlacer:{preStart:noop,releasePlan:noop}, main:noop, flushWeaponReselect:noop});
     provide("PingTracker", {getCurrentPing:()=>55, getSmoothedPing:()=>55});

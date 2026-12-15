@@ -150,7 +150,9 @@ export default class CombatController {
         if (currentKillAction.reason !== "don't do 1234")
             ModManager.activityList.push(currentKillAction.reason);
 
-        this.selectWeapon(currentKillAction.wpnId);
+        // Skip the select when the server already shows this weapon in hand (no item held): it was resent every
+        // tick of a kill action, and an unused select leaves the WEAPON_SELECT budget free for heal/place.
+        this.selectWeapon(currentKillAction.wpnId, true);
         if (currentKillAction.noAttack) {
             this.suppressAttack();
         } else {
