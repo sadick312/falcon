@@ -9,6 +9,7 @@ import SocketListener from "@core/socket/SocketListener";
 import PingTracker from "@core/mod/utils/PingTracker";
 import PacketTracker from "@core/utils/PacketTracker";
 import TickArbiter, { ArbiterPriority, ArbiterSlot } from "@core/utils/TickArbiter";
+import Menu from "@menu/Menu";
 import Angle from "@placing/Angle";
 import AutoMiller from "@placing/modules/AutoMiller";
 import AutoPlacer, { Preplacement } from "@placing/modules/AutoPlacer";
@@ -42,9 +43,10 @@ export default class PlacementSystem {
         return this.placementBlock;
     }
 
-    private static macro() {
+    private static macro(limit: number) {
         const player = Client.player;
         const keys = Input.keys;
+        const before = this.totalPlacements;
         if (!keys.KeyK && !keys.KeyH && !keys.KeyQ && !keys.KeyF && !keys.KeyV) return;
         const angle = Input.getAttackDir();
 
@@ -52,7 +54,7 @@ export default class PlacementSystem {
 
         if (keys["KeyK"] && player.items.includes(20)) {
             const totalAllowedActions = PacketTracker.request("PLACE", 4);
-            const len = Math.min(4, totalAllowedActions);
+            const len = Math.min(limit, totalAllowedActions);
             let placedK = false;
 
             for (let i = 0; i < len; i++) {
@@ -83,7 +85,7 @@ export default class PlacementSystem {
         const requested = (useH ? 1 : 0) + (useQ ? 1 : 0) + (useF ? 1 : 0) + (useV ? 1 : 0);
         if (requested === 0) return;
 
-        let remaining = PacketTracker.request("PLACE", requested);
+        let remaining = PacketTracker.request("PLACE", Math.min(requested, limit - (this.totalPlacements - before)));
         if (remaining <= 0) return;
 
         if (useH && remaining > 0 && this.checkPlace(sevenSlotId, angle)) {
@@ -377,12 +379,14 @@ export default class PlacementSystem {
 
         if (player.health <= 0) return;
 
-        this.macro();
-
-        if (CombatController.currentMode === "autogrind") return;
+        const grinding = CombatController.currentMode === "autogrind";
+        const priority = Menu.getValue("prioritizeCombatPlacements");
+        if (priority && !grinding) this.AutoPlacer.execute(player);
+        this.macro(priority ? 4 - this.totalPlacements : Infinity);
+        if (grinding) return;
 
         this.MultiTrapRingPlacer.execute(player);
-        this.AutoPlacer.execute(player);
+        if (!priority) this.AutoPlacer.execute(player);
         AutoMiller.main();
     }
-}
+}

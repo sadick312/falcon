@@ -5,6 +5,7 @@ import PlacementSystem from "@core/mod/combat/core/PlacementSystem";
 import Angle from "@core/mod/combat/placing/Angle";
 import AngleFinder, { FinderOptions } from "@core/mod/combat/placing/AngleFinder";
 import { Preplacement } from "@core/mod/combat/placing/modules/AutoPlacer";
+import Menu from "@menu/Menu";
 import ModManager from "@core/ModManager";
 import { Replacement } from "@placing/modules/AutoReplacer";
 import PlacerUtils from "@placing/utils/PlacerUtils";
@@ -29,6 +30,12 @@ export const PlacementTypes = {
 export type PlacementType = typeof PlacementTypes[keyof typeof PlacementTypes];
 
 const sortCandidates = (a: Angle, b: Angle) => b.grade - a.grade || +(b.isTrap) - +(a.isTrap);
+
+function combatPriority(angle: Angle) {
+    return angle.kill.size || angle.appleInsta || angle.spikeTick || angle.shameGrind ? 2 : angle.priority ? 1 : 0;
+}
+
+const sortCombat = (a: Angle, b: Angle) => combatPriority(b) - combatPriority(a) || sortCandidates(a, b);
 
 export default abstract class Placer {
     private readonly overlapRetryIndices: number[] = [];
@@ -61,6 +68,7 @@ export default abstract class Placer {
         const preplacements = PlacementSystem.AutoPlacer.preplacements;
         const replacements = PlacementSystem.AutoReplacer.replacements;
 
+        const compare = !options.replace && Menu.getValue("prioritizeCombatPlacements") ? sortCombat : sortCandidates;
         let needsSort = false;
 
         for (let i = 0; i < count; i++) {
@@ -70,7 +78,7 @@ export default abstract class Placer {
             if (!needsSort) {
                 const len = candidates.length;
                 if (Number.isNaN(angle.grade) ||
-                    (len > 0 && sortCandidates(candidates[len - 1], angle) > 0)) {
+                    (len > 0 && compare(candidates[len - 1], angle) > 0)) {
                     needsSort = true;
                 }
             }
@@ -78,7 +86,7 @@ export default abstract class Placer {
             candidates.push(angle);
         }
 
-        if (needsSort && candidates.length > 1) candidates.sort(sortCandidates);
+        if (needsSort && candidates.length > 1) candidates.sort(compare);
 
         const oldUsedAnglesCount = PlacementSystem.usedAnglesCount;
         if (speedMag >= 25) PlacementSystem.usedAnglesCount = 0;

@@ -82,6 +82,14 @@ export default class AutoPlacer extends Placer {
     private reservedCount = 0;
     private reservationTrackerGeneration = -1;
     private planSeq = 0;
+    private planReserved = 0;
+    private planGeneration = -1;
+
+    releasePlan() {
+        if (this.planReserved && this.planGeneration === PacketTracker.generation)
+            PacketTracker.freeAfterUse("PLACE", this.planReserved);
+        this.planReserved = 0;
+    }
     private rangeRaw: unknown;
     private rangeSq = 0;
 
@@ -100,6 +108,7 @@ export default class AutoPlacer extends Placer {
     }
 
     reset() {
+        this.releasePlan();
         this.cancelReservation();
         this.resetVersion++;
         this.preparedTick = -1;
@@ -194,6 +203,7 @@ export default class AutoPlacer extends Placer {
     }
 
     preStart(player: Player) {
+        this.releasePlan();
         this.cancelReservation();
         this.preparedTick = -1;
         this.cachedBestAnglesCount = this.potentialPreplacements.count = 0;
@@ -236,7 +246,13 @@ export default class AutoPlacer extends Placer {
         this.shouldTick = shouldTick;
         this.requested = bestAngles.length - offset;
         this.padding = requirePadding;
-        const totalActions = requirePadding ? PacketTracker.request("PLACE", this.requested, requirePadding) : 0;
+        const prioritize = Menu.getValue("prioritizeCombatPlacements");
+        const totalActions = requirePadding || prioritize ? PacketTracker.request("PLACE", this.requested, requirePadding) : 0;
+        if (prioritize && totalActions > 0) {
+            this.planReserved = totalActions;
+            this.planGeneration = PacketTracker.generation;
+            PacketTracker.use("PLACE", totalActions);
+        }
         let counted = 0;
         for (let i = 0; i < bestAngles.length && counted < totalActions; i++) {
             const item = bestAngles[i];
@@ -254,6 +270,8 @@ export default class AutoPlacer extends Placer {
     }
 
     execute(player: Player) {
+        // Convert the plan to real sends or a timed reservation, rechecking live capacity.
+        this.releasePlan();
         if (this.preparedTick !== ModManager.tick || player !== Client.player || !Client.alive || player.health <= 0 || !Menu.getValue("autoPlacing")) return;
         this.preparedTick = -1;
         const now = performance.now();

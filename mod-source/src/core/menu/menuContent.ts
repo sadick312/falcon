@@ -242,6 +242,12 @@ export const menuContent: IMenuContent = {
             status: 7,
             step: 1
         }, {
+            label: "Prioritize Combat Placements",
+            id: "prioritizeCombatPlacements",
+            description: "Reserve room for kill and defensive placements before ring traps and mills.",
+            type: "toggle",
+            status: false
+        }, {
             label: "Two Tick Placements",
             description: "Automatic placements occur every two game ticks instead of one. Reduces packet usage, makes placement less 'spammy', but reduces overall placement effectiveness.",
             id: "twoTickPlacements",

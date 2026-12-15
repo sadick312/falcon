@@ -736,6 +736,8 @@ export default class ModManager {
         this.safe("MovementManager.main", MovementManager.main, MovementManager);
         this.safe("DefenseSystem.resolve", DefenseSystem.resolve, DefenseSystem);
         this.safe("PlacementSystem.main", PlacementSystem.main, PlacementSystem);
+        // Also release skipped plans (grinding, disabled step or exception).
+        PlacementSystem.AutoPlacer.releasePlan();
         // Ensure any deferred weapon re-select after heal/placement lands before aim and attack packets.
         this.safe("PlacementSystem.flushWeaponReselect", PlacementSystem.flushWeaponReselect, PlacementSystem);
 

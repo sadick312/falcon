@@ -39,7 +39,7 @@ provide("PacketRecorder", {isRecording:()=>false});
 provide("MovementManager", {main:noop, getMoveDir:()=>null});
 provide("AutoBreaker", {allSpikesBuffer:[], preTick:noop});
 provide("ObjectBreaker", {gameObjectQueue:[], main:noop});
-provide("PlacementSystem", {AutoPlacer:{preStart:noop}, main:noop, flushWeaponReselect:noop});
+provide("PlacementSystem", {AutoPlacer:{preStart:noop,releasePlan:noop}, main:noop, flushWeaponReselect:noop});
 provide("PingTracker", {getCurrentPing:()=>55, getSmoothedPing:()=>55});
 const budget = provide("PacketTracker", {request:()=>1, free:noop, allocate:noop, adjustFoodAllocation:noop});
 for (const key of ["ModManager","CombatController","HatSystem","AttackManager","AutoHealer","DefenseSystem"])
@@ -160,3 +160,45 @@ for (const primary of [7,3]) {
     assert.ok(!sent.some(p=>p[0]==="c" && p[2]===7));
 }
 console.log("PASS: A4 forced Soldier with real AutoAttacker");
+
+const placing = "core/mod/combat/placing/";
+for (const path of ["geometry/getDistSq","geometry/withinDist","geometry/placeDistance","angle/getDir","angle/getAngleDist"])
+    load("utils/utils/"+path);
+Object.assign(options,{autoPlacing:true,autoPlaceRange:"300",multiTrapRingPush:true,multiTrapRingCount:3,
+    autoPush:true,packetBudgetLimit:"48",packetBudgetStrictness:"2"});
+Object.assign(client,{getItemLimit:()=>Infinity, unlimitedBuilds:true, markers:[], placementTime:[], placementTimeHead:0, isTeam:()=>false});
+Object.assign(player,{items:[0,3,6,10,15],itemCounts:[],next_position:player.real_position});
+const trap = {x:100,y:5000,active:true,ownerSID:9};
+mod.enemyData.nearest = {sid:2,trap,real_position:trap,next_position:trap,dir:0};
+provide("AutoPusher",{autoPushing:true});
+provide("ObjectManager",{pool:{allTraps:[trap],allSpikes:[]},checkItem:()=>true});
+provide("AutoMiller",{main:noop});
+provide("SocketListener",{logPacket:noop});
+imports.Client.Marker = class { active = true; };
+imports.PacketMap.default.CUSTOM_PACKETS = {SERVER_TO_CLIENT:{}};
+const tracker = load("core/utils/PacketTracker");
+client.socket.sendMsg = (...args) => { sent.push(args); tracker.add(); };
+const Angle = load(placing+"Angle");
+load(placing+"utils/Placer");
+load(placing+"modules/AutoPlacer");
+load(placing+"modules/AutoReplacer");
+load(placing+"modules/MultiTrapRingPlacer");
+const ps = load(core+"PlacementSystem");
+const kill = Object.assign(new Angle(80,5000,49,0,6),{spikeTick:true});
+ps.AutoPlacer.start = () => [kill];
+for (const enabled of [false,true]) {
+    options.prioritizeCombatPlacements = enabled;
+    tracker.init();
+    ps.reset();
+    sent.length = 0;
+    mod.tick++;
+    ps.AutoPlacer.preStart(player);
+    assert.equal(tracker.request("PLACE",2),enabled ? 1 : 2);
+    ps.main();
+    ps.flushWeaponReselect();
+    const ids = sent.filter(p=>p[0]==="z" && !p[2]).map(p=>p[1]);
+    assert.deepEqual(ids,enabled ? [6,15] : [15,15]);
+    assert.equal(sent.length,enabled ? 5 : 6);
+    assert.equal(tracker.reservedPackets,0);
+}
+console.log("PASS: A5/C4 two places, ring pair 6 packets vs spike and ring 5 packets");

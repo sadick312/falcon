@@ -110,3 +110,5 @@
 - 2026-12-16 `A3`: Saldırı şapkası palyaço yoklamasının bekleme süresine takılmaz. Kilit sürerken vuruş yapılmaz.
 
 - 2026-12-16 `A4`: Zorunlu Soldier ile uyumlu AutoAttacker çalışır, Bull engellenir. Dinamik planlar ilk şapkaya göre elenir.
+
+- 2026-12-16 `A5+C4`: Yeni öncelik ayarı kapalı başlar. Açıkken öldürücü ve savunma yerleşimleri halka ve değirmenden önce gelir. İki tuzak 6, diken + tuzak 5 paket. Aynı eşya için 3 paketlik sınır korunur.
