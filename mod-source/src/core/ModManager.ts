@@ -191,7 +191,8 @@ export default class ModManager {
             CombatController.manualAutoGather || CombatController.attackState.confirm
         );
 
-        if (aimAngle === undefined && restoreManualAim) {
+        if (aimAngle === undefined && (restoreManualAim ||
+            (CombatController.manualAutoGather && Menu.getValue("manualGatherAim")))) {
             aimAngle = Input.getAttackDir();
         }
 

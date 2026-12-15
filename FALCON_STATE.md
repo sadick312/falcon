@@ -118,3 +118,5 @@
 - 2026-12-16 `A7`: Kurtulma, kırıcı, elle saldırı ve öğütme şapka istekleri tek öncelik alanını kullanır. Yakında rakip yoksa dururken Tank yeniden dolumda korunur.
 
 - 2026-12-16 `A8`: Gecikmeli yerleşim ikinci yön paketi üretmez. Kırıcı dolum sırasında nişan alır, gerekirse yön bir sonraki tick’te düzeltilir.
+
+- 2026-12-16 `A9`: Elle otomatik toplamada fare yönünü izleme isteğe bağlıdır. Varsayılan kapalı, kırıcı ve saldırı nişanı öncelikli.

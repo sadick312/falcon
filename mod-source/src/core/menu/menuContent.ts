@@ -410,6 +410,12 @@ export const menuContent: IMenuContent = {
             }],
             type: "toggle"
         }, {
+            label: "Manual Gather Mouse Aim",
+            id: "manualGatherAim",
+            description: "Follow the mouse during manual auto-gather when no module is aiming.",
+            type: "toggle",
+            status: false
+        }, {
             label: "Auto Buy",
             id: "autoBuy",
             description: "Automatically purchases hats and accessories.",

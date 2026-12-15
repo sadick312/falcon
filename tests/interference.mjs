@@ -259,3 +259,16 @@ mod.updateDirection();
 assert.deepEqual(sent.at(-1),["D",.25]);
 ps.flushWeaponReselect();
 console.log("PASS: A8 one aim per tick including a delayed place during reload");
+
+combat.currentMode = "none";
+combat.manualAutoGather = true;
+ps.aimDirty = false;
+mod.tick++;
+sent.length = 0;
+mod.updateDirection();
+assert.deepEqual(sent,[]);
+options.manualGatherAim = true;
+mod.updateDirection();
+assert.deepEqual(sent,[["D",.75]]);
+combat.reset();
+console.log("PASS: A9 manual gather mouse aim opt-in");
