@@ -134,3 +134,5 @@
 - 2026-12-16 `B4`: Önceki tick’ten en fazla 4 ms sapan geçerli yerleşim aynı oyuncu, konum ve hedefle tekrar kontrol edilir. İptal edilen gruplar preplaceDrops alanında görünür. Zamanlayıcı işlevleri yeniden kullanılır.
 
 - 2026-12-16 `B5`: Ping her saniye ölçülür. Yavaş cevap üzerine yazılmaz, 5 saniye sonra tekrar denenir. Beş örneğin medyanı korunur.
+
+- 2026-12-16 `C1`: Local Replay açık başlar. Analiz de yerel kayıt da kapalıysa bağlantıda kayıt başlamaz, !plog açıklama verir ve beyin verisi yeniden kullanılır.

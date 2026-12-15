@@ -102,13 +102,33 @@ export default class ModManager {
 
     static brainState: ModBrainState = this.createDefaultState();
     private static readonly brainTemplate: ModBrainState = this.createDefaultState();
-    private static readonly reusableBrain: ModBrainState = { ...this.brainTemplate };
-    private static readonly nestedDefaults: ModBrainState = this.createDefaultState();
+    private static readonly reusableBrain: ModBrainState = this.createDefaultState();
     private static tickQueue: TickTask[] = [];
 
     private static resetBrainState(): ModBrainState {
-        const s = Object.assign(this.reusableBrain, this.brainTemplate);
-        const d = this.nestedDefaults;
+        // Avoid enumerating the full state with Object.assign on every unrecorded tick.
+        const s = this.reusableBrain;
+        const d = this.brainTemplate;
+        s.synthetic = d.synthetic;
+        s.preplaceDrops = d.preplaceDrops;
+        s.tick = d.tick;
+        s.modBrainRuntime = d.modBrainRuntime;
+        s.preHitChances = d.preHitChances;
+        s.healingResponse = d.healingResponse;
+        s.canPlaceOnMe = d.canPlaceOnMe;
+        s.pingTime = d.pingTime;
+        s.hatUsed = d.hatUsed;
+        s.accUsed = d.accUsed;
+        s.shameCount = d.shameCount;
+        s.totalDamage = d.totalDamage;
+        s.packets = d.packets;
+        s.isTrapped = d.isTrapped;
+        s.wasTrapped = d.wasTrapped;
+        s.modVersion = d.modVersion;
+        s.healingUsed = d.healingUsed;
+        s.effectiveBatchWindow = d.effectiveBatchWindow;
+        s.realBatchWindow = d.realBatchWindow;
+        s.trapHitState = d.trapHitState;
 
         s.damages.length = 0;
         s.sources.length = 0;
@@ -117,10 +137,30 @@ export default class ModManager {
         s.randomHitStates.length = 0;
         s.latePreHitStates.length = 0;
 
-        Object.assign(s.breakerInternal, d.breakerInternal);
-        Object.assign(s.healingInternal, d.healingInternal);
-        Object.assign(s.spikeTickPot, d.spikeTickPot);
-        Object.assign(s.trapData, d.trapData);
+        s.breakerInternal.replaceSpike = d.breakerInternal.replaceSpike;
+        s.breakerInternal.replaceTrap = d.breakerInternal.replaceTrap;
+        s.breakerInternal.trapBreakFaster = d.breakerInternal.trapBreakFaster;
+        s.breakerInternal.isConsidering = d.breakerInternal.isConsidering;
+
+        s.healingInternal.healthAfterDamage = d.healingInternal.healthAfterDamage;
+        s.healingInternal.willDieIfDoNothing = d.healingInternal.willDieIfDoNothing;
+        s.healingInternal.alreadyForcedHat = d.healingInternal.alreadyForcedHat;
+        s.healingInternal.empDamage = d.healingInternal.empDamage;
+        s.healingInternal.healthAfterSoldier = d.healingInternal.healthAfterSoldier;
+        s.healingInternal.currentHealth = d.healingInternal.currentHealth;
+        s.healingInternal.expectedDamage = d.healingInternal.expectedDamage;
+
+        s.spikeTickPot.amount = d.spikeTickPot.amount;
+        s.spikeTickPot.resetTicks = d.spikeTickPot.resetTicks;
+        s.spikeTickPot.resolveOccurances = d.spikeTickPot.resolveOccurances;
+        s.spikeTickPot.hasOccuredBefore = d.spikeTickPot.hasOccuredBefore;
+        s.spikeTickPot.currentMax = d.spikeTickPot.currentMax;
+        s.spikeTickPot.reset = d.spikeTickPot.reset;
+        s.spikeTickPot.max = d.spikeTickPot.max;
+        s.spikeTickPot.lastOccured = d.spikeTickPot.lastOccured;
+
+        s.trapData.x = d.trapData.x;
+        s.trapData.y = d.trapData.y;
 
         return s;
     }

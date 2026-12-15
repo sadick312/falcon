@@ -1,9 +1,12 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { execFileSync } from "node:child_process";
 import { transformSync } from "esbuild";
 
 // Real tick coordinator, defense, action queue, controller and equipment.
 // Drive the threat scan and attack proposals directly, without a game server.
+const benchmark = process.argv.includes("--bench");
+const baseline = benchmark && process.argv.includes("--baseline");
 const noop = () => {};
 const stub = () => new Proxy(function () {}, {
     get: (t, k) => k === "__esModule" ? false : (k in t ? t[k] : (t[k] = stub())),
@@ -16,7 +19,8 @@ function provide(name, value, named = {}) {
 }
 function load(path) {
     const name = path.split("/").pop();
-    const src = readFileSync("mod-source/src/" + path + ".ts", "utf8");
+    const file = "mod-source/src/" + path + ".ts";
+    const src = baseline ? execFileSync("git", ["show", "ef35680:"+file], {encoding:"utf8"}) : readFileSync(file, "utf8");
     const mod = { exports: {} };
     new Function("module", "exports", "require", transformSync(src, {loader:"ts", format:"cjs"}).code)(
         mod, mod.exports, id => imports[id.split("/").pop()] ?? stub());
@@ -73,17 +77,18 @@ function tick(synthetic = false) {
     mod.tick++;
     if (!synthetic) mod.serverTick++;
     mod.main(synthetic);
-    assert.deepEqual(mod.stepErrorCounts, {});
+    if (!benchmark) assert.deepEqual(mod.stepErrorCounts, {});
 }
-if (process.argv.includes("--bench")) {
+if (benchmark) {
     const samples = [];
     for (let i=0; i<1200; i++) {
         const start = performance.now();
         for (let j=0; j<50; j++) tick();
         if (i>=200) samples.push((performance.now()-start)*20);
     }
+    assert.deepEqual(mod.stepErrorCounts, {});
     samples.sort((a,b)=>a-b);
-    console.log("Mock combat tick us, 50/timing p50/p99", samples[500], samples[990]);
+    console.log(baseline ? "ef35680" : "working", "mock combat tick us, 50/timing p50/p99", samples[500], samples[990]);
     process.exit(0);
 }
 tick();
@@ -389,3 +394,44 @@ assert.equal(interval,1000);
 for(const value of [51,52,2000,50,49]) ping.update(value);
 assert.equal(ping.getSmoothedPing(),51);
 console.log("PASS: B5 one-second sampling and median");
+
+const recorder = load("services/packet-recorder/PacketRecorder");
+globalThis.window = {setInterval:()=>1};
+const reusable = mod.resetBrainState();
+for (const [key,value] of Object.entries(reusable)) {
+    if (Array.isArray(value)) value.push(1);
+    else if (typeof value === "object") for (const field in value) value[field] = null;
+    else reusable[key] = null;
+}
+assert.equal(mod.resetBrainState(),reusable);
+assert.deepEqual(reusable,mod.createDefaultState());
+if (process.argv.includes("--bench-recorder")) {
+    const payload = [[]];
+    for (const enabled of [true,false]) {
+        options.recordLocalReplay = enabled;
+        options.improvementLogging = false;
+        recorder.init();
+        const samples = [];
+        for (let i=0; i<1100; i++) {
+            const start = performance.now();
+            for (let j=0; j<50; j++) {
+                mod.brainState = recorder.isRecording() ? mod.createDefaultState() : mod.resetBrainState();
+                listener.logPacket("a",payload);
+            }
+            if (i>=100) samples.push((performance.now()-start)*20);
+            recorder.timeSlots[recorder.slotIndex].length = 0;
+        }
+        samples.sort((a,b)=>a-b);
+        console.log("Brain + log us, recording",enabled,"p50/p99",samples[500],samples[990]);
+        recorder.destroy();
+    }
+}
+for (const [local, analytics, expected] of [[undefined,false,true],[false,false,false],[false,true,true]]) {
+    options.recordLocalReplay = local;
+    options.improvementLogging = analytics;
+    recorder.init();
+    assert.equal(recorder.isRecording(),expected);
+    recorder.destroy();
+}
+delete globalThis.window;
+console.log("PASS: C1 default !plog, opt-out, analytics override");

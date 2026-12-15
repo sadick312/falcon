@@ -821,6 +821,13 @@ export const menuContent: IMenuContent = {
         // off by default: setting a webhook URL later must never start sending data without opt-in
         status: false
     }, {
+        label: "Local Replay",
+        id: "recordLocalReplay",
+        description: "Keep a local buffer for !plog. Applies on reconnect. Development Analytics also requires recording.",
+        icon: GEAR_ICON_2,
+        type: "toggle",
+        status: true
+    }, {
         label: "Auto Save Configs",
         description: "Automatically saves setting configurations to local storage.",
         id: "autoSaveSettings",

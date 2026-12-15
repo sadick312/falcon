@@ -134,7 +134,11 @@ export default class SocketListener {
     static sendFplToDiscord(manual: boolean = false) {
         if (this.socket instanceof FakeSocket) return;
         // death logs belong to Development Analytics (off by default): with it off nothing is built, downloaded or sent.
-        // "!plog" (manual) always downloads.
+        // Local recording is enabled by default. Opting out takes effect on reconnect.
+        if (!PacketRecorder.isRecording()) {
+            if (manual) Menu.addChatLog(new ChatLog("Replay recording is off. Enable Local Replay and reconnect."));
+            return;
+        }
         if (!manual && !Menu.getValue("improvementLogging")) return;
 
         const now = new Date();

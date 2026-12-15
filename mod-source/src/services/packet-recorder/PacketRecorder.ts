@@ -1,3 +1,4 @@
+import Menu from "@menu/Menu";
 import Client from "@core/Client";
 import { encode } from "@msgpack/msgpack";
 import { PacketLog } from "@root/utils/socket/PacketLogging";
@@ -33,6 +34,8 @@ export default class PacketRecorder {
 
     static init() {
         if (this.isInitialized) return;
+        // Choose once at connect. Enabling midway would produce a replay without its initial world.
+        if (Menu.getValue("recordLocalReplay") === false && !Menu.getValue("improvementLogging")) return;
 
         this.isInitialized = true;
         this.lastSlotTime = performance.now();
@@ -251,6 +254,7 @@ export default class PacketRecorder {
     }
 
     static compileBinaryLog(): Uint8Array | null {
+        if (!this.isInitialized) return null;
         this.advanceSlots(performance.now());
 
         const allPackets: PacketLog[] = [];
