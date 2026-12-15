@@ -20,8 +20,6 @@ export default function renderMapBorders(mainContext: CanvasRenderingContext2D) 
         bottomEdge > maxScreenHeight
     ) return;
 
-    mainContext.save();
-
     mainContext.fillStyle = "#000";
     mainContext.globalAlpha = 0.25;
 
@@ -49,6 +47,4 @@ export default function renderMapBorders(mainContext: CanvasRenderingContext2D) 
 
         mainContext.fillRect(left, bottom, width, height);
     }
-
-    mainContext.restore();
 }

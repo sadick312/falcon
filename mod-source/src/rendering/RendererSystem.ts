@@ -174,11 +174,14 @@ export default class RendererSystem {
             renderOneTickLine(xOffset, yOffset);
 
             if (Client.mode === "replay" && Client.player) {
-                mainContext.save();
-                mainContext.translate(Client.player.real_position.x - xOffset, Client.player.real_position.y - yOffset);
                 mainContext.fillStyle = "rgba(251, 0, 255, 0.15)";
-                RendererUtils.drawCircle(0, 0, mainContext, 35, true);
-                mainContext.restore();
+                RendererUtils.drawCircle(
+                    Client.player.real_position.x - xOffset,
+                    Client.player.real_position.y - yOffset,
+                    mainContext,
+                    35,
+                    true
+                );
             }
 
             renderMinimap();

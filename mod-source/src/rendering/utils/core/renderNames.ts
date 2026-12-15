@@ -73,6 +73,10 @@ function measureCachedNameWidth(font: string, text: string): number {
     return width;
 }
 
+const ownerDrawX: number[] = [];
+const ownerDrawY: number[] = [];
+const ownerDrawText: string[] = [];
+
 export default function renderNames() {
     const buf = CameraManager.getOffset();
     const xOffset = buf[0];
@@ -98,6 +102,7 @@ export default function renderNames() {
     const crownPad = 35;
     const tmpS = 60;
     let currentFont = "";
+    let ownerCount = 0;
 
     for (let i = 0; i < totalLen; i++) {
         const entity = i < playersLen
@@ -270,7 +275,7 @@ export default function renderNames() {
                     mainContext.fillText(cachedPacketText, screenX, effectiveY);
                 }
 
-                if (renderPlacementTime) {
+                if (renderPlacementTime && Client.placementTime.length > 0) {
                     if (PACKET_FONT !== currentFont) {
                         currentFont = PACKET_FONT;
                         mainContext.font = PACKET_FONT;
@@ -278,8 +283,9 @@ export default function renderNames() {
                     mainContext.fillStyle = "#fff";
                     mainContext.lineWidth = 4;
 
+                    const ptLen = Client.placementTime.length;
                     const ptHead = Client.placementTimeHead;
-                    const ptSample = Client.placementTime[(ptHead + Client.placementTime.length - 1) % Client.placementTime.length];
+                    const ptSample = Client.placementTime[(ptHead + ptLen - 1) % ptLen];
                     if (ptHead !== cachedPlacementHead || ptSample !== cachedPlacementSample) {
                         cachedPlacementHead = ptHead;
                         cachedPlacementSample = ptSample;
@@ -293,26 +299,10 @@ export default function renderNames() {
             }
 
             if (renderOwnership && entity.isPlayer) {
-                if (OWNER_FONT !== currentFont) {
-                    currentFont = OWNER_FONT;
-                    mainContext.font = OWNER_FONT;
-                }
-                mainContext.fillStyle = "#fff";
-                mainContext.lineWidth = 8;
-
-                const text = label?.sidText || entity.sid.toString();
-
-                mainContext.strokeText(
-                    text,
-                    screenX,
-                    screenY
-                );
-
-                mainContext.fillText(
-                    text,
-                    screenX,
-                    screenY
-                );
+                ownerDrawX[ownerCount] = screenX;
+                ownerDrawY[ownerCount] = screenY;
+                ownerDrawText[ownerCount] = label?.sidText || entity.sid.toString();
+                ownerCount++;
             }
 
             if (entity.health > 0) {
@@ -328,9 +318,12 @@ export default function renderNames() {
                 let turretReloadPercent = 1;
 
                 if (entity.isPlayer && reloadBarToggle) {
-                    primaryReloadPercent = entity.getReload(0);
-                    secondaryReloadPercent = entity.getReload(1);
-                    turretReloadPercent = entity.getReload(2);
+                    const rawPri = entity.getReload(0);
+                    const rawSec = entity.getReload(1);
+                    const rawTur = entity.getReload(2);
+                    primaryReloadPercent = Number.isFinite(rawPri) ? Math.max(0, Math.min(1, rawPri)) : 1;
+                    secondaryReloadPercent = Number.isFinite(rawSec) ? Math.max(0, Math.min(1, rawSec)) : 1;
+                    turretReloadPercent = Number.isFinite(rawTur) ? Math.max(0, Math.min(1, rawTur)) : 1;
                     hasSec = secondaryReloadPercent !== 1;
                     hasPri = primaryReloadPercent !== 1;
                     hasTur = turretReloadPercent !== 1 && renderTurretReload;
@@ -422,6 +415,19 @@ export default function renderNames() {
                     mainContext.fill();
                 }
             }
+        }
+    }
+
+    if (ownerCount > 0) {
+        if (OWNER_FONT !== currentFont) mainContext.font = OWNER_FONT;
+        mainContext.fillStyle = "#fff";
+        mainContext.lineWidth = 8;
+        for (let i = 0; i < ownerCount; i++) {
+            const text = ownerDrawText[i];
+            const ox = ownerDrawX[i];
+            const oy = ownerDrawY[i];
+            mainContext.strokeText(text, ox, oy);
+            mainContext.fillText(text, ox, oy);
         }
     }
 }

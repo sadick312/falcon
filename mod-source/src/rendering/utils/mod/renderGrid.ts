@@ -7,8 +7,6 @@ export default function renderGrid(xOffset: number, yOffset: number) {
     if (!Menu.getValue("renderGrid")) return;
     if (!Number.isFinite(xOffset) || !Number.isFinite(yOffset)) return;
 
-    mainContext.save();
-
     mainContext.lineWidth = 4;
     mainContext.strokeStyle = "#000";
     mainContext.globalAlpha = 0.06;
@@ -48,5 +46,4 @@ export default function renderGrid(xOffset: number, yOffset: number) {
     }
 
     mainContext.stroke();
-    mainContext.restore();
 }

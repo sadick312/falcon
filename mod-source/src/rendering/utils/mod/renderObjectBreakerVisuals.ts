@@ -34,11 +34,12 @@ export default function renderObjectBreakerVisuals(gameObject: GameObject, mainC
     if (!wpn) return;
 
     if (BreakerUtils.getObjectAttackDistance(Client.player, gameObject, wpn.range)) {
-        mainContext.save();
         mainContext.globalAlpha = 1;
         mainContext.strokeStyle = getHexCode();
         mainContext.lineWidth = 5.5;
         RendererUtils.drawCircle(0, 0, mainContext, gameObject.scale, false, true);
-        mainContext.restore();
+        mainContext.globalAlpha = gameObject.hideFromEnemy ? .6 : 1;
+        mainContext.strokeStyle = RendererUtils.outlineColor;
+        mainContext.lineWidth = RendererUtils.outlineWidth;
     }
 }

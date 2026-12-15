@@ -5,7 +5,7 @@ import AttackManager from "@core/mod/combat/core/AttackManager";
 import ModManager from "@core/ModManager";
 import Menu from "@menu/Menu";
 import { mainContext } from "@rendering/RendererSystem";
-import { isOnScreen } from "@rendering/RendererUtils";
+import RendererUtils, { isOnScreen } from "@rendering/RendererUtils";
 import getDirComp from "@utils/angle/getDirComp";
 
 export default function renderOneTickLine(xOffset: number, yOffset: number) {
@@ -27,10 +27,6 @@ export default function renderOneTickLine(xOffset: number, yOffset: number) {
 
     const dir = getDirComp(player.real_position, nearestEnemy.real_position);
 
-    const prevCap = mainContext.lineCap;
-    const prevWidth = mainContext.lineWidth;
-    const prevStroke = mainContext.strokeStyle;
-
     mainContext.strokeStyle = AttackManager.oneTicker.tapMode ? "red" : "white";
     mainContext.lineWidth = 4.5;
     mainContext.lineCap = "round";
@@ -39,7 +35,7 @@ export default function renderOneTickLine(xOffset: number, yOffset: number) {
     mainContext.lineTo(ex + dir.x * OneTicker.MAX_DIST, ey + dir.y * OneTicker.MAX_DIST);
     mainContext.stroke();
 
-    mainContext.lineCap = prevCap;
-    mainContext.lineWidth = prevWidth;
-    mainContext.strokeStyle = prevStroke;
+    mainContext.lineCap = "butt";
+    mainContext.lineWidth = RendererUtils.outlineWidth;
+    mainContext.strokeStyle = RendererUtils.outlineColor;
 }

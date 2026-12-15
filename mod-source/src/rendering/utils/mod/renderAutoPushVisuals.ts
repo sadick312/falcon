@@ -10,14 +10,12 @@ export default function renderAutoPushVisuals() {
     if (!player) return;
     if (!AutoPusher.autoPushing) return;
 
-    const visuals = AutoPusher.visuals;
+    const target = AutoPusher.visuals.target;
+    if (!target || !Number.isFinite(target.x) || !Number.isFinite(target.y)) return;
     const buf = CameraManager.getOffset();
     const xOffset = buf[0];
     const yOffset = buf[1];
 
-    mainContext.save();
-    mainContext.translate(visuals.target.x - xOffset, visuals.target.y - yOffset);
     mainContext.fillStyle = "rgba(255, 255, 255, 1)";
-    RendererUtils.drawCircle(0, 0, mainContext, 4, true);
-    mainContext.restore();
+    RendererUtils.drawCircle(target.x - xOffset, target.y - yOffset, mainContext, 4, true);
 }

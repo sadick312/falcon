@@ -29,6 +29,7 @@ const volcanoCanvas: VolcanoCanvas = {
     body: null,
     inner: null
 };
+let volcanoPixelDensity = 0;
 
 export function drawVolcanoImages() {
     const volcanoLand = document.createElement("canvas");
@@ -57,10 +58,8 @@ export function drawVolcanoImages() {
     volcanoLava.width = volcanoLava.height = volcanoInnerCanvasSize;
 
     const ctxLava = volcanoLava.getContext("2d")!;
-    ctxLava.strokeStyle = RendererUtils.outlineColor;
-
     const innerStrokeWidth = RendererUtils.outlineWidth * 1.6;
-    ctxLava.lineWidth = RendererUtils.outlineWidth * 1.6;
+    ctxLava.lineWidth = innerStrokeWidth;
     ctxLava.fillStyle = "#f54e16";
     ctxLava.strokeStyle = "#f56f16";
 
@@ -73,6 +72,7 @@ export function drawVolcanoImages() {
     );
 
     volcanoCanvas.inner = volcanoLava;
+    volcanoPixelDensity = RendererSystem.pixelDensity;
 }
 
 const MAX_OBJECT_MARGIN = 400; // magic number!
@@ -150,13 +150,7 @@ export function drawObjectLayer(
     let lastOwnerText = "";
     let currentAlpha = -1;
     let dirtyTransform = false;
-
-    if (renderOwnership) {
-        mainContext.font = "16px Hammersmith One";
-        mainContext.textBaseline = "middle";
-        mainContext.textAlign = "center";
-        mainContext.lineJoin = "round";
-    }
+    let ownershipFontReady = false;
 
     for (let i = 0, len = layerBucket.length; i < len; i++) {
         const gameObject = layerBucket[i];
@@ -209,6 +203,13 @@ export function drawObjectLayer(
             }
 
             if (renderOwnership && typeof gameObject.ownerSID === "number" && gameObject.ownerSID !== 6967) {
+                if (!ownershipFontReady) {
+                    mainContext.font = "16px Hammersmith One";
+                    mainContext.textBaseline = "middle";
+                    mainContext.textAlign = "center";
+                    mainContext.lineJoin = "round";
+                    ownershipFontReady = true;
+                }
                 mainContext.rotate(-gameObject.dir);
                 mainContext.fillStyle = allyColor ?? resolveAllyColor(gameObject);
                 mainContext.lineWidth = 8;
@@ -229,6 +230,7 @@ export function drawObjectLayer(
                 dirtyTransform = false;
             }
             if (gameObject.type == 4) {
+                if (volcanoPixelDensity !== RendererSystem.pixelDensity) drawVolcanoImages();
                 if (currentAlpha !== 1) {
                     mainContext.globalAlpha = 1;
                     currentAlpha = 1;

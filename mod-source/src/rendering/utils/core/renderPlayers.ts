@@ -36,7 +36,7 @@ export default function renderPlayers(delta: number, layer: number) {
         const player = players[i];
         if (player.zIndex == layer) {
             player.animate(delta);
-            player.skinRot += .002 * delta;
+            player.skinRot = (player.skinRot + .002 * delta) % (Math.PI * 2);
 
             const screenX = player.render_position.x - xOffset;
             const screenY = player.render_position.y - yOffset;
@@ -62,7 +62,6 @@ export default function renderPlayers(delta: number, layer: number) {
             }
             if (hadPriorFailure) failedRenders.delete(player.sid);
 
-            mainContext.save();
             mainContext.translate(screenX, screenY);
 
             const dir = useInputDir && Client.mySID === player.sid
@@ -70,21 +69,15 @@ export default function renderPlayers(delta: number, layer: number) {
                 : player.dir;
             mainContext.rotate(dir + player.dirPlus);
 
-            let failed = false;
             try {
                 player.render(mainContext);
             } catch (error) {
-                failed = true;
-                // a throw can leave inner save() calls open; skipping this player stops them piling up every frame
                 renderKey = renderKey || `${player.weaponIndex},${player.buildIndex},${player.skinIndex},${player.tailIndex}`;
                 failedRenders.set(player.sid, renderKey);
                 console.error(`[Falcon] failed to render player ${player.sid} (${renderKey}):`, error);
+                mainContext.globalAlpha = 1;
             } finally {
-                mainContext.restore();
-                if (failed) {
-                    WindowResizer.resetTransform(mainContext);
-                    mainContext.globalAlpha = 1;
-                }
+                WindowResizer.resetTransform(mainContext);
             }
         }
     }

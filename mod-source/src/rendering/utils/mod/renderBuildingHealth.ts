@@ -16,7 +16,10 @@ const barColorIdx: number[] = [];
 const BAR_COLORS = ["", "#8ecc51", "#ffff00", "#cc5151"] as const;
 
 export default function renderBuildingHealth() {
-    if (!Menu.getValue("buildingHealthBar")) return;
+    if (!Menu.getValue("buildingHealthBar")) {
+        if (renderableGameObjects.length > 0) renderableGameObjects.length = 0;
+        return;
+    }
 
     mainContext.globalAlpha = 1;
 
@@ -25,7 +28,10 @@ export default function renderBuildingHealth() {
     const yOffset = buf[1];
 
     const player = Client.player;
-    if (!player) return;
+    if (!player) {
+        if (renderableGameObjects.length > 0) renderableGameObjects.length = 0;
+        return;
+    }
 
     const alwaysShow = Menu.getValue("buildingHealthAlwaysShow");
     const healthBarWidth = RendererUtils.healthBarWidth * 1.25;

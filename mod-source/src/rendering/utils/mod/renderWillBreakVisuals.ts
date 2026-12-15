@@ -47,7 +47,6 @@ export default function renderWillBreakVisuals(gameObject: GameObject, mainConte
     if (!gameObject.willBreak) return;
 
     const r = gameObject.scale + 10;
-    mainContext.save();
     mainContext.globalAlpha = .85;
     mainContext.strokeStyle = getDarkerColor(color);
     mainContext.lineWidth = 5.5;
@@ -59,5 +58,7 @@ export default function renderWillBreakVisuals(gameObject: GameObject, mainConte
     }
     mainContext.stroke();
 
-    mainContext.restore();
+    mainContext.globalAlpha = gameObject.hideFromEnemy ? .6 : 1;
+    mainContext.strokeStyle = RendererUtils.outlineColor;
+    mainContext.lineWidth = RendererUtils.outlineWidth;
 }
