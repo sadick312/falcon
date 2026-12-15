@@ -1,4 +1,6 @@
 import CombatUtils from "@combat-utils/CombatUtils";
+import { LIST_ID_MAP } from "@constants/items";
+import withinDist from "@utils/geometry/withinDist";
 import GameObject from "@constants/GameObject";
 import Player from "@constants/Player";
 import AttackManager from "@core/mod/combat/core/AttackManager";
@@ -44,9 +46,57 @@ export default class AutoReplacer extends Placer {
 
     private peekAngles: Angle[] = [];
 
-    execute(player: Player, killedObject?: GameObject, peek?: boolean) {
+    // Keep only as many removal hints as can be used in a tick. Recompute
+    // angles against the new world instead of retaining pooled angle records.
+    private readonly pending: GameObject[] = [];
+    private readonly pendingSid = new Float64Array(4);
+    private pendingTick = -1;
+    private pendingGeneration = -1;
+
+    onRemoval(player: Player, obj: GameObject) {
+        // request already includes upcoming baselines. Protect one additional
+        // food burst outside the tick (FOOD and PLACE both cost three).
+        const margin = PacketTracker.TOTAL_FOOD;
+        const allowed = PacketTracker.request("PLACE", 4 + margin) - margin;
+        if (allowed > 0) {
+            this.execute(player, obj, false, allowed);
+            return;
+        }
+        if (this.pendingTick !== ModManager.tick || this.pendingGeneration !== PacketTracker.generation)
+            this.pending.length = 0;
+        this.pendingGeneration = PacketTracker.generation;
+        this.pendingTick = ModManager.tick;
+        if (this.pending.length >= 4) return;
+        this.pendingSid[this.pending.length] = obj.sid;
+        this.pending.push(obj);
+    }
+
+    clearPending() {
+        this.pending.length = 0;
+    }
+
+    flushPending(player: Player) {
+        const count = this.pending.length;
+        if (!count) return;
+        try {
+            const enemy = ModManager.enemyData.nearest;
+            if (this.pendingGeneration !== PacketTracker.generation || this.pendingTick + 1 !== ModManager.tick ||
+                !enemy || !Menu.getValue("autoPlacing") || !Menu.getValue("replacer") ||
+                player.items[4] !== LIST_ID_MAP.PIT_TRAP ||
+                !withinDist(enemy.real_position, player.real_position, Number(Menu.getValue("autoPlaceRange")))) return;
+            for (let i = 0; i < count; i++) {
+                const obj = this.pending[i];
+                if (obj.sid === this.pendingSid[i] && !obj.active && withinDist(obj, player.real_position, 200))
+                    this.execute(player, obj);
+            }
+        } finally {
+            this.clearPending();
+        }
+    }
+
+    execute(player: Player, killedObject?: GameObject, peek?: boolean, limit = 4) {
         if (!player || player.health <= 0) return;
-        const totalActions = PacketTracker.request("PLACE", 4);
+        const totalActions = PacketTracker.request("PLACE", limit);
         if (!totalActions) return;
         this.replacementFinderOptions.obj = killedObject;
 

@@ -56,7 +56,7 @@ const PlacementSystem = loadTs("core/mod/combat/core/PlacementSystem", {
     "@menu/Menu": Menu,
     "@ui/Hook": { Input },
     "@placing/modules/AutoPlacer": { __esModule: true, default: StubPlacer, Preplacement: class { } },
-    "@placing/modules/AutoReplacer": { __esModule: true, default: class extends StubPlacer { replacements = []; }, Replacement: class { } },
+    "@placing/modules/AutoReplacer": { __esModule: true, default: class extends StubPlacer { replacements = []; clearPending() {} flushPending() {} }, Replacement: class { } },
     "@placing/modules/MultiTrapRingPlacer": { __esModule: true, default: StubPlacer },
     "@placing/modules/AutoMiller": { __esModule: true, default: { main() { } } },
     "@placing/utils/Placer": { PlacementTypes: { NORMAL: 1, REPLACE: 2, PREPLACE: 3, RESERVED: 4, PREDICTIVE: 5 } },

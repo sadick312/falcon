@@ -362,6 +362,7 @@ export default class PlacementSystem {
 
     static reset() {
         this.AutoPlacer.reset();
+        this.AutoReplacer.clearPending();
         this.MultiTrapRingPlacer.reset();
         for (const replacement of this.AutoReplacer.replacements) replacement.tick = -Infinity;
         this.usedAnglesCount = this.usedAnglesHead = this.totalPlacements = 0;
@@ -385,6 +386,7 @@ export default class PlacementSystem {
         this.macro(priority ? 4 - this.totalPlacements : Infinity);
         if (grinding) return;
 
+        this.AutoReplacer.flushPending(player);
         this.MultiTrapRingPlacer.execute(player);
         if (!priority) this.AutoPlacer.execute(player);
         AutoMiller.main();

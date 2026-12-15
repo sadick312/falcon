@@ -288,7 +288,7 @@ export default class ObjectManager {
                 const enemyPos = nearestEnemy.real_position;
 
                 if (withinDist(gameObject, playerPos, 200) && withinDist(enemyPos, playerPos, placementRange) && player.items[4] === LIST_ID_MAP.PIT_TRAP) {
-                    PlacementSystem.AutoReplacer.execute(player, gameObject);
+                    PlacementSystem.AutoReplacer.onRemoval(player, gameObject);
                 }
             }
         }

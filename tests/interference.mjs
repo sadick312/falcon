@@ -168,7 +168,7 @@ Object.assign(options,{autoPlacing:true,autoPlaceRange:"300",multiTrapRingPush:t
     autoPush:true,packetBudgetLimit:"48",packetBudgetStrictness:"2"});
 Object.assign(client,{getItemLimit:()=>Infinity, unlimitedBuilds:true, markers:[], placementTime:[], placementTimeHead:0, isTeam:()=>false});
 Object.assign(player,{items:[0,3,6,10,15],itemCounts:[],next_position:player.real_position});
-const trap = {x:100,y:5000,active:true,ownerSID:9};
+const trap = {sid:20,x:100,y:5000,active:true,ownerSID:9};
 mod.enemyData.nearest = {sid:2,trap,real_position:trap,next_position:trap,dir:0};
 provide("AutoPusher",{autoPushing:true});
 provide("ObjectManager",{pool:{allTraps:[trap],allSpikes:[]},checkItem:()=>true});
@@ -202,3 +202,23 @@ for (const enabled of [false,true]) {
     assert.equal(tracker.reservedPackets,0);
 }
 console.log("PASS: A5/C4 two places, ring pair 6 packets vs spike and ring 5 packets");
+
+const replacer = ps.AutoReplacer;
+options.replacer = true;
+trap.active = false;
+ps.reset();
+tracker.init();
+let runs = 0;
+replacer.start = () => { runs++; return []; };
+replacer.onRemoval(player,trap);
+assert.equal(runs,0, "no immediate placement when surplus cannot cover food");
+tracker.allocate();
+mod.tick++;
+replacer.flushPending(player);
+assert.equal(runs,1);
+replacer.flushPending(player);
+assert.equal(runs,1);
+options.packetBudgetLimit = "80";
+replacer.onRemoval(player,trap);
+assert.equal(runs,2,"surplus permits immediate replacement");
+console.log("PASS: A6 replacement waits for a tick when food margin is tight");
