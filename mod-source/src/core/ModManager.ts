@@ -708,6 +708,7 @@ export default class ModManager {
         // important stuff
         this.safe("AutoBreaker.preTick", AutoBreaker.preTick, AutoBreaker);
         this.safe("DefenseSystem.start", DefenseSystem.start, DefenseSystem);
+        this.safe("DefenseSystem.decideSurvivalHat", DefenseSystem.decideSurvivalHat, DefenseSystem);
 
         // important preprocessing
         this.safe("updateObjects", this.updateObjects, this);

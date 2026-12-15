@@ -1,0 +1,92 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { transformSync } from "esbuild";
+
+// Real tick coordinator, defense, action queue, controller and equipment.
+// Drive the threat scan and attack proposals directly, without a game server.
+const noop = () => {};
+const stub = () => new Proxy(function () {}, {
+    get: (t, k) => k === "__esModule" ? false : (k in t ? t[k] : (t[k] = stub())),
+    apply: noop, construct: () => ({})
+});
+const imports = {};
+function provide(name, value, named = {}) {
+    Object.assign(imports[name] ??= {}, { __esModule: true, default: value }, named);
+    return value;
+}
+function load(path) {
+    const name = path.split("/").pop();
+    const src = readFileSync("mod-source/src/" + path + ".ts", "utf8");
+    const mod = { exports: {} };
+    new Function("module", "exports", "require", transformSync(src, {loader:"ts", format:"cjs"}).code)(
+        mod, mod.exports, id => imports[id.split("/").pop()] ?? stub());
+    return provide(name, mod.exports.default, mod.exports);
+}
+const sent = [];
+const options = { defensiveHatSwitching: true };
+const player = {
+    visible: true, items: [0], weapons: [3, 10], weaponIndex: 10, buildIndex: -1, reloads: {3:1, 10:1},
+    getReload: () => 1, health: 100, maxHealth: 100, damages: [], shameCount: 0,
+    real_position: {x:0,y:5000}, skins: {6:true, 7:true}, tails: {19:true}, skinIndex: 0, tailIndex: 19
+};
+const client = provide("Client", { player, alive:true, weaponIndex:10, socket:{ sendMsg: (...p) => sent.push(p) } });
+const input = { keys:{}, getAttackDir: () => 0.75 };
+provide("Hook", {}, {Input:input});
+provide("Menu", { getValue:k => options[k] });
+provide("PacketMap", { CLIENT_TO_SERVER:{ SELECT_TO_BUILD:"z", STORE:"c", AUTO_GATHER:"K", SEND_HIT:"F" } });
+provide("TickProfiler", {enabled:false});
+provide("PacketRecorder", {isRecording:()=>false});
+provide("MovementManager", {main:noop, getMoveDir:()=>null});
+provide("AutoBreaker", {allSpikesBuffer:[], preTick:noop});
+provide("ObjectBreaker", {gameObjectQueue:[], main:noop});
+provide("PlacementSystem", {AutoPlacer:{preStart:noop}, main:noop, flushWeaponReselect:noop});
+provide("PingTracker", {getCurrentPing:()=>55, getSmoothedPing:()=>55});
+const budget = provide("PacketTracker", {request:()=>1, free:noop, allocate:noop, adjustFoodAllocation:noop});
+for (const key of ["ModManager","CombatController","HatSystem","AttackManager","AutoHealer","DefenseSystem"])
+    provide(key, null);
+load("core/utils/TickArbiter");
+load("utils/constants/store");
+load("utils/constants/items");
+load("utils/utils/config/ScriptConfig");
+const core = "core/mod/combat/core/";
+const def = "core/mod/defense/";
+const pool = load(core+"AttackQueuePool");
+const attacks = load(core+"AttackManager");
+const combat = load(core+"CombatController");
+const hats = load(def+"defense-modules/HatSystem");
+const healer = load(def+"defense-modules/AutoHealer");
+const defense = load(def+"DefenseSystem");
+const mod = load("core/ModManager");
+mod.updateStates = mod.updateObjects = mod.autoPlayMovement = mod.updateDirection = mod.postTick = noop;
+let damage = 110;
+defense.scanEnvironment = () => (defense.state.totalDamage = damage);
+defense.considerProjectiles = noop;
+const proposal = pool.createAttackQueue();
+attacks.prepareBullHitSequence(proposal.sequence, "insta");
+proposal.sequence[1].dontUse = false;
+proposal.grade = Infinity;
+attacks.moduleList = [{init:noop, update:noop, run:()=>attacks.addAttackQueue(proposal)}];
+function tick(synthetic = false) {
+    sent.length = mod.activityList.length = 0;
+    mod.tick++;
+    if (!synthetic) mod.serverTick++;
+    mod.main(synthetic);
+    assert.deepEqual(mod.stepErrorCounts, {});
+}
+if (process.argv.includes("--bench")) {
+    const samples = [];
+    for (let i=0; i<1200; i++) {
+        const start = performance.now();
+        for (let j=0; j<50; j++) tick();
+        if (i>=200) samples.push((performance.now()-start)*20);
+    }
+    samples.sort((a,b)=>a-b);
+    console.log("Mock combat tick us, 50/timing p50/p99", samples[500], samples[990]);
+    process.exit(0);
+}
+tick();
+assert.deepEqual(sent, [["c",false,6,false]], "lethal damage: only Soldier, no weapon or attack");
+assert.equal(healer.requiredSurvivalHat,6);
+assert.equal(attacks.hasPendingAttack(),false);
+assert.equal(attacks.hasCurrentAttack(),false);
+console.log("PASS: A1 survival before weapon selection and follow-up");

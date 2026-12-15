@@ -89,6 +89,21 @@ export default class AutoHealer {
         }
     }
 
+    // Commit only the hat here. Reflection damage depends on the eventual aim and weapon.
+    static decideSurvivalHat(ctx: DefenseContext) {
+        const player = Client.player;
+        if (player.clowned || player.health <= 0 || ctx.totalDamage < player.health ||
+            DefenseSystem.skinIndex !== STORE_HAT_MAP.IGNORE || !Menu.getValue("defensiveHatSwitching")) return;
+
+        if (ctx.canEMP && ctx.empDamage > 0 && player.health - ctx.totalDamage + ctx.empDamage > 0 &&
+            player.skins[STORE_HAT_MAP.EMP_HELMET]) {
+            DefenseSystem.skinIndex = STORE_HAT_MAP.EMP_HELMET;
+        } else if (ctx.canSoldier && player.health > ctx.totalDamage * .75 && player.skins[STORE_HAT_MAP.SOLDIER_HELMET]) {
+            DefenseSystem.skinIndex = STORE_HAT_MAP.SOLDIER_HELMET;
+        }
+        this.requiredSurvivalHat = DefenseSystem.skinIndex;
+    }
+
     static main(ctx: DefenseContext, allowDefensiveHats = !!Menu.getValue("defensiveHatSwitching")) {
         const player = Client.player;
         const internal = ModManager.brainState.healingInternal;
@@ -100,7 +115,8 @@ export default class AutoHealer {
         const totalDamage = ctx.totalDamage;
         const healthAfterDamage = health - totalDamage;
         const willDieIfDoNothing = healthAfterDamage <= 0;
-        const alreadyForcedHat = DefenseSystem.skinIndex !== STORE_HAT_MAP.IGNORE;
+        const planned = this.requiredSurvivalHat;
+        const alreadyForcedHat = planned === STORE_HAT_MAP.IGNORE && DefenseSystem.skinIndex !== STORE_HAT_MAP.IGNORE;
         const healthAfterSoldier = health - totalDamage * .75;
 
         internal.healthAfterDamage = healthAfterDamage;
@@ -133,13 +149,9 @@ export default class AutoHealer {
         }
 
         if (willDieIfDoNothing) {
-            if (allowDefensiveHats && ctx.canEMP && ctx.empDamage > 0 && healthAfterDamage + ctx.empDamage > 0 && player.skins[STORE_HAT_MAP.EMP_HELMET]) {
-                DefenseSystem.skinIndex = STORE_HAT_MAP.EMP_HELMET;
-                this.requiredSurvivalHat = STORE_HAT_MAP.EMP_HELMET;
+            if (allowDefensiveHats && planned === STORE_HAT_MAP.EMP_HELMET && ctx.canEMP && healthAfterDamage + ctx.empDamage > 0) {
                 ModManager.brainState.healingResponse = "0shame emp anti";
-            } else if (allowDefensiveHats && ctx.canSoldier && healthAfterSoldier > 0 && player.skins[STORE_HAT_MAP.SOLDIER_HELMET]) {
-                DefenseSystem.skinIndex = STORE_HAT_MAP.SOLDIER_HELMET;
-                this.requiredSurvivalHat = STORE_HAT_MAP.SOLDIER_HELMET;
+            } else if (allowDefensiveHats && planned === STORE_HAT_MAP.SOLDIER_HELMET && ctx.canSoldier && healthAfterSoldier > 0) {
                 ModManager.brainState.healingResponse = "0shame soldier anti";
             } else {
                 this.heal();

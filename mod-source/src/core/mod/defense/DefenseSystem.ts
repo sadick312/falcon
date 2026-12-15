@@ -753,6 +753,10 @@ export default class DefenseSystem {
         }
     }
 
+    static decideSurvivalHat() {
+        AutoHealer.decideSurvivalHat(this.state);
+    }
+
     static respond() {
         const allowDefensiveHats = !!Menu.getValue("defensiveHatSwitching");
 
