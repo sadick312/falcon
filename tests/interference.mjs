@@ -6,92 +6,109 @@ import { transformSync } from "esbuild";
 // Real tick coordinator, defense, action queue, controller and equipment.
 // Drive the threat scan and attack proposals directly, without a game server.
 const benchmark = process.argv.includes("--bench");
-const baseline = benchmark && process.argv.includes("--baseline");
+let damage = 110;
 const noop = () => {};
 const stub = () => new Proxy(function () {}, {
     get: (t, k) => k === "__esModule" ? false : (k in t ? t[k] : (t[k] = stub())),
     apply: noop, construct: () => ({})
 });
-const imports = {};
-function provide(name, value, named = {}) {
-    Object.assign(imports[name] ??= {}, { __esModule: true, default: value }, named);
-    return value;
-}
-function load(path) {
-    const name = path.split("/").pop();
-    const file = "mod-source/src/" + path + ".ts";
-    const src = baseline ? execFileSync("git", ["show", "ef35680:"+file], {encoding:"utf8"}) : readFileSync(file, "utf8");
-    const mod = { exports: {} };
-    new Function("module", "exports", "require", transformSync(src, {loader:"ts", format:"cjs"}).code)(
-        mod, mod.exports, id => imports[id.split("/").pop()] ?? stub());
-    return provide(name, mod.exports.default, mod.exports);
-}
-const sent = [];
-const options = { defensiveHatSwitching: true };
-const player = {
-    visible: true, items: [0], weapons: [3, 10], weaponIndex: 10, buildIndex: -1, reloads: {3:1, 10:1},
-    getReload: () => 1, health: 100, maxHealth: 100, damages: [], shameCount: 0,
-    real_position: {x:0,y:5000}, skins: {6:true, 7:true}, tails: {19:true}, skinIndex: 0, tailIndex: 19
-};
-const client = provide("Client", { player, alive:true, weaponIndex:10, socket:{ sendMsg: (...p) => sent.push(p) } });
-const input = { keys:{}, getAttackDir: () => 0.75 };
-provide("Hook", {}, {Input:input});
-provide("Menu", { getValue:k => options[k] });
-provide("PacketMap", { CLIENT_TO_SERVER:{ SELECT_TO_BUILD:"z", STORE:"c", AUTO_GATHER:"K", SEND_HIT:"F", SEND_AIM:"D" } });
-provide("TickProfiler", {enabled:false});
-provide("PacketRecorder", {isRecording:()=>false});
-provide("MovementManager", {main:noop, getMoveDir:()=>null});
-provide("AutoBreaker", {allSpikesBuffer:[], preTick:noop});
-provide("ObjectBreaker", {gameObjectQueue:[], main:noop});
-provide("PlacementSystem", {AutoPlacer:{preStart:noop,releasePlan:noop}, main:noop, flushWeaponReselect:noop});
-provide("PingTracker", {getCurrentPing:()=>55, getSmoothedPing:()=>55});
-const budget = provide("PacketTracker", {request:()=>1, free:noop, allocate:noop, adjustFoodAllocation:noop});
-for (const key of ["AutoBuyer","ModManager","CombatController","HatSystem","AttackManager","AutoHealer","DefenseSystem"])
-    provide(key, null);
-load("core/utils/TickArbiter");
-load("utils/constants/store");
-load("utils/constants/items");
-provide("scriptConfiguration.json", JSON.parse(readFileSync("mod-source/src/utils/utils/config/scriptConfiguration.json","utf8")));
-load("utils/utils/config/ScriptConfig");
-const core = "core/mod/combat/core/";
-const def = "core/mod/defense/";
-const pool = load(core+"AttackQueuePool");
-const attacks = load(core+"AttackManager");
-const combat = load(core+"CombatController");
-const hats = load(def+"defense-modules/HatSystem");
-const healer = load(def+"defense-modules/AutoHealer");
-const defense = load(def+"DefenseSystem");
-const buyer = load("core/mod/utils/AutoBuyer");
-const mod = load("core/ModManager");
-const updateDirection = mod.updateDirection;
-mod.updateStates = mod.updateObjects = mod.autoPlayMovement = mod.updateDirection = mod.postTick = noop;
-let damage = 110;
-defense.scanEnvironment = () => (defense.state.totalDamage = damage);
-defense.considerProjectiles = noop;
-const proposal = pool.createAttackQueue();
-attacks.prepareBullHitSequence(proposal.sequence, "insta");
-proposal.sequence[1].dontUse = false;
-proposal.grade = Infinity;
-attacks.moduleList = [{init:noop, update:noop, run:()=>attacks.addAttackQueue(proposal)}];
-function tick(synthetic = false) {
-    sent.length = mod.activityList.length = 0;
-    mod.tick++;
-    if (!synthetic) mod.serverTick++;
-    mod.main(synthetic);
-    if (!benchmark) assert.deepEqual(mod.stepErrorCounts, {});
-}
-if (benchmark) {
-    const samples = [];
-    for (let i=0; i<1200; i++) {
-        const start = performance.now();
-        for (let j=0; j<50; j++) tick();
-        if (i>=200) samples.push((performance.now()-start)*20);
+
+function fixture(baseline) {
+    const imports = {};
+    function provide(name, value, named = {}) {
+        Object.assign(imports[name] ??= {}, { __esModule: true, default: value }, named);
+        return value;
     }
-    assert.deepEqual(mod.stepErrorCounts, {});
-    samples.sort((a,b)=>a-b);
-    console.log(baseline ? "ef35680" : "working", "mock combat tick us, 50/timing p50/p99", samples[500], samples[990]);
+    function load(path) {
+        const name = path.split("/").pop();
+        const file = "mod-source/src/" + path + ".ts";
+        const src = baseline ? execFileSync("git", ["show", "ef35680:"+file], {encoding:"utf8"}) : readFileSync(file, "utf8");
+        const mod = { exports: {} };
+        new Function("module", "exports", "require", transformSync(src, {loader:"ts", format:"cjs"}).code)(
+            mod, mod.exports, id => imports[id.split("/").pop()] ?? stub());
+        return provide(name, mod.exports.default, mod.exports);
+    }
+    const sent = [];
+    const options = { defensiveHatSwitching: true };
+    const player = {
+        visible: true, items: [0], weapons: [3, 10], weaponIndex: 10, buildIndex: -1, reloads: {3:1, 10:1},
+        getReload: () => 1, health: 100, maxHealth: 100, damages: [], shameCount: 0,
+        real_position: {x:0,y:5000}, skins: {6:true, 7:true}, tails: {19:true}, skinIndex: 0, tailIndex: 19
+    };
+    const client = provide("Client", { player, alive:true, weaponIndex:10, socket:{ sendMsg: (...p) => sent.push(p) } });
+    const input = { keys:{}, getAttackDir: () => 0.75 };
+    provide("Hook", {}, {Input:input});
+    provide("Menu", { getValue:k => options[k] });
+    provide("PacketMap", { CLIENT_TO_SERVER:{ SELECT_TO_BUILD:"z", STORE:"c", AUTO_GATHER:"K", SEND_HIT:"F", SEND_AIM:"D" } });
+    provide("TickProfiler", {enabled:false});
+    provide("PacketRecorder", {isRecording:()=>false});
+    provide("MovementManager", {main:noop, getMoveDir:()=>null});
+    provide("AutoBreaker", {allSpikesBuffer:[], preTick:noop});
+    provide("ObjectBreaker", {gameObjectQueue:[], main:noop});
+    provide("PlacementSystem", {AutoPlacer:{preStart:noop,releasePlan:noop}, main:noop, flushWeaponReselect:noop});
+    provide("PingTracker", {getCurrentPing:()=>55, getSmoothedPing:()=>55});
+    const budget = provide("PacketTracker", {request:()=>1, free:noop, allocate:noop, adjustFoodAllocation:noop});
+    for (const key of ["AutoBuyer","ModManager","CombatController","HatSystem","AttackManager","AutoHealer","DefenseSystem"])
+        provide(key, null);
+    load("core/utils/TickArbiter");
+    load("utils/constants/store");
+    load("utils/constants/items");
+    provide("scriptConfiguration.json", JSON.parse(readFileSync("mod-source/src/utils/utils/config/scriptConfiguration.json","utf8")));
+    load("utils/utils/config/ScriptConfig");
+    const core = "core/mod/combat/core/";
+    const def = "core/mod/defense/";
+    const pool = load(core+"AttackQueuePool");
+    const attacks = load(core+"AttackManager");
+    const combat = load(core+"CombatController");
+    const hats = load(def+"defense-modules/HatSystem");
+    const healer = load(def+"defense-modules/AutoHealer");
+    const defense = load(def+"DefenseSystem");
+    const buyer = load("core/mod/utils/AutoBuyer");
+    const mod = load("core/ModManager");
+    const updateDirection = mod.updateDirection;
+    mod.updateStates = mod.updateObjects = mod.autoPlayMovement = mod.updateDirection = mod.postTick = noop;
+    defense.scanEnvironment = () => (defense.state.totalDamage = damage);
+    defense.considerProjectiles = noop;
+    const proposal = pool.createAttackQueue();
+    attacks.prepareBullHitSequence(proposal.sequence, "insta");
+    proposal.sequence[1].dontUse = false;
+    proposal.grade = Infinity;
+    attacks.moduleList = [{init:noop, update:noop, run:()=>attacks.addAttackQueue(proposal)}];
+    function tick(synthetic = false) {
+        sent.length = mod.activityList.length = 0;
+        mod.tick++;
+        if (!synthetic) mod.serverTick++;
+        mod.main(synthetic);
+        if (!benchmark) assert.deepEqual(mod.stepErrorCounts, {});
+    }
+    return { imports, provide, load, sent, options, player, client, budget, core, attacks, combat, hats, healer, defense, buyer, mod, updateDirection, proposal, tick };
+}
+
+if (benchmark) {
+    // Interleave both builds on this thread so timer resolution, CPU speed
+    // and background work affect the two samples as evenly as possible.
+    const cases = [fixture(true), fixture(false)];
+    const samples = [[], []];
+    for (let i = 0; i < 2400; i++) {
+        for (let j = 0; j < 2; j++) {
+            const index = (i + j) % 2;
+            const run = cases[index].tick;
+            const start = performance.now();
+            for (let k = 0; k < 50; k++) run();
+            if (i >= 400) samples[index].push((performance.now() - start) * 20);
+        }
+    }
+    for (let i = 0; i < 2; i++) {
+        assert.deepEqual(cases[i].mod.stepErrorCounts, {});
+        samples[i].sort((a,b) => a-b);
+        console.log(i ? "working" : "ef35680", "mock combat tick us, 50/timing p50/p99",
+            samples[i][1000].toFixed(3), samples[i][1980].toFixed(3));
+    }
     process.exit(0);
 }
+
+const { imports, provide, load, sent, options, player, client, budget, core, attacks, combat, hats, healer, defense, buyer, mod, updateDirection, proposal, tick } = fixture(false);
+
 tick();
 assert.deepEqual(sent, [["c",false,6,false]], "lethal damage: only Soldier, no weapon or attack");
 assert.equal(healer.requiredSurvivalHat,6);
