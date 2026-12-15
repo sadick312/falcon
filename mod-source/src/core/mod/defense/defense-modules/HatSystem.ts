@@ -27,6 +27,12 @@ export default class HatSystem {
     static sentHatPacket = false;
     private static bullTickPlanned = false;
     private static bullTickCommitted = -1;
+    private static bullCreditTick = -1;
+
+    static resetBullCredit() {
+        this.bullCreditTick = -1;
+        this.needTick = 0;
+    }
     private static stopMoveDuration = 0;
     private static readonly CLOWN_PROBE_TICKS = 9; // ~1 s
     private static lastClownProbeTick = -Infinity;
@@ -39,14 +45,14 @@ export default class HatSystem {
         this.sentHatPacket = false;
         this.bullTickPlanned = false;
         if (Client.player && Client.player.shameCount <= 0) {
-            this.needTick = 0;
+            this.resetBullCredit();
         }
     }
 
     /** Death: forget bull-tick timing and unconfirmed equips from the old life. */
     static reset() {
         this.sentHatPacket = false;
-        this.needTick = 0;
+        this.resetBullCredit();
         this.bullTickPlanned = false;
         this.bullTickCommitted = -1;
         this.stopMoveDuration = 0;
@@ -108,8 +114,13 @@ export default class HatSystem {
         const player = Client.player;
         const serverTick = ModManager.serverTick;
         if ((serverTick - player.bullTick) % 9 === 0) {
-            player.bullTick = serverTick + 1;
-            this.needTick++;
+            if (this.pendingId[0] === STORE_HAT_MAP.BULL_HELMET) {
+                // Keep the damage estimate conservative, but wait for the server to credit the cycle.
+                this.bullCreditTick = serverTick;
+            } else {
+                player.bullTick = serverTick + 1;
+                this.needTick++;
+            }
         }
 
         const wasIncluded = DefenseSystem.bullDamageIncluded;
@@ -426,8 +437,15 @@ export default class HatSystem {
         if (pending === -1) return;
         const tick = ModManager.serverTick;
         // A rapid swap back can match a stale update before its own echo.
-        if (serverId === pending ? tick >= this.earliestEcho[slot] : tick > this.echoDeadline[slot])
-            this.pendingId[slot] = -1;
+        if (serverId === pending ? tick < this.earliestEcho[slot] : tick <= this.echoDeadline[slot]) return;
+        if (slot === 0 && this.bullCreditTick >= 0) {
+            if (serverId === STORE_HAT_MAP.BULL_HELMET && tick <= this.echoDeadline[slot]) {
+                Client.player.bullTick = this.bullCreditTick + 1;
+                this.needTick++;
+            }
+            this.bullCreditTick = -1;
+        }
+        this.pendingId[slot] = -1;
     }
 
     private static wornId(isAccessory: boolean) {
@@ -469,6 +487,7 @@ export default class HatSystem {
         const hadPending = this.pendingId[slot] !== -1;
         this.earliestEcho[slot] = hadPending ? Math.max(this.earliestEcho[slot], arrival) : -Infinity;
         this.echoDeadline[slot] = hadPending ? Math.max(this.echoDeadline[slot], arrival + 1) : arrival + 1;
+        if (!isAccessory) this.bullCreditTick = -1;
         this.pendingId[slot] = id;
         this.pendingTick[slot] = tick;
         if (isAccessory) ModManager.brainState.accUsed = id;

@@ -284,3 +284,23 @@ hats.beginTick();
 assert.equal(hats.wornHat(),6);
 assert.equal(hats.pendingId[0],-1);
 console.log("PASS: A13 echo settlement only at tick start");
+
+for (const echo of [false,true]) {
+    hats.reset();
+    defense.beginTick();
+    player.skinIndex = 6;
+    player.shameCount = 3;
+    const base = player.bullTick = mod.serverTick;
+    assert.ok(hats.canTick());
+    hats.storeEquip(7,false);
+    hats.commitBullTick();
+    assert.equal(player.bullTick,base, "sending is not yet a confirmed Bull tick");
+    player.skinIndex = echo ? 7 : 6;
+    mod.serverTick += echo ? 1 : 4;
+    mod.tick += echo ? 1 : 4;
+    hats.beginTick();
+    assert.equal(player.bullTick,base + Number(echo));
+    assert.equal(hats.needTick,Number(echo));
+}
+player.shameCount = 0;
+console.log("PASS: A12 Bull credit only after echo");

@@ -32,7 +32,7 @@ export default class HealthUpdateEvent extends MessageHandler<HealthUpdatePacket
         // The server sums hat and accessory regen into one change: Bull -5, plus Angel Wings +3 (-2) or Apple Basket +1 (-4)
         if (player.skinIndex === STORE_HAT_MAP.BULL_HELMET && delta === -5 + (accessoryMap.get(player.tailIndex)?.healthRegen ?? 0)) {
             player.bullTick = ModManager.serverTick - 1;
-            if (sid === Client.mySID) HatSystem.needTick = 0;
+            if (sid === Client.mySID) HatSystem.resetBullCredit();
         }
 
         const d = Math.abs(delta);
