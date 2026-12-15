@@ -1,3 +1,5 @@
+import TickArbiter from "@core/utils/TickArbiter";
+
 /**
  * Opt-in per-step timing for the tick (`ModManager.safe`) and the render loop.
  * Toggled with the `!prof` chat command; while off, callers only pay one boolean check.
@@ -11,6 +13,7 @@ export default class TickProfiler {
     private static readonly stats = new Map<string, Float64Array>();
 
     static record(name: string, ms: number) {
+        if (!Number.isFinite(ms) || ms < 0) return;
         let s = this.stats.get(name);
         if (!s) {
             s = new Float64Array(3 + this.SAMPLES);
@@ -26,12 +29,15 @@ export default class TickProfiler {
     static toggle(): string[] | null {
         if (!this.enabled) {
             for (const s of this.stats.values()) s.fill(0);
+            TickArbiter.resetStats();
             this.startedAt = performance.now();
             this.enabled = true;
+            TickArbiter.enabled = true;
             return null;
         }
 
         this.enabled = false;
+        TickArbiter.enabled = false;
         const seconds = (performance.now() - this.startedAt) / 1000;
         const rows = [...this.stats.entries()]
             .filter(([, s]) => s[2] > 0)
@@ -43,6 +49,8 @@ export default class TickProfiler {
             const pct = (q: number) => sorted[Math.ceil(q * sorted.length) - 1].toFixed(3);
             lines.push(`${name}: ${(s[0] / s[2]).toFixed(3)} / ${s[1].toFixed(2)}, ${s[2]}, ${pct(.5)} / ${pct(.95)} / ${pct(.99)}`);
         }
+        const arbiterLines = TickArbiter.formatReport();
+        for (let i = 0; i < arbiterLines.length; i++) lines.push(arbiterLines[i]);
         return lines;
     }
 }

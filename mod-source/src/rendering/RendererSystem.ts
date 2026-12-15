@@ -10,7 +10,7 @@ import RendererUtils from "@rendering/RendererUtils";
 import RenderingConfig from "@rendering/RenderingConfig";
 import renderAis from "@rendering/utils/core/renderAis";
 import renderBackground from "@rendering/utils/core/renderBackground";
-import renderGameObjects, { drawVolcanoImages, prepareGameObjects } from "@rendering/utils/core/renderGameObjects";
+import { drawObjectLayer, drawVolcanoImages, prepareGameObjects } from "@rendering/utils/core/renderGameObjects";
 import renderMapBorders from "@rendering/utils/core/renderMapBorders";
 import renderNames from "@rendering/utils/core/renderNames";
 import renderPlayerChats from "@rendering/utils/core/renderPlayerChats";
@@ -28,25 +28,28 @@ import renderPathfindPath from "@rendering/utils/mod/renderPathfindPath";
 import renderPlacements from "@rendering/utils/mod/renderPlacements";
 import getElem from "@utils/dom/getElem";
 
-CanvasRenderingContext2D.prototype.roundRect = function (x: number, y: number, width: number, height: number, radius: number): CanvasRenderingContext2D {
-    radius = Math.max(0, Math.min(radius, width / 2, height / 2));
+if (!CanvasRenderingContext2D.prototype.roundRect) {
+    CanvasRenderingContext2D.prototype.roundRect = function (x: number, y: number, width: number, height: number, radius: number): CanvasRenderingContext2D {
+        radius = Math.max(0, Math.min(radius, width / 2, height / 2));
 
-    this.beginPath();
-    this.moveTo(x + radius, y);
-    this.arcTo(x + width, y, x + width, y + height, radius);
-    this.arcTo(x + width, y + height, x, y + height, radius);
-    this.arcTo(x, y + height, x, y, radius);
-    this.arcTo(x, y, x + width, y, radius);
-    this.closePath();
+        this.moveTo(x + radius, y);
+        this.arcTo(x + width, y, x + width, y + height, radius);
+        this.arcTo(x + width, y + height, x, y + height, radius);
+        this.arcTo(x, y + height, x, y, radius);
+        this.arcTo(x, y, x + width, y, radius);
+        this.closePath();
 
-    return this;
-};
+        return this;
+    };
+}
 
 export const gameCanvas = getElem<"canvas">("game-canvas");
-export const mainContext = gameCanvas.getContext("2d")!;
+export const mainContext = gameCanvas.getContext("2d", { alpha: false })!;
 
 export default class RendererSystem {
-    static readonly nativePixelDensity = window.devicePixelRatio || 1;
+    static get nativePixelDensity() {
+        return window.devicePixelRatio || 1;
+    }
     static pixelDensity = RendererSystem.nativePixelDensity;
 
     private static waterMult = 1;
@@ -59,12 +62,16 @@ export default class RendererSystem {
     private static fpsCount = 0;
     private static lastUpdateFrames = 0;
 
-    private static updateFPS() {
+    private static readonly NIGHT_OVERLAY_DARK = "rgba(0, 0, 70, 0.55)";
+    private static readonly NIGHT_OVERLAY_LIGHT = "rgba(0, 0, 70, 0.35)";
+
+    private static updateFPS(now: number) {
         this.fpsCount++;
 
-        if (performance.now() - this.lastUpdateFrames >= 1e3) {
-            this.fps = this.fpsCount;
-            this.lastUpdateFrames = performance.now();
+        const elapsed = now - this.lastUpdateFrames;
+        if (elapsed >= 1e3) {
+            this.fps = Math.round(this.fpsCount * 1000 / elapsed);
+            this.lastUpdateFrames = now;
             this.fpsCount = 0;
 
             pingDisplay.innerText = `Ping: ${Client.pingTime} ms | FPS: ${this.fps} | BWin: ${PacketBatcher.effectiveBatchWindow.toFixed(1)} ms`;
@@ -84,25 +91,28 @@ export default class RendererSystem {
 
     static renderGame() {
         const now = performance.now();
-        let delta = Client.mode === "replay" && PacketReplayer.isPaused ? 0 : now - this.lastUpdate;
+        const isReplay = Client.mode === "replay";
+        let delta = isReplay && PacketReplayer.isPaused ? 0 : now - this.lastUpdate;
 
-        if (Client.mode === "replay" && !PacketReplayer.runForOneTick)
+        if (isReplay && !PacketReplayer.runForOneTick)
             delta *= PacketReplayer.speeds[PacketReplayer.currentSpeedIndex];
 
-        if (delta > 0 && PacketReplayer.slowTime !== 0) {
+        if (isReplay && delta > 0 && PacketReplayer.slowTime !== 0) {
             delta = PacketReplayer.slowTime;
         }
+        if (!Number.isFinite(delta) || delta < 0) delta = 0;
 
         this.lastUpdate = now;
         const frameStart = TickProfiler.enabled ? performance.now() : 0;
 
         try {
-            if (Client.mode === "replay")
+            if (isReplay)
                 PacketReplayer.update(delta);
 
-            this.updateFPS();
+            this.updateFPS(now);
 
-            // Performance Mode toggled (menu click or config load): resize picks the new pixel density
+            // Performance Mode toggled (menu click or config load) or wheel zoom: resize picks the new pixel density / transform
+            if (WindowResizer.zoomDirty) WindowResizer.resize();
             if ((Menu.getValue("performanceMode") ? 1 : this.nativePixelDensity) !== this.pixelDensity) WindowResizer.resize();
 
             CameraManager.lerpEntities(delta);
@@ -125,7 +135,11 @@ export default class RendererSystem {
             mainContext.globalAlpha = 1;
             mainContext.strokeStyle = RendererUtils.outlineColor;
             prepareGameObjects(delta);
-            renderGameObjects(delta, -1);
+
+            const renderOwnership = Boolean(Menu.getValue("renderOwnership"));
+            const buildingOverlay = Boolean(Menu.getValue("buildingOverlay"));
+
+            drawObjectLayer(delta, -1, renderOwnership, buildingOverlay);
 
             mainContext.globalAlpha = 1;
             mainContext.lineWidth = RendererUtils.outlineWidth;
@@ -133,21 +147,21 @@ export default class RendererSystem {
 
             renderPlayers(delta, 0);
             renderAis(delta);
-            renderGameObjects(delta, 0);
+            drawObjectLayer(delta, 0, renderOwnership, buildingOverlay);
 
             renderProjectiles(delta, 1);
-            renderGameObjects(delta, 1);
+            drawObjectLayer(delta, 1, renderOwnership, buildingOverlay);
             renderPlayers(delta, 1);
 
-            renderGameObjects(delta, 2);
-            renderGameObjects(delta, 3);
+            drawObjectLayer(delta, 2, renderOwnership, buildingOverlay);
+            drawObjectLayer(delta, 3, renderOwnership, buildingOverlay);
 
             renderBuildingHealth();
             renderPlacements(delta);
             renderMapBorders(mainContext);
 
             mainContext.globalAlpha = 1;
-            mainContext.fillStyle = `rgba(0, 0, 70, ${Menu.getValue("nightMode") ? .55 : .35})`;
+            mainContext.fillStyle = Menu.getValue("nightMode") ? this.NIGHT_OVERLAY_DARK : this.NIGHT_OVERLAY_LIGHT;
             mainContext.fillRect(0, 0, RenderingConfig.maxScreenWidth, RenderingConfig.maxScreenHeight);
 
             renderAutoPlayMovementLine();
@@ -182,10 +196,10 @@ export default class RendererSystem {
         } finally {
             if (TickProfiler.enabled) TickProfiler.record("render frame", performance.now() - frameStart);
 
-            if (PacketReplayer.slowTime !== 0)
+            if (isReplay && PacketReplayer.slowTime !== 0)
                 PacketReplayer.slowTime = 0;
 
-            if (PacketReplayer.runForOneTick) {
+            if (isReplay && PacketReplayer.runForOneTick) {
                 PacketReplayer.runForOneTick = false;
                 PacketReplayer.isPaused = true;
 
@@ -198,12 +212,22 @@ export default class RendererSystem {
     }
 
     private static renderErrorCount = 0;
+    private static initialized = false;
     private static readonly boundRenderGame = () => RendererSystem.renderGame();
 
     static async init() {
-        drawVolcanoImages();
-        SpriteCache.renderIcons();
-        WindowResizer.init();
-        this.renderGame();
+        if (this.initialized) return;
+        this.initialized = true;
+        try {
+            WindowResizer.init();
+            drawVolcanoImages();
+            SpriteCache.renderIcons();
+            this.lastUpdate = performance.now();
+            this.lastUpdateFrames = this.lastUpdate;
+            this.renderGame();
+        } catch (error) {
+            this.initialized = false;
+            throw error;
+        }
     }
 }

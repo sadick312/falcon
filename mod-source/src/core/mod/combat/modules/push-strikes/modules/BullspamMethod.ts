@@ -4,6 +4,8 @@ import { STORE_HAT_MAP } from "@constants/store";
 import AttackManager from "@core/mod/combat/core/AttackManager";
 import AttackQueuePool, { AttackQueue } from "@core/mod/combat/core/AttackQueuePool";
 import PushSpikeMethod, { PushStrikeContext } from "@core/mod/combat/modules/push-strikes/utils/PushStrikeMethod";
+import ModManager from "@core/ModManager";
+import getDir from "@utils/angle/getDir";
 import withinDist from "@utils/geometry/withinDist";
 
 export default class BullspamMethod extends PushSpikeMethod {
@@ -29,6 +31,9 @@ export default class BullspamMethod extends PushSpikeMethod {
 
         const attackAction = this.attackAction;
         AttackManager.prepareBullHitSequence(attackAction.sequence, "spikeStrikes");
+        attackAction.sequence[0].customAim = nearestEnemy !== ModManager.enemyData.nearest
+            ? getDir(enemyPos, player.real_position)
+            : undefined;
 
         if (primary.id === WEAPON_ID_MAP.DAGGERS && player.getReload(2) === 1 && player.skins[STORE_HAT_MAP.TURRET_GEAR]) {
             attackAction.sequence[0].skinData[0] = STORE_HAT_MAP.TURRET_GEAR;

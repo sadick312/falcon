@@ -2,8 +2,6 @@ import { Entity } from "@constants/Entity";
 import items from "@constants/items";
 import { GameObjectSimulationState } from "@simulation/SimulationStates";
 
-export const spikeDamages = new Set([20, 35, 45, 30]);
-
 export default class GameObject implements Entity {
     isFakeObject = false;
 
@@ -114,62 +112,80 @@ export default class GameObject implements Entity {
         this.shootRange = data.shootRange ?? 0;
         this.shootRate = data.shootRate ?? 0;
         this.spawnPoint = data.spawnPoint ?? false;
+
+        this.simpleScale = this.isItem ||
+            (type >= 2 && type <= 4 && (type | 0) === type);
+
+        this.cachedScale = this.scale * (this.simpleScale ? 1 : 0.6) * this.colDiv;
+        this.placementScale = this.blocker || this.getScale(.6, this.isItem);
+        this.placementRadius = Math.max(
+            this.blocker || this.scale,
+            this.placementScale
+        );
+
+        this.simulationState = {
+            active: this.active,
+            sid: this.sid,
+            x,
+            y,
+            scale: this.cachedScale,
+            type,
+            dmg: this.dmg,
+            teleport: this.teleport,
+            boostSpeed: this.boostSpeed,
+            ignoreCollision: this.ignoreCollision,
+            trap: this.trap,
+            health: this.health,
+            ownerSID,
+            dir,
+            willBreak: this.willBreak
+        };
     }
 
-    private static typeIds = new Set([2, 3, 4]);
+    private readonly simpleScale: boolean;
+    readonly cachedScale: number;
+    readonly placementScale: number;
+    readonly placementRadius: number;
+    private readonly simulationState: GameObjectSimulationState;
 
     getScale(sM = 1, ig = false): number {
-        const isSimpleItem = this.isItem || GameObject.typeIds.has(this.type);
-        const baseScale = this.scale * (isSimpleItem ? 1 : 0.6 * sM);
-        return ig ? baseScale : baseScale * this.colDiv;
-    }
+        if (sM === 1 && !ig) return this.cachedScale;
 
-    private simulationState: GameObjectSimulationState = {
-        active: true,
-        sid: 0,
-        x: 0,
-        y: 0,
-        scale: 0,
-        type: 0,
-        dmg: 0,
-        teleport: false,
-        boostSpeed: 0,
-        ignoreCollision: false,
-        trap: false,
-        health: Infinity,
-        ownerSID: undefined,
-        dir: 0,
-        willBreak: false
-    };
+        const base = this.scale * (this.simpleScale ? 1 : 0.6 * sM);
+        return ig ? base : base * this.colDiv;
+    }
 
     deactivate() {
         this.active = false;
         this.simulationState.active = false;
     }
 
-    getSimulationState(): Readonly<GameObjectSimulationState> {
-        this.simulationState.active = this.isGhost ? false : this.active;
-        this.simulationState.sid = this.sid;
-        this.simulationState.x = this.x;
-        this.simulationState.y = this.y;
-        this.simulationState.type = this.type;
-        this.simulationState.dmg = this.dmg;
-        this.simulationState.teleport = this.teleport;
-        this.simulationState.boostSpeed = this.boostSpeed;
-        this.simulationState.scale = this.getScale();
-        this.simulationState.trap = this.trap;
-        this.simulationState.ignoreCollision = this.ignoreCollision;
-        this.simulationState.dir = this.dir;
-        this.simulationState.health = this.health;
-        this.simulationState.ownerSID = this.ownerSID;
-        this.simulationState.willBreak = this.willBreak;
+    syncSimulationState(): void {
+        const state = this.simulationState;
+        state.active = this.isGhost ? false : this.active;
+        state.dir = this.dir;
+        state.health = this.health;
+        state.willBreak = this.willBreak;
+    }
 
+    getSimulationState(): Readonly<GameObjectSimulationState> {
+        this.simulationState.sid = this.sid;
+        this.syncSimulationState();
         return this.simulationState;
     }
 
     update(delta: number) {
-        if (this.xWiggle) this.xWiggle *= Math.pow(0.99, delta);
-        if (this.yWiggle) this.yWiggle *= Math.pow(0.99, delta);
+        if (this.xWiggle || this.yWiggle) {
+            const decay = Math.pow(0.99, delta);
+            if (this.xWiggle) {
+                this.xWiggle *= decay;
+                if (this.xWiggle > -0.01 && this.xWiggle < 0.01) this.xWiggle = 0;
+            }
+            if (this.yWiggle) {
+                this.yWiggle *= decay;
+                if (this.yWiggle > -0.01 && this.yWiggle < 0.01) this.yWiggle = 0;
+            }
+        }
         if (this.turnSpeed) this.dir += this.turnSpeed * delta;
     }
 }

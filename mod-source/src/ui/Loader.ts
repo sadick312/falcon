@@ -64,14 +64,20 @@ const packetReplayerCancelBtn = getElem<"button">("packet-replayer-cancel-btn");
 const recentMultiplayerBtn = getElem<"button">("recent-multiplayer-btn");
 const largestRecentMultiplayerBtn = getElem<"button">("largest-recent-multiplayer-btn");
 
+let joinRequestId = 0;
+let activeReplayReader: FileReader | undefined;
+
 function hookMainMenuBtns() {
     singleplayerBtn.onclick = () => {
+        ++joinRequestId;
         loadingCirclePage.style.display = "flex";
         ServerBrowser.selectedOption = undefined; // a stale multiplayer pick would override localhost
         Client.connect();
     };
 
     multiplayerBtn.onclick = () => {
+        ++joinRequestId;
+        loadingCirclePage.style.display = "none";
         ServerBrowser.start();
     };
 
@@ -84,9 +90,11 @@ function hookMainMenuBtns() {
         const recent = ServerBrowser.readRecent();
         if (!recent) return;
         const region = recent.region;
+        const requestId = ++joinRequestId;
         loadingCirclePage.style.display = "flex";
 
         const bestServer = await ServerBrowser.getBest(region);
+        if (requestId !== joinRequestId) return;
         if (bestServer) {
             ServerBrowser.selectedOption = bestServer;
             Client.connect(bestServer.key, region, bestServer.name);
@@ -99,12 +107,14 @@ function hookMainMenuBtns() {
     recentMultiplayerBtn.onclick = async () => {
         const recent = ServerBrowser.readRecent();
         if (!recent) return;
+        const requestId = ++joinRequestId;
         loadingCirclePage.style.display = "flex";
 
         const server = await ServerBrowser.find(recent.key, recent.region);
+        if (requestId !== joinRequestId) return;
         if (server) {
             ServerBrowser.selectedOption = server;
-            Client.connect(server.key, recent.region, recent.name);
+            Client.connect(server.key, recent.region, server.name);
         } else {
             loadingCirclePage.style.display = "none";
             recentMultiplayerBtn.style.display = "none";
@@ -112,17 +122,23 @@ function hookMainMenuBtns() {
     };
 
     packetReplayerBtn.onclick = () => {
+        ++joinRequestId;
+        loadingCirclePage.style.display = "none";
         packetReplayerOptionsPage.style.display = "flex";
         mainMenu.style.display = "none";
     };
 
     packetReplayerCancelBtn.onclick = () => {
+        activeReplayReader?.abort();
+        activeReplayReader = undefined;
+        packetReplayerFileInput.value = "";
+        loadingCirclePage.style.display = "none";
         packetReplayerOptionsPage.style.display = "none";
         mainMenu.style.display = "flex";
     };
 
     openDiscordBtn.onclick = () => {
-        window.open("https://discord.gg/4KUJm7jNys", "_blank");
+        window.open("https://discord.gg/4KUJm7jNys", "_blank", "noopener");
     };
 
     packetReplayerFileBtn.onclick = () => {
@@ -139,19 +155,31 @@ function hookMainMenuBtns() {
         }
 
         const file: File = files[0];
+        activeReplayReader?.abort();
         const fileReader = new FileReader();
+        activeReplayReader = fileReader;
 
-        fileReader.onload = () => {
-            const result = fileReader.result;
-
-            if (!(result instanceof ArrayBuffer) || !PacketReplayer.start(result)) {
-                packetReplayerFileBtn.innerText = "Invalid replay. Choose another file";
-            }
-            packetReplayerFileInput.value = "";
-            loadingCirclePage.style.display = "none";
+        const invalid = () => {
+            packetReplayerFileBtn.innerText = "Invalid replay. Choose another file";
         };
 
-        fileReader.onerror = () => {
+        fileReader.onload = () => {
+            if (activeReplayReader !== fileReader) return;
+            try {
+                const result = fileReader.result;
+                if (!(result instanceof ArrayBuffer) || !PacketReplayer.start(result)) invalid();
+            } catch (error) {
+                console.error("[Falcon] Replay load failed", error);
+                invalid();
+            }
+        };
+
+        fileReader.onerror = invalid;
+
+        fileReader.onloadend = () => {
+            if (activeReplayReader !== fileReader) return;
+            activeReplayReader = undefined;
+            packetReplayerFileInput.value = "";
             loadingCirclePage.style.display = "none";
         };
 
@@ -213,6 +241,8 @@ export default class Loader {
                 this.toolSprites[tmp.src] = tmpSprite;
 
                 tmpSprite.onload = () => {
+                    tmpSprite.onload = null;
+                    tmpSprite.onerror = null;
                     tmpSprite.isLoaded = true;
 
                     const tmpPad = 1 / (tmpSprite.height / tmpSprite.width);
@@ -233,6 +263,10 @@ export default class Loader {
                     actionElem.style.backgroundImage = `url('${tmpCanvas.toDataURL()}')`;
                 };
 
+                tmpSprite.onerror = () => {
+                    tmpSprite.onload = null;
+                    tmpSprite.onerror = null;
+                };
                 tmpSprite.src = `../../img/weapons/${tmp.src}.png`;
             } else {
                 const tmpSprite = SpriteCache.getItemSprite(items.list[i - items.weapons.length], true);
@@ -264,9 +298,9 @@ export default class Loader {
         importTemporaryObjects();
         this.prepareUI();
 
-        Menu.init();
-        RendererSystem.init();
-        DisclaimerDisplay.show();
+        await Menu.init();
+        await RendererSystem.init();
+        await DisclaimerDisplay.show();
 
         Hook();
 

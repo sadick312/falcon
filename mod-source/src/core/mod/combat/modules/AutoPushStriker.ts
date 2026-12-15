@@ -4,6 +4,7 @@ import PlayerCombatManager from "@core/logic/players/core/PlayerCombatManager";
 import AttackManager from "@core/mod/combat/core/AttackManager";
 import AutoPusher from "@core/mod/combat/core/AutoPusher";
 import HatSystem from "@core/mod/defense/defense-modules/HatSystem";
+import AutoBreaker from "@core/mod/defense/modules/AutoBreaker";
 import BullspamMethod from "@core/mod/combat/modules/push-strikes/modules/BullspamMethod";
 import PredictiveMethod from "@core/mod/combat/modules/push-strikes/modules/PredictiveMethod";
 import ShameStrikeMethod from "@core/mod/combat/modules/push-strikes/modules/ShameStrikeMethod";
@@ -23,10 +24,11 @@ export default class AutoPusherStriker extends CombatModule {
     }
 
     protected canExecute() {
-        if (!AutoPusher.theSpike) return false;
-        if (!ModManager.enemyData.nearest) return false;
+        if (!AutoPusher.theSpike?.active || AutoPusher.theSpike.isGhost) return false;
+        if (!(AutoPusher.targetEnemy ?? ModManager.enemyData.nearest)) return false;
         if (AttackManager.isAttacking()) return false;
         if (!HatSystem.allowHatSwitch()) return false;
+        if (Client.player.trap && AutoBreaker.allSpikesBuffer.length) return false;
         return true;
     }
 
@@ -41,34 +43,33 @@ export default class AutoPusherStriker extends CombatModule {
 
     protected execute() {
         const player = Client.player;
-        if (!Menu.getValue("attackInPush")) return;
+        if (!player || !Menu.getValue("attackInPush")) return;
 
         const primaryId = player.weapons[0];
-        const isDaggers = primaryId === WEAPON_ID_MAP.DAGGERS;
-        const isHighDmg = primaryId === WEAPON_ID_MAP.POLEARM || primaryId === WEAPON_ID_MAP.KATANA;
-        const primary = PlayerCombatManager.fetch(player, 0);
+        const weapon = items.weapons[primaryId];
+        if (typeof primaryId !== "number" || !weapon || primaryId === WEAPON_ID_MAP.STICK) return;
 
-        let attackMethod: AutoPushStrikeTypes = "disabled";
+        const nearestEnemy = AutoPusher.targetEnemy ?? ModManager.enemyData.nearest;
+        const spike = AutoPusher.theSpike;
+        if (!nearestEnemy || !spike?.active || spike.isGhost) return;
 
-        if (isDaggers) {
-            const daggerMethod = parseInt(Menu.getValue("attackInPush:dagger_method"));
-            attackMethod = AutoPusherStriker.DAGGER_METHODS[daggerMethod] ?? "disabled";
-        } else if (isHighDmg) {
-            const highDmgMethod = parseInt(Menu.getValue("attackInPush:polearm_katana_method"));
-            attackMethod = AutoPusherStriker.HIGH_DMG_METHODS[highDmgMethod] ?? "disabled";
+        let attackMethod: AutoPushStrikeTypes;
+
+        if (primaryId === WEAPON_ID_MAP.DAGGERS) {
+            const method = parseInt(Menu.getValue("attackInPush:dagger_method"));
+            attackMethod = AutoPusherStriker.DAGGER_METHODS[method] ?? "disabled";
+        } else if (primaryId === WEAPON_ID_MAP.POLEARM || primaryId === WEAPON_ID_MAP.KATANA) {
+            const method = parseInt(Menu.getValue("attackInPush:polearm_katana_method"));
+            attackMethod = AutoPusherStriker.HIGH_DMG_METHODS[method] ?? "disabled";
         } else {
-            const genericMethod = parseInt(Menu.getValue("attackInPush:generic_method"));
-            attackMethod = AutoPusherStriker.GENERIC_METHODS[genericMethod] ?? "disabled";
+            const method = parseInt(Menu.getValue("attackInPush:generic_method"));
+            attackMethod = AutoPusherStriker.GENERIC_METHODS[method] ?? "disabled";
         }
 
         if (attackMethod === "disabled") return;
-        if (primary.id === WEAPON_ID_MAP.STICK) return;
+        if (!CombatUtils.getCombatDistance(nearestEnemy, player, weapon.range)) return;
 
-        const nearestEnemy = ModManager.enemyData.nearest!;
-        const isEnemyInRange = CombatUtils.getCombatDistance(nearestEnemy, player, items.weapons[primary.id].range);
-        if (!isEnemyInRange) return;
-
-        const spike = AutoPusher.theSpike!;
+        const primary = PlayerCombatManager.fetch(player, 0);
         const tick = ModManager.tick;
         const ctx = this.ctx;
 

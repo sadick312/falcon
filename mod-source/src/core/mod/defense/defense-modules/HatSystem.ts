@@ -6,36 +6,54 @@ import AttackManager from "@core/mod/combat/core/AttackManager";
 import CombatController from "@core/mod/combat/core/CombatController";
 import CombatUtils from "@core/mod/combat/utils/CombatUtils";
 import DefenseSystem from "@core/mod/defense/DefenseSystem";
+import MovementManager from "@core/mod/defense/defense-modules/MovementManager";
 import AutoBreaker from "@core/mod/defense/modules/AutoBreaker";
 import BreakerUtils from "@core/mod/defense/utils/BreakerUtils";
 import PingTracker from "@core/mod/utils/PingTracker";
 import ModManager from "@core/ModManager";
 import PacketTracker from "@core/utils/PacketTracker";
+import TickArbiter, { ArbiterPriority, ArbiterSlot } from "@core/utils/TickArbiter";
 import Menu from "@menu/Menu";
 import PacketMap from "@root/utils/socket/PacketMap";
 import ScriptConfig from "@utils/config/ScriptConfig";
 import getDistSq from "@utils/geometry/getDistSq";
 
-// Sandbox A/B build only. Keep constant Monkey Tail until a movement benefit is measured.
+// Constant Monkey Tail by default (faster + fewer packets); set FALCON_ADAPTIVE_ACCESSORIES=1 for A/B alternation.
 declare const __FALCON_ADAPTIVE_ACCESSORIES__: boolean;
 const ADAPTIVE_ACCESSORIES = typeof __FALCON_ADAPTIVE_ACCESSORIES__ !== "undefined" && __FALCON_ADAPTIVE_ACCESSORIES__;
 
 export default class HatSystem {
     static needTick = 0;
     static sentHatPacket = false;
+    private static bullTickPlanned = false;
+    private static bullTickCommitted = -1;
     private static stopMoveDuration = 0;
     private static readonly CLOWN_PROBE_TICKS = 9; // ~1 s
     private static lastClownProbeTick = -Infinity;
 
+    static beginTick() {
+        this.sentHatPacket = false;
+        this.bullTickPlanned = false;
+        if (Client.player && Client.player.shameCount <= 0) {
+            this.needTick = 0;
+        }
+    }
+
     /** Death: forget bull-tick timing and unconfirmed equips from the old life. */
     static reset() {
+        this.sentHatPacket = false;
         this.needTick = 0;
+        this.bullTickPlanned = false;
+        this.bullTickCommitted = -1;
         this.stopMoveDuration = 0;
         this.lastClownProbeTick = -Infinity; // probe right away if we respawn wearing hat 45
         this.pendingId[0] = -1;
         this.pendingId[1] = -1;
+        this.pendingTick[0] = -Infinity;
         this.pendingTick[1] = -Infinity;
-        this.earliestAccessoryEcho = -Infinity;
+        this.earliestEcho[0] = -Infinity;
+        this.earliestEcho[1] = -Infinity;
+        this.echoDeadline.fill(-Infinity);
     }
 
     /**
@@ -56,73 +74,82 @@ export default class HatSystem {
 
     static canTick(execute = true) {
         const player = Client.player;
-        if (player.shameCount <= 0) {
-            this.needTick = 0;
+        if (player.shameCount <= 0) return false;
+
+        const damageWithBull = DefenseSystem.state.totalDamage + (DefenseSystem.bullDamageIncluded ? 0 : 5);
+
+        if (damageWithBull >= 100 || damageWithBull >= player.health || player.health <= 25)
             return false;
+
+        if (!player.skins[STORE_HAT_MAP.BULL_HELMET] || player.clowned || player.trap)
+            return false;
+
+        const tickOffset = (ModManager.serverTick - player.bullTick) % 9;
+        const eligible = tickOffset === 0 || this.needTick > 1;
+
+        if (eligible && execute) {
+            this.bullTickPlanned = true;
         }
 
-        const tickOffset = (ModManager.tick - player.bullTick) % 9;
+        return eligible;
+    }
 
-        if (DefenseSystem.state.totalDamage + 5 >= 100)
-            return false; // don't bTick when we can get sync'd by 100+ dmg
+    private static commitBullTick() {
+        if (!this.bullTickPlanned) return;
+        const tick = ModManager.tick;
+        if (this.bullTickCommitted === tick) return;
+        if (this.wornHat() !== STORE_HAT_MAP.BULL_HELMET) return;
 
-        if (!player.skins[STORE_HAT_MAP.BULL_HELMET] || player.clowned)
-            return false;
-
-        if (tickOffset === 0 && execute) {
-            Client.player.bullTick = ModManager.tick + 1;
+        const player = Client.player;
+        const serverTick = ModManager.serverTick;
+        if ((serverTick - player.bullTick) % 9 === 0) {
+            player.bullTick = serverTick + 1;
             this.needTick++;
         }
 
-        return tickOffset === 0 || this.needTick > 1;
+        const wasIncluded = DefenseSystem.bullDamageIncluded;
+        DefenseSystem.includeBullDamage();
+        if (!wasIncluded) {
+            const brain = ModManager.brainState;
+            brain.totalDamage = DefenseSystem.state.totalDamage;
+            brain.sources.push("bTick");
+        }
+        this.bullTickCommitted = tick;
     }
 
     private static readonly DAGGER_RANGE_SQ = Math.pow((items.weapons[WEAPON_ID_MAP.DAGGERS].range + 63) * 1.3, 2);
 
-    private static isDaggerInRange(enemy: Player) {
+    private static isDaggerInRange(enemy: Player, distSq: number) {
         const player = Client.player;
         const rangeSq = this.DAGGER_RANGE_SQ;
-        const distSq = getDistSq(player.real_position, enemy.real_position);
         if (distSq <= rangeSq) return true;
 
         const nextDistSq = getDistSq(player.next_position, enemy.next_position);
         return nextDistSq < distSq && nextDistSq <= rangeSq;
     }
 
-    private static weaponDataArrayBuffer: [0 | 1, number][] = [[0, 0], [1, 15]];
-
     private static canDaggerEscape(enemy: Player) {
         const trap = enemy.trap;
         if (!trap) return true;
 
         const weaponData = enemy.weaponData;
-        const breakWeapons = this.weaponDataArrayBuffer;
-        let checkLength = 1;
+        const primary = weaponData.primary;
+        const secondary = weaponData.secondary;
 
-        breakWeapons[0][1] = weaponData.primary;
-        breakWeapons[1][1] = weaponData.secondary;
+        if (
+            BreakerUtils.hitsUntilBreak(enemy, primary, trap.health) === 1 &&
+            enemy.getReload(0) === 1
+        ) return true;
 
-        if (weaponData.secondary === WEAPON_ID_MAP.GREAT_HAMMER) {
-            checkLength++;
-        }
-
-        for (let i = 0; i < checkLength; i++) {
-            const group = breakWeapons[i][0];
-            const weaponId = breakWeapons[i][1];
-            const hitsUntilBreak = BreakerUtils.hitsUntilBreak(enemy, weaponId, trap.health);
-            if (hitsUntilBreak !== 1) continue;
-
-            const reload = enemy.getReload(group);
-            if (reload === 1) return true;
-        }
-
-        return false;
+        return secondary === WEAPON_ID_MAP.GREAT_HAMMER &&
+            BreakerUtils.hitsUntilBreak(enemy, secondary, trap.health) === 1 &&
+            enemy.getReload(1) === 1;
     }
 
-    private static shouldUseDaggerSoldier(enemy: Player) {
+    private static shouldUseDaggerSoldier(enemy: Player, distSq: number) {
         if (Client.player.trap) return true;
         if (!this.canDaggerEscape(enemy)) return false;
-        return this.isDaggerInRange(enemy);
+        return this.isDaggerInRange(enemy, distSq);
     }
 
     private static shouldUsePolearmSoldier(enemy: Player) {
@@ -142,29 +169,42 @@ export default class HatSystem {
     }
 
     private static readonly DEFENSIVE_GEAR_DIST_SQ = 200 * 200;
+    private static readonly POLEARM_THREAT_RANGE_SQ = (items.weapons[WEAPON_ID_MAP.POLEARM].range + 80) ** 2;
 
-    private static shouldUseDefensiveGear(enemy: Player) {
+    private static shouldUseDefensiveGear(enemy: Player, distSq: number) {
         const primaryId = enemy.weaponData.primary;
 
         if (primaryId === WEAPON_ID_MAP.DAGGERS) {
-            return this.shouldUseDaggerSoldier(enemy);
+            return this.shouldUseDaggerSoldier(enemy, distSq);
         }
 
-        if (getDistSq(Client.player.real_position, enemy.real_position) > this.DEFENSIVE_GEAR_DIST_SQ) return false;
-        if (primaryId === WEAPON_ID_MAP.POLEARM) return this.shouldUsePolearmSoldier(enemy);
+        if (primaryId === WEAPON_ID_MAP.POLEARM) {
+            if (distSq > this.POLEARM_THREAT_RANGE_SQ) return false;
+            return this.shouldUsePolearmSoldier(enemy);
+        }
+
+        if (distSq > this.DEFENSIVE_GEAR_DIST_SQ) return false;
         return true;
     }
 
-    private static readonly RIVER_TOP = 6850;
-    private static readonly RIVER_BOTTOM = 7550;
+    private static readonly RIVER_TOP = ScriptConfig.MAP_SIZE / 2 - 362;
+    private static readonly RIVER_BOTTOM = ScriptConfig.MAP_SIZE / 2 + 362;
 
-    private static fetchBestHat(): STORE_HAT_ID {
+    private static fetchBestHat(plannedAccId: STORE_ACCESSORY_ID, forcedHat: STORE_HAT_ID, enemyDistSq: number, allowDefensiveHats: boolean): STORE_HAT_ID {
         const player = Client.player;
-        const currentKillAction = AttackManager.currentAttackAction;
         const activityList = ModManager.activityList;
+        const isMoving = typeof MovementManager.getMoveDir(true) === "number";
+        if (isMoving)
+            this.stopMoveDuration = 0;
+
+        if (forcedHat !== STORE_HAT_MAP.IGNORE) {
+            activityList.push(forcedHat === STORE_HAT_MAP.SOLDIER_HELMET ? "forceSoldier" : "forceEMP");
+            return forcedHat;
+        }
+
+        const currentKillAction = AttackManager.currentAttackAction;
         const nearestEnemy = ModManager.enemyData.nearest;
         const rangedInstaThreats = ModManager.enemyData.rangedInstaThreats;
-        const allowDefensiveHats = !!Menu.getValue("defensiveHatSwitching");
         const hasSoldier = !!player.skins[STORE_HAT_MAP.SOLDIER_HELMET];
         const canUseSpikeGear =
             allowDefensiveHats &&
@@ -172,36 +212,36 @@ export default class HatSystem {
             !DefenseSystem.canPlaceOnMe &&
             DefenseSystem.state.spikeThreats === 0 &&
             player.skins[STORE_HAT_MAP.SPIKE_GEAR] &&
-            this.wornTail() === STORE_ACCESSORY_MAP.CORRUPT_X_WINGS;
-
-        if (typeof Client.lastMoveDir === "number")
-            this.stopMoveDuration = 0;
-
-        const forcedHat = this.forcedDefenseHat();
-        if (forcedHat !== STORE_HAT_MAP.IGNORE) {
-            activityList.push(forcedHat === STORE_HAT_MAP.SOLDIER_HELMET ? "forceSoldier" : "forceEMP");
-            return forcedHat;
-        }
+            (plannedAccId === STORE_ACCESSORY_MAP.CORRUPT_X_WINGS || (plannedAccId === STORE_ACCESSORY_MAP.IGNORE && this.wornTail() === STORE_ACCESSORY_MAP.CORRUPT_X_WINGS));
 
         if (currentKillAction) {
             const id = currentKillAction.skinData[0];
             const isAccessory = currentKillAction.skinData[1];
-            if (!isAccessory) return id as STORE_HAT_ID;
+            if (!isAccessory && (id === 0 || player.skins[id])) return id as STORE_HAT_ID;
         }
 
-        const tapModeHat = AttackManager.oneTicker.getMoveHat();
-        if (AttackManager.oneTicker.tapMode && tapModeHat !== STORE_HAT_MAP.IGNORE) {
+        const tapModeHat = AttackManager.oneTicker.tapMode ? AttackManager.oneTicker.getMoveHat() : STORE_HAT_MAP.IGNORE;
+        if (tapModeHat !== STORE_HAT_MAP.IGNORE) {
             return tapModeHat;
         }
 
         if (CombatController.skinIndex !== STORE_HAT_MAP.IGNORE) {
-            if (allowDefensiveHats && CombatController.skinIndex !== STORE_HAT_MAP.TANK_GEAR) {
+            const ownsCombatHat = CombatController.skinIndex === 0 || !!player.skins[CombatController.skinIndex];
+            if (allowDefensiveHats && (!ownsCombatHat || CombatController.skinIndex !== STORE_HAT_MAP.TANK_GEAR)) {
                 if (hasSoldier && (CombatController.mustBeSoldier || DefenseSystem.state.spikeThreats > 0))
                     return STORE_HAT_MAP.SOLDIER_HELMET;
 
                 if (player.skins[STORE_HAT_MAP.EMP_HELMET]) {
                     if (player.turretThreats > 0 || (!AutoBreaker.allSpikesBuffer.length && rangedInstaThreats > 0))
                         return STORE_HAT_MAP.EMP_HELMET;
+                }
+
+                if (
+                    hasSoldier &&
+                    CombatController.skinIndex === STORE_HAT_MAP.SOLDIER_HELMET &&
+                    (CombatController.currentMode === "object breaking" || CombatController.currentMode === "pit object breaking")
+                ) {
+                    return STORE_HAT_MAP.SOLDIER_HELMET;
                 }
 
                 if (this.canTick()) {
@@ -213,10 +253,10 @@ export default class HatSystem {
                     return STORE_HAT_MAP.SPIKE_GEAR;
             }
 
-            return CombatController.skinIndex;
+            if (ownsCombatHat) return CombatController.skinIndex;
         }
 
-        if (allowDefensiveHats && rangedInstaThreats > 0 && typeof Client.lastMoveDir !== "number" && player.skins[STORE_HAT_MAP.EMP_HELMET])
+        if (allowDefensiveHats && rangedInstaThreats > 0 && !isMoving && player.skins[STORE_HAT_MAP.EMP_HELMET])
             return STORE_HAT_MAP.EMP_HELMET;
 
         if (this.canTick()) {
@@ -229,8 +269,13 @@ export default class HatSystem {
 
         if (canUseSpikeGear) return STORE_HAT_MAP.SPIKE_GEAR;
 
-        if (allowDefensiveHats && hasSoldier && nearestEnemy && this.shouldUseDefensiveGear(nearestEnemy)) {
+        if (allowDefensiveHats && hasSoldier && nearestEnemy && this.shouldUseDefensiveGear(nearestEnemy, enemyDistSq)) {
             return STORE_HAT_MAP.SOLDIER_HELMET;
+        }
+
+        // Stuck in a trap: movement hats (Flipper/Winter/Booster) do nothing; stay in Soldier between break hits.
+        if (player.trap) {
+            return allowDefensiveHats && hasSoldier ? STORE_HAT_MAP.SOLDIER_HELMET : STORE_HAT_MAP.IGNORE;
         }
 
         if (player.real_position.y >= this.RIVER_TOP && player.real_position.y <= this.RIVER_BOTTOM && player.skins[STORE_HAT_MAP.FLIPPER_HAT]) {
@@ -241,7 +286,7 @@ export default class HatSystem {
             return STORE_HAT_MAP.WINTER_CAP;
         }
 
-        if (typeof Client.lastMoveDir === "number" && player.skins[STORE_HAT_MAP.BOOSTER_HAT]) {
+        if (isMoving && player.skins[STORE_HAT_MAP.BOOSTER_HAT]) {
             return STORE_HAT_MAP.BOOSTER_HAT;
         }
 
@@ -264,7 +309,7 @@ export default class HatSystem {
     }
 
     // An optional speed switch must never claim the reserved slot ahead of a hat.
-    private static fetchBestAccessory(): STORE_ACCESSORY_ID | "alternate" {
+    private static fetchBestAccessory(enemyDistSq: number, isBreakingMode: boolean): STORE_ACCESSORY_ID | "alternate" {
         const currentKillAction = AttackManager.currentAttackAction;
         const player = Client.player;
         const nearestEnemy = ModManager.enemyData.nearest;
@@ -272,12 +317,12 @@ export default class HatSystem {
         const hasShadowWings = !!player.tails[STORE_ACCESSORY_MAP.SHADOW_WINGS];
         const hasBloodWings = !!player.tails[STORE_ACCESSORY_MAP.BLOOD_WINGS];
         const hasMonkeyTail = !!player.tails[STORE_ACCESSORY_MAP.MONKEY_TAIL];
-        const enemyDistSq = nearestEnemy ? getDistSq(player.real_position, nearestEnemy.real_position) : Infinity;
         const hasHitAction = !!currentKillAction && !currentKillAction.noAttack;
         const mode = CombatController.currentMode;
-        const adaptive = ADAPTIVE_ACCESSORIES && !!Menu.getValue("speedNearEnemy");
+        const speedNearEnemy = !!Menu.getValue("speedNearEnemy");
+        const adaptive = ADAPTIVE_ACCESSORIES && speedNearEnemy;
         // A real hit never rides Monkey Tail: it swaps to a combat wing this tick, even trapped or breaking
-        const isBreaking = !hasHitAction && (!!player.trap || mode === "autobreak" || mode === "autobreakspike" || mode === "object breaking" || mode === "pit object breaking" || mode === "tankspam");
+        const isBreaking = !hasHitAction && (!!player.trap || isBreakingMode);
         const isAttacking = hasHitAction || (mode !== "none" && !isBreaking);
         if (!adaptive) {
             if (currentKillAction?.skinData[1]) return currentKillAction.skinData[0] as STORE_ACCESSORY_ID;
@@ -288,35 +333,45 @@ export default class HatSystem {
             if (isBullMelee) return this.bestCombatWing(player, hasShadowWings);
         }
 
-        const isCloseFighter = !!nearestEnemy && CombatUtils.isAttackPrimary(primaryId) && enemyDistSq <= this.CLOSE_DISTANCE_SQ;
-        if (isCloseFighter) {
-            const isWithinClosestRange = enemyDistSq <= this.SUPER_CLOSE_DISTANCE_SQ;
+        const isCloseFighter = !!nearestEnemy &&
+            enemyDistSq <= this.CLOSE_DISTANCE_SQ &&
+            CombatUtils.isAttackPrimary(primaryId);
+        const antiBull = enemyDistSq <= this.SUPER_CLOSE_DISTANCE_SQ &&
+            player.tails[STORE_ACCESSORY_MAP.CORRUPT_X_WINGS] && Menu.getValue("antiBull");
+        if (isCloseFighter && antiBull) {
 
             const enemyPrimaryId = nearestEnemy.weaponData.primary;
             const isAntiBullable = CombatUtils.isAntiBullablePrimary(enemyPrimaryId) ||
                 (enemyPrimaryId === WEAPON_ID_MAP.DAGGERS && primaryId === WEAPON_ID_MAP.POLEARM && player.weaponData.primaryVariant >= WEAPON_VARIANT_MAP.DIAMOND);
 
-            const hasAntiBullWeapon = CombatUtils.isAttackPrimary(player.weaponData.primary);
-            const isAntiBullOn = Menu.getValue("antiBull");
-            const canUseCXWings =
-                isWithinClosestRange &&
-                isAntiBullOn &&
-                hasAntiBullWeapon &&
-                isAntiBullable &&
-                player.tails[STORE_ACCESSORY_MAP.CORRUPT_X_WINGS];
-
-            if (canUseCXWings) return STORE_ACCESSORY_MAP.CORRUPT_X_WINGS;
+            if (isAntiBullable) return STORE_ACCESSORY_MAP.CORRUPT_X_WINGS;
         }
 
-        // Trapped or breaking (user choice 2026-12-10, replaces the 2026-12-09 Monkey rule): keep the combat wing on
-        // the whole time instead of flipping Monkey <-> wing every hit. Monkey Tail only if no combat wing is owned.
-        // Break damage has no tail factor (BreakerUtils.getObjectDamage); a real hit takes the attacking branch.
+        // Trapped: close enemy with antiBull uses Corrupt X Wings; trap escape tick uses Monkey Tail;
+        // otherwise stay on combat wing (no wasted packets alternating while unable to move).
+        if (isBreaking && player.trap) {
+            if (nearestEnemy && antiBull) {
+                return STORE_ACCESSORY_MAP.CORRUPT_X_WINGS;
+            }
+            if (player.trap.willBreak && hasMonkeyTail && speedNearEnemy) {
+                ModManager.activityList.push("trapEscapeSpeed");
+                return STORE_ACCESSORY_MAP.MONKEY_TAIL;
+            }
+        }
+
+        // Breaking outside a trap (tankSpam / object breaking): Monkey Tail has no building damage penalty,
+        // so keeping Monkey Tail gives full break damage + max (+35%) movement speed with zero extra switches.
+        if (isBreaking && !player.trap && hasMonkeyTail) {
+            ModManager.activityList.push("breakerMonkeyTail");
+            return STORE_ACCESSORY_MAP.MONKEY_TAIL;
+        }
+
         if (isBreaking && hasMonkeyTail && !hasShadowWings && !hasBloodWings) {
             ModManager.activityList.push("breakerMonkeyTail");
             return STORE_ACCESSORY_MAP.MONKEY_TAIL;
         }
 
-        // Holding a mode through reload is not a hit. Breakers keep their wing during the entire break.
+        // Holding a mode through reload is not a hit.
         const hit = adaptive ? hasHitAction || (!isBreaking && CombatController.attackState.confirm) : isAttacking;
         if (isBreaking || hit) {
             // Anti shame grind: eating right after a hit raises shame (7 = clown). With high shame,
@@ -324,10 +379,10 @@ export default class HatSystem {
             if (
                 hit &&
                 nearestEnemy &&
-                Menu.getValue("bloodWingsOptimizations") &&
                 hasBloodWings &&
                 player.shameCount >= this.BLOOD_WINGS_SHAME &&
-                enemyDistSq <= this.CLOSE_DISTANCE_SQ
+                enemyDistSq <= this.CLOSE_DISTANCE_SQ &&
+                Menu.getValue("bloodWingsOptimizations")
             ) {
                 ModManager.activityList.push("bloodWings");
                 return STORE_ACCESSORY_MAP.BLOOD_WINGS;
@@ -335,13 +390,14 @@ export default class HatSystem {
             return this.bestCombatWing(player, hasShadowWings);
         }
 
-        if (adaptive && enemyDistSq <= this.CLOSE_DISTANCE_SQ && hasMonkeyTail && hasShadowWings) {
+        // Adaptive A/B mode only: alternate Monkey Tail / Shadow Wings while moving near an enemy.
+        if (adaptive && hasMonkeyTail && hasShadowWings && enemyDistSq <= this.CLOSE_DISTANCE_SQ && typeof MovementManager.getMoveDir(true) === "number") {
             ModManager.activityList.push("speedNearEnemy");
             return "alternate";
         }
 
         // Speed Near Enemy off: old behavior, Shadow Wings whenever a close enemy is in fight range
-        if (isCloseFighter && hasShadowWings && !Menu.getValue("speedNearEnemy")) return STORE_ACCESSORY_MAP.SHADOW_WINGS;
+        if (isCloseFighter && hasShadowWings && !speedNearEnemy) return STORE_ACCESSORY_MAP.SHADOW_WINGS;
 
         // Not attacking: Monkey Tail for speed (+35%; Shadow Wings only give +10%)
         if (hasMonkeyTail) {
@@ -354,10 +410,11 @@ export default class HatSystem {
 
     // Equips we sent that the server has not echoed back yet, per slot [hat, accessory].
     // The echo takes one RTT: 2 ticks once ping > ~111 ms. Reading only the server value meant every
-    // swap was sent twice and a fast swap back (Bull tick -> Soldier) was skipped for a tick.
+    // swap was sent twice and a fast swap back (Bull -> Soldier -> Bull) was misread as already echoed.
+    private static readonly echoDeadline = [-Infinity, -Infinity];
     private static readonly pendingId = [-1, -1];
-    private static readonly pendingTick = [0, -Infinity];
-    private static earliestAccessoryEcho = -Infinity;
+    private static readonly pendingTick = [-Infinity, -Infinity];
+    private static readonly earliestEcho = [-Infinity, -Infinity];
 
     private static wornId(isAccessory: boolean) {
         const slot = isAccessory ? 1 : 0;
@@ -365,16 +422,18 @@ export default class HatSystem {
         const serverId = isAccessory ? player.tailIndex : player.skinIndex;
         const pending = this.pendingId[slot];
         if (pending === -1) return serverId;
-        // On a rapid A -> B -> A, the old A is not an acknowledgement of the second request.
-        if (isAccessory && serverId === pending && ModManager.tick < this.earliestAccessoryEcho) return pending;
 
-        // Clear once the server shows it, or after the echo is overdue (lost/rejected: trust the server again)
-        const echoTicks = Math.ceil(PingTracker.getSmoothedPing() / ScriptConfig.SERVER_UPDATE_SPEED) + 1;
-        if (serverId === pending || ModManager.tick - this.pendingTick[slot] > echoTicks) {
-            this.pendingId[slot] = -1;
-            return serverId;
+        const tick = ModManager.tick;
+
+        if (serverId === pending) {
+            // An old echo must not acknowledge a rapid swap back.
+            if (tick < this.earliestEcho[slot]) return pending;
+        } else if (!(tick > this.echoDeadline[slot])) {
+            return pending;
         }
-        return pending;
+
+        this.pendingId[slot] = -1;
+        return serverId;
     }
 
     /** Accessory the server will have when our next packets land (unconfirmed equip, else server value). */
@@ -388,7 +447,8 @@ export default class HatSystem {
     }
 
     static storeEquip(id: number, isAccessory: boolean, allowExtraPacket = false) {
-        if (isAccessory && this.pendingTick[1] === ModManager.tick) return;
+        const slot = isAccessory ? 1 : 0;
+        if (this.pendingTick[slot] === ModManager.tick) return;
         const player = Client.player;
         const pool = isAccessory ? player.tails : player.skins;
         if ((id !== 0 && !pool[id]) || this.wornId(isAccessory) === id) return;
@@ -396,14 +456,21 @@ export default class HatSystem {
         if (this.sentHatPacket && (!allowExtraPacket || PacketTracker.request("HAT_SWITCH", 1) < 1)) return;
 
         this.sentHatPacket = true;
+        const equipPrio = !isAccessory && id === this.forcedDefenseHat()
+            ? ArbiterPriority.SURVIVE
+            : AttackManager.currentAttackAction
+                ? ArbiterPriority.KILL
+                : ArbiterPriority.PRESSURE;
+        TickArbiter.observe(isAccessory ? ArbiterSlot.ACCESSORY : ArbiterSlot.HAT, equipPrio, isAccessory ? "acc" : "hat");
         Client.socket.sendMsg(PacketMap.CLIENT_TO_SERVER.STORE, false, id, isAccessory);
-        const slot = isAccessory ? 1 : 0;
-        if (isAccessory) {
-            this.earliestAccessoryEcho = this.pendingId[1] === -1 ? -Infinity :
-                ModManager.tick + Math.ceil(PingTracker.getSmoothedPing() / ScriptConfig.SERVER_UPDATE_SPEED);
-        }
+        // A later ping sample must not shorten a swap-back's echo window.
+        const tick = ModManager.tick;
+        const arrival = tick + Math.ceil(PingTracker.getSmoothedPing() / ScriptConfig.SERVER_UPDATE_SPEED);
+        const hadPending = this.pendingId[slot] !== -1;
+        this.earliestEcho[slot] = hadPending ? Math.max(this.earliestEcho[slot], arrival) : -Infinity;
+        this.echoDeadline[slot] = hadPending ? Math.max(this.echoDeadline[slot], arrival + 1) : arrival + 1;
         this.pendingId[slot] = id;
-        this.pendingTick[slot] = ModManager.tick;
+        this.pendingTick[slot] = tick;
         if (isAccessory) ModManager.brainState.accUsed = id;
         else ModManager.brainState.hatUsed = id;
     }
@@ -422,9 +489,22 @@ export default class HatSystem {
         // the equip, an expired one takes it and clears `clowned`.
         // Leaving Monkey Tail (hits at 20%) takes the tick's equip slot before the hat, so a hit this tick
         // always lands at 100%; the hat then needs an extra packet from the budget.
-        const choice = this.fetchBestAccessory();
+        const enemy = ModManager.enemyData.nearest;
+        const enemyDistSq = enemy ? getDistSq(Client.player.real_position, enemy.real_position) : Infinity;
+        const currentAction = AttackManager.currentAttackAction;
+        const mode = CombatController.currentMode;
+        const isBreakingMode = (mode === "autobreak" || mode === "autobreakspike" || mode === "object breaking" || mode === "pit object breaking" || mode === "tankspam");
+        const allowDefensiveHats = !!Menu.getValue("defensiveHatSwitching");
+        const choice = this.fetchBestAccessory(enemyDistSq, isBreakingMode);
         const accId = choice === "alternate" ? STORE_ACCESSORY_MAP.IGNORE : choice;
+        const isPlayerHit = (!!currentAction && !currentAction.noAttack) ||
+            (CombatController.attackState.confirm && !isBreakingMode && !Client.player.trap);
+        const forcedHat = this.forcedDefenseHat();
+        // Only leave Monkey Tail BEFORE the hat on a real player hit (never ahead of a lethal defense hat).
+        // Otherwise equip the hat first so hats and wings never race or drop each other in combat.
         const leaveMonkey =
+            forcedHat === STORE_HAT_MAP.IGNORE &&
+            isPlayerHit &&
             accId !== STORE_ACCESSORY_MAP.IGNORE &&
             accId !== STORE_ACCESSORY_MAP.MONKEY_TAIL &&
             this.wornTail() === STORE_ACCESSORY_MAP.MONKEY_TAIL;
@@ -432,11 +512,15 @@ export default class HatSystem {
 
         const clowned = Client.player.clowned;
         const probeClown = clowned && ModManager.tick - this.lastClownProbeTick >= this.CLOWN_PROBE_TICKS;
-        const hatId = clowned && !probeClown ? STORE_HAT_MAP.IGNORE : this.fetchBestHat();
+        if (!clowned) this.lastClownProbeTick = -Infinity;
+        let hatId = clowned && !probeClown ? STORE_HAT_MAP.IGNORE : this.fetchBestHat(accId, forcedHat, enemyDistSq, allowDefensiveHats);
+        // A fresh spawn may own no hats. Unequip is still a valid recovery probe.
+        if (probeClown && hatId === STORE_HAT_MAP.IGNORE) hatId = 0;
         if (hatId !== STORE_HAT_MAP.IGNORE) {
-            if (probeClown) this.lastClownProbeTick = ModManager.tick;
             this.storeEquip(hatId, false, leaveMonkey);
+            if (probeClown && this.pendingTick[0] === ModManager.tick) this.lastClownProbeTick = ModManager.tick;
         }
+        this.commitBullTick();
 
         if (leaveMonkey) return;
         if (ADAPTIVE_ACCESSORIES && choice === "alternate") {
@@ -448,8 +532,11 @@ export default class HatSystem {
             }
             return;
         }
-        const urgentWingSwap = accId === STORE_ACCESSORY_MAP.BLOOD_WINGS ||
-            (ADAPTIVE_ACCESSORIES && accId === STORE_ACCESSORY_MAP.CORRUPT_X_WINGS && !!Menu.getValue("speedNearEnemy"));
+        const urgentWingSwap =
+            isPlayerHit ||
+            accId === STORE_ACCESSORY_MAP.BLOOD_WINGS ||
+            accId === STORE_ACCESSORY_MAP.CORRUPT_X_WINGS ||
+            (!!Client.player.trap?.willBreak && accId === STORE_ACCESSORY_MAP.MONKEY_TAIL);
         if (this.sentHatPacket && !urgentWingSwap) return;
         if (accId !== STORE_ACCESSORY_MAP.IGNORE) this.storeEquip(accId, true, urgentWingSwap);
     }

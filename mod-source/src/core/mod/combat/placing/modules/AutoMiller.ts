@@ -1,7 +1,10 @@
 import items from "@constants/items";
 import Client from "@core/Client";
 import AttackManager from "@core/mod/combat/core/AttackManager";
+import AutoPusher from "@core/mod/combat/core/AutoPusher";
+import CombatController from "@core/mod/combat/core/CombatController";
 import PlacementSystem from "@core/mod/combat/core/PlacementSystem";
+import MovementManager from "@core/mod/defense/defense-modules/MovementManager";
 import DefenseSystem from "@core/mod/defense/DefenseSystem";
 import ModManager from "@core/ModManager";
 import PacketTracker from "@core/utils/PacketTracker";
@@ -24,24 +27,36 @@ export default class AutoMiller {
         const item = items.list[millId];
         if (!item) return;
 
-        // Pause milling during active combat or incoming damage so PLACE packets go to AutoPlacer/AutoHealer
-        if (AttackManager.isAttacking() || DefenseSystem.state.totalDamage > 0) return;
+        // Pause milling during active combat, pushing, combat placement, or incoming damage so PLACE packets go to AutoPlacer/AutoHealer
+        if (
+            AttackManager.hasCurrentAttack() ||
+            AttackManager.hasPendingAttack() ||
+            CombatController.attackState.confirm ||
+            CombatController.manualAutoGather ||
+            AutoPusher.autoPushing ||
+            PlacementSystem.totalPlacements > 0 ||
+            DefenseSystem.alreadyHealed ||
+            DefenseSystem.state.totalDamage > 0
+        ) return;
 
         const playerPos = player.real_position;
 
         if (getDistSq(this.data, playerPos) > this.DISTANCE_TO_MAINTAIN) {
+            const moveDir = MovementManager.getMoveDir(true);
             const belowCap = (player.itemCounts[item.group.id] ?? 0) < Client.getItemLimit(item.group);
-            if (typeof Client.lastMoveDir == "number" && this.data.status && belowCap) {
+            if (typeof moveDir === "number" && this.data.status && belowCap) {
                 const allowed = PacketTracker.request("PLACE", 3);
                 if (allowed <= 0) return;
 
-                const direction = Client.lastMoveDir + Math.PI;
-                let count = player.itemCounts[item.group.id];
-
-                if (allowed >= 1) count = PlacementSystem.place(millId, direction, count);
-                if (allowed >= 2) count = PlacementSystem.place(millId, direction - 1.20427718, count);
-                if (allowed >= 3) PlacementSystem.place(millId, direction + 1.20427718, count);
-
+                // checkPlace also skips spots the world shows as taken (a mill behind us, a wall), so a blocked
+                // spot no longer costs 3 packets for a place the server rejects, and one blocked side
+                // doesn't stop the other two.
+                const direction = moveDir + Math.PI;
+                let placed = 0;
+                if (PlacementSystem.checkPlace(millId, direction)) placed++;
+                if (allowed >= 2 && PlacementSystem.checkPlace(millId, direction - 1.20427718)) placed++;
+                if (allowed >= 3 && PlacementSystem.checkPlace(millId, direction + 1.20427718)) placed++;
+                if (!placed) return;
                 ModManager.activityList.push("autoMills");
             } else if (!belowCap) {
                 this.data.status = false;
@@ -51,4 +66,4 @@ export default class AutoMiller {
             this.data.y = player.real_position.y;
         }
     }
-}
+}

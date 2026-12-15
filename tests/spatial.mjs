@@ -1,6 +1,7 @@
 // node tests/spatial.mjs [--bench] [--compare]   (--compare needs the original Git history)
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
+import fs from "node:fs";
 import path from "node:path";
 import { build } from "esbuild";
 
@@ -25,13 +26,24 @@ async function loadEngine(baseline = false) {
         external: ["@ui/*", "@services/*", "@menu/*", "@core/socket/*", "@core/utils/*",
             "@core/ModManager", "@core/mod/combat/*", "@core/mod/defense/*", "@constants/Player",
             "@core/logic/PotentialObjectManager", "@core/logic/players/core/*", "@utils/dom/*",
-            "@core/menu/Menu", "@placing/AngleGrader"],
+            "@core/menu/Menu", "@placing/AngleGrader", "@rendering/*", "@root/wasm/*"],
         plugins: baseline ? [{
             name: "baseline",
             setup(plugin) {
+                const gitShow = rel => execFileSync("git", ["show", "a5ffc69:" + rel], { cwd: root, encoding: "utf8" });
+                plugin.onResolve({ filter: /^@utils\/.+$/ }, args => {
+                    const rel = "mod-source/src/utils/utils/" + args.path.slice("@utils/".length) + ".ts";
+                    if (!fs.existsSync(path.join(root, rel))) {
+                        return { path: rel, namespace: "baseline-git" };
+                    }
+                    return null;
+                });
+                plugin.onLoad({ filter: /.*/, namespace: "baseline-git" }, ({ path: rel }) => ({
+                    contents: gitShow(rel),
+                    loader: "ts"
+                }));
                 plugin.onLoad({ filter: /[/\\](ObjectManager|ObjectPool|MovementPhysicsSimulator|AngleFinder|Angle)\.ts$/ }, ({ path: file }) => ({
-                    contents: execFileSync("git", ["show", "a5ffc69:" + path.relative(root, file).split(path.sep).join("/")],
-                        { cwd: root, encoding: "utf8" }),
+                    contents: gitShow(path.relative(root, file).split(path.sep).join("/")),
                     loader: "ts"
                 }));
             }
@@ -46,6 +58,8 @@ async function loadEngine(baseline = false) {
         "@core/ModManager": { enemyData: { nearby: [] } },
         "@menu/Menu": { getValue: () => false },
         "@core/menu/Menu": { getValue: () => "7" },
+        "@rendering/utils/core/renderPlayers": { clearFailedRenders() {} },
+        "@root/wasm/falconWasmCore": { computeAnglesWasm: () => null },
         "@constants/Player": class { static copyState(p) { return { ...p }; } }
     };
     new Function("module", "require", outputFiles[0].text)(module, id => mocks[id] ?? {});
@@ -158,6 +172,10 @@ function checkAngles(engine) {
     assert.equal(sample.spikePush.size + sample.pitSpike.size + sample.kill.size, 0, "drop grades on reuse");
     local.next_state.x = 5600;
     assert.equal(finder.compute(local, { spike: true, replace: true }), 0, "check predicted replacement origin");
+    const sampleBuf = new Float32Array(70);
+    const intervals = Float32Array.of(0, 0.02, 0.03, 0.05, 0.06, 1.06);
+    const sampleCount = finder.getSample(sampleBuf, intervals, 6, 1.04, 16);
+    assert.ok(sampleCount <= 16, `AngleFinder.getSample must never exceed budget (got ${sampleCount})`);
     world.getObject(1).willBreak = true;
     const n = finder.compute(local, { spike: true, preplace: true });
     assert.ok(n > 0 && finder.angleBuffer[0].preplace, "check predicted preplacement origin");

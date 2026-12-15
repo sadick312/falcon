@@ -11,25 +11,11 @@
     "permissions": [
         "storage",
         "webNavigation",
-        "scripting",
-        "declarativeNetRequest"
+        "scripting"
     ],
     "host_permissions": [
-        "*://moomodding.io/*",
-        "*://*.moomodding.io/*",
+        "https://sandbox.moomodding.io/*",
         "http://localhost:8080/*"
     ],
-    "content_scripts": [
-        {
-            "js": [
-                "src/remove.js"
-            ],
-            "matches": [
-                "*://moomodding.io/*",
-                "*://*.moomodding.io/*"
-            ],
-            "all_frames": true,
-            "run_at": "document_start"
-        }
-    ]
+    "minimum_chrome_version": "106"
 }

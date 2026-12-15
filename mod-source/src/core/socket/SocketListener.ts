@@ -73,15 +73,21 @@ export default class SocketListener {
     private static pingIntervalId: ReturnType<typeof setInterval> | null = null;
     private static deathLogTimer?: ReturnType<typeof setTimeout>;
     private static respawnTimer?: ReturnType<typeof setTimeout>;
+    private static killChatTimer?: ReturnType<typeof setTimeout>;
+    private static itemCountElemCache: Record<number, HTMLElement[]> = {};
 
     static pingSocket() {
         if (!this.isInitialized) return;
+        if (this.socket instanceof Socket && this.socket.readyState !== WebSocket.OPEN) return;
 
         this.lastPingSocket = performance.now();
         this.socket.sendMsg(PacketMap.CLIENT_TO_SERVER.PING_SOCKET);
     }
 
+    private static leaderboardRows: { holder: HTMLDivElement; name: HTMLDivElement; score: HTMLDivElement }[] = [];
+
     static logPacket(type: keyof MOOMOO_SERVER_TO_CLIENT_MAP, typedData: any[]) {
+        if (!PacketRecorder.isRecording()) return;
         PacketRecorder.add(type, {
             timestamp: performance.now(),
             brainState: type === PacketMap.SERVER_TO_CLIENT.UPDATE_PLAYERS ? ModManager.brainState : undefined,
@@ -96,20 +102,28 @@ export default class SocketListener {
         const oldTeam = player.team;
         const allianceMap = Client.allianceMap;
 
-        if (newTeam !== oldTeam && allianceMap.has(oldTeam)) {
-            const members = allianceMap.get(oldTeam)!;
-            members.delete(player.sid);
-            if (members.size === 0) allianceMap.delete(oldTeam);
+        if (newTeam === oldTeam) {
+            if (!newTeam) return;
+            const members = allianceMap.get(newTeam);
+            if (members) {
+                if (!members.has(player.sid)) members.add(player.sid);
+            } else {
+                allianceMap.set(newTeam, new Set([player.sid]));
+            }
+            return;
         }
 
+        const oldMembers = allianceMap.get(oldTeam);
+        if (oldMembers) {
+            oldMembers.delete(player.sid);
+            if (oldMembers.size === 0) allianceMap.delete(oldTeam);
+        }
         player.team = newTeam;
 
         if (newTeam) {
-            if (!allianceMap.has(newTeam)) {
-                allianceMap.set(newTeam, new Set());
-            }
-
-            allianceMap.get(newTeam)!.add(player.sid);
+            const members = allianceMap.get(newTeam);
+            if (members) members.add(player.sid);
+            else allianceMap.set(newTeam, new Set([player.sid]));
         }
     }
 
@@ -154,11 +168,12 @@ export default class SocketListener {
         ModManager.enemyData.nearby.length = 0;
         PlayerManager.removeAll();
         ObjectManager.removeAll();
-        PotentialObjectManager.allObjects.length = 0;
+        PotentialObjectManager.reset();
         ProjectileManager.projectiles.removeAll();
         ProjectileManager.simulationProjectiles.removeAll();
         ais.removeAll();
-        TextManager.texts.clear();
+        TextManager.reset();
+        AutoBuyer.reset();
         Client.markers.length = 0;
         Client.buildingsHit.length = 0;
     }
@@ -166,11 +181,14 @@ export default class SocketListener {
     static unhook() {
         clearTimeout(this.deathLogTimer);
         clearTimeout(this.respawnTimer);
+        clearTimeout(this.killChatTimer);
         PacketBatcher.stop();
         TaskScheduler.stop();
+        ProjectileManager.clearPendingShots();
         PacketRecorder.destroy();
         PingTracker.reset();
         if (this.isInitialized) {
+            AutoBuyer.reset();
             ModManager.onDeath();
             ModManager.resetSafeMode();
             Client.alive = false;
@@ -194,7 +212,7 @@ export default class SocketListener {
         if (socket instanceof Socket) {
             this.pingSocket();
             if (this.pingIntervalId) clearInterval(this.pingIntervalId);
-            this.pingIntervalId = setInterval(() => this.pingSocket(), 1e3);
+            this.pingIntervalId = setInterval(() => this.pingSocket(), 2500);
         }
 
         const playerUpdateEvent = new PlayerUpdateEvent(this.socket);
@@ -216,14 +234,14 @@ export default class SocketListener {
         this.socket.on(PacketMap.SERVER_TO_CLIENT.ANIMATE_AI, (sid) => animateAiEvent.run(sid));
 
         this.socket.on(PacketMap.SERVER_TO_CLIENT.UPDATE_UPGRADES, (points, age) => {
-            if (!Client.player) return;
+            if (!Client.player || !Client.alive || !Number.isInteger(points) || points < 0 || !Number.isInteger(age) || age < Client.player.upgrAge) return;
             // mm_exp sandbox grants all upgrade points at once on spawn (0 -> 10); normal servers increment by 1
             if (points - Client.player.upgradePoints > 1) Client.unlimitedBuilds = true;
             updateUpgrades(points, age);
         });
 
         this.socket.on(PacketMap.SERVER_TO_CLIENT.SET_ALLIANCE_PLAYERS, (data) => {
-            Client.alliancePlayers = data;
+            Client.alliancePlayers = data.slice();
             const team = Client.player?.team;
             if (team) {
                 let bucket = Client.allianceMap.get(team);
@@ -261,6 +279,7 @@ export default class SocketListener {
         });
 
         this.socket.on(PacketMap.SERVER_TO_CLIENT.KILL_OBJECTS, (ownerSID) => {
+            if (!Number.isSafeInteger(ownerSID)) return;
             PotentialObjectManager.remove(ownerSID);
             ObjectManager.removeAll(ownerSID);
         });
@@ -271,16 +290,20 @@ export default class SocketListener {
 
         this.socket.on(PacketMap.SERVER_TO_CLIENT.REMOVE_PLAYER, (id) => {
             const player = PlayerManager.get(id);
+            if (!player) return;
 
-            if (player) {
-                Menu.addChatLog(new ChatLog(`${player.name} {${player.sid}} has left the game`, "leave"));
-                if (Menu.selectedTab === 5) drawChatLog();
-                PlayerManager.remove(player);
+            const sid = player.sid;
+            const team = player.team;
+            const isLeader = player.isLeader;
 
-                const allySet = Client.allianceMap.get(player.team);
-                if (allySet) allySet.delete(player.sid);
-                if (player.isLeader) Client.allianceMap.delete(player.team);
-            }
+            Menu.addChatLog(new ChatLog(`${player.name} {${sid}} has left the game`, "leave"));
+            if (Menu.selectedTab === 5) drawChatLog();
+
+            PlayerManager.remove(player);
+            PlayerStateManager.placementMap.delete(sid);
+
+            Client.allianceMap.get(team)?.delete(sid);
+            if (isLeader) Client.allianceMap.delete(team);
         });
 
         this.socket.on(PacketMap.SERVER_TO_CLIENT.PING_RESPONSE, () => {
@@ -307,23 +330,23 @@ export default class SocketListener {
             const player = Client.player;
             if (!player) return;
 
-            if (xp != undefined) player.XP = xp;
-            if (mxp != undefined) player.maxXP = mxp;
-            if (age != undefined) {
+            if (xp != null && Number.isFinite(xp)) player.XP = xp;
+            if (mxp != null && Number.isFinite(mxp)) player.maxXP = mxp;
+            if (age != null && Number.isInteger(age) && age >= 1) {
                 // mm_exp sandbox jumps age 1 -> 10 on spawn; normal servers increment by 1
                 if (age - player.age > 1) Client.unlimitedBuilds = true;
                 player.age = age;
             }
             if (age === 1) Client.upgradesObtained.clear();
 
-            ageDisplay.innerHTML = `age ${player.age}`;
+            ageDisplay.textContent = `age ${player.age}`;
             const pct = player.maxXP > 0 ? (player.XP / player.maxXP) * 100 : 0;
-            ageBar.style.width = pct + "%";
+            ageBar.style.width = `${Number.isFinite(pct) ? Math.max(0, Math.min(100, pct)) : 0}%`;
         });
 
         this.socket.on(PacketMap.SERVER_TO_CLIENT.SET_INIT_DATA, (data) => {
             const teams = data.teams;
-            Client.alliances = teams;
+            Client.alliances = teams.slice();
 
             for (let i = 0, len = teams.length; i < len; i++) {
                 const team = teams[i];
@@ -352,16 +375,39 @@ export default class SocketListener {
         this.socket.on(PacketMap.SERVER_TO_CLIENT.ADD_PLAYER, (data, isYou) => {
             let tmpPlayer = PlayerManager.get(data[0]);
 
+            // A returning ID can have a new server SID. Remove it before
+            // setData changes the key used by the visible and player maps.
+            if (tmpPlayer && tmpPlayer.sid !== data[1]) {
+                PlayerManager.remove(tmpPlayer);
+                PlayerStateManager.placementMap.delete(tmpPlayer.sid);
+                Client.allianceMap.get(tmpPlayer.team)?.delete(tmpPlayer.sid);
+                tmpPlayer = undefined;
+            }
+            const existingBySid = PlayerManager.get(data[1]);
+            if (existingBySid && existingBySid !== tmpPlayer) {
+                PlayerManager.remove(existingBySid);
+                PlayerStateManager.placementMap.delete(existingBySid.sid);
+                Client.allianceMap.get(existingBySid.team)?.delete(existingBySid.sid);
+            }
             if (!tmpPlayer) {
                 tmpPlayer = new Player(data[0], data[1]);
                 PlayerManager.add(tmpPlayer);
             }
 
             tmpPlayer.spawn();
+            tmpPlayer.pendingHitWeapons.length = 0;
+            tmpPlayer.reloadSpeeds = {};
+            tmpPlayer.bullTick = 0;
+            tmpPlayer.ignoreDamageConsideration = false;
+            tmpPlayer.projDamages.length = 0;
+            tmpPlayer.hadProjDamages = false;
+            tmpPlayer.turretThreats = 0;
+            ProjectileManager.resetShots(tmpPlayer);
             tmpPlayer.setData(data);
             tmpPlayer.visible = false;
 
             if (isYou) {
+                AutoBuyer.reset();
                 if (socket instanceof Socket) socket.resetInputs();
                 clearTimeout(this.respawnTimer);
                 Client.upgradesObtained.clear();
@@ -392,7 +438,7 @@ export default class SocketListener {
         });
 
         this.socket.on(PacketMap.SERVER_TO_CLIENT.UPDATE_MINIMAP, (data) => {
-            Client.minimapData = data;
+            Client.minimapData = data.slice();
         });
 
         this.socket.on(PacketMap.SERVER_TO_CLIENT.RECEIVE_CHAT, (sid, msg) => {
@@ -423,10 +469,11 @@ export default class SocketListener {
             const player = Client.player;
 
             if (player) {
-                if (Menu.getValue("killChat") && index === "kills" && value > player.kills) {
-                    Client.socket.sendMsg(PacketMap.CLIENT_TO_SERVER.SEND_CHAT, `Dumbasses Down: ${value}`);
+                if (index === "kills" && value > player.kills && Menu.getValue("killChat")) {
+                    socket.sendMsg(PacketMap.CLIENT_TO_SERVER.SEND_CHAT, `Dumbasses Down: ${value}`);
 
-                    setTimeout(() => {
+                    clearTimeout(this.killChatTimer);
+                    this.killChatTimer = setTimeout(() => {
                         if (socket === Client.socket && Client.alive && Menu.getValue("killChat"))
                             socket.sendMsg(PacketMap.CLIENT_TO_SERVER.SEND_CHAT, `I'm Super Pro`);
                     }, 750);
@@ -440,7 +487,13 @@ export default class SocketListener {
         });
 
         this.socket.on(PacketMap.SERVER_TO_CLIENT.LOAD_GAME_OBJECT, (data) => {
-            for (let i = 0; i < data.length; i += 8) {
+            if (!Array.isArray(data)) return;
+            for (let i = 0; i + 7 < data.length; i += 8) {
+                if (!Number.isSafeInteger(data[i]) ||
+                    !Number.isFinite(data[i + 1]) ||
+                    !Number.isFinite(data[i + 2]) ||
+                    !Number.isFinite(data[i + 3]) ||
+                    !Number.isFinite(data[i + 4])) continue;
                 ObjectManager.add(data[i], data[i + 1], data[i + 2], data[i + 3], data[i + 4], data[i + 5], data[i + 6], true, data[i + 7]);
             }
         });
@@ -454,8 +507,17 @@ export default class SocketListener {
 
             const itemRanges = ITEM_COUNT_ELEMENTS[index];
             if (itemRanges) {
-                for (let i = 0; i < itemRanges.length; i++) {
-                    getElem(`item-count-${itemRanges[i]}`).innerHTML = `${value}`;
+                let elems = this.itemCountElemCache[index];
+                if (!elems) {
+                    elems = [];
+                    for (let i = 0; i < itemRanges.length; i++) {
+                        elems.push(getElem(`item-count-${itemRanges[i]}`));
+                    }
+                    this.itemCountElemCache[index] = elems;
+                }
+                const text = String(value);
+                for (let i = 0; i < elems.length; i++) {
+                    elems[i].textContent = text;
                 }
             }
         });
@@ -492,35 +554,52 @@ export default class SocketListener {
         });
 
         this.socket.on(PacketMap.SERVER_TO_CLIENT.UPDATE_LEADERBOARD, (data) => {
-            leaderboardData.innerHTML = "";
-            let placementCounter = 1;
+            const rowCount = (data.length / 3) | 0;
+            const rows = this.leaderboardRows;
 
-            for (let i = 0; i < data.length; i += 3) {
-                const leaderHolder = document.createElement("div");
-                leaderHolder.classList.add("leaderboard-item");
-
-                const nameDisplay = document.createElement("div");
-                nameDisplay.classList.add("leaderboard-label");
-                nameDisplay.innerText = `${placementCounter}. ${data[i + 1] || "unknown"} {${data[i]}}`;
-
-                const leaderScore = document.createElement("div");
-                leaderScore.classList.add("leaderboard-score");
-                leaderScore.innerText = `${kFormat(data[i + 2] as number)}`;
-
-                if (data[i] == Client.mySID) {
-                    nameDisplay.classList.add("is-owner");
-                    leaderScore.classList.add("is-owner");
+            // Ensure pool has enough rows and attach any newly created ones once.
+            if (rows.length < rowCount) {
+                const frag = document.createDocumentFragment();
+                for (let r = rows.length; r < rowCount; r++) {
+                    const holder = document.createElement("div");
+                    holder.className = "leaderboard-item";
+                    const name = document.createElement("div");
+                    name.className = "leaderboard-label";
+                    const score = document.createElement("div");
+                    score.className = "leaderboard-score";
+                    holder.append(name, score);
+                    frag.append(holder);
+                    rows.push({ holder, name, score });
                 }
+                leaderboardData.append(frag);
+            }
 
-                leaderHolder.append(nameDisplay, leaderScore);
-                leaderboardData.append(leaderHolder);
-                placementCounter++;
+            for (let r = 0; r < rowCount; r++) {
+                const i = r * 3;
+                const row = rows[r];
+                const sid = data[i];
+                const isOwner = sid == Client.mySID;
+                const labelText = `${r + 1}. ${data[i + 1] || "unknown"} {${sid}}`;
+                const scoreText = `${kFormat(data[i + 2] as number)}`;
+
+                if (row.name.textContent !== labelText) row.name.textContent = labelText;
+                if (row.score.textContent !== scoreText) row.score.textContent = scoreText;
+                row.name.classList.toggle("is-owner", isOwner);
+                row.score.classList.toggle("is-owner", isOwner);
+                if (row.holder.style.display === "none") row.holder.style.display = "";
+            }
+
+            for (let r = rowCount; r < rows.length; r++) {
+                if (rows[r].holder.style.display !== "none") {
+                    rows[r].holder.style.display = "none";
+                }
             }
         });
 
         this.socket.on(PacketMap.SERVER_TO_CLIENT.KILL_PLAYER, () => {
             Client.alive = false;
             if (socket instanceof Socket) socket.resetInputs();
+            AutoBuyer.reset();
             ModManager.onDeath();
             Client.upgradesObtained.clear();
             ModManager.resetSafeMode();
@@ -542,6 +621,7 @@ export default class SocketListener {
             if (Client.mode !== "normal") return;
             clearTimeout(this.deathLogTimer);
             clearTimeout(this.respawnTimer);
+            clearTimeout(this.killChatTimer);
             this.deathLogTimer = setTimeout(() => {
                 if (!document.documentElement.hasAttribute("uhohboring")) this.sendFplToDiscord();
             }, 1e3);

@@ -4,17 +4,67 @@ import TickProfiler from "@core/utils/TickProfiler";
 import Menu, { ChatLog } from "@menu/Menu";
 import PacketMap from "@root/utils/socket/PacketMap";
 
-/** Outgoing packet filter: drops duplicate MOVE/AIM/upgrade packets and handles chat commands. */
+/** Outgoing packet filter: drops redundant MOVE/AIM/weapon-select/upgrade packets and handles chat commands. */
+const TWO_PI = Math.PI * 2;
+// Match the server's ~0.01 rad wire precision while filtering micro-jitter.
+const AIM_DEADBAND_RAD = 0.015;
+const MOVE_DEADBAND_RAD = 0.025;
+
+function angleDiff(a: number, b: number): number {
+    let diff = Math.abs(a - b) % TWO_PI;
+    if (diff > Math.PI) diff = TWO_PI - diff;
+    return diff;
+}
+
 export default class PacketManager {
     private moveDirection: number | null | undefined;
     private aimDirection?: number;
+    private selectedWeapon?: number;
+    private holdingItem = false;
 
     reset() {
-        this.moveDirection = this.aimDirection = undefined;
+        this.moveDirection = this.aimDirection = this.selectedWeapon = undefined;
+        this.holdingItem = false;
     }
 
     manage(type: string, data: any[]) {
-        if (type === PacketMap.CLIENT_TO_SERVER.SEND_CHAT) {
+        // Ordered by hot-path frequency: AIM -> HIT -> SELECT_TO_BUILD -> MOVE -> rare control packets.
+        if (type === PacketMap.CLIENT_TO_SERVER.SEND_AIM) {
+            const next = data[0];
+            if (!Number.isFinite(next)) return false;
+
+            const previous = this.aimDirection;
+            if (previous === next) return false;
+            if (previous !== undefined && angleDiff(next, previous) < AIM_DEADBAND_RAD) return false;
+
+            this.aimDirection = next;
+        } else if (type === PacketMap.CLIENT_TO_SERVER.SEND_HIT) {
+            if (Number.isFinite(data[1])) this.aimDirection = data[1];
+        } else if (type === PacketMap.CLIENT_TO_SERVER.SELECT_TO_BUILD) {
+            const id = data[0];
+            if (data[1]) {
+                if (!this.holdingItem && this.selectedWeapon === id) return false;
+                this.selectedWeapon = id;
+                this.holdingItem = false;
+            } else {
+                this.holdingItem = true;
+            }
+        } else if (type === PacketMap.CLIENT_TO_SERVER.MOVE) {
+            const next = data[0];
+            if (next !== null && (typeof next !== "number" || !Number.isFinite(next))) return false;
+            if (this.moveDirection === next) return false;
+            if (typeof next === "number" && typeof this.moveDirection === "number" &&
+                angleDiff(next, this.moveDirection) < MOVE_DEADBAND_RAD) return false;
+            this.moveDirection = next;
+        } else if (type === PacketMap.CLIENT_TO_SERVER.RESET_MOVEMENT_DIR) {
+            this.moveDirection = undefined;
+        } else if (type === PacketMap.CLIENT_TO_SERVER.SEND_UPGRADE) {
+            if (!claimUpgrade(data[0])) return false;
+            // Upgrading can change the server-side equipped weapon; force the next select through.
+            this.selectedWeapon = undefined;
+            this.holdingItem = false;
+            return true;
+        } else if (type === PacketMap.CLIENT_TO_SERVER.SEND_CHAT) {
             if (data[0] === "!plog" || data[0] === "!pl") {
                 SocketListener.sendFplToDiscord(true);
                 return false;
@@ -27,22 +77,12 @@ export default class PacketManager {
                     Menu.addChatLog(new ChatLog("Profiler on. Type !prof again to see the result."));
                 } else {
                     console.log(`[Falcon] ${report.join("\n")}`);
-                    for (const line of report.slice(0, 8)) Menu.addChatLog(new ChatLog(line));
+                    for (let i = 0, len = Math.min(report.length, 8); i < len; i++) {
+                        Menu.addChatLog(new ChatLog(report[i]));
+                    }
                 }
                 return false;
             }
-        } else if (type === PacketMap.CLIENT_TO_SERVER.SEND_UPGRADE) {
-            return claimUpgrade(data[0]);
-        } else if (type === PacketMap.CLIENT_TO_SERVER.MOVE) {
-            if (this.moveDirection === data[0]) return false;
-            this.moveDirection = data[0];
-        } else if (type === PacketMap.CLIENT_TO_SERVER.RESET_MOVEMENT_DIR) {
-            this.moveDirection = undefined;
-        } else if (type === PacketMap.CLIENT_TO_SERVER.SEND_AIM) {
-            if (this.aimDirection === data[0]) return false;
-            this.aimDirection = data[0];
-        } else if (type === PacketMap.CLIENT_TO_SERVER.SEND_HIT) {
-            this.aimDirection = data[1];
         }
 
         return true;

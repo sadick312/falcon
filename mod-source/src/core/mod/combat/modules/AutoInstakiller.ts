@@ -20,7 +20,7 @@ import withinDist from "@utils/geometry/withinDist";
 
 type AutoInstakillerSimActions = [
     [DamageSimAction, DamageSimAction, KnockbackSimAction],
-    [DamageSimAction, DamageSimAction, KnockbackSimAction, KnockbackSimAction],
+    [DamageSimAction, DamageSimAction, KnockbackSimAction, KnockbackSimAction, KnockbackSimAction],
     [KnockbackSimAction, KnockbackSimAction]
 ];
 
@@ -47,6 +47,9 @@ export default class AutoInstakiller extends CombatModule {
         this.createAction(normalAttackAction, STORE_HAT_MAP.BULL_HELMET, STORE_HAT_MAP.TURRET_GEAR);
         this.createAction(reverseAttackAction, STORE_HAT_MAP.TURRET_GEAR, STORE_HAT_MAP.BULL_HELMET);
         normalAttackAction.cost = reverseAttackAction.cost = 3;
+        normalAttackAction.onSelect = reverseAttackAction.onSelect = () => {
+            AttackManager.autoInstaToggle = false;
+        };
     }
 
     protected canExecute() {
@@ -54,12 +57,11 @@ export default class AutoInstakiller extends CombatModule {
         if (!HatSystem.allowHatSwitch()) return false;
         if (!ModManager.enemyData.nearest) return false;
         // both sequences need turret gear (25 dmg) and bull helmet; without them the insta cannot kill
-        if (!Client.player.skins[STORE_HAT_MAP.TURRET_GEAR] || !Client.player.skins[STORE_HAT_MAP.BULL_HELMET]) return false;
+        if (Client.player.clowned || !Client.player.skins[STORE_HAT_MAP.TURRET_GEAR] || !Client.player.skins[STORE_HAT_MAP.BULL_HELMET]) return false;
         if (AttackManager.autoInstaToggle) return true;
         if (AttackManager.placeIntent.retrap) return false;
         if (!Menu.getValue("attackFactoringKB:insta")) return false;
-        if (!Menu.getValue("attackFactoringKB:insta:allowInTrap") && Client.player.trap) return false;
-        if (Menu.getValue("attackFactoringKB:insta:allowInTrap") && Client.player.trap && AutoBreaker.allSpikesBuffer.length)
+        if (Client.player.trap && (!Menu.getValue("attackFactoringKB:insta:allowInTrap") || AutoBreaker.allSpikesBuffer.length))
             return false;
 
         return true;
@@ -96,6 +98,11 @@ export default class AutoInstakiller extends CombatModule {
             dontUse: true,
             pos: { x: 0, y: 0 },
             knockPower: 99
+        }, {
+            type: "knockback",
+            dontUse: true,
+            pos: { x: 0, y: 0 },
+            knockPower: 99
         }],
         [{
             type: "knockback",
@@ -112,18 +119,21 @@ export default class AutoInstakiller extends CombatModule {
 
     private resetAllActions() {
         const actions = this.simulationActions;
+        const first = actions[0];
+        const second = actions[1];
+        const third = actions[2];
 
-        for (let i = 0, len = actions.length; i < len; i++) {
-            const steps = actions[i];
+        // The first damage action in steps one and two is always enabled.
+        first[1].dontUse = true;
+        first[2].dontUse = true;
 
-            for (let j = 0, sLen = steps.length; j < sLen; j++) {
-                const step = steps[j];
+        second[1].dontUse = true;
+        second[2].dontUse = true;
+        second[3].dontUse = true;
+        second[4].dontUse = true;
 
-                // ignore the first dmg action since there will always be at least one dmg per actiongroup
-                if (step.type === "damage" && j === 0) continue;
-                step.dontUse = true;
-            }
-        }
+        third[0].dontUse = true;
+        third[1].dontUse = true;
     }
 
     private modifySimulationActions(player: Player, nearestEnemy: Player, shouldReverseInsta: boolean, hasProjectile: boolean, primary: WeaponFetchData, secondary: WeaponFetchData) {
@@ -142,6 +152,7 @@ export default class AutoInstakiller extends CombatModule {
 
         const sourceOneKB_2 = secondStep[2];
         const sourceTwoKB_2 = secondStep[3];
+        const sourceThreeKB_2 = secondStep[4];
 
         const sourceOneKB_3 = thirdStep[0];
         const sourceTwoKB_3 = thirdStep[1];
@@ -151,7 +162,7 @@ export default class AutoInstakiller extends CombatModule {
             const turretDmgAction = firstStep[0];
             const hammerDamageAction = firstStep[1];
 
-            const hammerKbAction = hasProjectile ? sourceOneKB_2 : (isFasterExecution ? sourceOneKB_1 : sourceOneKB_2);
+            const hammerKbAction = !hasProjectile && isFasterExecution ? sourceOneKB_1 : sourceOneKB_2;
             const turretKbAction = sourceTwoKB_2;
 
             turretDmgAction.damage = 25;
@@ -168,7 +179,7 @@ export default class AutoInstakiller extends CombatModule {
 
             // second tick
             const primaryDmgAction = secondStep[0];
-            const primaryKbAction = isFasterExecution ? sourceOneKB_2 : sourceOneKB_3;
+            const primaryKbAction = isFasterExecution ? sourceThreeKB_2 : sourceOneKB_3;
             primaryDmgAction.damage = primary.dmg * 1.5;
             primaryKbAction.dontUse = false;
 
@@ -225,17 +236,22 @@ export default class AutoInstakiller extends CombatModule {
         for (let i = 0, len = closeObjects.length; i < len; i++) {
             const gameObject = closeObjects[i];
 
-            const tmpScale = gameObject.getScale(.6);
-            const isSpike = gameObject.dmg && !Client.isTeam(nearestEnemy, gameObject.ownerSID ?? -1);
-            const isCactus = gameObject.type === 1 && gameObject.y >= ScriptConfig.MAP_SIZE - ScriptConfig.SNOW_BIOME_TOP;
-            if (gameObject.health <= goldHammerDamage) continue;
+            if (!gameObject.active || gameObject.isGhost || gameObject.health <= goldHammerDamage) continue;
 
-            if ((isSpike || isCactus) && withinDist(simTrap, gameObject, gameObject.scale + 65)) {
-                isPushable = true;
+            if (!isPushable && (gameObject.type === 1 || gameObject.dmg)) {
+                const isCactus = gameObject.type === 1 &&
+                    gameObject.y >= ScriptConfig.MAP_SIZE - ScriptConfig.SNOW_BIOME_TOP;
+
+                if ((isCactus || gameObject.dmg) &&
+                    withinDist(simTrap, gameObject, gameObject.scale + 65) &&
+                    (isCactus || !Client.isTeam(nearestEnemy, gameObject.ownerSID ?? -1))) {
+                    isPushable = true;
+                }
             }
 
-            if (!withinDist(playerPos, gameObject, maxRange)) continue;
             if (gameObject.ignoreCollision && !(gameObject.boostSpeed || gameObject.teleport)) continue;
+            if (!withinDist(playerPos, gameObject, maxRange)) continue;
+            const tmpScale = gameObject.getScale(.6);
             if (lineInRect(
                 gameObject.x - tmpScale,
                 gameObject.y - tmpScale,
@@ -256,44 +272,57 @@ export default class AutoInstakiller extends CombatModule {
     protected execute() {
         const player = Client.player;
 
-        const nearestEnemy = ModManager.enemyData.nearest!;
-        const primary = PlayerCombatManager.fetch(player, 0);
-        const secondary = PlayerCombatManager.fetch(player, 1);
-        const turretReload = player.getReload(2);
+        const weapons = player.weapons;
+        if (weapons.length !== 2 || !items.weapons[weapons[1]]) return;
 
-        if (player.weapons.length !== 2) return;
-        if (primary.reload !== 1 || secondary.reload !== 1 || turretReload !== 1) return;
-        if (primary.id === WEAPON_ID_MAP.TOOL_HAMMER) return;
+        const nearestEnemy = ModManager.enemyData.nearest;
+        if (!nearestEnemy) return;
         if (nearestEnemy.trap && !AttackManager.autoInstaToggle) return;
 
-        const hasSpikeGear = nearestEnemy.skinIndex === STORE_HAT_MAP.SPIKE_GEAR;
-        const hasGreatHammer = secondary.id === WEAPON_ID_MAP.GREAT_HAMMER;
-        const weaponRange = hasGreatHammer ? items.weapons[secondary.id].range : items.weapons[primary.id].range;
-        if (!CombatUtils.getCombatDistance(player, nearestEnemy, weaponRange - 1)) return;
+        const primary = PlayerCombatManager.fetch(player, 0);
+        const secondary = PlayerCombatManager.fetch(player, 1);
 
-        const shouldReverseInsta = hasGreatHammer || hasSpikeGear;
-        const hasProjectile = items.weapons[secondary.id].projectile !== undefined;
+        if (primary.reload !== 1 || secondary.reload !== 1 || player.getReload(2) !== 1) return;
+        if (primary.id === WEAPON_ID_MAP.TOOL_HAMMER) return;
+
+        const secondaryWeapon = items.weapons[secondary.id];
+        if (!secondaryWeapon) return;
+
+        const hasGreatHammer = secondary.id === WEAPON_ID_MAP.GREAT_HAMMER;
+        const hasProjectile = secondaryWeapon.projectile !== undefined;
         if (!hasGreatHammer && !hasProjectile) return;
+
+        const rangeWeapon = hasGreatHammer ? secondaryWeapon : items.weapons[primary.id];
+        if (!rangeWeapon) return;
+        if (!CombatUtils.getCombatDistance(player, nearestEnemy, rangeWeapon.range - 1)) return;
+
+        const hasSpikeGear = nearestEnemy.skinIndex === STORE_HAT_MAP.SPIKE_GEAR;
+        const shouldReverseInsta = hasGreatHammer || hasSpikeGear;
 
         this.modifySimulationActions(player, nearestEnemy, shouldReverseInsta, hasProjectile, primary, secondary);
 
         const simActions = AttackManager.autoInstaToggle ? SimulationOptions.get().toggleGatherRawDamage() : undefined;
-        const simResult = MovementPhysicsSimulator.simulate(nearestEnemy.getSimulationState(), this.simulationActions, 2, simActions);
+        const third = this.simulationActions[2];
+        const ticks = third[0].dontUse && third[1].dontUse ? 2 : 3;
+        const simResult = MovementPhysicsSimulator.simulate(nearestEnemy.getSimulationState(), this.simulationActions, ticks, simActions);
         const requiredSpikeHits = primary.dmg <= 25 ? 1 : 0;
         const isATOSOn = simResult.totalDamage > 100 && AttackManager.autoInstaToggle;
         const normalInsta = isATOSOn || simResult.spikesHit > requiredSpikeHits || simResult.oneTicked || simResult.pitTrapped;
-        const validPushInsta = hasGreatHammer && this.isTrapPush(player, nearestEnemy, simResult);
+        const validPushInsta = !normalInsta && hasGreatHammer && this.isTrapPush(player, nearestEnemy, simResult);
         if (!normalInsta && !validPushInsta) return;
 
         const attackAction = shouldReverseInsta ? this.reverseAttackAction : this.normalAttackAction;
-        attackAction.sequence[0].reason = attackAction.sequence[1].reason = AttackManager.autoInstaToggle ? "ATOS" : validPushInsta && !normalInsta ? "pushInstaKill" : "autoInstaKill";
+        const reason = AttackManager.autoInstaToggle
+            ? "ATOS"
+            : validPushInsta ? "pushInstaKill" : "autoInstaKill";
+
+        attackAction.sequence[0].reason = attackAction.sequence[1].reason = reason;
         attackAction.sequence[0].wpnId = shouldReverseInsta ? secondary.id : primary.id;
         attackAction.sequence[1].wpnId = shouldReverseInsta ? primary.id : secondary.id;
         attackAction.grade = 0;
 
         AttackManager.gradeAttackQueue(attackAction, simResult);
         AttackManager.addAttackQueue(attackAction);
-        AttackManager.autoInstaToggle = false;
     }
 
     update() { }

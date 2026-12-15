@@ -16,14 +16,25 @@
         versionSelection?: string;
     }
 
-    saveConfigBtn.onclick = async (ev) => {
-        if (!ev.isTrusted) return;
+    let saving = false;
 
-        const { versionSelection, accessToken } = settings;
-        await chrome.storage.local.set({ versionSelection, accessToken });
-        cachedSettings = JSON.stringify(settings);
-        updateSaveBtn();
-        saveConfigBtn.blur();
+    saveConfigBtn.onclick = async (ev) => {
+        if (!ev.isTrusted || saving) return;
+
+        const snapshot = { ...settings };
+        saving = true;
+        saveConfigBtn.disabled = true;
+        try {
+            await chrome.storage.local.set(snapshot);
+            cachedSettings = JSON.stringify(snapshot);
+            saveConfigBtn.blur();
+        } catch (error) {
+            console.error("[Falcon] Failed to save settings", error);
+        } finally {
+            saving = false;
+            saveConfigBtn.disabled = false;
+            updateSaveBtn();
+        }
     };
 
     accessTokenInput.oninput = (ev) => {
@@ -45,8 +56,15 @@
 
     async function updateVersions() {
         try {
-            const res = await fetch(`${hostURL}/versions.json`);
+            const res = await fetch(`${hostURL}/versions.json`, {
+                signal: AbortSignal.timeout(8000),
+                cache: "no-store"
+            });
+            if (!res.ok) throw new Error(`HTTP ${res.status}`);
             const data = (await res.json()) as ScriptVersions;
+            if (!data?.versions || typeof data.versions !== "object") {
+                throw new Error("Invalid versions response");
+            }
 
             versionSelector.textContent = "";
 
@@ -64,7 +82,15 @@
                 opt.selected = val === settings.versionSelection;
                 versionSelector.appendChild(opt);
             }
-        } catch (e) { }
+        } catch (error) {
+            console.warn("[Falcon] Could not load versions", error);
+            const current = settings.versionSelection ?? "latest";
+            versionSelector.replaceChildren(new Option("Latest Version", "latest"));
+            if (current !== "latest") {
+                versionSelector.add(new Option(current, current));
+            }
+            versionSelector.value = current;
+        }
     }
 
     chrome.storage.local.get(["accessToken", "versionSelection"], (result: SettingsSchema) => {
@@ -81,9 +107,8 @@
         }
 
         cachedSettings = JSON.stringify(settings);
-        chrome.storage.local.set({ accessToken, versionSelection });
         updateSaveBtn();
-        updateVersions();
+        void updateVersions();
     });
 
     function updateSaveBtn() {

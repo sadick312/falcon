@@ -9,7 +9,7 @@ let now = 0, ping = 50;
 const clock = { now: () => now };
 const imports = {
     "@menu/Menu": { getValue: k => k === "packetBudgetLimit" ? "110" : "2" },
-    "@core/mod/utils/PingTracker": { getAveragePing: () => ping },
+    "@core/mod/utils/PingTracker": { getAveragePing: () => ping, getSmoothedPing: () => ping },
     "@utils/config/ScriptConfig": { SERVER_UPDATE_SPEED: 111 }
 };
 function load(file, old = false, env = {}) {
@@ -126,24 +126,82 @@ assert.equal(Client.alive,false);
 console.log("PASS: queued packet reservations, ping reset and reconnect while closing");
 
 imports["@root/utils/socket/PacketMap"] = load("utils/socket/PacketMap");
+imports["@core/events/upgradeChoices"] = { claimUpgrade: () => true };
 const PM=load("core/utils/PacketManager");
 const pm=new PM();
 assert(pm.manage("D",[0]),"first aim east should be transmitted");
 assert(!pm.manage("D",[0]));
+assert(!pm.manage("D",[0.01]),"sub-deadband aim jitter should be dropped");
+assert(!pm.manage("D",[Math.PI * 2 - 0.01]),"wrap-around aim jitter should be dropped");
+assert(pm.manage("D",[0.05]),"real aim change should be transmitted");
 assert(pm.manage("9",[1]));
 assert(!pm.manage("9",[1]));
+assert(!pm.manage("9",[1.015]),"sub-deadband move jitter should be dropped");
+assert(pm.manage("9",[1.1]),"real move change should be transmitted");
+assert(pm.manage("9",[null]),"stopping movement should always be transmitted");
+assert(pm.manage("9",[1.1]),"resuming movement after stop should be transmitted");
 assert(pm.manage("e",[]));
 assert(pm.manage("9",[1]),"manual move after stop");
+assert(pm.manage("z",[5,true]),"first weapon select should be transmitted");
+assert(!pm.manage("z",[5,true]),"duplicate weapon select should be dropped");
+assert(pm.manage("z",[22,false]),"item select should be transmitted");
+assert(pm.manage("z",[5,true]),"weapon re-select after holding item should be transmitted");
+assert(!pm.manage("z",[5,true]),"duplicate weapon select after re-select should be dropped");
+assert(pm.manage("H",[10]),"upgrade should invalidate cached weapon select");
+assert(pm.manage("z",[5,true]),"weapon select after upgrade should be transmitted");
 pm.reset();
 assert(pm.manage("9",[1]),"respawn starts a fresh movement history");
-console.log("PASS: first aim, repeated inputs, reset and respawn");
+assert(pm.manage("z",[5,true]),"respawn clears cached weapon select");
+console.log("PASS: first aim, deadband filtering, weapon deduplication, reset and respawn");
+
+const arbiterMod = (() => {
+    const src = readFileSync("mod-source/src/core/utils/TickArbiter.ts", "utf8");
+    const js = transformSync(src, {loader:"ts", format:"cjs"}).code;
+    const mod = {exports:{}};
+    new Function("module","exports","require",js)(mod, mod.exports, k => imports[k]);
+    return mod.exports;
+})();
+const arbiter = arbiterMod.default;
+imports["@core/utils/TickArbiter"] = arbiterMod;
+
+arbiter.resetStats();
+arbiter.enabled = true;
+assert.equal(arbiter.observe(arbiterMod.ArbiterSlot.HELD_ITEM, arbiterMod.ArbiterPriority.TRAP, "place"), true);
+assert.equal(arbiter.observe(arbiterMod.ArbiterSlot.HELD_ITEM, arbiterMod.ArbiterPriority.TRAP, "place"), true);
+assert.equal(arbiter.getSlotConflicts(arbiterMod.ArbiterSlot.HELD_ITEM), 0);
+assert.equal(arbiter.observe(arbiterMod.ArbiterSlot.HELD_ITEM, arbiterMod.ArbiterPriority.SURVIVE, "heal"), true);
+assert.equal(arbiter.getSlotConflicts(arbiterMod.ArbiterSlot.HELD_ITEM), 1);
+assert.equal(arbiter.getSlotInversions(arbiterMod.ArbiterSlot.HELD_ITEM), 1);
+assert.equal(arbiter.observe(arbiterMod.ArbiterSlot.HELD_ITEM, arbiterMod.ArbiterPriority.PRESSURE, "weapon"), false);
+assert.equal(arbiter.getSlotConflicts(arbiterMod.ArbiterSlot.HELD_ITEM), 2);
+assert.equal(arbiter.getCurrentOwner(arbiterMod.ArbiterSlot.HELD_ITEM), "heal");
+arbiter.resetTick();
+assert.equal(arbiter.getCurrentOwner(arbiterMod.ArbiterSlot.HELD_ITEM), "");
+assert.ok(arbiter.formatReport().some(line => line.includes("HELD_ITEM: 2 conflicts (1 inversions)")));
+
+// Decision offer/owns/commit arbitration API
+assert.equal(arbiter.offer(arbiterMod.ArbiterSlot.HAT, arbiterMod.ArbiterPriority.KILL, "combat"), true);
+assert.equal(arbiter.offer(arbiterMod.ArbiterSlot.HAT, arbiterMod.ArbiterPriority.KILL, "other"), false);
+assert.equal(arbiter.offer(arbiterMod.ArbiterSlot.HAT, arbiterMod.ArbiterPriority.SURVIVE, "defense"), true);
+assert.equal(arbiter.owns(arbiterMod.ArbiterSlot.HAT, "combat"), false);
+assert.equal(arbiter.owns(arbiterMod.ArbiterSlot.HAT, "defense"), true);
+assert.equal(arbiter.commit(arbiterMod.ArbiterSlot.HAT, "combat"), false);
+assert.equal(arbiter.commit(arbiterMod.ArbiterSlot.HAT, "defense"), true);
+assert.equal(arbiter.commit(arbiterMod.ArbiterSlot.HAT, "defense"), false);
+assert.equal(arbiter.offer(arbiterMod.ArbiterSlot.HAT, arbiterMod.ArbiterPriority.SURVIVE, "late"), false);
+arbiter.resetTick();
+assert.equal(arbiter.offer(arbiterMod.ArbiterSlot.HAT, arbiterMod.ArbiterPriority.UTILITY, "idle"), true);
+console.log("PASS: TickArbiter priority slots, inversions, repeat-owner dedup, decision commit and tick reset");
 
 const profiler = load("core/utils/TickProfiler");
 profiler.toggle();
 for(let i=1;i<=2048;i++) profiler.record("test",i);
-const row=profiler.toggle()[1];
-assert.match(row,/1536.000 \/ 1997.000 \/ 2038.000/);
-console.log("PASS: profiler percentiles use the latest 1,024 samples");
+arbiter.observe(arbiterMod.ArbiterSlot.HAT, arbiterMod.ArbiterPriority.PRESSURE, "hat");
+arbiter.observe(arbiterMod.ArbiterSlot.HAT, arbiterMod.ArbiterPriority.SURVIVE, "def_hat");
+const profReport = profiler.toggle();
+assert.match(profReport[1],/1536.000 \/ 1997.000 \/ 2038.000/);
+assert.ok(profReport.some(line => line.includes("arbiter HAT: 1 conflicts (1 inversions)")));
+console.log("PASS: profiler percentiles use the latest 1,024 samples and include TickArbiter conflicts");
 
 const listeners = {};
 const controls = new Map();
@@ -200,3 +258,26 @@ for(const rows of [shop.hats,shop.accessories]) assert.equal(rows.length,new Set
 assert.deepEqual(db.list.slice(9,13).map(item=>item.turnSpeed),[.003,.0016,.0025,.005]);
 assert.deepEqual([11,19].map(id=>shop.accessories.find(a=>a.id===id).spdMult),[1.35,1.1]);
 console.log("PASS: v1.8.2 table indexing, store IDs and movement values");
+
+// Regression: TaskScheduler onCancel cleanup on stop() + PacketTracker generation & live food allocation
+{
+    let ran = 0, canceled = 0;
+    S.init();
+    S.setTimeout(() => { ran++; }, 100, () => { canceled++; });
+    S.stop();
+    S.stop();
+    assert.equal(ran, 0, "canceled task must not run");
+    assert.equal(canceled, 1, "onCancel must fire exactly once on stop()");
+
+    imports["@core/mod/defense/utils/HealerUtils"] = { getFoodValue: id => id === 1 ? 40 : 20 };
+    const pt = load("core/utils/PacketTracker");
+    const gen0 = pt.generation;
+    pt.init();
+    assert.equal(pt.generation, gen0 + 1, "PacketTracker.init increments generation");
+    pt.adjustFoodAllocation(0); // 20 HP -> 5 food (15 packets)
+    const capBefore = pt.request("PLACE", 20);
+    pt.adjustFoodAllocation(1); // 40 HP -> 3 food (9 packets) -> +6 packets freed immediately
+    const capAfter = pt.request("PLACE", 20);
+    assert.ok(capAfter > capBefore, "live FOOD allocation adjusts immediately on food upgrade");
+    console.log("PASS: TaskScheduler onCancel cleanup & PacketTracker generation/live food allocation");
+}

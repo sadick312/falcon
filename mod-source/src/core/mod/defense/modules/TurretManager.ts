@@ -22,57 +22,47 @@ export default class TurretManager {
         const checkEnemies = ModManager.enemyData.nearby.length > 0;
         if (!inMyRange && !checkEnemies) return;
 
+        if (!checkEnemies && myDistSq <= this.CLOSER_MARGIN * this.CLOSER_MARGIN) {
+            player.turretThreats++;
+            return;
+        }
+
         const visiblePlayers = PlayerManager.players.visible.all;
+        const relevantSq = checkEnemies
+            ? (inMyRange ? Math.max(myDistSq, this.ENEMY_HIT_RANGE_SQ) : this.ENEMY_HIT_RANGE_SQ)
+            : myDistSq;
+        // A single nearest-player scan serves both predictions. Ignore our
+        // own EMP for defensive threat tracking to avoid alternating hats.
+        let closest: Player | undefined;
+        let closestSq = Infinity;
+        for (let i = 0; i < visiblePlayers.length; i++) {
+            const other = visiblePlayers[i];
+            if (!other || (other === player && !checkEnemies)) continue;
+            if (other.skinIndex === STORE_HAT_MAP.EMP_HELMET) continue;
+            const distance = other === player ? myDistSq : getDistSq(other.real_position, turret);
+            if (distance > relevantSq || distance >= closestSq || Client.isTeam(other, ownerSID)) continue;
+            closest = other;
+            closestSq = distance;
+            if (closestSq === 0) break;
+        }
+
         if (inMyRange) {
-            // turret shoots its closest valid player: another player clearly closer takes the shot, not us.
-            // Our own EMP is ignored here (else EMP on -> no threat -> EMP off -> flip-flop); animals never
-            // clear our threat (unverified whether turrets target them), so defense only drops on a clear case
-            const maxOtherDist = Math.sqrt(myDistSq) - this.CLOSER_MARGIN;
-            const maxOtherDistSq = maxOtherDist > 0 ? maxOtherDist * maxOtherDist : -1;
-            let someoneCloser = false;
-            for (let i = 0, len = visiblePlayers.length; i < len; i++) {
-                const e = visiblePlayers[i];
-                if (e === player || Client.isTeam(e, ownerSID) || e.skinIndex === STORE_HAT_MAP.EMP_HELMET) continue;
-                if (getDistSq(e.real_position, turret) < maxOtherDistSq) {
-                    someoneCloser = true;
-                    break;
-                }
-            }
-            if (!someoneCloser) player.turretThreats++;
+            const margin = closestSq < myDistSq ? Math.sqrt(myDistSq) - this.CLOSER_MARGIN : 0;
+            if (margin <= 0 || closestSq >= margin * margin) player.turretThreats++;
         }
 
-        if (!checkEnemies) return;
+        if (!checkEnemies || !closest || closest.sid === Client.mySID || closestSq > this.ENEMY_HIT_RANGE_SQ) return;
+        // Only a strictly closer visible animal can divert this shot.
+        if (closestSq !== 0) {
+            const animals = ais.all;
 
-        let closestAiDistance = Infinity;
-        for (let i = 0, len = ais.all.length; i < len; i++) {
-            // out-of-view animals keep their last position: they are not turret targets
-            if (!ais.all[i].visible) continue;
-            const dSq = getDistSq(ais.all[i].real_position, turret);
-            if (dSq < closestAiDistance) {
-                closestAiDistance = dSq;
+            for (let i = 0, len = animals.length; i < len; i++) {
+                const ai = animals[i];
+                if (ai.visible && getDistSq(ai.real_position, turret) < closestSq) return;
             }
         }
 
-        let closestEnemy: Player | undefined;
-        let closestEnemyDistance = Infinity;
-        for (let i = 0, len = visiblePlayers.length; i < len; i++) {
-            const e = visiblePlayers[i];
-            if (Client.isTeam(e, ownerSID) || e.skinIndex === STORE_HAT_MAP.EMP_HELMET) continue;
-            const dSq = getDistSq(e.real_position, turret);
-            if (dSq < closestEnemyDistance) {
-                closestEnemyDistance = dSq;
-                closestEnemy = e;
-            }
-        }
-
-        if (
-            closestEnemy &&
-            closestEnemy.sid !== Client.mySID &&
-            closestEnemyDistance <= closestAiDistance &&
-            closestEnemyDistance <= this.ENEMY_HIT_RANGE_SQ
-        ) {
-            closestEnemy.turretThreats++;
-        }
+        closest.turretThreats++;
     }
 
     static updateReloads() {

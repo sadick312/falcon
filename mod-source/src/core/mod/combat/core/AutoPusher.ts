@@ -13,11 +13,16 @@ import getDistSq from "@utils/geometry/getDistSq";
 import withinDist from "@utils/geometry/withinDist";
 import { PLAYER_RADIUS } from "@utils/geometry/placeDistance";
 import Pathfinder from "../../../../services/pathfinding/Pathfinder";
+import { computePushVectorWasm } from "../../../../wasm/falconWasmCore";
 
 export default class AutoPusher {
     static moveDir: number | null = 0;
     static autoPushing = false;
     static theSpike: GameObject | undefined;
+    static targetEnemy: Player | undefined;
+    static readonly ringTraps: GameObject[] = [];
+    static ringHoldActive = false;
+    static ringChainTrap: GameObject | undefined;
 
     static readonly AUTO_PUSH_DISTANCE = 70;
 
@@ -27,15 +32,22 @@ export default class AutoPusher {
 
     private static readonly VECTOR_POWER = 170;
     private static readonly DISTANCE_TO_MAINTAIN = 70;
+    private static readonly RING_SCAN_RADIUS = 175;
+    private static readonly RING_SCAN_RADIUS_SQ = AutoPusher.RING_SCAN_RADIUS * AutoPusher.RING_SCAN_RADIUS;
+    private static readonly PIN_BACKING_RADIUS_SQ = 145 * 145;
+    private static readonly GAP_PENALTY_WEIGHT = 45;
+    private static readonly RING_ORBIT_RADIUS = 96;
 
-    private static pushVectorBuf = new Vec2(0, 0);
-    private static enemyToCenterBuf = new Vec2(0, 0);
-    private static spikeDirBuf = new Vec2(0, 0);
-    private static pushResultBuf: { closestSpike: GameObject; pushVector: Vec2 } = {
-        closestSpike: null as any,
-        pushVector: AutoPusher.pushVectorBuf
-    };
-    private static moveTargetBuf: Point = { x: 0, y: 0 };
+    private static readonly pushVectorBuf = new Vec2(0, 0);
+    private static readonly enemyToCenterBuf = new Vec2(0, 0);
+    private static readonly spikeDirBuf = new Vec2(0, 0);
+    private static readonly moveTargetBuf: Point = { x: 0, y: 0 };
+    private static readonly ringAnglesBuf = new Float64Array(16);
+    private static readonly localSpikesBuf: GameObject[] = [];
+    /** Route the push-vector weighting loop through Rust/WASM. */
+    static useWasm = true;
+    /** Below this many local spikes the JS loop is as fast as the WASM call (see tests/autopush-wasm.mjs --bench). */
+    static WASM_MIN_SPIKES = 16;
 
     private static commit(playerPos: Point, target: Point) {
         this.moveDir = getDir(target, playerPos);
@@ -55,70 +67,250 @@ export default class AutoPusher {
         }
 
         this.findingPath = false;
+        this.moveDir = null;
         this.theSpike = undefined;
+        this.targetEnemy = undefined;
+        this.ringTraps.length = 0;
+        this.ringHoldActive = false;
+        this.ringChainTrap = undefined;
         this.autoPushing = false;
     }
 
-    private static shouldExecute() {
-        const nearestEnemy = ModManager.enemyData.nearest;
-
-        if (!Menu.getValue("autoPush")) return null;
-        if (!nearestEnemy || !nearestEnemy.trap) return null;
-        if (Input.keys["ShiftLeft"]) return null;
-
-        const playerPos = Client.player.real_position;
-        const enemyPos = nearestEnemy.real_position;
-        const range = parseInt(Menu.getValue("autoPushRange"));
-
-        if (!withinDist(enemyPos, playerPos, range) && !this.currentPath.length) return null;
-        return { playerPos, enemyPos, enemyTrap: nearestEnemy.trap, nearestEnemy };
+    private static hasNearbySpike(enemy: Player, enemyTrap: GameObject): boolean {
+        const allSpikes = ObjectManager.pool.allSpikes;
+        for (let i = 0, len = allSpikes.length; i < len; i++) {
+            const spike = allSpikes[i];
+            if (!spike.active || spike.isGhost) continue;
+            if (Client.isTeam(enemy, spike.ownerSID ?? -1)) continue;
+            const radius = this.AUTO_PUSH_DISTANCE + spike.getScale();
+            if (getDistSq(enemyTrap, spike) <= radius * radius) return true;
+        }
+        return false;
     }
 
-    private static calculatePushVector(playerPos: Point, enemyPos: Point, enemyTrap: GameObject, nearestEnemy: Player) {
-        const directDir = getDir(enemyPos, playerPos);
+    private static shouldExecute(previousEnemy?: Player) {
+        if (!Menu.getValue("autoPush")) return null;
+        if (Input.keys["ShiftLeft"]) return null;
 
-        const pushVector = this.pushVectorBuf;
-        pushVector.copy(Math.cos(directDir), Math.sin(directDir));
-        const enemyToCenterVector = this.enemyToCenterBuf;
-        enemyToCenterVector.copy(enemyTrap.x - enemyPos.x, enemyTrap.y - enemyPos.y);
-        const spikeDirVec = this.spikeDirBuf;
+        const nearestEnemy = ModManager.enemyData.nearest;
+        const playerPos = Client.player.real_position;
+        const range = Number(Menu.getValue("autoPushRange"));
+        if (!Number.isFinite(range) || range < 0) return null;
+
+        if (nearestEnemy?.trap?.active && !nearestEnemy.trap.isGhost) {
+            if ((this.currentPath.length && nearestEnemy === previousEnemy && nearestEnemy.trap === this.pathTrap) || withinDist(nearestEnemy.real_position, playerPos, range)) {
+                return nearestEnemy;
+            }
+        }
+
+        if (!Menu.getValue("multiTrapRingPush") || !Menu.getValue("multiTrapRingMultiTarget")) {
+            return null;
+        }
+
+        const enemies = ModManager.enemyData.all;
+        const rangeSq = range * range;
+        let bestEnemy: Player | null = null;
+        let bestHasSpike = false;
+        let bestDistSq = Infinity;
+
+        for (let i = 0, len = enemies.length; i < len; i++) {
+            const enemy = enemies[i];
+            const trap = enemy?.trap;
+            if (!trap?.active || trap.isGhost) continue;
+
+            const distSq = getDistSq(enemy.real_position, playerPos);
+            if (distSq > rangeSq) continue;
+            if (bestHasSpike && distSq >= bestDistSq) continue;
+
+            const hasSpike = this.hasNearbySpike(enemy, trap);
+            if (hasSpike && !bestHasSpike) {
+                bestHasSpike = true;
+                bestDistSq = distSq;
+                bestEnemy = enemy;
+            } else if (hasSpike === bestHasSpike && distSq < bestDistSq) {
+                bestDistSq = distSq;
+                bestEnemy = enemy;
+            }
+        }
+
+        return bestEnemy;
+    }
+
+    private static collectRingTraps(enemyPos: Point, enemy: Player) {
+        const ringTraps = this.ringTraps;
+        ringTraps.length = 0;
+
+        const allTraps = ObjectManager.pool.allTraps;
+        for (let i = 0, len = allTraps.length; i < len; i++) {
+            const trap = allTraps[i];
+            if (!trap.active || trap.isGhost) continue;
+            if (Client.isTeam(enemy, trap.ownerSID ?? -1)) continue;
+            if (getDistSq(enemyPos, trap) <= this.RING_SCAN_RADIUS_SQ) {
+                ringTraps.push(trap);
+            }
+        }
+    }
+
+    private static findChainTrap(enemyPos: Point, enemyTrap: GameObject): GameObject | undefined {
+        if (!enemyTrap.willBreak) return undefined;
+
+        const ringTraps = this.ringTraps;
+        let bestTrap: GameObject | undefined;
+        let bestDistSq = Infinity;
+
+        for (let i = 0, len = ringTraps.length; i < len; i++) {
+            const trap = ringTraps[i];
+            if (trap === enemyTrap || trap.willBreak || !trap.active || trap.isGhost) continue;
+            const distSq = getDistSq(enemyPos, trap);
+            if (distSq < bestDistSq) {
+                bestDistSq = distSq;
+                bestTrap = trap;
+            }
+        }
+
+        return bestTrap;
+    }
+
+    private static spikeNearRing(spike: GameObject, enemyTrap: GameObject, ringMode: boolean): number {
+        const radius = this.AUTO_PUSH_DISTANCE + spike.getScale();
+        const radiusSq = radius * radius;
+        let minDistSq = getDistSq(enemyTrap, spike);
+
+        if (ringMode && this.ringTraps.length > 1) {
+            const ringTraps = this.ringTraps;
+            for (let i = 0, len = ringTraps.length; i < len; i++) {
+                const trap = ringTraps[i];
+                if (trap === enemyTrap) continue;
+                const dSq = getDistSq(trap, spike);
+                if (dSq < minDistSq) minDistSq = dSq;
+            }
+        }
+
+        return minDistSq <= radiusSq ? minDistSq : -1;
+    }
+
+    private static hasPinBacking(spike: GameObject, localSpikes: GameObject[]): boolean {
+        for (let i = 0, len = localSpikes.length; i < len; i++) {
+            const other = localSpikes[i];
+            if (other === spike) continue;
+            if (getDistSq(spike, other) <= this.PIN_BACKING_RADIUS_SQ) return true;
+        }
+
+        const ringTraps = this.ringTraps;
+        for (let i = 0, len = ringTraps.length; i < len; i++) {
+            const trap = ringTraps[i];
+            if (trap.willBreak) continue;
+            if (getDistSq(spike, trap) <= this.PIN_BACKING_RADIUS_SQ) return true;
+        }
+
+        return false;
+    }
+
+    private static isSupportedByRing(enemyPos: Point, dirX: number, dirY: number, enemyTrap: GameObject): boolean {
+        const ringTraps = this.ringTraps;
+        if (ringTraps.length < 2) return true;
+
+        for (let i = 0, len = ringTraps.length; i < len; i++) {
+            const trap = ringTraps[i];
+            if (trap === enemyTrap || trap.willBreak) continue;
+            const tdx = trap.x - enemyPos.x;
+            const tdy = trap.y - enemyPos.y;
+            const tMagSq = tdx * tdx + tdy * tdy;
+            if (tMagSq <= 1e-6) continue;
+            const dot = tdx * dirX + tdy * dirY;
+            if (dot >= 0 || dot * dot < 0.04 * tMagSq) return true;
+        }
+
+        return false;
+    }
+
+    private static calculatePushVector(playerPos: Point, enemyPos: Point, enemyTrap: GameObject, nearestEnemy: Player, ringMode: boolean) {
         const allSpikes = ObjectManager.pool.allSpikes;
+        if (!allSpikes.length) return null;
 
-        let maxWeight = -Infinity;
-        let closestSpike: GameObject | undefined;
         let closestDistance = Infinity;
         let target: GameObject | undefined;
+        // Pre-filter active hostile spikes within generous local radius once (avoids O(S^2) in hasPinBacking).
+        const localRadius = this.RING_SCAN_RADIUS + this.VECTOR_POWER + 200;
+        const localRadiusSq = localRadius * localRadius;
+        const localSpikes = this.localSpikesBuf;
+        let localCount = 0;
+        let targetLocal = -1;
 
         for (let i = 0, len = allSpikes.length; i < len; i++) {
             const gameObject = allSpikes[i];
-            const distanceSq = getDistSq(enemyPos, gameObject);
-
+            if (!gameObject.active || gameObject.isGhost) continue;
             if (Client.isTeam(nearestEnemy, gameObject.ownerSID ?? -1)) continue;
-            if (distanceSq >= closestDistance) continue;
+            const distanceSq = getDistSq(enemyPos, gameObject);
+            let isLocal = false;
 
-            closestDistance = distanceSq;
-            target = gameObject;
+            if (distanceSq <= localRadiusSq) {
+                localSpikes[localCount++] = gameObject;
+                isLocal = true;
+            }
+            if (distanceSq < closestDistance) {
+                closestDistance = distanceSq;
+                target = gameObject;
+                targetLocal = isLocal ? localCount - 1 : -1;
+            }
         }
+        localSpikes.length = localCount;
 
         if (!target) return null;
 
-        for (let i = 0, len = allSpikes.length + 1; i < len; i++) {
+        const directDir = getDir(enemyPos, playerPos);
+        const pushVector = this.pushVectorBuf;
+        pushVector.copy(Math.cos(directDir), Math.sin(directDir));
+
+        const enemyToCenterVector = this.enemyToCenterBuf;
+        enemyToCenterVector.copy(enemyTrap.x - enemyPos.x, enemyTrap.y - enemyPos.y);
+
+        if (this.useWasm && localCount >= this.WASM_MIN_SPIKES) {
+            const out = computePushVectorWasm(
+                localSpikes, localCount, target, targetLocal,
+                this.ringTraps, this.ringTraps.indexOf(enemyTrap),
+                enemyPos.x, enemyPos.y, enemyTrap.x, enemyTrap.y,
+                pushVector.x, pushVector.y, ringMode
+            );
+            if (out) {
+                pushVector.copy(out[0], out[1]);
+                const slot = out[2];
+                const spike = slot < 0 ? undefined : slot === localCount ? target : localSpikes[slot];
+                if (!spike || pushVector.magSq() < 5 * 5) return null;
+                return spike;
+            }
+        }
+
+        const spikeDirVec = this.spikeDirBuf;
+        let maxWeight = -Infinity;
+        let closestSpike: GameObject | undefined;
+
+        for (let i = 0, len = localCount + 1; i < len; i++) {
             // closestTarget should always be processed first
-            const gameObject: GameObject = (i === 0 ? target : allSpikes[i - 1]);
+            const gameObject: GameObject = (i === 0 ? target : localSpikes[i - 1]);
             if (i > 0 && target === gameObject) continue;
-            if (Client.isTeam(nearestEnemy, gameObject.ownerSID ?? -1)) continue;
 
-            const radius = this.AUTO_PUSH_DISTANCE + gameObject.getScale();
-            const distSq = getDistSq(enemyTrap, gameObject);
-            if (distSq > radius * radius) continue;
+            const distSq = this.spikeNearRing(gameObject, enemyTrap, ringMode);
+            if (distSq < 0) continue;
 
-            const distance = Math.sqrt(distSq);
-            const tmpDir = getDir(gameObject, enemyPos);
-            spikeDirVec.copy(Math.cos(tmpDir), Math.sin(tmpDir));
+            const sdx = gameObject.x - enemyPos.x;
+            const sdy = gameObject.y - enemyPos.y;
+            const sMag = Math.sqrt(sdx * sdx + sdy * sdy);
+            if (sMag > 0) spikeDirVec.copy(sdx / sMag, sdy / sMag);
+            else spikeDirVec.copy(1, 0);
             const alignment = spikeDirVec.dot(pushVector);
 
             if (alignment > -0.1 || !closestSpike) {
-                const weight = this.VECTOR_POWER - distance + gameObject.scale;
+                const distance = Math.sqrt(distSq);
+                let weight = this.VECTOR_POWER - distance + gameObject.scale;
+
+                if (ringMode) {
+                    if (this.hasPinBacking(gameObject, localSpikes)) weight += 28;
+                    if (!this.isSupportedByRing(enemyPos, spikeDirVec.x, spikeDirVec.y, enemyTrap)) {
+                        weight -= this.GAP_PENALTY_WEIGHT;
+                    }
+                    if (weight < 10) weight = 10;
+                }
 
                 if (weight > maxWeight) {
                     maxWeight = weight;
@@ -140,37 +332,83 @@ export default class AutoPusher {
         const minPushMagSq = 5 * 5;
         if (!closestSpike || pushVector.magSq() < minPushMagSq) return null;
 
-        this.pushResultBuf.closestSpike = closestSpike;
-        this.pushResultBuf.pushVector = pushVector;
-        return this.pushResultBuf;
+        return closestSpike;
+    }
+
+    private static calculateRingHoldTarget(enemyPos: Point, enemyTrap: GameObject, enemy: Player): Point {
+        const ringTraps = this.ringTraps;
+        const angles = this.ringAnglesBuf;
+        let angleCount = 0;
+
+        for (let i = 0, len = ringTraps.length; i < len && angleCount < angles.length; i++) {
+            const trap = ringTraps[i];
+            if (trap === enemyTrap || trap.willBreak) continue;
+            angles[angleCount++] = getDir(trap, enemyPos);
+        }
+
+        let targetAngle: number;
+        if (angleCount === 0) {
+            targetAngle = enemy.dir;
+        } else if (angleCount === 1) {
+            targetAngle = angles[0] + Math.PI;
+        } else {
+            // Sort small array in-place and find the midpoint of the largest angular gap.
+            for (let i = 1; i < angleCount; i++) {
+                const v = angles[i];
+                let j = i - 1;
+                while (j >= 0 && angles[j] > v) {
+                    angles[j + 1] = angles[j];
+                    j--;
+                }
+                angles[j + 1] = v;
+            }
+
+            let bestGap = -1;
+            let bestMid = enemy.dir;
+            for (let i = 0; i < angleCount; i++) {
+                const a0 = angles[i];
+                const a1 = i + 1 < angleCount ? angles[i + 1] : angles[0] + Math.PI * 2;
+                const gap = a1 - a0;
+                if (gap > bestGap) {
+                    bestGap = gap;
+                    bestMid = a0 + gap * 0.5;
+                }
+            }
+            targetAngle = bestMid;
+        }
+
+        this.moveTargetBuf.x = enemyPos.x + Math.cos(targetAngle) * this.RING_ORBIT_RADIUS;
+        this.moveTargetBuf.y = enemyPos.y + Math.sin(targetAngle) * this.RING_ORBIT_RADIUS;
+        return this.moveTargetBuf;
     }
 
     private static calculateMoveTarget(enemyPos: Point, pushVector: Vec2, closestSpike: GameObject) {
         const totalScale = PLAYER_RADIUS + closestSpike.scale;
         const distanceFromSpike = getDist(closestSpike, enemyPos) - totalScale;
 
-        const pushAngle = Math.atan2(pushVector.y, pushVector.x);
-        const impactDist = 70 - Math.max(10, distanceFromSpike);
+        const pushMag = Math.sqrt(pushVector.x * pushVector.x + pushVector.y * pushVector.y);
+        const pushDirX = pushMag === 0 ? 1 : pushVector.x / pushMag;
+        const pushDirY = pushMag === 0 ? 0 : pushVector.y / pushMag;
+        const impactDist = Math.max(10, 70 - Math.max(10, distanceFromSpike));
 
-        this.moveTargetBuf.x = enemyPos.x - Math.cos(pushAngle) * impactDist;
-        this.moveTargetBuf.y = enemyPos.y - Math.sin(pushAngle) * impactDist;
+        this.moveTargetBuf.x = enemyPos.x - pushDirX * impactDist;
+        this.moveTargetBuf.y = enemyPos.y - pushDirY * impactDist;
         return this.moveTargetBuf;
     }
 
     private static stopTicks = 0;
 
-    private static shouldStop(playerPos: Point, enemyPos: Point, closestSpike: GameObject) {
-        const nearestEnemy = ModManager.enemyData.nearest!;
-        const enemyNext = nearestEnemy.next_position;
+    private static shouldStop(playerPos: Point, enemyPos: Point, closestSpike: GameObject, targetEnemy: Player) {
+        const enemyNext = targetEnemy.next_position;
         const activityList = ModManager.activityList;
 
-        const realScale = PLAYER_RADIUS + closestSpike.getScale();
-        const totalScale = 35.7 + closestSpike.getScale();
-        const distanceFromSpike = getDist(closestSpike, enemyPos) - totalScale;
-
-        if (withinDist(enemyPos, playerPos, 95) && (withinDist(enemyNext, closestSpike, realScale) || distanceFromSpike <= 0)) {
-            if (this.stopTicks > 0 && !nearestEnemy.damages.some(dmg => dmg === closestSpike.dmg * .75 || dmg === closestSpike.dmg)) {
-                return false;
+        if (!withinDist(enemyPos, playerPos, 95)) return false;
+        const scale = closestSpike.getScale();
+        const contact = 35.7 + scale;
+        if (withinDist(enemyNext, closestSpike, PLAYER_RADIUS + scale) || getDistSq(closestSpike, enemyPos) <= contact * contact) {
+            if (this.stopTicks > 0) {
+                const hits = targetEnemy.damages;
+                if (!hits.includes(closestSpike.dmg) && !hits.includes(closestSpike.dmg * .75)) return false;
             }
 
             this.stopTicks++;
@@ -183,13 +421,13 @@ export default class AutoPusher {
     }
 
     private static refineTarget(playerPos: Point, enemyPos: Point, pushVector: Vec2, target: Point) {
-        const pushMag = pushVector.mag();
+        const pushMag = Math.sqrt(pushVector.x * pushVector.x + pushVector.y * pushVector.y);
         const pushDirX = pushMag === 0 ? 0 : pushVector.x / pushMag;
         const pushDirY = pushMag === 0 ? 0 : pushVector.y / pushMag;
 
         const mdx = target.x - playerPos.x;
         const mdy = target.y - playerPos.y;
-        const mMag = Math.hypot(mdx, mdy);
+        const mMag = Math.sqrt(mdx * mdx + mdy * mdy);
         const moveDirX = mMag === 0 ? 0 : mdx / mMag;
         const moveDirY = mMag === 0 ? 0 : mdy / mMag;
 
@@ -210,7 +448,7 @@ export default class AutoPusher {
 
                 const tdx = origTargetX - tmpX;
                 const tdy = origTargetY - tmpY;
-                const tMag = Math.hypot(tdx, tdy);
+                const tMag = Math.sqrt(tdx * tdx + tdy * tdy);
                 const alignment = tMag === 0 ? 0 : (tdx * pushDirX + tdy * pushDirY) / tMag;
 
                 if (alignment > bestAlignment) {
@@ -233,50 +471,39 @@ export default class AutoPusher {
         this.currentPath.length = 0;
         this.moveDir = null;
         this.stopTicks = 0;
+        this.pathTrap = undefined;
         this.resetState();
     }
 
-    private static async pathfind(start: Point, goal: Point): Promise<void> {
-        const activityList = ModManager.activityList;
+    private static pathTrap?: GameObject;
 
-        if (!this.currentPath.length) {
-            // one request at a time: overlapping worker requests resolve with each other's paths
+    private static async requestPath(start: Point, goal: Point, enemy: Player, trap: GameObject) {
+        const generation = this.generation;
+        this.pathRequestPending = true;
+        let path: Point[] | undefined;
+        try {
+            path = await Pathfinder.find(start, goal);
+        } catch {
+            path = undefined;
+        }
+        if (generation !== this.generation) return;
+        this.pathRequestPending = false;
+        if (!this.findingPath || this.targetEnemy !== enemy || enemy.trap !== trap || !trap.active || trap.isGhost || Input.keys["ShiftLeft"] || !Menu.getValue("autoPush")) return;
+        if (path?.length) this.currentPath = path;
+    }
+
+    private static pathfind(start: Point, goal: Point, enemy: Player, trap: GameObject) {
+        const activityList = ModManager.activityList;
+        // Only create a promise when actually dispatching work to the worker.
+        if (!this.currentPath.length || !withinDist(this.currentPath[this.currentPath.length - 1], goal, 35)) {
+            this.currentPath.length = 0;
             this.findingPath = true;
             activityList.push("calculatingPath");
-            if (this.pathRequestPending) return;
-            this.pathRequestPending = true;
-            const generation = this.generation;
-
-            let path: Point[] | undefined;
-            try {
-                path = await Pathfinder.find(start, goal);
-            } catch {
-                path = [];
-            }
-            if (generation !== this.generation) return;
-            this.pathRequestPending = false;
-
-            if (path) {
-                this.currentPath = path;
-
-                if (path.length === 0) {
-                    this.autoPushing = false;
-                    this.theSpike = undefined;
-                }
-            } else {
-                this.autoPushing = false;
-                this.theSpike = undefined;
-            }
-
-            return;
+            if (!this.pathRequestPending) void this.requestPath(start, goal, enemy, trap);
+            return false;
         }
 
         const path = this.currentPath;
-
-        if (!withinDist(path[path.length - 1], goal, 35)) {
-            this.currentPath.length = 0;
-            return this.pathfind(start, goal);
-        }
 
         let closestNode: Point | undefined;
         let closestNodeIndex = -1;
@@ -290,45 +517,115 @@ export default class AutoPusher {
                 closestNode = node;
                 closestNodeIndex = i;
                 closestDistanceSq = distanceSq;
+                if (distanceSq === 0) break;
             }
         }
 
-        if (!closestNode) return;
+        if (!closestNode) return false;
 
         const targetNode = path[closestNodeIndex + 1] ?? closestNode;
 
         activityList.push("pathfindingAutoPush");
         this.commit(start, targetNode);
+        return true;
     }
 
     static main() {
+        const previousEnemy = this.targetEnemy;
         this.resetState();
 
-        const ctx = this.shouldExecute();
+        const targetEnemy = this.shouldExecute(previousEnemy);
+        if (!targetEnemy?.trap) {
+            this.reset();
+            return;
+        }
+        if (targetEnemy !== previousEnemy || targetEnemy.trap !== this.pathTrap) {
+            this.reset();
+        }
+        this.pathTrap = targetEnemy.trap;
         const activityList = ModManager.activityList;
-        if (!ctx) return;
+        const playerPos = Client.player.real_position;
+        const enemyPos = targetEnemy.real_position;
+        const enemyTrap = targetEnemy.trap;
+        const ringMode = !!Menu.getValue("multiTrapRingPush");
 
-        const { playerPos, enemyPos, enemyTrap, nearestEnemy } = ctx;
+        this.targetEnemy = targetEnemy;
+        if (ringMode) {
+            this.collectRingTraps(enemyPos, targetEnemy);
+        }
 
-        const result = this.calculatePushVector(playerPos, enemyPos, enemyTrap, nearestEnemy);
-        if (!result) return;
+        // Chain-trap push: when current trap is about to break, drive enemy into the nearest intact ring trap.
+        if (ringMode && Menu.getValue("multiTrapRingChain")) {
+            const chainTrap = this.findChainTrap(enemyPos, enemyTrap);
+            if (chainTrap) {
+                this.ringChainTrap = chainTrap;
+                const cdx = chainTrap.x - enemyPos.x;
+                const cdy = chainTrap.y - enemyPos.y;
+                const cMag = Math.sqrt(cdx * cdx + cdy * cdy);
+                if (cMag > 1e-3) {
+                    const pushVector = this.pushVectorBuf;
+                    pushVector.copy((cdx / cMag) * this.VECTOR_POWER, (cdy / cMag) * this.VECTOR_POWER);
+                    const target = this.calculateMoveTarget(enemyPos, pushVector, chainTrap);
 
-        const { pushVector, closestSpike } = result;
+                    this.visuals.target.x = target.x;
+                    this.visuals.target.y = target.y;
+
+                    if (!withinDist(enemyPos, playerPos, 110)) {
+                        if (this.pathfind(playerPos, target, targetEnemy, enemyTrap)) {
+                            this.autoPushing = true;
+                        }
+                        return;
+                    }
+
+                    if (this.currentPath.length) this.currentPath.length = 0;
+                    this.autoPushing = true;
+                    activityList.push("multiTrapRingChain");
+                    this.refineTarget(playerPos, enemyPos, pushVector, target);
+                    this.commit(playerPos, target);
+                    return;
+                }
+            }
+        }
+
+        const closestSpike = this.calculatePushVector(playerPos, enemyPos, enemyTrap, targetEnemy, ringMode);
+        if (!closestSpike) {
+            // Ring-orbit hold: keep enemy pinned inside the trap ring while positioning to seal remaining gaps.
+            if (ringMode && Menu.getValue("multiTrapRingHold")) {
+                const target = this.calculateRingHoldTarget(enemyPos, enemyTrap, targetEnemy);
+                this.visuals.target.x = target.x;
+                this.visuals.target.y = target.y;
+
+                if (!withinDist(enemyPos, playerPos, 110)) {
+                    if (this.pathfind(playerPos, target, targetEnemy, enemyTrap)) {
+                        this.ringHoldActive = true;
+                        this.autoPushing = true;
+                    }
+                    return;
+                }
+
+                if (this.currentPath.length) this.currentPath.length = 0;
+                this.ringHoldActive = true;
+                this.autoPushing = true;
+                activityList.push("multiTrapRingHold");
+                this.commit(playerPos, target);
+            }
+            return;
+        }
+
+        const pushVector = this.pushVectorBuf;
         const target = this.calculateMoveTarget(enemyPos, pushVector, closestSpike);
 
         this.visuals.target.x = target.x;
         this.visuals.target.y = target.y;
 
-        if (this.shouldStop(playerPos, enemyPos, closestSpike)) {
+        if (this.shouldStop(playerPos, enemyPos, closestSpike, targetEnemy)) {
             this.theSpike = closestSpike;
             this.autoPushing = true;
             return;
         }
 
         if (!withinDist(enemyPos, playerPos, 110)) {
-            this.pathfind(playerPos, target);
-
-            if (activityList[activityList.length - 1] === "pathfindingAutoPush") {
+            if (this.pathfind(playerPos, target, targetEnemy, enemyTrap)) {
                 this.theSpike = closestSpike;
                 this.autoPushing = true;
             }
@@ -340,7 +637,7 @@ export default class AutoPusher {
         this.theSpike = closestSpike;
         this.autoPushing = true;
 
-        activityList.push("autoPush");
+        activityList.push(ringMode ? "multiTrapRingPush" : "autoPush");
         this.refineTarget(playerPos, enemyPos, pushVector, target);
         this.commit(playerPos, target);
     }

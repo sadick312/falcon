@@ -1,181 +1,80 @@
-(function () {
-    const baseURL = "http://localhost:8080";
+// Development launcher. The release extension packages the client locally.
+const baseURL = "http://localhost:8080";
 
-    async function registerCspBypassRule() {
-        const RULE_ID = 9999;
+function dashboard(error?: string) {
+    const url = new URL(chrome.runtime.getURL("index.html"));
+    if (error) url.searchParams.set("error", error);
+    return chrome.tabs.create({ url: url.href });
+}
 
-        const rule: chrome.declarativeNetRequest.Rule = {
-            id: RULE_ID,
-            priority: 1,
-            action: {
-                type: chrome.declarativeNetRequest.RuleActionType.MODIFY_HEADERS,
-                responseHeaders: [
-                    {
-                        header: "content-security-policy",
-                        operation: chrome.declarativeNetRequest.HeaderOperation.REMOVE
-                    }
-                ]
-            },
-            condition: {
-                urlFilter: "||moomodding.io",
-                resourceTypes: [
-                    chrome.declarativeNetRequest.ResourceType.MAIN_FRAME,
-                    chrome.declarativeNetRequest.ResourceType.SUB_FRAME
-                ]
-            }
-        };
+chrome.runtime.onInstalled.addListener(details => {
+    if (details.reason === "install") void dashboard();
+});
+chrome.action.onClicked.addListener(() => { void dashboard(); });
 
-        await chrome.declarativeNetRequest.updateDynamicRules({
-            removeRuleIds: [RULE_ID],
-            addRules: [rule]
-        });
-    }
-
-    chrome.runtime.onStartup.addListener(() => {
-        registerCspBypassRule().catch(console.error);
+async function fetchText(path: string, token: string) {
+    const response = await fetch(`${baseURL}/${path}`, {
+        cache: "no-store",
+        signal: AbortSignal.timeout(8000),
+        headers: token ? { authorization: `Bearer ${token}` } : {}
     });
+    if (!response.ok) throw new Error(`Falcon backend returned HTTP ${response.status}`);
+    return response.text();
+}
 
-    interface SettingsSchema {
-        accessToken?: string;
-        versionSelection?: string;
-    }
+chrome.webNavigation.onCommitted.addListener(async details => {
+    if (details.frameId !== 0) return;
+    const url = new URL(details.url);
+    if (url.origin !== "https://sandbox.moomodding.io" || url.pathname !== "/") return;
 
-    async function getLatestVersion() {
-        const response = await fetch(`${baseURL}/versions.json`);
-        const data = await response.json();
-        return data.versions[data.latest];
-    }
-
-    async function fetchAsset(path: string, key: string) {
-        const response = await fetch(`${baseURL}/${path}`, {
-            // always get the freshly built bundle, never a cached copy
-            cache: "no-store",
-            headers: {
-                authorization: `Bearer ${key}`
-            }
-        });
-
-        if (!response.ok)
-            throw new Error(`server fetch failed`);
-
-        const isTextAsset = path.endsWith(".html") || path.endsWith(".css") || path.endsWith(".js");
-        return isTextAsset ? response.text() : await response.json();
-    }
-
-    chrome.runtime.onInstalled.addListener((details) => {
-        registerCspBypassRule().catch(console.error);
-
-        if (details.reason === "install") {
-            chrome.tabs.create({
-                url: chrome.runtime.getURL("index.html")
-            });
+    let files: [string, string, string];
+    try {
+        const settings = await chrome.storage.local.get(["accessToken", "versionSelection"]);
+        let version = settings.versionSelection;
+        if (!version || version === "latest") {
+            const data = JSON.parse(await fetchText("versions.json", ""));
+            version = data.versions[data.latest];
         }
-    });
-
-    chrome.action.onClicked.addListener(() => {
-        chrome.tabs.create({
-            url: chrome.runtime.getURL("index.html")
-        });
-    });
-
-    chrome.webNavigation.onCommitted.addListener((details) => {
-        let hostname = "";
-        try { hostname = new URL(details.url).hostname; } catch { return; }
-        if (hostname !== "moomodding.io" && !hostname.endsWith(".moomodding.io")) return;
-        if (details.frameId !== 0) return;
-
-        chrome.storage.local.get(["accessToken", "versionSelection"], async (items: SettingsSchema) => {
-            if (!items.accessToken) {
-                chrome.tabs.remove(details.tabId);
-                return chrome.tabs.create({
-                    url: chrome.runtime.getURL(`index.html`)
-                });
-            }
-
-            const token = items.accessToken;
-            let version = "latest";
-
-            if (items.versionSelection) {
-                version = items.versionSelection;
-            }
-
-            if (version === "latest") {
-                try {
-                    version = await getLatestVersion();
-                } catch (e) {
-                    if (e instanceof TypeError) {
-                        chrome.tabs.remove(details.tabId);
-                        chrome.tabs.create({
-                            url: chrome.runtime.getURL(`index.html?error=${encodeURIComponent("backend_offline")}`)
-                        });
-                        return;
-                    }
-                }
-            }
-
-            try {
-                const [htmlContent, cssContent, jsContent] = await Promise.all([
-                    fetchAsset(`${version}/index.html`, token),
-                    fetchAsset(`${version}/style.css`, token),
-                    fetchAsset(`${version}/bundle.js`, token)
-                ]);
-
-                chrome.scripting.executeScript({
-                    target: { tabId: details.tabId, frameIds: [details.frameId] },
-                    injectImmediately: true,
-                    world: "MAIN",
-                    func: injectDynamicLoader,
-                    args: [htmlContent, cssContent, jsContent]
-                });
-            } catch (e) {
-                const errCode = e instanceof TypeError ? "backend_offline" : "invalid_access_token";
-                chrome.tabs.remove(details.tabId);
-                chrome.tabs.create({
-                    url: chrome.runtime.getURL(`index.html?error=${encodeURIComponent(errCode)}`)
-                });
-            }
-        });
-    });
-
-    function injectDynamicLoader(htmlContent: string, cssContent: string, jsContent: string) {
-        (window as any).oldHTML = document.documentElement.innerHTML;
-        document.documentElement.innerHTML = htmlContent;
-
-        const styleElement = document.createElement("style");
-        styleElement.innerHTML = cssContent;
-        document.head.appendChild(styleElement);
-
-        let loaderStarted = false;
-        const runLoader = () => {
-            if (loaderStarted) return;
-            loaderStarted = true;
-
-            const runtimeScript = document.createElement("script");
-            runtimeScript.textContent = jsContent;
-            document.head.appendChild(runtimeScript);
-
-            if (typeof (window as any).initFalconClient === "function") {
-                (window as any).initFalconClient();
-                delete (window as any).initFalconClient;
-                runtimeScript.remove();
-                return;
-            }
-
-            let attempts = 0;
-            const interval = setInterval(() => {
-                attempts++;
-                if (typeof (window as any).initFalconClient === "function") {
-                    clearInterval(interval);
-                    (window as any).initFalconClient();
-                    delete (window as any).initFalconClient;
-                    runtimeScript.remove();
-                } else if (attempts >= 20) {
-                    clearInterval(interval);
-                }
-            }, 500);
-        };
-
-        // moomodding.io has no captcha: start right away (no Cloudflare Turnstile fetch)
-        runLoader();
+        if (typeof version !== "string" || !version) throw new Error("Unknown Falcon version");
+        const token = typeof settings.accessToken === "string" ? settings.accessToken : "";
+        const asset = (name: string) => fetchText(`${version}/${name}`, token);
+        files = await Promise.all([asset("index.html"), asset("style.css"), asset("bundle.js")]);
+    } catch (error) {
+        console.error("[Falcon] Local build unavailable", error);
+        await dashboard("backend_offline");
+        return;
     }
-})();
+
+    try {
+        // A slow backend must never replace a later page in this tab.
+        const [injection] = await chrome.scripting.executeScript({
+            target: { tabId: details.tabId, documentIds: [details.documentId] },
+            injectImmediately: true,
+            world: "MAIN",
+            func: injectDynamicLoader,
+            args: files
+        });
+        if (!injection?.result) console.error("[Falcon] Unable to initialize the development bundle");
+    } catch (error) {
+        console.warn("[Falcon] Development injection cancelled", error);
+    }
+}, { url: [{ hostEquals: "sandbox.moomodding.io", pathEquals: "/" }] });
+
+function injectDynamicLoader(html: string, css: string, js: string) {
+    if (document.getElementById("falcon-shell")) return true;
+    document.open();
+    document.write(html);
+    document.close();
+    const style = document.createElement("style");
+    style.textContent = css;
+    document.head.appendChild(style);
+    const script = document.createElement("script");
+    script.textContent = js;
+    document.head.appendChild(script);
+    script.remove();
+    const init = (window as Window & { initFalconClient?: () => void }).initFalconClient;
+    if (typeof init !== "function") return false;
+    init();
+    document.documentElement.id = "falcon-shell";
+    return true;
+}

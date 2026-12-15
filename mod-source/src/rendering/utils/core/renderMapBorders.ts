@@ -10,13 +10,20 @@ export default function renderMapBorders(mainContext: CanvasRenderingContext2D) 
     const maxScreenWidth = RenderingConfig.maxScreenWidth;
     const maxScreenHeight = RenderingConfig.maxScreenHeight;
 
+    const rightEdge = ScriptConfig.MAP_SIZE - xOffset;
+    const bottomEdge = ScriptConfig.MAP_SIZE - yOffset;
+
+    if (
+        xOffset > 0 &&
+        yOffset > 0 &&
+        rightEdge > maxScreenWidth &&
+        bottomEdge > maxScreenHeight
+    ) return;
+
     mainContext.save();
 
     mainContext.fillStyle = "#000";
     mainContext.globalAlpha = 0.25;
-
-    const rightEdge = ScriptConfig.MAP_SIZE - xOffset;
-    const bottomEdge = ScriptConfig.MAP_SIZE - yOffset;
 
     if (xOffset <= 0) {
         mainContext.fillRect(0, 0, -xOffset, maxScreenHeight);

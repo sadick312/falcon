@@ -2,30 +2,86 @@ import AutoPusher from "@core/mod/combat/core/AutoPusher";
 import Menu from "@menu/Menu";
 import CameraManager from "../../core/CameraManager";
 import { mainContext } from "../../RendererSystem";
+import { isOnScreen } from "../../RendererUtils";
+
+const TWO_PI = Math.PI * 2;
 
 export default function renderPathfindPath() {
-    const path = AutoPusher.currentPath;
-
-    if (!path.length) return;
     if (!Menu.getValue("renderAutoPushingPathfindingLine")) return;
+
+    const path = AutoPusher.currentPath;
+    const showRing = !!Menu.getValue("multiTrapRingPush") && AutoPusher.autoPushing && !!AutoPusher.targetEnemy;
+    if (path.length < 2 && !showRing) return;
 
     const buf = CameraManager.getOffset();
     const xOffset = buf[0];
     const yOffset = buf[1];
 
     mainContext.save();
-    mainContext.strokeStyle = "cyan";
-    mainContext.lineWidth = 4;
-    mainContext.beginPath();
 
-    for (let i = 0, len = path.length - 1; i < len; i++) {
-        const node = path[i];
-        const nextNode = path[i + 1];
+    if (path.length >= 2) {
+        mainContext.strokeStyle = "cyan";
+        mainContext.lineWidth = 4;
+        mainContext.beginPath();
+        mainContext.moveTo(path[0].x - xOffset, path[0].y - yOffset);
 
-        mainContext.moveTo(node.x - xOffset, node.y - yOffset);
-        mainContext.lineTo(nextNode.x - xOffset, nextNode.y - yOffset);
+        for (let i = 1, len = path.length; i < len; i++) {
+            const node = path[i];
+            mainContext.lineTo(node.x - xOffset, node.y - yOffset);
+        }
+
+        mainContext.stroke();
     }
 
-    mainContext.stroke();
+    if (showRing) {
+        const ringTraps = AutoPusher.ringTraps;
+        const chainTrap = AutoPusher.ringChainTrap;
+        const enemyPos = AutoPusher.targetEnemy!.real_position;
+        const target = AutoPusher.visuals.target;
+
+        mainContext.lineWidth = 2.5;
+        mainContext.strokeStyle = "#22d3ee";
+        mainContext.beginPath();
+        let hasCyan = false;
+        let chainX = 0;
+        let chainY = 0;
+        let chainR = 0;
+        let hasChain = false;
+
+        for (let i = 0, len = ringTraps.length; i < len; i++) {
+            const trap = ringTraps[i];
+            if (!trap.active || trap.isGhost) continue;
+            const tx = trap.x - xOffset;
+            const ty = trap.y - yOffset;
+            if (!isOnScreen(tx, ty, trap.scale + 4)) continue;
+
+            if (trap === chainTrap) {
+                chainX = tx;
+                chainY = ty;
+                chainR = trap.scale;
+                hasChain = true;
+            } else {
+                mainContext.moveTo(tx + trap.scale, ty);
+                mainContext.arc(tx, ty, trap.scale, 0, TWO_PI);
+                hasCyan = true;
+            }
+        }
+        if (hasCyan) mainContext.stroke();
+
+        if (hasChain) {
+            mainContext.strokeStyle = "#f59e0b";
+            mainContext.beginPath();
+            mainContext.arc(chainX, chainY, chainR, 0, TWO_PI);
+            mainContext.stroke();
+        }
+
+        mainContext.strokeStyle = chainTrap ? "#f59e0b" : AutoPusher.ringHoldActive ? "#a855f7" : "#22d3ee";
+        mainContext.lineWidth = 2;
+        mainContext.beginPath();
+        mainContext.moveTo(enemyPos.x - xOffset, enemyPos.y - yOffset);
+        mainContext.lineTo(target.x - xOffset, target.y - yOffset);
+        mainContext.stroke();
+    }
+
     mainContext.restore();
 }

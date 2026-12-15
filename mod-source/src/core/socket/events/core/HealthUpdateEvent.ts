@@ -12,9 +12,10 @@ import PacketMap from "@root/utils/socket/PacketMap";
 type HealthUpdatePacket = typeof PacketMap.SERVER_TO_CLIENT.UPDATE_HEALTH;
 
 export default class HealthUpdateEvent extends MessageHandler<HealthUpdatePacket> {
-    private onHeal(player: Player, delta: number) {
+    private onHeal(player: Player) {
         if (player.hitTime) {
-            const timeSinceHit = ModManager.tick - player.hitTime;
+            // serverTick: a lag watchdog tick between hit and heal must not hide a shame-raising heal.
+            const timeSinceHit = ModManager.serverTick - player.hitTime;
             player.hitTime = 0;
 
             if (timeSinceHit <= 1) {
@@ -24,37 +25,33 @@ export default class HealthUpdateEvent extends MessageHandler<HealthUpdatePacket
                 player.shameCount = Math.max(0, player.shameCount - 2);
             }
         }
-
-        if (player.visible) player.healthHealed += delta;
     }
 
     private onDamage(player: Player, sid: number, delta: number) {
-        const tick = ModManager.tick;
 
         // The server sums hat and accessory regen into one change: Bull -5, plus Angel Wings +3 (-2) or Apple Basket +1 (-4)
-        const bullTickDelta = -5 + (accessoryMap.get(player.tailIndex)?.healthRegen ?? 0);
-        if (player.skinIndex === STORE_HAT_MAP.BULL_HELMET && delta === bullTickDelta) {
-            player.bullTick = tick - 1;
+        if (player.skinIndex === STORE_HAT_MAP.BULL_HELMET && delta === -5 + (accessoryMap.get(player.tailIndex)?.healthRegen ?? 0)) {
+            player.bullTick = ModManager.serverTick - 1;
             if (sid === Client.mySID) HatSystem.needTick = 0;
         }
 
         const d = Math.abs(delta);
-        player.hitTime = tick;
+        player.hitTime = ModManager.serverTick;
         player.damages.push(d);
-        if (player.visible) player.damageTaken += d;
     }
 
     run(sid: number, health: number) {
         const player = PlayerManager.get(sid);
-        if (!player) return;
+        if (!player || !Number.isFinite(health) || health === player.health) return;
 
+        const wasAlive = player.health > 0;
         const delta = health - player.health;
 
-        if (delta >= 0) this.onHeal(player, delta);
+        if (delta > 0) this.onHeal(player);
         else this.onDamage(player, sid, delta);
 
         player.health = health;
-        if (health <= 0 && !Client.isFriendly(sid)) {
+        if (wasAlive && health <= 0 && !Client.isFriendly(sid)) {
             Menu.addChatLog(new ChatLog(`${player.name} {${player.sid}} has died (${player.damages.join(",")})`, "death"));
             if (Menu.selectedTab === 5) drawChatLog();
         }

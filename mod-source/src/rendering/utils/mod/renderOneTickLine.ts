@@ -5,6 +5,7 @@ import AttackManager from "@core/mod/combat/core/AttackManager";
 import ModManager from "@core/ModManager";
 import Menu from "@menu/Menu";
 import { mainContext } from "@rendering/RendererSystem";
+import { isOnScreen } from "@rendering/RendererUtils";
 import getDirComp from "@utils/angle/getDirComp";
 
 export default function renderOneTickLine(xOffset: number, yOffset: number) {
@@ -20,18 +21,25 @@ export default function renderOneTickLine(xOffset: number, yOffset: number) {
     const canKatana = primaryId === WEAPON_ID_MAP.KATANA && primaryVariant >= WEAPON_VARIANT_MAP.RUBY;
     if (!canPolearm && !canKatana) return;
 
+    const ex = nearestEnemy.real_position.x - xOffset;
+    const ey = nearestEnemy.real_position.y - yOffset;
+    if (!isOnScreen(ex, ey, OneTicker.MAX_DIST)) return;
+
     const dir = getDirComp(player.real_position, nearestEnemy.real_position);
 
-    mainContext.save();
-    mainContext.translate(nearestEnemy.real_position.x - xOffset, nearestEnemy.real_position.y - yOffset);
+    const prevCap = mainContext.lineCap;
+    const prevWidth = mainContext.lineWidth;
+    const prevStroke = mainContext.strokeStyle;
+
     mainContext.strokeStyle = AttackManager.oneTicker.tapMode ? "red" : "white";
     mainContext.lineWidth = 4.5;
     mainContext.lineCap = "round";
     mainContext.beginPath();
-
-    mainContext.moveTo(dir.x * OneTicker.MIN_DIST, dir.y * OneTicker.MIN_DIST);
-    mainContext.lineTo(dir.x * OneTicker.MAX_DIST, dir.y * OneTicker.MAX_DIST);
-
+    mainContext.moveTo(ex + dir.x * OneTicker.MIN_DIST, ey + dir.y * OneTicker.MIN_DIST);
+    mainContext.lineTo(ex + dir.x * OneTicker.MAX_DIST, ey + dir.y * OneTicker.MAX_DIST);
     mainContext.stroke();
-    mainContext.restore();
+
+    mainContext.lineCap = prevCap;
+    mainContext.lineWidth = prevWidth;
+    mainContext.strokeStyle = prevStroke;
 }

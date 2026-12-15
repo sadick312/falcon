@@ -6,6 +6,8 @@ import { mainMenu } from "@ui/Loader";
 import getElem from "@utils/dom/getElem";
 import PacketMap from "@root/utils/socket/PacketMap";
 
+let cachedPingPacket: ReturnType<typeof CustomEncoder.encode> | null = null;
+
 export const serverBrowserPage = getElem<"div">("server-browser-page");
 const connectToServerBtn = getElem<"button">("connection-server-btn");
 const refreshServersBtn = getElem<"button">("refresh-server-browser-btn");
@@ -69,9 +71,10 @@ export function probePing(url: string, count = 3, timeoutMs = 3e3): Promise<numb
             return;
         }
 
+        const pingPayload = cachedPingPacket ??= CustomEncoder.encode(PacketMap.CLIENT_TO_SERVER.PING_SOCKET, []);
         const ping = () => {
             sentAt = performance.now();
-            ws.send(CustomEncoder.encode(PacketMap.CLIENT_TO_SERVER.PING_SOCKET, []));
+            ws.send(pingPayload);
         };
 
         ws.binaryType = "arraybuffer";
@@ -111,6 +114,8 @@ export function pickBestServer<T extends { ping?: number, playerCount: number }>
 export default class ServerBrowser {
     private static cachedServers: MooMooPublicServer[] = [];
     private static cachedAt = 0;
+    private static fetchGeneration = 0;
+    private static readonly pendingPings = new WeakMap<MooMooPublicServer, Promise<number>>();
     private static readonly CACHE_TTL_MS = 5e3;
 
     private static async getData(forceRefresh = false) {
@@ -119,6 +124,7 @@ export default class ServerBrowser {
             return this.cachedServers;
         }
 
+        const generation = ++this.fetchGeneration;
         try {
             const host = window.location.hostname;
             const serverDataBase = (host === "moomodding.io" || host.endsWith(".moomodding.io"))
@@ -136,8 +142,10 @@ export default class ServerBrowser {
                 region: MOOMODDING_REGION,
                 url: buildServerUrl(srv.ip, srv.port, srv.scheme)
             }));
-            this.cachedServers = servers;
-            this.cachedAt = performance.now();
+            if (generation === this.fetchGeneration) {
+                this.cachedServers = servers;
+                this.cachedAt = performance.now();
+            }
             return servers;
         } catch (err) {
             console.error("[Falcon] Failed to load moomodding server list:", err);
@@ -148,14 +156,24 @@ export default class ServerBrowser {
     // Pings stay on the cached server objects, so the list and quick join share one probe per refresh
     private static async measurePings(servers: MooMooPublicServer[]) {
         await Promise.all(servers.map(async s => {
-            if (s.ping === undefined) s.ping = await probePing(s.url);
+            if (s.ping !== undefined) return;
+            let pending = this.pendingPings.get(s);
+            if (!pending) {
+                pending = probePing(s.url);
+                this.pendingPings.set(s, pending);
+            }
+            try {
+                s.ping = await pending;
+            } finally {
+                this.pendingPings.delete(s);
+            }
         }));
     }
 
     static selectedOption: MooMooPublicServer | undefined;
     static selectionIndex = -1;
 
-    private static appendOption(serverData: MooMooPublicServer, index: number, isBest: boolean) {
+    private static appendOption(serverData: MooMooPublicServer, index: number, isBest: boolean, parent: Node = serverBrowser) {
         const button = document.createElement("button");
         button.id = `server-option-button-${index}`;
         button.classList.add("server-browser-option");
@@ -167,21 +185,23 @@ export default class ServerBrowser {
         labelHolder.classList.add("server-browser-option-label-holder");
 
         const regionName = document.createElement("div");
-        regionName.style = `color: var(--generic-white); font-size: 19px;`;
-        regionName.innerText = `${serverData.regionName} ${serverData.name}`.trim();
+        regionName.style.cssText = `color: var(--generic-white); font-size: 19px;`;
+        regionName.textContent = `${serverData.regionName} ${serverData.name}`.trim();
 
         const regionDescription = document.createElement("div");
         const descriptions = regionDescriptions[serverData.region] ?? regionDescriptions.mm;
-        regionDescription.style = `text-align: left; max-width: 500px; color: var(--generic-white-2); font-size: 12px;`;
+        regionDescription.style.cssText = `text-align: left; max-width: 500px; color: var(--generic-white-2); font-size: 12px;`;
         const ping = serverData.ping;
-        regionDescription.innerText = ping === undefined
+        regionDescription.textContent = ping === undefined
             ? descriptions[Math.floor(descriptions.length * Math.random())]
             : Number.isFinite(ping) ? `Ping: ${Math.round(ping)} ms${isBest ? " (lowest)" : ""}` : "Ping: no reply";
         if (isBest && Number.isFinite(ping)) regionDescription.style.color = "#8ecc51";
 
         const playerCountLabel = document.createElement("div");
         playerCountLabel.classList.add("server-browser-option-player-count");
-        playerCountLabel.innerHTML = `<span>${serverData.playerCount}</span>`;
+        const countSpan = document.createElement("span");
+        countSpan.textContent = String(serverData.playerCount);
+        playerCountLabel.appendChild(countSpan);
 
         labelHolder.append(regionName, regionDescription);
         button.append(icon, labelHolder, playerCountLabel);
@@ -204,7 +224,8 @@ export default class ServerBrowser {
             getElem(`server-option-button-${index}`).classList.add("active");
         };
 
-        serverBrowser.appendChild(button);
+        parent.appendChild(button);
+        return regionDescription;
     }
 
     private static isRendering = false;
@@ -219,18 +240,32 @@ export default class ServerBrowser {
             connectToServerBtn.classList.add("disabled");
 
             serverBrowserLoadingText.style.display = "flex";
-            for (let i = 1; i < serverBrowser.children.length; i++) {
+            for (let i = serverBrowser.children.length - 1; i >= 1; i--) {
                 serverBrowser.children[i].remove();
-                i--;
             }
 
             const data = (await this.getData(forceRefresh)).slice();
             data.sort((a, b) => b.playerCount - a.playerCount);
-            await this.measurePings(data);
-            const best = pickBestServer(data);
+            const frag = document.createDocumentFragment();
+            const descEls: HTMLDivElement[] = new Array(data.length);
+            const initialBest = pickBestServer(data);
 
             for (let i = 0; i < data.length; i++) {
-                this.appendOption(data[i], i, data[i] === best);
+                descEls[i] = this.appendOption(data[i], i, data[i] === initialBest, frag);
+            }
+            serverBrowser.appendChild(frag);
+            serverBrowserLoadingText.style.display = "none";
+
+            await this.measurePings(data);
+            const best = pickBestServer(data);
+            for (let i = 0; i < data.length; i++) {
+                const ping = data[i].ping;
+                const isBest = data[i] === best && Number.isFinite(ping);
+                const desc = descEls[i];
+                desc.textContent = Number.isFinite(ping)
+                    ? `Ping: ${Math.round(ping!)} ms${isBest ? " (lowest)" : ""}`
+                    : "Ping: no reply";
+                desc.style.color = isBest ? "#8ecc51" : "var(--generic-white-2)";
             }
         } finally {
             serverBrowserLoadingText.style.display = "none";

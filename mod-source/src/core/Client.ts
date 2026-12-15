@@ -10,7 +10,7 @@ import PacketTracker from "@core/utils/PacketTracker";
 import { AllianceDataType, AllianceNotifi, Point } from "@mod-types/index";
 import { PlacementType } from "@placing/utils/Placer";
 import TaskScheduler from "@services/event-timer/TaskScheduler";
-import { resetScreenSize } from "@ui/Hook";
+import { enterGameBtn, resetScreenSize } from "@ui/Hook";
 import { loadingCirclePage, mainMenu, respawnPage } from "@ui/Loader";
 import ServerBrowser, { buildServerUrl, serverBrowserPage } from "@ui/ServerBrowser";
 import ScriptConfig from "@utils/config/ScriptConfig";
@@ -77,11 +77,12 @@ export default class Client {
 
     /** moomodding.io building cap for a group (moo.umd.js `groups`), Infinity if uncapped. */
     static getItemLimit(group: ItemGroup) {
-        return typeof group.limit === "number" && !this.unlimitedBuilds ? group.limit : Infinity;
+        return typeof group.limit === "number" && Number.isFinite(group.limit) && !this.unlimitedBuilds ? group.limit : Infinity;
     }
 
     static async connect(key?: string, region?: string, name?: string) {
         if (this.socket instanceof Socket) {
+            this.socket.disposeConnectionTimers?.();
             this.socket.onopen = null;
             this.socket.onclose = null;
             // the closing socket can still deliver packets from the old server
@@ -108,6 +109,8 @@ export default class Client {
         serverBrowserPage.style.display = "none";
         respawnPage.style.display = "flex";
         mainMenu.style.display = "none";
+        enterGameBtn?.classList?.add("disabled");
+        if (enterGameBtn) enterGameBtn.textContent = "Connecting...";
 
         if (this.mode === "replay") {
             this.socket = new FakeSocket();
@@ -116,7 +119,8 @@ export default class Client {
             return;
         }
 
-        const selection = ServerBrowser.selectedOption;
+        const selected = ServerBrowser.selectedOption;
+        const selection = key && selected?.key !== key ? undefined : selected;
         // reuse the list-built url so the server's port/scheme survive
         const wsAddress = key ?
             (selection?.key === key ? selection.url : buildServerUrl(key)) :
@@ -134,7 +138,17 @@ export default class Client {
 
         // moomodding.io: plain websocket, no captcha or join ticket
         console.log(`[Falcon] Connecting to '${wsAddress}'`);
-        this.socket = new Socket(wsAddress);
+        try {
+            this.socket = new Socket(wsAddress);
+        } catch (err) {
+            console.error(`[Falcon] Failed to open socket '${wsAddress}':`, err);
+            respawnPage.style.display = "none";
+            mainMenu.style.display = "flex";
+            serverBrowserPage.style.display = "flex";
+            enterGameBtn?.classList?.remove("disabled");
+            if (enterGameBtn) enterGameBtn.textContent = "Join";
+            return;
+        }
         SocketListener.hookEvents(this.socket);
     }
 

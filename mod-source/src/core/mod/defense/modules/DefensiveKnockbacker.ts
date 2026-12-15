@@ -15,6 +15,7 @@ import getDistSq from "@utils/geometry/getDistSq";
 import withinDist from "@utils/geometry/withinDist";
 
 export default class DefensiveKnockbacker extends DefenseModule {
+    private readonly nextPosition = { x: 0, y: 0 };
     private attackAction!: AttackQueue;
 
     protected initialize() {
@@ -28,7 +29,7 @@ export default class DefensiveKnockbacker extends DefenseModule {
     protected canExecute() {
         if (AttackManager.isAttacking()) return false;
         if (!HatSystem.allowHatSwitch()) return false;
-        if (!ModManager.enemyData.nearest) return false;
+        if (!Client.player.trap || !ModManager.enemyData.nearest || ModManager.enemyData.nearest.trap) return false;
         if (!Menu.getValue("defensiveKB")) return false;
         if (!Client.player.skins[STORE_HAT_MAP.TURRET_GEAR] && Menu.getValue("defKBRequireTurret")) return false;
         return true;
@@ -36,45 +37,45 @@ export default class DefensiveKnockbacker extends DefenseModule {
 
     protected execute() {
         const player = Client.player;
-        const nearestEnemy = ModManager.enemyData.nearest!;
+        const nearestEnemy = ModManager.enemyData.nearest;
+        if (!nearestEnemy) return;
+
+        const realPos = player.real_position;
+        const nextPos = player.next_position;
+        if (getDistSq(nextPos, realPos) <= 3) return;
 
         const primary = PlayerCombatManager.fetch(player, 0);
-        const turretReload = player.getReload(2);
-        const defKBRequireTurret = Menu.getValue("defKBRequireTurret");
-
         if (primary.reload !== 1) return;
-        if (turretReload !== 1 && defKBRequireTurret) return;
-        if (!player.trap) return;
-        if (nearestEnemy.trap) return;
-        if (!CombatUtils.getCombatDistance(player, nearestEnemy, items.weapons[primary.id].range)) return;
-        if (getDistSq(player.next_position, player.real_position) <= 3) return;
+
+        const turretReload = player.getReload(2);
+        if (turretReload !== 1 && Menu.getValue("defKBRequireTurret")) return;
+
+        const weapon = items.weapons[primary.id];
+        if (!weapon || !CombatUtils.getCombatDistance(player, nearestEnemy, weapon.range)) return;
 
         const myPositionalSpot = PlayerStateManager.placementMap.get(player.sid);
         const enemyPositionalSpot = PlayerStateManager.placementMap.get(nearestEnemy.sid);
-        const realPos = player.real_position;
-        const nextPos = player.next_position;
 
         const dt_x = nextPos.x - realPos.x;
         const dt_y = nextPos.y - realPos.y;
         const isHigher = PlayerStateManager.updatesBefore(myPositionalSpot, enemyPositionalSpot);
 
-        const nextPosition = {
-            x: realPos.x + (isHigher ? dt_x : dt_x * 2),
-            y: realPos.y + (isHigher ? dt_y : dt_y * 2)
-        };
+        const nextPosition = this.nextPosition;
+        nextPosition.x = realPos.x + (isHigher ? dt_x : dt_x * 2);
+        nextPosition.y = realPos.y + (isHigher ? dt_y : dt_y * 2);
 
         const allSpikes = ObjectManager.pool.allSpikes;
         let collisionPotential = false;
 
         for (let i = 0, len = allSpikes.length; i < len; i++) {
             const gameObject = allSpikes[i];
-            if (!gameObject) continue;
+            if (!gameObject?.active || gameObject.isGhost) continue;
 
-            const isEnemy = !Client.isFriendly(gameObject.ownerSID ?? -1);
-            if (!isEnemy) continue;
+            const scale = gameObject.scale;
+            if (!withinDist(nextPosition, gameObject, 36 + scale)) continue;
+            if (withinDist(realPos, gameObject, 37 + scale)) continue;
+            if (Client.isFriendly(gameObject.ownerSID ?? -1)) continue;
 
-            if (!withinDist(nextPosition, gameObject, 36 + gameObject.scale)) continue;
-            if (withinDist(player.real_position, gameObject, 37 + gameObject.scale)) continue;
             collisionPotential = true;
             break;
         }

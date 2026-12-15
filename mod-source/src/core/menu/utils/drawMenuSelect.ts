@@ -2,9 +2,12 @@ import Menu, { IMenuItem } from "../Menu";
 import drawItemBody from "./drawItemBody";
 import drawItemLabel from "./drawItemLabel";
 
-export default function drawMenuSelect(item: IMenuItem, contentElement: HTMLElement) {
+export default function drawMenuSelect(
+    item: IMenuItem,
+    contentElement: HTMLElement,
+    isInDropdownContent: boolean = contentElement !== Menu.contentElement
+) {
     if (!item.options) return;
-    const isInDropdownContent = contentElement !== Menu.contentElement;
 
     const body = drawItemBody();
     body.style.pointerEvents = "none";

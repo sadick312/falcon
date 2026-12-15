@@ -44,6 +44,7 @@ export default class Projectile implements Entity {
         this.layer = layer;
         this.indx = indx;
         this.active = true;
+        this.skipMov = true;
 
         const data = items.projectiles[indx];
         this.scale = data.scale;

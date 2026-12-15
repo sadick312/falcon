@@ -1,6 +1,7 @@
 import items, { WEAPON_ID_MAP, WEAPON_VARIANT_MAP } from "@constants/items";
 import Player from "@constants/Player";
 import { hatMap } from "@constants/store";
+import Client from "@core/Client";
 import ModManager from "@core/ModManager";
 import ScriptConfig from "@utils/config/ScriptConfig";
 
@@ -26,7 +27,8 @@ export default class PlayerCombatManager {
 
         const isNotPermanentRange = weaponData.secondary === WEAPON_ID_MAP.HUNTING_BOW || weaponData.secondary === WEAPON_ID_MAP.CROSSBOW;
 
-        if (!weaponData.secondaryConfirmed || isNotPermanentRange || id === WEAPON_ID_MAP.TOOL_HAMMER) {
+        // Only guess unknown secondary weapons for other players; our own inventory comes from UPDATE_ITEMS.
+        if (player !== Client.player && (!weaponData.secondaryConfirmed || isNotPermanentRange || id === WEAPON_ID_MAP.TOOL_HAMMER)) {
             player.reloads[WEAPON_ID_MAP.MUSKET] = 1;
             weaponData.lastTickSinceSecondaryReloaded = tick;
             weaponData.secondary = WEAPON_ID_MAP.MUSKET;
@@ -48,7 +50,7 @@ export default class PlayerCombatManager {
         const isPermanentRange = id === WEAPON_ID_MAP.MUSKET || id === WEAPON_ID_MAP.REPEATER_CROSSBOW;
         const isPermanentSecondary = id === WEAPON_ID_MAP.GREAT_HAMMER || id === WEAPON_ID_MAP.WOODEN_SHIELD;
 
-        if (!weaponData.primaryConfirmed || weaponData.primary === WEAPON_ID_MAP.TOOL_HAMMER || (weaponData.primary === WEAPON_ID_MAP.SHORT_SWORD && !(isPermanentRange || isPermanentSecondary))) {
+        if (player !== Client.player && (!weaponData.primaryConfirmed || weaponData.primary === WEAPON_ID_MAP.TOOL_HAMMER || (weaponData.primary === WEAPON_ID_MAP.SHORT_SWORD && !(isPermanentRange || isPermanentSecondary)))) {
             player.reloads[WEAPON_ID_MAP.POLEARM] = 1;
             weaponData.primary = WEAPON_ID_MAP.POLEARM;
             weaponData.primaryConfirmed = false;
@@ -61,6 +63,7 @@ export default class PlayerCombatManager {
     }
 
     static update(player: Player, id: number, variant?: number, didHit: boolean = false) {
+        if (!Number.isInteger(id) || !items.weapons[id]) return;
         if (id < 9) {
             this.updatePrimary(player, id, variant, didHit);
             return;
@@ -85,43 +88,43 @@ export default class PlayerCombatManager {
 
     static updateReloads(player: Player, delta: number) {
         this.resolveHitReloads(player);
+        if (!Number.isFinite(delta) || delta < 0) return;
 
         const tick = ModManager.tick;
         const weaponData = player.weaponData;
         const weaponIndex = player.weaponIndex;
-        const lastHit = player.weaponIndex < 9 ? weaponData.lastPrimaryTickHit : weaponData.lastSecondaryTickHit;
+        const lastHit = weaponIndex < 9 ? weaponData.lastPrimaryTickHit : weaponData.lastSecondaryTickHit;
 
         if (player.buildIndex === -1 && tick - lastHit > 1) {
             weaponData.lastPrimaryReload = player.reloads[weaponData.primary];
             weaponData.lastSecondaryReload = player.reloads[weaponData.secondary];
-            const wasReloaded = player.reloads[weaponIndex] === 1;
-
-            player.reloads[weaponIndex] = Math.min(
-                1,
-                player.reloads[weaponIndex] + (delta / player.getReloadSpeed(weaponIndex))
-            );
-
-            if (player.reloads[weaponIndex] === 1 && !wasReloaded) {
-                if (weaponIndex < 9) weaponData.lastTickSincePrimaryReloaded = tick;
-                else weaponData.lastTickSinceSecondaryReloaded = tick;
+            const reload = player.reloads[weaponIndex];
+            if (reload < 1) {
+                const duration = player.getReloadSpeed(weaponIndex);
+                const next = Number.isFinite(duration) && duration > 0 ? Math.min(1, reload + delta / duration) : reload;
+                player.reloads[weaponIndex] = next;
+                if (next === 1) {
+                    if (weaponIndex < 9) weaponData.lastTickSincePrimaryReloaded = tick;
+                    else weaponData.lastTickSinceSecondaryReloaded = tick;
+                }
             }
         }
 
-        if (tick - weaponData.lastTurretTickHit > 1) player.reloads[53] = Math.min(
+        if (player.reloads[53] < 1 && tick - weaponData.lastTurretTickHit > 1) player.reloads[53] = Math.min(
             1,
             player.reloads[53] + (delta / ScriptConfig.TURRET_GEAR_RELOAD)
         );
     }
 
-    // holy 20 data objects should be enough, if somehow a module uses it all, then holy shit coding wtf these are suppose to be short-lived
+    // fetch() returns borrowed data. A result is overwritten after
+    // FETCH_BUFFER_SIZE subsequent fetches.
+    private static readonly FETCH_BUFFER_SIZE = 20;
     private static dataBufferHead = 0;
-    private static weaponFetchDataBuffer: WeaponFetchData[] = [
-        this.createFetchData(), this.createFetchData(), this.createFetchData(), this.createFetchData(),
-        this.createFetchData(), this.createFetchData(), this.createFetchData(), this.createFetchData(),
-        this.createFetchData(), this.createFetchData(), this.createFetchData(), this.createFetchData(),
-        this.createFetchData(), this.createFetchData(), this.createFetchData(), this.createFetchData(),
-        this.createFetchData(), this.createFetchData(), this.createFetchData(), this.createFetchData()
-    ];
+
+    private static readonly weaponFetchDataBuffer: WeaponFetchData[] = Array.from(
+        { length: this.FETCH_BUFFER_SIZE },
+        () => this.createFetchData()
+    );
 
     private static createFetchData(): WeaponFetchData {
         return { dmg: 0, totalKnock: 0, knock: 0, reload: 0, reloadSpeed: 0, variant: 0, id: 0, recentlyHit: false };
@@ -134,19 +137,23 @@ export default class PlayerCombatManager {
         const tick = ModManager.tick;
 
         const weaponData = player.weaponData;
-        const id = group === 0 ? weaponData.primary : weaponData.secondary;
+        const isMe = player === Client.player;
+        const id = group === 0
+            ? (isMe && typeof player.weapons[0] === "number" ? player.weapons[0] : weaponData.primary)
+            : (isMe && typeof player.weapons[1] === "number" ? player.weapons[1] : weaponData.secondary);
         const weapon = items.weapons[id];
 
         const variant = group === 0 ? weaponData.primaryVariant : weaponData.secondaryVariant;
         const reload = player.getReload(group);
-        const hasProjectile = weapon.projectile !== undefined;
+        const hasProjectile = weapon?.projectile !== undefined;
 
         const lastHitTick = group === 2 ? weaponData.lastTurretTickHit :
             group === 0 ? weaponData.lastPrimaryTickHit : weaponData.lastSecondaryTickHit;
         const recentlyHit = tick - lastHitTick <= 2;
 
-        const dmg = weapon.dmg * (hasProjectile ? 1 : ScriptConfig.WEAPON_VARIANTS[variant].val);
-        const knock = weapon.knock ?? 0;
+        const variantMult = ScriptConfig.WEAPON_VARIANTS[variant]?.val ?? 1;
+        const dmg = weapon ? weapon.dmg * (hasProjectile ? 1 : variantMult) : 0;
+        const knock = weapon?.knock ?? 0;
         const totalKnock = knock + .3;
 
         data.dmg = dmg;

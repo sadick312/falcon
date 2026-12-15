@@ -6,6 +6,12 @@ export default class PlayerEntityHandler {
     private playersList: Player[] = [];
 
     add(entity: Player) {
+        const bySid = this.playersSidMap.get(entity.sid);
+        const byId = this.playersIdMap.get(entity.id);
+        if (bySid === entity && byId === entity) return;
+        if (bySid) this.remove(bySid.sid);
+        if (byId && byId !== bySid) this.remove(byId.id);
+
         entity.listHandlerIndex = this.playersList.length;
         this.playersSidMap.set(entity.sid, entity);
         this.playersIdMap.set(entity.id, entity);

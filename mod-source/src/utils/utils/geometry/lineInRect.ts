@@ -14,11 +14,10 @@ export default function lineInRect(
 
     const dx = x2 - x1;
 
-    if (Math.abs(dx) > 0.0000001) {
-        const slope = (y2 - y1) / dx;
-        const intercept = y1 - slope * x1;
-        yAtMinX = slope * intersectMinX + intercept;
-        yAtMaxX = slope * intersectMaxX + intercept;
+    if (dx !== 0) {
+        const dy = y2 - y1;
+        yAtMinX = y1 + dy * ((intersectMinX - x1) / dx);
+        yAtMaxX = y1 + dy * ((intersectMaxX - x1) / dx);
     }
 
     const lineMinY = Math.min(yAtMinX, yAtMaxX);

@@ -9,7 +9,12 @@ export default abstract class ModModule {
     init() {
         if (this.isInitialized) return;
         this.isInitialized = true;
-        this.initialize();
+        try {
+            this.initialize();
+        } catch (error) {
+            this.isInitialized = false;
+            throw error;
+        }
     }
 
     protected abstract initialize(): void;

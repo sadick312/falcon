@@ -1,16 +1,27 @@
 import items from "@constants/items";
 import Client from "@core/Client";
+import Menu from "@menu/Menu";
 
 // v1.8.2 stores weapon prerequisites as IDs. The native client converts each
 // raw item prerequisite to an ID by subtracting its offset from the item index.
 export function canUpgrade(id: number, age: number) {
     if (!Number.isInteger(id) || id < 0) return false;
+
     const weapon = items.weapons[id];
-    if (weapon) {
-        return weapon.age === age && (weapon.pre === undefined || Client.player.weapons.includes(weapon.pre));
-    }
-    const item = items.list[id - items.weapons.length];
-    return !!item && item.age === age && (item.pre === undefined || Client.player.items.includes(item.id - item.pre));
+    const choice = weapon ?? items.list[id - items.weapons.length];
+    if (!choice || choice.age !== age) return false;
+
+    const pre = choice.pre;
+    if (pre === undefined) return true;
+    if ((age === 8 || age === 9) && Menu.getValue("allLateWeapons")) return true;
+
+    const player = Client.player;
+    if (!player) return false;
+
+    // Weapons store prerequisite IDs directly. Items store relative offsets.
+    return weapon
+        ? player.weapons.includes(pre)
+        : player.items.includes(choice.id - pre);
 }
 
 // Called only by the outgoing filter, after the socket's OPEN check. A second

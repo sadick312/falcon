@@ -37,29 +37,31 @@ export default class VelocityAttacker extends CombatModule {
 
     protected execute() {
         const player = Client.player;
-        const enemy = ModManager.enemyData.nearest!;
-        if (enemy.trap) return;
+        const enemy = ModManager.enemyData.nearest;
+        if (!player || !enemy || enemy.trap) return;
 
-        const enemyPosition = PlayerStateManager.placementMap.get(enemy.sid);
-        const playerPosition = PlayerStateManager.placementMap.get(player.sid);
-        // only when the enemy is updated after us; an unknown order is skipped (it used to fall through)
+        const placementMap = PlayerStateManager.placementMap;
+        const enemyPosition = placementMap.get(enemy.sid);
+        const playerPosition = placementMap.get(player.sid);
+
+        // Both players must have a known update order.
         if (!PlayerStateManager.updatesBefore(playerPosition, enemyPosition)) return;
 
         const primary = PlayerCombatManager.fetch(player, 0);
-        if (primary.reload !== 1) return;
-        if (!CombatUtils.isAttackPrimary(primary.id)) return;
-        if (!CombatUtils.getCombatDistance(player, enemy, items.weapons[primary.id].range)) return;
+        if (primary.reload !== 1 || !CombatUtils.isAttackPrimary(primary.id)) return;
+
+        const weapon = items.weapons[primary.id];
+        if (!weapon || !CombatUtils.getCombatDistance(player, enemy, weapon.range)) return;
 
         const allSpikes = ObjectManager.pool.allSpikes;
+        const nextPosition = enemy.next_position;
 
         let damage = AttackManager.getBullHitDamage(primary.dmg);
         for (let i = 0, len = allSpikes.length; i < len; i++) {
             const gameObj = allSpikes[i];
-            if (!gameObj) continue;
-
-            const isDamagable = !Client.isTeam(enemy, gameObj.ownerSID ?? -1);
-            if (!isDamagable) continue;
-            if (!withinDist(enemy.next_position, gameObj, gameObj.scale + 34)) continue;
+            if (!gameObj?.active || gameObj.isGhost) continue;
+            if (!withinDist(nextPosition, gameObj, gameObj.scale + 34)) continue;
+            if (Client.isTeam(enemy, gameObj.ownerSID ?? -1)) continue;
 
             damage += gameObj.dmg || 35;
             break;

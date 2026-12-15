@@ -3,8 +3,12 @@ import Menu, { IMenuItem } from "../Menu";
 import drawItemBody from "./drawItemBody";
 import drawItemLabel from "./drawItemLabel";
 
-export default function drawMenuToggle(item: IMenuItem, contentElement: HTMLElement, isNested: boolean) {
-    const isInDropdownContent = contentElement !== Menu.contentElement;
+export default function drawMenuToggle(
+    item: IMenuItem,
+    contentElement: HTMLElement,
+    isNested: boolean,
+    isInDropdownContent: boolean = contentElement !== Menu.contentElement
+) {
 
     const body = drawItemBody();
     body.classList.add("menuToggle");
@@ -87,7 +91,7 @@ export default function drawMenuToggle(item: IMenuItem, contentElement: HTMLElem
         settingIcon.classList.add("material-icons", "menuSettingsIcon");
         settingIcon.style.fontSize = `${useDropdown ? 22 : 16}px`;
         settingIcon.innerHTML = useDropdown ? item.isDropdownToggled ? "keyboard_arrow_up" : "keyboard_arrow_down" : "settings";
-        dropdownContent.style.display = item.isDropdownToggled ? "block" : "none";
+        dropdownContent.style.display = item.isDropdownToggled ? "flex" : "none";
         if (item.isDropdownToggled) Menu.renderItems(item.settings!, dropdownContent, undefined, true);
 
         settingButton.appendChild(settingIcon);
@@ -100,7 +104,12 @@ export default function drawMenuToggle(item: IMenuItem, contentElement: HTMLElem
                 item.isDropdownToggled = !item.isDropdownToggled;
                 settingIcon.innerHTML = item.isDropdownToggled ? "keyboard_arrow_up" : "keyboard_arrow_down";
                 dropdownContent.style.display = item.isDropdownToggled ? "flex" : "none";
-                Menu.renderItems(item.settings!, dropdownContent, undefined, true);
+                if (item.isDropdownToggled) {
+                    Menu.renderItems(item.settings!, dropdownContent, undefined, true);
+                } else {
+                    for (const subItem of item.settings!) subItem.update = undefined;
+                    dropdownContent.innerHTML = "";
+                }
                 return;
             }
 

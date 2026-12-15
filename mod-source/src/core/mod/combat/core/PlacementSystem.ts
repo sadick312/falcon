@@ -1,21 +1,24 @@
 import GameObject from "@constants/GameObject";
-import items, { LIST_ID_MAP } from "@constants/items";
+import items from "@constants/items";
 import Client, { Marker } from "@core/Client";
 import ObjectManager from "@core/logic/ObjectManager";
 import CombatController from "@core/mod/combat/core/CombatController";
+import DefenseSystem from "@core/mod/defense/DefenseSystem";
 import ModManager from "@core/ModManager";
 import SocketListener from "@core/socket/SocketListener";
+import PingTracker from "@core/mod/utils/PingTracker";
 import PacketTracker from "@core/utils/PacketTracker";
-import Menu from "@menu/Menu";
+import TickArbiter, { ArbiterPriority, ArbiterSlot } from "@core/utils/TickArbiter";
 import Angle from "@placing/Angle";
 import AutoMiller from "@placing/modules/AutoMiller";
 import AutoPlacer, { Preplacement } from "@placing/modules/AutoPlacer";
 import AutoReplacer, { Replacement } from "@placing/modules/AutoReplacer";
+import MultiTrapRingPlacer from "@placing/modules/MultiTrapRingPlacer";
 import { PlacementType, PlacementTypes } from "@placing/utils/Placer";
 import PlacerUtils from "@placing/utils/PlacerUtils";
 import PacketMap from "@root/utils/socket/PacketMap";
 import { Input } from "@ui/Hook";
-import getDistSq from "@utils/geometry/getDistSq";
+import ScriptConfig from "@utils/config/ScriptConfig";
 import placeDistance from "@utils/geometry/placeDistance";
 
 export class Placement {
@@ -31,6 +34,7 @@ export class Placement {
 export default class PlacementSystem {
     static AutoPlacer = new AutoPlacer();
     static AutoReplacer = new AutoReplacer();
+    static MultiTrapRingPlacer = new MultiTrapRingPlacer();
 
     private static placementBlock = { x: -111000, y: -111000, scale: 0, untilTick: -1 };
 
@@ -40,8 +44,9 @@ export default class PlacementSystem {
 
     private static macro() {
         const player = Client.player;
-        const angle = Input.getAttackDir();
         const keys = Input.keys;
+        if (!keys.KeyK && !keys.KeyH && !keys.KeyQ && !keys.KeyF && !keys.KeyV) return;
+        const angle = Input.getAttackDir();
 
         const activityList = ModManager.activityList;
 
@@ -60,13 +65,18 @@ export default class PlacementSystem {
             if (placedK) activityList.push("macroKeyK");
         }
 
-        const sevenSlotId = PlacerUtils.placeSevenSlot(player);
+        if (!keys.KeyH && !keys.KeyQ && !keys.KeyF && !keys.KeyV) return;
+
+        const sevenSlotId = keys["KeyH"] ? PlacerUtils.placeSevenSlot(player) : undefined;
         const foodId = player.items[0];
         const trapId = player.items[4];
         const spikeId = player.items[2];
 
         const useH = keys["KeyH"] && typeof sevenSlotId === "number";
-        const useQ = keys["KeyQ"] && typeof foodId === "number";
+        // AutoHealer already ate this tick (DefenseSystem.respond runs first) or we are full: one more food only
+        // wastes food and a PLACE slot, and eating again right after a hit raises shame.
+        const useQ = keys["KeyQ"] && typeof foodId === "number" &&
+            !DefenseSystem.alreadyHealed && player.health < player.maxHealth;
         const useF = keys["KeyF"] && typeof trapId === "number";
         const useV = keys["KeyV"] && typeof spikeId === "number";
 
@@ -82,8 +92,7 @@ export default class PlacementSystem {
             activityList.push("macroKeyH");
         }
 
-        if (useQ && remaining > 0) {
-            this.place(foodId, ModManager.getAttackDir());
+        if (useQ && remaining > 0 && this.tryPlace(foodId, ModManager.getAttackDir())) {
             this.totalPlacements++;
             remaining--;
             activityList.push("macroKeyQ");
@@ -114,12 +123,15 @@ export default class PlacementSystem {
     /** We hold enough of every resource in the item's cost (`req` pairs, e.g. ["wood", 4]); the server ignores a place we can't pay for.
      *  Sandbox (unlimitedBuilds) servers ignore build caps and may not charge, so never block there. */
     static canAfford(id: number) {
+        const item = items.list[id];
+        if (!item) return false;
         if (Client.unlimitedBuilds) return true;
 
-        const req = items.list[id].req;
+        const req = item.req;
         const player = Client.player as unknown as Record<string, number>;
         for (let i = 0; i < req.length; i += 2) {
-            if (player[req[i] as string] < (req[i + 1] as number)) return false;
+            const key = req[i] as string;
+            if (!(player[key] >= (req[i + 1] as number) + (this.spent[key] ?? 0))) return false;
         }
         return true;
     }
@@ -131,6 +143,7 @@ export default class PlacementSystem {
         if (!this.canAfford(id)) return false;
 
         const item = items.list[id];
+        if (!Number.isFinite(angle) || !this.hasRoom(id)) return false;
         const realPos = player.real_position;
 
         const tmpScale = placeDistance(item);
@@ -138,24 +151,36 @@ export default class PlacementSystem {
         const tmpY = realPos.y + Math.sin(angle) * tmpScale;
 
         if (!ObjectManager.checkItem(tmpX, tmpY, item.scale, id)) return false;
-        if ((player.itemCounts[item.group.id] ?? 0) >= Client.getItemLimit(item.group)) return false;
         this.bufferAngle.redefine(tmpX, tmpY, item.scale, angle, id);
 
         this.place(id, angle);
+        if (!this.sentPlacement) return false;
         this.sendMarker(this.bufferAngle, PlacementTypes.NORMAL);
         return true;
     }
 
+    static hasRoom(id: number) {
+        const group = items.list[id]?.group;
+        return !!group && (Client.player.itemCounts[group.id] ?? 0) + (this.pendingCounts[group.id] ?? 0) < Client.getItemLimit(group);
+    }
+
+    // place() returns a group count, including 0 on successful unlimited builds.
+    static tryPlace(id: number, angle: number) {
+        this.place(id, angle);
+        return this.sentPlacement;
+    }
+
     static place(id: number, angle: number = Input.getAttackDir(), itemCount?: number) {
         const player = Client.player;
-        if (!player.items.includes(id)) return 0;
+        this.sentPlacement = false;
+        if (!Number.isFinite(angle) || !items.list[id] || !player.items.includes(id)) return 0;
 
         const item = items.list[id];
         let count = 0;
 
         const limit = Client.getItemLimit(item.group);
         if (limit !== Infinity) {
-            count = itemCount ?? player.itemCounts[item.group.id] ?? 0;
+            count = Math.max(itemCount ?? 0, (player.itemCounts[item.group.id] ?? 0) + (this.pendingCounts[item.group.id] ?? 0));
             const isFull = count + 1 > limit;
 
             if (isFull) return limit;
@@ -165,16 +190,38 @@ export default class PlacementSystem {
         if (!this.canAfford(id)) return count;
         if (limit !== Infinity) count++;
 
+        const groupId = item.group.id;
+        if (groupId === 0) {
+            TickArbiter.observe(ArbiterSlot.HELD_ITEM, ArbiterPriority.SURVIVE, "heal");
+        } else if (groupId === 2 || groupId === 4) {
+            TickArbiter.observe(ArbiterSlot.HELD_ITEM, ArbiterPriority.TRAP, "place");
+        } else {
+            TickArbiter.observe(ArbiterSlot.HELD_ITEM, ArbiterPriority.UTILITY, "place_util");
+        }
+
         // Selecting the item still held after a failed use puts it away (the hit would swing the weapon): re-select the weapon first
+        const firstInBatch = !this.weaponReselectPending;
         if (this.weaponReselectPending && this.lastPlacedId === id) this.flushWeaponReselect();
 
         Client.socket.sendMsg(PacketMap.CLIENT_TO_SERVER.SELECT_TO_BUILD, id, false);
         Client.socket.sendMsg(PacketMap.CLIENT_TO_SERVER.SEND_HIT, 1, angle);
+        this.aimDirty = true;
         this.lastPlacedId = id;
 
-        if (!this.weaponReselectPending) {
-            this.weaponReselectPending = true;
-            // runs when the current tick's code finishes, before any other network or timer task
+        this.sentPlacement = true;
+        if (!Client.unlimitedBuilds) {
+            const group = item.group.id;
+            this.pendingCounts[group] = (this.pendingCounts[group] ?? 0) + 1;
+            for (let i = 0; i < item.req.length; i += 2) {
+                const key = item.req[i] as string;
+                const cost = item.req[i + 1] as number;
+                if (!(this.spent[key] > 0)) this.spentKeys.push(key);
+                this.spent[key] = (this.spent[key] ?? 0) + cost;
+            }
+        }
+        this.weaponReselectPending = true;
+        if (firstInBatch) {
+            queueMicrotask(this.clearBatch);
             queueMicrotask(this.flushWeaponReselect);
         }
         return count;
@@ -185,8 +232,24 @@ export default class PlacementSystem {
     // So the weapon re-select is skipped when a different item comes next, and sent once when the run ends.
     private static weaponReselectPending = false;
     private static lastPlacedId = -1;
+    private static sentPlacement = false;
+    static aimDirty = false;
 
-    private static flushWeaponReselect = () => {
+    // Only reserve within this synchronous burst. Server inventory stays authoritative.
+    private static readonly pendingCounts: number[] = [];
+    private static readonly spent: Record<string, number> = Object.create(null);
+    private static readonly spentKeys: string[] = [];
+    private static clearBatch() {
+        PlacementSystem.pendingCounts.fill(0);
+        const spent = PlacementSystem.spent;
+        const keys = PlacementSystem.spentKeys;
+        for (let i = 0; i < keys.length; i++) {
+            spent[keys[i]] = 0;
+        }
+        keys.length = 0;
+    }
+
+    static flushWeaponReselect = () => {
         if (!PlacementSystem.weaponReselectPending) return;
         PlacementSystem.weaponReselectPending = false;
         CombatController.selectWeapon();
@@ -206,26 +269,71 @@ export default class PlacementSystem {
     }
 
     static addMarker(angleData: Angle | Replacement | Preplacement, placementType: PlacementType) {
-        for (let i = 0; i < Client.markers.length; i++) {
-            const marker = Client.markers[i];
-
-            if (marker && !marker.active) {
-                marker.redefine(angleData.x, angleData.y, angleData.angle, angleData.id, placementType);
-                return;
-            }
-        }
-
-        Client.markers.push(new Marker(angleData.x, angleData.y, angleData.angle, angleData.id, placementType));
+        PlacementSystem.addMarkerRaw(
+            angleData.x,
+            angleData.y,
+            angleData.angle,
+            angleData.id,
+            placementType
+        );
     }
 
     static sendMarker(angleData: Angle | Replacement | Preplacement, placementType: PlacementType) {
         this.addMarker(angleData, placementType);
+        this.recordPlacement(angleData.x, angleData.y, angleData.scale, angleData.id);
 
         // allows the packet replayer to show where our player wanted to place
         SocketListener.logPacket(
             PacketMap.CUSTOM_PACKETS.SERVER_TO_CLIENT.ADD_PLACEMENT_MARKER,
             [angleData.x, angleData.y, angleData.angle, angleData.id, placementType]
         );
+    }
+
+    // Every building we sent, until the server's ADD_OBJECT can reach us (one RTT + a tick).
+    // Placers plan against ObjectManager, which can't see these yet: without this, AutoPlacer's plan (made
+    // in preStart) lands on a trap MultiTrapRingPlacer placed later in the same tick, MultiTrapRingPlacer
+    // re-places a ring trap that is still in flight, and a preplace lands on a replacement placed between
+    // ticks. Each of those costs packets for a place the server rejects (spot taken).
+    private static readonly RECENT_CAPACITY = 32;
+    static readonly recentPlacements = Array.from({ length: this.RECENT_CAPACITY }, () => ({ x: 0, y: 0, scale: 0, id: -1, tick: -Infinity, seq: 0 }));
+    private static recentHead = 0;
+    /** Increases with every recorded placement, so a planner can ask "placed since I planned?". */
+    static placementSeq = 0;
+
+    static recordPlacement(x: number, y: number, scale: number, id: number) {
+        const slot = this.recentPlacements[this.recentHead];
+        this.recentHead = (this.recentHead + 1) % this.RECENT_CAPACITY;
+        slot.x = x;
+        slot.y = y;
+        slot.scale = scale;
+        slot.id = id;
+        slot.tick = ModManager.tick;
+        slot.seq = ++this.placementSeq;
+    }
+
+    /** Ticks a placement can be in flight: our packet plus the server's echo. */
+    static inFlightTicks() {
+        const ticks = 1 + Math.ceil(PingTracker.getSmoothedPing() / ScriptConfig.SERVER_UPDATE_SPEED);
+        return Number.isFinite(ticks) ? Math.min(6, Math.max(2, ticks)) : 2;
+    }
+
+    /**
+     * A placement we sent (after `sinceSeq`) and that the world may not show yet overlaps (x, y, scale).
+     * `sinceSeq` = 0 checks everything still in flight; `untilSeq` leaves out the caller's own batch
+     * (a placer may overlap its own picks on purpose, as a fallback if the first one is rejected).
+     */
+    static overlapsRecentPlacement(x: number, y: number, scale: number, sinceSeq = 0, untilSeq = Infinity) {
+        const minTick = ModManager.tick - this.inFlightTicks();
+        const recent = this.recentPlacements;
+        for (let i = 0; i < recent.length; i++) {
+            const r = recent[i];
+            if (r.seq <= sinceSeq || r.seq > untilSeq || r.tick < minTick) continue;
+            const dx = r.x - x;
+            const dy = r.y - y;
+            const reach = r.scale + scale;
+            if (dx * dx + dy * dy < reach * reach) return true;
+        }
+        return false;
     }
 
     static bestAngles: Angle[] = [];
@@ -237,25 +345,31 @@ export default class PlacementSystem {
     static usedAnglesHead = 0;
     static totalPlacements = 0;
 
+    static reset() {
+        this.AutoPlacer.reset();
+        this.MultiTrapRingPlacer.reset();
+        for (const replacement of this.AutoReplacer.replacements) replacement.tick = -Infinity;
+        this.usedAnglesCount = this.usedAnglesHead = this.totalPlacements = 0;
+        this.lastPlacedId = -1;
+        this.sentPlacement = false;
+        this.aimDirty = false;
+        this.placementBlock.untilTick = -1;
+        this.weaponReselectPending = false;
+        for (const recent of this.recentPlacements) recent.tick = -Infinity;
+        this.clearBatch();
+    }
+
     static main() {
-        const nearestEnemy = ModManager.enemyData.nearest;
         const player = Client.player;
 
         if (player.health <= 0) return;
 
         this.macro();
 
-        AutoMiller.main();
         if (CombatController.currentMode === "autogrind") return;
 
-        if (Menu.getValue("autoPlacing") && nearestEnemy && player.items[4] === LIST_ID_MAP.PIT_TRAP) {
-            const placementRange = parseInt(Menu.getValue("autoPlaceRange"));
-            const placementRangeSq = placementRange * placementRange;
-            const distanceSq = getDistSq(nearestEnemy.real_position, player.real_position);
-
-            if (distanceSq <= placementRangeSq) {
-                this.AutoPlacer.execute(player);
-            }
-        }
+        this.MultiTrapRingPlacer.execute(player);
+        this.AutoPlacer.execute(player);
+        AutoMiller.main();
     }
-}
+}

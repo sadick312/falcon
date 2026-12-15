@@ -19,34 +19,37 @@ export default class PlacerUtils {
     }
 
     static filterWithoutOverlap(bestAngles: Angle[], currentAngle: Angle) {
-        const isNewImportant = currentAngle.kill.size > 0 || currentAngle.pitSpike.size > 0 || currentAngle.spikePush.size > 0;
+        const len = bestAngles.length;
+        if (len === 0) return false;
 
-        for (let i = 0, len = bestAngles.length; i < len; i++) {
+        const isNewImportant = currentAngle.kill.size > 0 ||
+            currentAngle.pitSpike.size > 0 || currentAngle.spikePush.size > 0;
+        const scale = currentAngle.scale;
+
+        for (let i = 0; i < len; i++) {
             const item = bestAngles[i];
-            const isOverlapping = withinDist(item, currentAngle, item.scale + currentAngle.scale);
 
-            const isImportant = item.kill.size > 0 || item.pitSpike.size > 0 || item.spikePush.size > 0;
-            const isOverlappingImportant = isNewImportant && isImportant;
+            if (isNewImportant &&
+                (item.kill.size > 0 || item.pitSpike.size > 0 || item.spikePush.size > 0)) return true;
 
-            if (isOverlapping || isOverlappingImportant) {
-                return true;
-            }
+            if (withinDist(item, currentAngle, item.scale + scale)) return true;
         }
 
         return false;
     }
 
     static checkForPreplacements(preplacements: PreplacementQueue[], currentAngle: Angle, currentTick: number) {
+        const scale = currentAngle.scale;
+
         for (let i = 0, len = preplacements.length; i < len; i++) {
             const preplacement = preplacements[i];
-            if (currentTick - preplacement.tick > 1) continue;
+            const count = preplacement.count;
+            if (count === 0 || currentTick - preplacement.tick > 1) continue;
 
-            for (let j = 0; j < preplacement.count; j++) {
-                const item = preplacement.placements[j];
-                const scale = item.scale;
-
-                const isOverlapping = withinDist(item, currentAngle, scale + currentAngle.scale);
-                if (isOverlapping) return true;
+            const placements = preplacement.placements;
+            for (let j = 0; j < count; j++) {
+                const item = placements[j];
+                if (withinDist(item, currentAngle, item.scale + scale)) return true;
             }
         }
 
@@ -60,14 +63,8 @@ export default class PlacerUtils {
             const item = bestAngles[i];
 
             const isImportant = item.kill.size > 0 || item.pitSpike.size > 0 || item.spikePush.size > 0;
-            const isOverlapping = withinDist(item, currentAngle, item.scale + currentAngle.scale);
-            const withinOverlapThreshold = getAngleDist(item.angle, currentAngle.angle) < 0.3;
-
-            const isOverlappingImportant = isNewImportant && isImportant;
-
-            if (withinOverlapThreshold || (isOverlapping && isImportant) || isOverlappingImportant) {
-                return true;
-            }
+            if (isImportant && (isNewImportant || withinDist(item, currentAngle, item.scale + currentAngle.scale))) return true;
+            if (getAngleDist(item.angle, currentAngle.angle) < 0.3) return true;
         }
 
         return false;
@@ -86,12 +83,13 @@ export default class PlacerUtils {
     }
 
     static filterOverlapWithReplacements(replacements: Replacement[], currentAngle: Angle, currentTick: number) {
+        const scale = currentAngle.scale;
+
         for (let i = 0, len = replacements.length; i < len; i++) {
             const replacement = replacements[i];
             if (currentTick - replacement.tick > 2) continue;
 
-            const isOverlapping = withinDist(replacement, currentAngle, replacement.scale + currentAngle.scale);
-            if (isOverlapping) return true;
+            if (withinDist(replacement, currentAngle, replacement.scale + scale)) return true;
         }
 
         return false;

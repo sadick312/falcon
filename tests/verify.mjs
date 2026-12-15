@@ -1065,7 +1065,7 @@ function bench(label, fn) {
 
     const ccSrc = fs.readFileSync(path.join(MOD_SRC, "core", "mod", "combat", "core", "CombatController.ts"), "utf8");
     assert.ok(ccSrc.includes("scanTankSpamTargets"), "CombatController must scan for targets before tankSpam swings");
-    assert.ok(ccSrc.includes('const isStill = typeof Client.lastMoveDir !== "number";'), "tankSpam must know when the player stands still");
+    assert.ok(ccSrc.includes('const isStill = typeof MovementManager.getMoveDir(true) !== "number";'), "tankSpam must know when the player stands still");
     assert.ok(ccSrc.includes("if (targets.hasAny || isStill) {"), "tankSpam swings with a target, or every reload while standing still");
     assert.ok(ccSrc.includes("if (targets.hasBuilding || isStill) this.skinIndex = STORE_HAT_MAP.TANK_GEAR;"), "Tank Gear on the hit tick: building in range, or standing still");
     const hatSrc = fs.readFileSync(path.join(MOD_SRC, "core", "mod", "defense", "defense-modules", "HatSystem.ts"), "utf8");
@@ -1194,11 +1194,11 @@ function bench(label, fn) {
 
     const bgSrc = fs.readFileSync(path.join(ROOT, "falcon-launcher", "src", "background.ts"), "utf8");
     const sbSrc = fs.readFileSync(path.join(MOD_SRC, "ui", "ServerBrowser.ts"), "utf8");
-    assert.ok(bgSrc.includes('hostname !== "moomodding.io" && !hostname.endsWith(".moomodding.io")'), "launcher must gate on moomodding.io + subdomains");
+    assert.ok(bgSrc.includes('url.origin !== "https://sandbox.moomodding.io"') && bgSrc.includes('url.pathname !== "/"'), "dev launcher must leave the hub and non-game pages alone");
     assert.ok(sbSrc.includes('host === "moomodding.io" || host.endsWith(".moomodding.io")'), "server list must use own origin on any moomodding subdomain");
     const manifest = JSON.parse(fs.readFileSync(path.join(ROOT, "falcon-launcher", "manifest.json"), "utf8"));
-    const hosts = [...manifest.host_permissions, ...manifest.content_scripts.flatMap(c => c.matches)];
-    assert.ok(hosts.every(h => /^\*:\/\/(\*\.)?moomodding\.io\/\*$/.test(h) || h.startsWith("http://localhost")), "manifest may only target moomodding.io (+ localhost backend)");
+    assert.deepEqual(manifest.host_permissions, ["https://sandbox.moomodding.io/*", "http://localhost:8080/*"]);
+    assert(!manifest.permissions.includes("declarativeNetRequest"));
     console.log("PASS: moomodding.io-only targets (CORS, launcher gate, manifest, server list)");
 }
 
@@ -1353,7 +1353,7 @@ ${methods}
     const { transformSync } = await import("esbuild");
     const simSrc = fs.readFileSync(path.join(MOD_SRC, "core", "mod", "simulation", "MovementPhysicsSimulator.ts"), "utf8");
     assert.ok(!/placementMap\.get\([^)]*\)!\s*\+\s*1/.test(simSrc), "simulator must not use the gold index as an offset into visible.all");
-    for (const fn of ["static simTick(", "static simulate("]) {
+    for (const fn of ["static simTick(", "static simulateJs(", "private static simulateWasm("]) { // simulate() delegates to these two
         const body = simSrc.slice(simSrc.indexOf(fn), simSrc.indexOf("\n    }", simSrc.indexOf(fn)));
         assert.ok(body.includes("this.collectLaterPlayers("), `${fn} must pick collision players with collectLaterPlayers`);
     }
@@ -1414,6 +1414,9 @@ ${methods}
         },
         CombatController: { selectWeapon: () => sent.push("weapon") },
         PacketMap: { CLIENT_TO_SERVER: { SELECT_TO_BUILD: "build", SEND_HIT: "hit" } },
+        TickArbiter: { observe: () => true },
+        ArbiterSlot: { HELD_ITEM: 0 },
+        ArbiterPriority: { SURVIVE: 6, TRAP: 3, UTILITY: 1 },
         Input: { getAttackDir: () => 0 },
         queueMicrotask: fn => microtasks.push(fn)
     };
@@ -1557,7 +1560,7 @@ ${requestBlock}
         grab(/    static readRecent\(\)[\s\S]*?\n    \}/, "readRecent")
     ].join("\n");
     const store = new Map();
-    const ctx = { JSON, localStorage: { getItem: k => store.has(k) ? store.get(k) : null, setItem: (k, v) => store.set(k, String(v)) } };
+    const ctx = { JSON, ClientStorage: { getItem: k => store.has(k) ? store.get(k) : null, setItem: (k, v) => store.set(k, String(v)) } };
     vm.runInNewContext(transformSync(`class SB {\n${cls}\n}\nthis.SB = SB;`, { loader: "ts" }).code, ctx);
     const SB = ctx.SB;
     const read = () => { const r = SB.readRecent(); return r && { key: r.key, region: r.region, name: r.name }; };
@@ -1635,7 +1638,7 @@ ${requestBlock}
     }
 
     const sites = {
-        "core/mod/combat/core/PlacementSystem.ts": 1, "core/mod/combat/placing/AngleFinder.ts": 4,
+        "core/mod/combat/core/PlacementSystem.ts": 1, "core/mod/combat/placing/AngleFinder.ts": 2,
         "core/mod/defense/modules/AutoBreaker.ts": 1, "core/mod/defense/utils/ObjectUtils.ts": 1,
         "utils/utils/geometry/IntervalHelper.ts": 1, "core/logic/players/core/PlayerPlacementManager.ts": 1
     };
@@ -1693,7 +1696,7 @@ ${requestBlock}
     console.log("PASS: updatesBefore matches the old comparisons; no placementMap.get(...)! left; VelocityAttacker skips unknown order");
 }
 
-// 45. moomodding's account-login packets are dropped quietly (Falcon stays guest) and no login ticket is ever sent
+// 45. moomodding's auth handshake: Socket answers auth_challenge with the page's ticket; translator drops auth packets quietly
 {
     const { transformSync } = await import("esbuild");
     const src = fs.readFileSync(path.join(MOD_SRC, "core", "socket", "MooModdingTranslator.ts"), "utf8")
@@ -1722,8 +1725,19 @@ ${requestBlock}
         }
     };
     walk(MOD_SRC);
-    assert.deepEqual(offenders, [], "Falcon must not read or send the moomodding login ticket (user chose guest)");
-    console.log("PASS: auth_challenge/auth_success/auth_failed dropped quietly; no login ticket read or sent");
+    // server kicks clients that ignore auth_challenge ("Access denied: Please enter through moomodding.io"),
+    // so Socket answers it with the page's ticket (account if logged in on the site, guest gate ticket otherwise)
+    assert.deepEqual(offenders, [path.join("core", "socket", "Socket.ts")], "only Socket.ts may touch the moomodding game ticket");
+    const sockSrc = fs.readFileSync(path.join(MOD_SRC, "core", "socket", "Socket.ts"), "utf8");
+    const challengeAt = sockSrc.indexOf('type === "auth_challenge"');
+    assert.ok(challengeAt > 0 && challengeAt < sockSrc.indexOf("MooModdingTranslator.translate("), "auth_challenge must be answered before translation drops it");
+    assert.ok(/this\.send\(encode\(\["auth_ticket", \[ticket\]\]\)\)/.test(sockSrc), "auth_challenge must be answered with msgpack ['auth_ticket', [ticket]]");
+    assert.ok(/MOOMODDING_TICKET \|\| sessionStorage\.getItem\("moo_game_ticket"\)/.test(sockSrc), "ticket comes from the page (window, then sessionStorage like accountSystem.js)");
+    assert.ok(sockSrc.includes('/MOOMODDING_TICKET\\s*=\\s*["\']([^"\']+)["\']/'), "Falcon replaces the page before its <head> sets the ticket, so it must re-read it from the page HTML");
+    assert.ok(sockSrc.includes("isTicketExpired") && sockSrc.includes("clearGameTicket"), "expired or failed tickets must be cleared and refreshed");
+    assert.ok(sockSrc.includes("pendingJoinArgs") && sockSrc.includes("finishAuth"), "JOIN_GAME must wait for moomodding auth handshake");
+    assert.ok(sockSrc.includes('loadingCirclePage.style.display = "none"'), "disconnect must hide the loading overlay");
+    console.log("PASS: auth_challenge answered with the page's game ticket; auth_success/auth_failed handled & join gated");
 }
 
 // 46. Bull tick recognition uses the accessory's regen; damage lists clear for every player; bTick threat reads wornHat()
@@ -1740,7 +1754,7 @@ ${requestBlock}
     const health = src("core/socket/events/core/HealthUpdateEvent.ts");
     assert.ok(health.includes("accessoryMap.get(player.tailIndex)?.healthRegen"), "bull tick delta must come from the accessory regen");
     assert.ok(!/tailIndex === 13/.test(health), "no hard-coded Angel Wings check");
-    assert.ok(src("core/socket/events/core/PlayerUpdateEvent.ts").includes("for (const p of PlayerManager.players.handler.all) p.damages.length = 0;"), "damages must clear for every player each tick");
+    assert.ok(src("core/socket/events/core/PlayerUpdateEvent.ts").includes("allPlayers[i].damages.length = 0;"), "damages must clear for every player each tick");
     assert.ok(src("core/mod/defense/DefenseSystem.ts").includes("HatSystem.wornHat() === STORE_HAT_MAP.BULL_HELMET"), "bTick threat must read the pending-aware hat");
     console.log("PASS: bull tick with any accessory regen, damages cleared for all players, bTick threat uses wornHat()");
 }
@@ -2144,8 +2158,13 @@ ${requestBlock}
 {
     const { transformSync } = await import("esbuild");
     const profSrc = fs.readFileSync(path.join(MOD_SRC, "core", "utils", "TickProfiler.ts"), "utf8")
+        .replace(/^import\s+.*$/gm, "")
         .replace(/export default class/, "class");
-    const ctx = { performance: { now: () => ctx.clock }, clock: 0 };
+    const ctx = {
+        performance: { now: () => ctx.clock },
+        clock: 0,
+        TickArbiter: { resetStats: () => {}, formatReport: () => [] }
+    };
     vm.runInNewContext(transformSync(`${profSrc}\nthis.TickProfiler = TickProfiler;`, { loader: "ts" }).code, ctx);
     const P = ctx.TickProfiler;
     assert.equal(P.enabled, false, "profiler starts off");
@@ -2156,9 +2175,9 @@ ${requestBlock}
     ctx.clock = 5000;
     const report = P.toggle();
     assert.equal(P.enabled, false, "second toggle stops the run");
-    assert.equal(report[0], "profile 5.0 s (avg / max ms, calls)");
-    assert.equal(report[1], "slow: 3.000 / 4.00, 2", "slowest total first");
-    assert.equal(report[2], "fast: 0.200 / 0.30, 2");
+    assert.equal(report[0], "profile 5.0 s (avg / max ms, calls, p50 / p95 / p99 ms over last 1024)");
+    assert.equal(report[1], "slow: 3.000 / 4.00, 2, 2.000 / 4.000 / 4.000", "slowest total first");
+    assert.equal(report[2], "fast: 0.200 / 0.30, 2, 0.100 / 0.300 / 0.300");
     P.toggle();
     assert.equal(P.toggle().length, 1, "a new run starts from zero (old rows are hidden, not summed)");
 
@@ -2240,4 +2259,44 @@ ${requestBlock}
     assert.ok(read("core/mod/defense/defense-modules/HatSystem.ts").includes("enemy.getReloadSpeed(WEAPON_ID_MAP.POLEARM)"), "polearm Soldier check uses the hit's reload time");
     assert.ok(pcmSrc.includes("data.reloadSpeed = group === 2 ? ScriptConfig.TURRET_GEAR_RELOAD : player.getReloadSpeed(id);"), "fetch() exposes reloadSpeed");
     console.log("PASS: reload time uses the hat at the hit (Samurai ×0.78); other hats and unseen weapons keep weapon speed");
+}
+
+// 55. Feature arbitration: no cross-feature blocking (AutoGrinder, AutoMiller, AutoPlacer, AutoPlay, AutoBreaker, weapon reselect)
+{
+    const read = p => fs.readFileSync(path.join(MOD_SRC, p), "utf8");
+    const modMgr = read("core/ModManager.ts");
+    const cc = read("core/mod/combat/core/CombatController.ts");
+    const ps = read("core/mod/combat/core/PlacementSystem.ts");
+    const miller = read("core/mod/combat/placing/modules/AutoMiller.ts");
+    const mm = read("core/mod/defense/defense-modules/MovementManager.ts");
+    const hat = read("core/mod/defense/defense-modules/HatSystem.ts");
+    const ab = read("core/mod/defense/modules/AutoBreaker.ts");
+    const ot = read("core/mod/combat/modules/OneTicker.ts");
+    const aa = read("core/mod/combat/modules/AutoAttacker.ts");
+    const aps = read("core/mod/combat/modules/AutoPushStriker.ts");
+    const sg = read("core/mod/combat/modules/ShameGrinder.ts");
+    const bk = read("core/mod/combat/modules/BarbarianKnockbacker.ts");
+    const renderAP = read("rendering/utils/mod/renderAutoPlayMovementLine.ts");
+
+    assert.ok(modMgr.includes('CombatController.currentMode === "autogrind"'), "getAttackDir only uses AutoGrinder aim when autogrind is active");
+    assert.ok(!modMgr.includes('else if (Menu.getValue("autoGrind"))'), "getAttackDir must not hijack aim just because autoGrind toggle is on");
+    assert.ok(cc.indexOf('Input.keys["Space"]') < cc.indexOf("AutoGrinder.main()"), "manual Space bullspam must take priority over passive AutoGrinder");
+    assert.ok(ps.indexOf("this.AutoPlacer.execute(player)") < ps.indexOf("AutoMiller.main()"), "AutoPlacer must run before AutoMiller");
+    assert.ok(ps.indexOf('CombatController.currentMode === "autogrind"') < ps.indexOf("AutoMiller.main()"), "AutoMiller must yield during autogrind");
+    assert.ok(miller.includes("AutoPusher.autoPushing") && miller.includes("PlacementSystem.totalPlacements > 0"), "AutoMiller pauses during pushing and combat placements");
+
+    assert.ok(modMgr.includes('PlacementSystem.flushWeaponReselect'), "ModManager flushes deferred weapon reselect before attack/aim packets");
+    assert.ok(modMgr.indexOf('this.safe("PlacementSystem.flushWeaponReselect"') < modMgr.indexOf('this.safe("resolveAttackState"'), "weapon reselect must flush before resolveAttackState");
+
+    assert.ok(modMgr.includes("static autoPlayMoveDir: number | null = null;"), "AutoPlay stores its own direction instead of mutating Client.lastMoveDir");
+    assert.ok(mm.includes("ModManager.autoPlayMoveDir"), "MovementManager reads AutoPlay direction cleanly");
+    assert.ok(renderAP.includes("MovementManager.getMoveDir(true)"), "renderAutoPlayMovementLine must peek without mutating OneTicker.tapMode");
+    assert.ok(hat.includes("MovementManager.getMoveDir(true)"), "HatSystem uses effective move direction so AutoPusher/AutoPlay get Booster Hat");
+
+    assert.ok(ab.includes("this.baseBestId") && ab.includes("ObjectBreaker.getDoubleHitId(this.baseBestId, this.baseBestGroup, this.targetObject)"), "AutoBreaker.main re-checks double-hit with fresh DefenseSystem hat state");
+    assert.ok(ot.includes("Client.player.trap || AutoBreaker.allSpikesBuffer.length"), "OneTicker does not block AutoBreaker while trapped");
+    for (const [name, src] of [["AutoAttacker", aa], ["AutoPushStriker", aps], ["ShameGrinder", sg], ["BarbarianKnockbacker", bk]]) {
+        assert.ok(src.includes("Client.player.trap && AutoBreaker.allSpikesBuffer.length"), `${name} must yield to AutoBreaker when trapped next to a spike`);
+    }
+    console.log("PASS: feature arbitration (AutoGrinder, AutoMiller, AutoPlacer, AutoPlay, AutoBreaker, weapon reselect)");
 }

@@ -1,15 +1,17 @@
 
 export default class PingTracker {
-    private static pingHistory = new Float64Array(5);
-    private static sortedBuf = new Float64Array(5);
+    private static readonly pingHistory = new Float64Array(5);
+    private static readonly sortedBuf = new Float64Array(5);
     private static instantaneousPing = 50;
 
+    private static average = 50;
+    private static smoothed = 50;
     private static head = 0;
     private static count = 0;
 
     static reset() {
         this.head = this.count = 0;
-        this.instantaneousPing = 50;
+        this.instantaneousPing = this.average = this.smoothed = 50;
     }
 
     static update(newPing: number) {
@@ -20,6 +22,11 @@ export default class PingTracker {
         this.pingHistory[this.head] = newPing;
         this.count = Math.min(this.count + 1, this.pingHistory.length);
         this.head = (this.head + 1) % this.pingHistory.length;
+        // Keep the original summation order even after ring wrap.
+        let total = 0;
+        for (let i = 0; i < this.count; i++) total += this.pingHistory[i];
+        this.average = total / this.count;
+        this.smoothed = this.count < 3 ? this.average : this.median();
     }
 
     static getCurrentPing() {
@@ -27,33 +34,30 @@ export default class PingTracker {
     }
 
     static getAveragePing() {
-        if (this.count === 0) return this.instantaneousPing;
-        let total = 0;
-
-        for (let i = 0; i < this.count; i++) {
-            total += this.pingHistory[i];
-        }
-
-        return total / this.count;
+        return this.average;
     }
 
     static getSmoothedPing() {
+        return this.smoothed;
+    }
+
+    private static median() {
         const len = this.count;
-        if (len < 3) return this.getAveragePing();
-
+        const history = this.pingHistory;
         const buf = this.sortedBuf;
-        for (let i = 0; i < len; i++) {
-            buf[i] = this.pingHistory[i];
-        }
 
-        // insertion sort on <= 5 elements (zero allocations)
+        // Build the sorted buffer directly from the ping history.
+        buf[0] = history[0];
+
         for (let i = 1; i < len; i++) {
-            const key = buf[i];
+            const key = history[i];
             let j = i - 1;
+
             while (j >= 0 && buf[j] > key) {
                 buf[j + 1] = buf[j];
                 j--;
             }
+
             buf[j + 1] = key;
         }
 

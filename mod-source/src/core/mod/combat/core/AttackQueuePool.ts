@@ -7,7 +7,6 @@ export interface AttackAction {
     tickMode: "to" | "away" | "stop" | undefined;
     noAttack: boolean | undefined;
     dontUse: boolean;
-    isFromPool: boolean;
 }
 
 type AttackQueueCallback = () => void;
@@ -20,7 +19,7 @@ export interface AttackQueue {
 }
 
 export default class AttackQueuePool {
-    private static createAttackAction(isFromPool = false): AttackAction {
+    private static createAttackAction(): AttackAction {
         return {
             skinData: [-1, false],
             wpnId: 0,
@@ -29,8 +28,7 @@ export default class AttackQueuePool {
             customAim: undefined,
             tickMode: undefined,
             noAttack: undefined,
-            dontUse: true,
-            isFromPool
+            dontUse: true
         };
     }
 

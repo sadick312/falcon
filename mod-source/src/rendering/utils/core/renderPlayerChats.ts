@@ -1,6 +1,7 @@
 import PlayerManager from "@core/logic/players/PlayerManager";
 import CameraManager from "@rendering/core/CameraManager";
 import { mainContext } from "@rendering/RendererSystem";
+import { isOnScreen } from "@rendering/RendererUtils";
 
 export default function renderPlayerChats(delta: number) {
     const buf = CameraManager.getOffset();
@@ -9,27 +10,38 @@ export default function renderPlayerChats(delta: number) {
 
     const baseY = -115;
     const players = PlayerManager.players.visible.all;
+    let configured = false;
 
     for (let i = 0, len = players.length; i < len; i++) {
         const player = players[i];
+        const msgs = player.chatMessages;
+        if (msgs.length === 0) continue;
 
-        mainContext.save();
-        mainContext.translate(player.render_position.x - xOffset, player.render_position.y - yOffset);
+        const screenX = player.render_position.x - xOffset;
+        const screenY = player.render_position.y - yOffset;
+        const visible = isOnScreen(screenX, screenY, 220);
 
-        for (let i = 0; i < player.chatMessages.length; i++) {
-            const chatMessage = player.chatMessages[i];
-
-            if (chatMessage) {
-                chatMessage.update(delta, i);
-                chatMessage.render(baseY, mainContext);
-
-                if (chatMessage.life <= 0) {
-                    player.chatMessages.splice(i, 1);
-                    i--;
-                }
-            }
+        if (visible && !configured) {
+            configured = true;
+            mainContext.font = "28px Hammersmith One";
+            mainContext.lineJoin = "round";
+            mainContext.textAlign = "center";
+            mainContext.textBaseline = "middle";
         }
 
-        mainContext.restore();
+        let write = 0;
+        for (let read = 0; read < msgs.length; read++) {
+            const chatMessage = msgs[read];
+
+            if (chatMessage) {
+                chatMessage.update(delta, write);
+                if (visible) chatMessage.render(screenX, screenY + baseY, mainContext);
+                if (chatMessage.life <= 0) continue;
+            }
+
+            if (write !== read) msgs[write] = chatMessage;
+            write++;
+        }
+        msgs.length = write;
     }
 }

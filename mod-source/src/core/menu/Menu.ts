@@ -85,16 +85,21 @@ export default class Menu {
     }
 
     private static isValidSetting(item: IMenuItem, value: any) {
-        if (item.type === "select")
-            return !!item.options?.some(option => String(option.value) === String(value));
+        if (item.type === "select") {
+            if (typeof value !== "string" && typeof value !== "number" && typeof value !== "boolean") return false;
+            if (typeof value === "number" && !Number.isFinite(value)) return false;
+            const selected = String(value);
+            return !!item.options?.some(option => String(option.value) === selected);
+        }
 
         if (item.type === "toggle") return typeof value === "boolean";
 
         // slider/number inputs store input.value (a string), defaults are numbers: accept both
         if (item.type === "slider" || item.type === "number") {
             if (typeof value !== "number" && typeof value !== "string") return false;
+            if (typeof value === "string" && !/^-?(?:\d+(?:\.\d+)?|\.\d+)(?:[eE][+-]?\d+)?$/.test(value)) return false;
             const num = Number(value);
-            if (String(value).trim() === "" || !Number.isFinite(num)) return false;
+            if (!Number.isFinite(num)) return false;
             if (item.min !== undefined && num < item.min) return false;
             if (item.max !== undefined && num > item.max) return false;
             return true;
@@ -106,7 +111,8 @@ export default class Menu {
     static async loadSettings(customSettings?: Record<string, any>) {
         const data: Record<string, any> = { ...(customSettings || this.readStorageJSON("falcon-settings")) };
 
-        const rawVersion = Number(data[this.SETTINGS_VERSION_KEY]);
+        const storedVersion = data[this.SETTINGS_VERSION_KEY];
+        const rawVersion = typeof storedVersion === "number" || typeof storedVersion === "string" ? Number(storedVersion) : 0;
         // A very large negative value may not even change when incremented.
         let version = Number.isSafeInteger(rawVersion) && rawVersion >= 0 ? rawVersion : 0;
         delete data[this.SETTINGS_VERSION_KEY];
@@ -153,14 +159,14 @@ export default class Menu {
         }
         if (!Array.isArray(allFavorites)) return;
 
+        const favoriteSet = new Set<string>(allFavorites);
         for (const id in this.itemMap) {
             const item = this.itemMap[id];
-
-            if (allFavorites.includes(item.id)) {
-                item.isFavorited = true;
-            }
+            item.isFavorited = favoriteSet.has(item.id);
         }
     }
+
+    private static autoSaveDisabledPersisted = false;
 
     static saveFavorites() {
         const allFavorites: string[] = [];
@@ -178,15 +184,18 @@ export default class Menu {
         // Auto Save off keeps the saved copy (it used to be deleted; user decision 2026-12-10).
         // Only the off switch itself is written, so Auto Save stays off after a reload.
         if (!Menu.getValue("autoSaveSettings")) {
+            if (this.autoSaveDisabledPersisted) return;
             const saved = this.readStorageJSON("falcon-settings");
             if (saved.autoSaveSettings !== false) {
                 if (Object.keys(saved).length === 0) saved[this.SETTINGS_VERSION_KEY] = this.SETTINGS_VERSION;
                 saved.autoSaveSettings = false;
                 ClientStorage.setItem("falcon-settings", JSON.stringify(saved));
             }
+            this.autoSaveDisabledPersisted = true;
             return;
         }
 
+        this.autoSaveDisabledPersisted = false;
         ClientStorage.setItem("falcon-settings", JSON.stringify(this.collectSettings()));
     }
 
@@ -305,10 +314,10 @@ export default class Menu {
         };
 
         document.addEventListener("keydown", (event) => {
-            if (event.key === "Escape") {
-                menuElement.style.display =
-                    menuElement.style.display === "none" ? "block" : "none";
-                if (this.selectedTab === 5) drawChatLog();
+            if (event.key === "Escape" && !event.repeat) {
+                const opening = menuElement.style.display === "none";
+                menuElement.style.display = opening ? "block" : "none";
+                if (opening && this.selectedTab === 5) drawChatLog();
             }
         });
 
@@ -379,28 +388,55 @@ export default class Menu {
         }
     }
 
-    private static oldItems: IMenuItem[] = [];
+    private static readonly oldItems = new Set<IMenuItem>();
 
     static renderItems(items: IMenuItem[], contentElement?: HTMLElement, tabIndex?: number, isNested: boolean = false) {
         contentElement = contentElement ?? this.contentElement;
+        const isInDropdownContent = contentElement !== this.contentElement;
         contentElement.innerHTML = "";
 
-        if (this.contentElement === contentElement) {
+        if (!isInDropdownContent) {
             for (const item of this.oldItems) item.update = undefined;
-            this.oldItems = items; // This will help with the GC
+            this.oldItems.clear();
+        }
+        for (const item of items) {
+            this.oldItems.add(item);
         }
 
         if (items.length) {
+            const frag = document.createDocumentFragment();
+            const target = frag as unknown as HTMLElement;
+            let hasDirectSpecial = false;
+
             for (const item of items) {
-                if (item.type === "toggle") drawMenuToggle(item, contentElement, isNested);
-                else if (item.type === "select") drawMenuSelect(item, contentElement);
-                else if (item.type === "slider") drawMenuSlider(item, contentElement);
-                else if (item.type === "paragraph") drawMenuParagraph(item, contentElement);
-                else if (item.type === "group") drawMenuGroup(item, contentElement);
-                else if (item.type === "number") drawNumberInput(item, contentElement);
-                else if (item.type === "chat-log") drawChatLog();
-                else if (item.type === "config-ui") drawConfigUI();
-                else if (item.type === "saved-configs") drawSavedConfigs();
+                if (item.type === "chat-log" || item.type === "config-ui" || item.type === "saved-configs") {
+                    hasDirectSpecial = true;
+                    break;
+                }
+            }
+
+            if (hasDirectSpecial) {
+                for (const item of items) {
+                    if (item.type === "toggle") drawMenuToggle(item, contentElement, isNested, isInDropdownContent);
+                    else if (item.type === "select") drawMenuSelect(item, contentElement, isInDropdownContent);
+                    else if (item.type === "slider") drawMenuSlider(item, contentElement, isInDropdownContent);
+                    else if (item.type === "paragraph") drawMenuParagraph(item, contentElement);
+                    else if (item.type === "group") drawMenuGroup(item, contentElement);
+                    else if (item.type === "number") drawNumberInput(item, contentElement, isInDropdownContent);
+                    else if (item.type === "chat-log") drawChatLog();
+                    else if (item.type === "config-ui") drawConfigUI();
+                    else if (item.type === "saved-configs") drawSavedConfigs();
+                }
+            } else {
+                for (const item of items) {
+                    if (item.type === "toggle") drawMenuToggle(item, target, isNested, isInDropdownContent);
+                    else if (item.type === "select") drawMenuSelect(item, target, isInDropdownContent);
+                    else if (item.type === "slider") drawMenuSlider(item, target, isInDropdownContent);
+                    else if (item.type === "paragraph") drawMenuParagraph(item, target);
+                    else if (item.type === "group") drawMenuGroup(item, target);
+                    else if (item.type === "number") drawNumberInput(item, target, isInDropdownContent);
+                }
+                contentElement.appendChild(frag);
             }
         } else {
             const noItemsElem = document.createElement("div");
@@ -427,15 +463,15 @@ export default class Menu {
                 ${tab.label}
             `;
 
-            tabElem.onclick = ({ isTrusted }) => {
-                if (isTrusted) {
+            tabElem.onclick = () => {
+                if (this.selectedTab !== i) {
                     const oldElem = getElem(`menuTab:${this.selectedTab}`);
-                    const tab = menuTabs[this.selectedTab];
+                    const oldTab = menuTabs[this.selectedTab];
 
                     oldElem.classList.remove("activeTab");
                     oldElem.innerHTML = `
-                        ${tab.icon.replace(/REPLACE_WITH_COLOR/g, "var(--generic-white)")}
-                        ${tab.label}
+                        ${oldTab.icon.replace(/REPLACE_WITH_COLOR/g, "var(--generic-white)")}
+                        ${oldTab.label}
                     `;
                     this.selectedTab = i;
                 }
@@ -480,11 +516,42 @@ export default class Menu {
     static makeDraggable(menu: HTMLElement, handle: HTMLElement) {
         let offsetX = 0;
         let offsetY = 0;
-        let isDragging = false;
+        let pendingX = 0;
+        let pendingY = 0;
+        let rafId = 0;
+        let previousUserSelect = "";
+        let dragging = false;
+
+        const applyPos = () => {
+            rafId = 0;
+            menu.style.left = `${pendingX}px`;
+            menu.style.top = `${pendingY}px`;
+        };
+
+        const onMouseMove = (e: MouseEvent) => {
+            e.preventDefault();
+            pendingX = e.clientX - offsetX;
+            pendingY = e.clientY - offsetY;
+            if (!rafId) rafId = requestAnimationFrame(applyPos);
+        };
+
+        const onMouseUp = () => {
+            if (!dragging) return;
+            dragging = false;
+            window.removeEventListener("blur", onMouseUp);
+            document.removeEventListener("mousemove", onMouseMove);
+            document.removeEventListener("mouseup", onMouseUp);
+            if (rafId) {
+                cancelAnimationFrame(rafId);
+                applyPos();
+            }
+            document.body.style.userSelect = previousUserSelect;
+        };
 
         handle.addEventListener("mousedown", (e) => {
-            isDragging = true;
-
+            if (e.button !== 0 || dragging) return;
+            dragging = true;
+            previousUserSelect = document.body.style.userSelect;
             menu.style.transform = "none";
 
             const rect = menu.getBoundingClientRect();
@@ -492,19 +559,9 @@ export default class Menu {
             offsetY = e.clientY - rect.top;
 
             document.body.style.userSelect = "none";
-        });
-
-        document.addEventListener("mousemove", (e) => {
-            if (!isDragging) return;
-            e.preventDefault();
-
-            menu.style.left = `${e.clientX - offsetX}px`;
-            menu.style.top = `${e.clientY - offsetY}px`;
-        });
-
-        document.addEventListener("mouseup", () => {
-            isDragging = false;
-            document.body.style.userSelect = "";
+            window.addEventListener("blur", onMouseUp);
+            document.addEventListener("mousemove", onMouseMove);
+            document.addEventListener("mouseup", onMouseUp);
         });
     }
 }

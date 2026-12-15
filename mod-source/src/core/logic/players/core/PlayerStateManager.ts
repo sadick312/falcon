@@ -26,30 +26,38 @@ export default class PlayerStateManager {
         player.potentialTrap = undefined;
         player.turretThreats = 0;
 
+        const isMe = player.sid === Client.mySID;
+        const radius = isMe ? 50.5 : 50;
+        const position = player.real_position;
+        const nextPosition = player.next_position;
+
         for (let i = 0, len = allTraps.length; i < len; i++) {
             const gameObject = allTraps[i];
+            if (!gameObject) continue;
 
-            if (!Client.isTeam(player, gameObject.ownerSID ?? -1)) {
-                if (!player.trap && withinDist(player.real_position, gameObject, player.sid === Client.mySID ? 50.5 : 50)) {
-                    player.trap = gameObject;
-                    gameObject.hideFromEnemy = false;
+            const trapped = withinDist(position, gameObject, radius);
+            if (!trapped && (player.potentialTrap || !withinDist(nextPosition, gameObject, 50))) continue;
+            if (Client.isTeam(player, gameObject.ownerSID ?? -1)) continue;
 
-                    if (player.sid === Client.mySID) {
-                        ModManager.brainState.trapData.x = gameObject.x;
-                        ModManager.brainState.trapData.y = gameObject.y;
-                    }
-                }
-
-                if (!player.trap && !player.potentialTrap && withinDist(player.next_position, gameObject, 50)) {
-                    player.potentialTrap = gameObject;
-                }
-
-                if (player.trap || player.potentialTrap)
-                    break;
+            // Keep searching for a trap already touching the player.
+            if (!trapped) {
+                player.potentialTrap = gameObject;
+                continue;
             }
+
+            player.trap = gameObject;
+            player.potentialTrap = undefined;
+            gameObject.hideFromEnemy = false;
+
+            if (isMe) {
+                ModManager.brainState.trapData.x = gameObject.x;
+                ModManager.brainState.trapData.y = gameObject.y;
+            }
+
+            break;
         }
 
-        if (player.sid === Client.mySID && (!player.trap || lastTrapSID !== player.trap.sid)) {
+        if (isMe && (!player.trap || lastTrapSID !== player.trap.sid)) {
             const nearby = ModManager.enemyData.nearby;
             DefenseSystem.trapHitState = 0;
             DefenseSystem.preHitChances = 0;

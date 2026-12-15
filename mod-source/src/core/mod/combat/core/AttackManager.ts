@@ -30,8 +30,12 @@ export default class AttackManager {
     private static _currentAttackActions: AttackAction[] = AttackQueuePool.createAttackSequence();
     private static _currentAttackAction: AttackAction | undefined;
     private static currentAttackActionHead = 3;
+    private static followUpSid?: number;
+    private static followUpTick = -1;
 
     private static attackQueue: Readonly<AttackQueue>[] = [];
+    private static activeModule = -1;
+    private static readonly queueOwners: number[] = [];
 
     static spikeTicker = new SpikeTicker();
     static appleInstakiller = new AppleInstakiller();
@@ -69,10 +73,6 @@ export default class AttackManager {
     private static readonly moduleFailedTick = new Float64Array(this.moduleList.length).fill(-1);
     private static readonly moduleDisabled = new Uint8Array(this.moduleList.length);
 
-    static get currentAttackActions(): Readonly<AttackAction>[] {
-        return this._currentAttackActions;
-    }
-
     static get currentAttackAction(): Readonly<AttackAction | undefined> {
         return this._currentAttackAction;
     }
@@ -95,6 +95,8 @@ export default class AttackManager {
     }
 
     static addAttackQueue(queue: AttackQueue) {
+        const index = this.attackQueue.length;
+        this.queueOwners[index] = this.activeModule;
         this.attackQueue.push(queue);
     }
 
@@ -106,7 +108,7 @@ export default class AttackManager {
     /** Melee damage of our bull hit: x1.5 only when Bull is really worn (storeEquip skips unowned hats; Soldier has no bonus). */
     static getBullHitDamage(dmg: number) {
         const player = Client.player;
-        const wearsBull = this.getBullHitHat(player.weapons[0]) === STORE_HAT_MAP.BULL_HELMET && !!player.skins[STORE_HAT_MAP.BULL_HELMET];
+        const wearsBull = !player.clowned && this.getBullHitHat(player.weapons[0]) === STORE_HAT_MAP.BULL_HELMET && !!player.skins[STORE_HAT_MAP.BULL_HELMET];
         return wearsBull ? dmg * 1.5 : dmg;
     }
 
@@ -121,6 +123,9 @@ export default class AttackManager {
         firstAction.dontUse = false;
         secondAction.dontUse = true;
 
+        firstAction.customAim = undefined;
+        firstAction.tickMode = undefined;
+        firstAction.noAttack = undefined;
         firstAction.wpnId = primaryId;
         firstAction.skinData[0] = attackHat;
         firstAction.skinData[1] = false;
@@ -128,8 +133,17 @@ export default class AttackManager {
         firstAction.reason = reason ?? "autoBullHit";
     }
 
+    static hasCurrentAttack(): boolean {
+        return this._currentAttackAction !== undefined;
+    }
+
+    static hasPendingAttack(): boolean {
+        const head = this.currentAttackActionHead;
+        return head < 2 && !this._currentAttackActions[head].dontUse;
+    }
+
     static isAttacking() {
-        return this.currentAttackActionHead < 2 && !this._currentAttackActions[this.currentAttackActionHead].dontUse;
+        return this.hasPendingAttack();
     }
 
     static setAttackAction(action: AttackAction) {
@@ -137,9 +151,17 @@ export default class AttackManager {
         this._currentAttackAction = action;
     }
 
+    static beginTick() {
+        this._currentAttackAction = undefined;
+        this.placeIntent.retrap = false;
+        this.placeIntent.appleInstaIntent = false;
+    }
+
     static stopAttackAction() {
         this.currentAttackActionHead = 3;
         this._currentAttackAction = undefined;
+        this.followUpSid = undefined;
+        this.followUpTick = -1;
     }
 
     static placeIntent = {
@@ -153,36 +175,54 @@ export default class AttackManager {
         this.placeIntent.appleInstaIntent = false;
 
         if (!nearestEnemy) return;
-        if (!nearestEnemy.trap) return;
+        if (!nearestEnemy.trap?.active || nearestEnemy.trap.isGhost) return;
 
-        const spikeCollisionScale = items.list[Client.player.items[2]].scale + 34;
+        const intent = this.placeIntent;
         const preplacement = PlacementSystem.AutoPlacer.potentialPreplacements;
 
-        for (let i = 0; i < preplacement.count; i++) {
-            const item = preplacement.placements[i];
-            const itemData = items.list[item.id];
+        if (preplacement.tick === ModManager.tick) {
+            const placements = preplacement.placements;
+            const count = Math.min(preplacement.count, placements.length);
 
-            const isTrap = item.id === LIST_ID_MAP.PIT_TRAP;
-            const isSpike = itemData.dmg;
-            const isOverlapping = withinDist(item, nearestEnemy.next_position, isSpike ? spikeCollisionScale : 49);
+            for (let i = 0; i < count; i++) {
+                const item = placements[i];
+                if (!item) continue;
 
-            if (!isOverlapping) continue;
-            if (isTrap) this.placeIntent.retrap = true;
-            if (isSpike && item.appleInsta) this.placeIntent.appleInstaIntent = true;
+                const itemData = items.list[item.id];
+                if (!itemData) continue;
+
+                const isSpike = itemData.dmg;
+                const needsTrap = !intent.retrap && item.id === LIST_ID_MAP.PIT_TRAP;
+                const needsApple = !intent.appleInstaIntent && isSpike && item.appleInsta;
+                if (!needsTrap && !needsApple) continue;
+
+                if (!withinDist(item, nearestEnemy.next_position, isSpike ? item.scale + 34 : 49)) continue;
+
+                if (needsTrap) intent.retrap = true;
+                if (needsApple) intent.appleInstaIntent = true;
+                if (intent.retrap && intent.appleInstaIntent) break;
+            }
         }
+
+        if ((intent.retrap && intent.appleInstaIntent) || !Menu.getValue("autoPlacing") || !Menu.getValue("replacer")) return;
 
         const replacements = PlacementSystem.AutoReplacer.execute(Client.player, nearestEnemy.trap, true);
         if (replacements === undefined) return;
 
-        for (let i = 0; i < replacements.length; i++) {
+        for (let i = 0, len = replacements.length; i < len; i++) {
             const item = replacements[i];
-            const isTrap = item.isTrap;
-            const isSpike = item.isSpike;
-            const isOverlapping = withinDist(item, nearestEnemy.next_position, isSpike ? spikeCollisionScale : 49);
+            if (!item) continue;
 
-            if (!isOverlapping) continue;
-            if (isTrap) this.placeIntent.retrap = true;
-            if (isSpike && item.appleInsta) this.placeIntent.appleInstaIntent = true;
+            const isSpike = item.isSpike;
+            const needsTrap = !intent.retrap && item.isTrap;
+            const needsApple = !intent.appleInstaIntent && isSpike && item.appleInsta;
+            if (!needsTrap && !needsApple) continue;
+
+            if (!withinDist(item, nearestEnemy.next_position, isSpike ? item.scale + 34 : 49)) continue;
+
+            if (needsTrap) intent.retrap = true;
+            if (needsApple) intent.appleInstaIntent = true;
+            if (intent.retrap && intent.appleInstaIntent) break;
         }
     }
 
@@ -216,9 +256,22 @@ export default class AttackManager {
         const tick = ModManager.tick;
         attackQueue.length = 0;
 
+        // A queued second hit belongs to the same enemy on the next tick only.
+        if (this.currentAttackActionHead === 1 && this.hasPendingAttack()) {
+            const target = ModManager.enemyData.nearest;
+            const next = this._currentAttackActions[1];
+            const player = Client.player;
+            if (player.clowned || !target || target.sid !== this.followUpSid || tick !== this.followUpTick ||
+                !player.weapons.includes(next.wpnId) || (!next.noAttack && player.reloads[next.wpnId] !== 1))
+                this.stopAttackAction();
+        }
+
+        const preserveFollowUp = this.currentAttackActionHead === 1 && this.hasPendingAttack();
+
         this.probePlacements();
         for (let i = 0; i < modulesLength; i++) {
             if (disabled[i]) continue;
+            this.activeModule = i;
             try {
                 modules[i].init();
                 modules[i].update();
@@ -230,6 +283,7 @@ export default class AttackManager {
         for (let i = 0; i < modulesLength; i++) {
             // a module whose update threw this tick is half-updated: don't let it act on that state
             if (disabled[i] || this.moduleFailedTick[i] === tick) continue;
+            this.activeModule = i;
             try {
                 modules[i].run();
                 this.moduleErrorStreak[i] = 0;
@@ -237,28 +291,49 @@ export default class AttackManager {
                 this.onModuleError(i, "run", error);
             }
         }
+        this.activeModule = -1;
 
-        if (attackQueue.length) {
-            // pick the highest grade; strict > keeps module order as the tie-breaker
+        if (!preserveFollowUp && attackQueue.length) {
+            // Drop queues submitted by any module that threw during this tick.
+            let write = 0;
+            for (let i = 0; i < attackQueue.length; i++) {
+                const owner = this.queueOwners[i];
+                if (owner >= 0 && this.moduleFailedTick[owner] === tick) continue;
+                attackQueue[write] = attackQueue[i];
+                this.queueOwners[write] = owner;
+                write++;
+            }
+            attackQueue.length = write;
+        }
+
+        if (!preserveFollowUp && attackQueue.length) {
+            // Strict > preserves module order for equal grades.
             let bestQueue = attackQueue[0];
-            for (let i = 1, len = attackQueue.length; i < len; i++) {
-                if (attackQueue[i].grade > bestQueue.grade) bestQueue = attackQueue[i];
+            let bestGrade = bestQueue.grade;
+
+            for (let i = 1, len = attackQueue.length; i < len && bestGrade !== Infinity; i++) {
+                const queue = attackQueue[i];
+                if (queue.grade > bestGrade) {
+                    bestQueue = queue;
+                    bestGrade = queue.grade;
+                }
             }
 
             AttackQueuePool.copySequenceOver(bestQueue.sequence, this._currentAttackActions)
             this.currentAttackActionHead = 0;
+            this.followUpSid = ModManager.enemyData.nearest?.sid;
+            this.followUpTick = tick + 1;
             bestQueue.onSelect?.();
         }
 
-        if (this.currentAttackActionHead < 2) {
-            this._currentAttackAction = this.currentAttackActions[this.currentAttackActionHead];
-            if (this._currentAttackAction.dontUse) this._currentAttackAction = undefined;
+        const head = this.currentAttackActionHead;
+
+        if (head < 2) {
+            const action = this._currentAttackActions[head];
+            this._currentAttackAction = action.dontUse ? undefined : action;
+            this.currentAttackActionHead = head + 1;
         } else {
             this._currentAttackAction = undefined;
-        }
-
-        if (this.currentAttackActionHead < 2) {
-            this.currentAttackActionHead++;
         }
     }
 }

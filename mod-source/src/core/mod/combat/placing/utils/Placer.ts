@@ -31,9 +31,11 @@ export type PlacementType = typeof PlacementTypes[keyof typeof PlacementTypes];
 const sortCandidates = (a: Angle, b: Angle) => b.grade - a.grade || +(b.isTrap) - +(a.isTrap);
 
 export default abstract class Placer {
+    private readonly overlapRetryIndices: number[] = [];
+
     protected shouldSkip(item: RawPlacement) {
-        const placementBlock = PlacementSystem.getTrapPlacementBlock();
         if (item.id !== LIST_ID_MAP.PIT_TRAP) return false;
+        const placementBlock = PlacementSystem.getTrapPlacementBlock();
         if (ModManager.tick > placementBlock.untilTick) return false;
 
         const scale = items.list[item.id].scale;
@@ -51,53 +53,69 @@ export default abstract class Placer {
         const playerNext = player.next_position;
         const speedMag = getDistSq(playerPos, playerNext);
 
-        let allowOverlap = false;
+        const limit = Math.min(totalAngles, 4 - PlacementSystem.totalPlacements);
+        if (limit <= 0) return PlacementSystem.bestAngles;
         const candidates = PlacementSystem.angleCandidates;
         const bestAngles = PlacementSystem.bestAngles;
         const bestAnglesSet = PlacementSystem.bestAnglesSet;
         const preplacements = PlacementSystem.AutoPlacer.preplacements;
         const replacements = PlacementSystem.AutoReplacer.replacements;
 
+        let needsSort = false;
+
         for (let i = 0; i < count; i++) {
             const angle = buffer[i];
-            if (!angle || angle.dontUse) continue;
+            if (!angle || angle.dontUse || Number.isNaN(angle.grade) || this.shouldSkip(angle)) continue;
+
+            if (!needsSort) {
+                const len = candidates.length;
+                if (Number.isNaN(angle.grade) ||
+                    (len > 0 && sortCandidates(candidates[len - 1], angle) > 0)) {
+                    needsSort = true;
+                }
+            }
+
             candidates.push(angle);
         }
 
-        candidates.sort(sortCandidates);
+        if (needsSort && candidates.length > 1) candidates.sort(sortCandidates);
 
         const oldUsedAnglesCount = PlacementSystem.usedAnglesCount;
         if (speedMag >= 25) PlacementSystem.usedAnglesCount = 0;
         const currentTick = ModManager.tick;
 
-        for (let pass = 0; pass < 2; pass++) {
-            allowOverlap = pass === 1;
-            if (allowOverlap && (options.replace || bestAnglesSet.size >= 4 || bestAnglesSet.size >= totalAngles)) break;
+        const retryIndices = this.overlapRetryIndices;
+        const canRetry = !options.replace;
+        let retryCount = 0;
 
-            for (let i = 0, len = candidates.length; i < len; i++) {
-                const currentAngle = candidates[i];
-                const isPreemptive = currentAngle.preplace;
+        for (let i = 0, len = candidates.length; i < len && bestAngles.length < limit; i++) {
+            const angle = candidates[i];
 
-                if (PlacementSystem.totalPlacements + bestAngles.length >= 4) break;
-                if (isPreemptive && PlacerUtils.checkPreplacementOverlap(bestAngles, currentAngle)) continue;
-                if (!isPreemptive && PlacerUtils.checkForPreplacements(preplacements, currentAngle, currentTick)) continue;
-                if (bestAnglesSet.size >= totalAngles) break;
-                if (PlacerUtils.filterOverlapWithReplacements(replacements, currentAngle, currentTick)) continue;
-                if (bestAnglesSet.has(currentAngle)) continue;
-                if (allowOverlap && currentAngle.grade <= 0) continue;
+            if (!angle.preplace &&
+                PlacerUtils.checkForPreplacements(preplacements, angle, currentTick)) continue;
 
-                if (!allowOverlap) {
-                    if (!PlacerUtils.filterWithoutOverlap(bestAngles, currentAngle)) {
-                        bestAngles.push(currentAngle);
-                        bestAnglesSet.add(currentAngle);
-                    }
-                } else {
-                    if (!PlacerUtils.filterWithOverlap(bestAngles, currentAngle)) {
-                        bestAngles.push(currentAngle);
-                        bestAnglesSet.add(currentAngle);
-                    }
+            if (PlacerUtils.filterOverlapWithReplacements(replacements, angle, currentTick)) continue;
+
+            if (PlacerUtils.filterWithoutOverlap(bestAngles, angle)) {
+                if (canRetry && !(angle.grade <= 0)) {
+                    retryIndices[retryCount++] = i;
                 }
+                continue;
             }
+
+            bestAngles.push(angle);
+            bestAnglesSet.add(angle);
+        }
+
+        for (let i = 0; i < retryCount && bestAngles.length < limit; i++) {
+            const angle = candidates[retryIndices[i]];
+
+            if (bestAnglesSet.has(angle)) continue;
+            if (angle.preplace && PlacerUtils.checkPreplacementOverlap(bestAngles, angle)) continue;
+            if (PlacerUtils.filterWithOverlap(bestAngles, angle)) continue;
+
+            bestAngles.push(angle);
+            bestAnglesSet.add(angle);
         }
 
         if (dontPlace) PlacementSystem.usedAnglesCount = oldUsedAnglesCount;
@@ -106,7 +124,8 @@ export default abstract class Placer {
 
     protected place(item: Angle | Replacement | Preplacement, placementType: PlacementType = PlacementTypes.NORMAL) {
         // nothing is placed when we can't pay for it: don't record the angle, count it or draw a marker
-        if (!PlacementSystem.canAfford(item.id)) return;
+        if (!PlacementSystem.canAfford(item.id)) return false;
+        if (!PlacementSystem.tryPlace(item.id, item.angle)) return false;
 
         PlacementSystem.usedAngles[PlacementSystem.usedAnglesHead].redefine(item.angle, ModManager.tick);
         PlacementSystem.usedAnglesHead = (PlacementSystem.usedAnglesHead + 1) % PlacementSystem.usedAngles.length;
@@ -115,14 +134,29 @@ export default abstract class Placer {
             PlacementSystem.totalPlacements++;
         }
 
-        PlacementSystem.place(item.id, item.angle);
         PlacementSystem.sendMarker(item, placementType);
+        return true;
     }
 
+    private readonly availableOptions: FinderOptions = {};
     protected emptyBestAngles: Angle[] = [];
 
     protected start(player: Player, totalAngles: number, options: Readonly<FinderOptions>, dontPlace?: boolean) {
-        const count = AngleFinder.compute(player, options);
+        if (totalAngles <= 0 || PlacementSystem.totalPlacements >= 4) return this.emptyBestAngles;
+        const spike = player.items[2];
+        const canSpike = PlacementSystem.canAfford(spike) && PlacementSystem.hasRoom(spike);
+        const canTrap = player.items[4] === LIST_ID_MAP.PIT_TRAP &&
+            PlacementSystem.canAfford(LIST_ID_MAP.PIT_TRAP) && PlacementSystem.hasRoom(LIST_ID_MAP.PIT_TRAP);
+        if (!canSpike && !canTrap) return this.emptyBestAngles;
+        const finder = this.availableOptions;
+        finder.grade = options.grade;
+        finder.obj = options.obj;
+        finder.replace = options.replace;
+        finder.preplace = options.preplace;
+        finder.budgetMlt = options.budgetMlt;
+        finder.spike = options.spike || !canTrap;
+        finder.trap = options.trap || !canSpike;
+        const count = AngleFinder.compute(player, finder);
         const buffer = AngleFinder.angleBuffer;
 
         if (count === 0) return this.emptyBestAngles;

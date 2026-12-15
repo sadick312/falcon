@@ -12,11 +12,10 @@ import HatSystem from "@core/mod/defense/defense-modules/HatSystem";
 import AutoBreaker from "@core/mod/defense/modules/AutoBreaker";
 import ModManager from "@core/ModManager";
 import Menu from "@menu/Menu";
-import MovementPhysicsSimulator, { KnockbackSimAction } from "@simulation/MovementPhysicsSimulator";
+import MovementPhysicsSimulator, { KnockbackSimAction, SimulationOptions } from "@simulation/MovementPhysicsSimulator";
 import { PlayerSimulationState } from "@simulation/SimulationStates";
 import getDir from "@utils/angle/getDir";
 import ScriptConfig from "@utils/config/ScriptConfig";
-import getDist from "@utils/geometry/getDist";
 import getDistSq from "@utils/geometry/getDistSq";
 import inRange from "@utils/math/inRange";
 
@@ -76,9 +75,9 @@ export default class OneTicker extends CombatModule {
 
         if (AttackManager.isAttacking()) return false;
         if (!HatSystem.allowHatSwitch()) return false;
-        if (AutoBreaker.allSpikesBuffer.length) return false;
+        if (Client.player.trap || AutoBreaker.allSpikesBuffer.length) return false;
         // the sequence equips turret gear then bull helmet; without them the kill math is wrong
-        if (!Client.player.skins[STORE_HAT_MAP.TURRET_GEAR] || !Client.player.skins[STORE_HAT_MAP.BULL_HELMET]) return false;
+        if (Client.player.clowned || !Client.player.skins[STORE_HAT_MAP.TURRET_GEAR] || !Client.player.skins[STORE_HAT_MAP.BULL_HELMET]) return false;
         return true;
     }
 
@@ -104,7 +103,7 @@ export default class OneTicker extends CombatModule {
     }
 
     private willStayInSoldier(enemy: Player) {
-        const bTickOffset = ModManager.tick - enemy.bullTick;
+        const bTickOffset = ModManager.serverTick - enemy.bullTick;
         if (enemy.shameCount > 0 && bTickOffset % 9 === 8) return false;
         if (enemy.clowned) return false;
         if (!enemy.findHat(STORE_HAT_MAP.TANK_GEAR)) return true;
@@ -116,9 +115,7 @@ export default class OneTicker extends CombatModule {
         const wpnReload = enemy.getReload(wpnIndex < 9 ? 0 : 1);
 
         const tickReload = ScriptConfig.SERVER_UPDATE_SPEED / speed;
-        if (wpnReload + tickReload < 1) return true;
-        if (wpnReload + tickReload * 2 < 1) return true;
-        return false;
+        return wpnReload + tickReload < 1;
     }
 
     getMoveHat(): STORE_HAT_ID {
@@ -134,12 +131,11 @@ export default class OneTicker extends CombatModule {
             return STORE_HAT_MAP.IGNORE;
         }
 
-        const dist = getDist(nearestEnemy.real_position, player.real_position);
-        const goToDistance = this.minDist + 10;
-        const diff = Math.abs(dist - goToDistance);
-
-        if (diff > 20 && player.skins[STORE_HAT_MAP.BOOSTER_HAT]) return STORE_HAT_MAP.BOOSTER_HAT;
-        if (diff <= 10 && player.skins[STORE_HAT_MAP.TANK_GEAR]) return STORE_HAT_MAP.TANK_GEAR;
+        const distSq = getDistSq(nearestEnemy.real_position, player.real_position);
+        if ((distSq < OneTicker.GO_TO_MIN_20_SQ || distSq > OneTicker.GO_TO_MAX_20_SQ) &&
+            player.skins[STORE_HAT_MAP.BOOSTER_HAT]) return STORE_HAT_MAP.BOOSTER_HAT;
+        if (distSq >= OneTicker.GO_TO_MIN_10_SQ && distSq <= OneTicker.GO_TO_MAX_10_SQ &&
+            player.skins[STORE_HAT_MAP.TANK_GEAR]) return STORE_HAT_MAP.TANK_GEAR;
         return player.skins[STORE_HAT_MAP.SOLDIER_HELMET] ? STORE_HAT_MAP.SOLDIER_HELMET : STORE_HAT_MAP.IGNORE;
     }
 
@@ -157,13 +153,12 @@ export default class OneTicker extends CombatModule {
             return null;
         }
 
-        const dist = getDist(nearestEnemy.real_position, player.real_position);
-        const goToDistance = this.minDist + 10;
+        const distSq = getDistSq(nearestEnemy.real_position, player.real_position);
 
-        if (Math.abs(dist - goToDistance) <= 4)
+        if (distSq >= OneTicker.GO_TO_MIN_4_SQ && distSq <= OneTicker.GO_TO_MAX_4_SQ)
             return null;
 
-        if (dist < goToDistance) {
+        if (distSq < OneTicker.GO_TO_DIST_SQ) {
             return enemyAngle + Math.PI;
         }
 
@@ -176,9 +171,19 @@ export default class OneTicker extends CombatModule {
     static readonly MIN_DIST_SQ = this.MIN_DIST * this.MIN_DIST;
     static readonly MAX_DIST_SQ = this.MAX_DIST * this.MAX_DIST;
 
+    private static readonly GO_TO_DIST = 204 + 10;
+    private static readonly GO_TO_DIST_SQ = this.GO_TO_DIST * this.GO_TO_DIST;
+    private static readonly GO_TO_MIN_20_SQ = (this.GO_TO_DIST - 20) ** 2;
+    private static readonly GO_TO_MAX_20_SQ = (this.GO_TO_DIST + 20) ** 2;
+    private static readonly GO_TO_MIN_10_SQ = (this.GO_TO_DIST - 10) ** 2;
+    private static readonly GO_TO_MAX_10_SQ = (this.GO_TO_DIST + 10) ** 2;
+    private static readonly GO_TO_MIN_4_SQ = (this.GO_TO_DIST - 4) ** 2;
+    private static readonly GO_TO_MAX_4_SQ = (this.GO_TO_DIST + 4) ** 2;
+
     static canOneTick() {
         const player = Client.player;
-        const nearestEnemy = ModManager.enemyData.nearest!;
+        const nearestEnemy = ModManager.enemyData.nearest;
+        if (!nearestEnemy || player.clowned || !player.skins[STORE_HAT_MAP.TURRET_GEAR] || !player.skins[STORE_HAT_MAP.BULL_HELMET]) return false;
 
         const primary = PlayerCombatManager.fetch(player, 0);
         if (primary.reload !== 1 || primary.dmg * 1.5 + 25 < 100) return false;
@@ -207,9 +212,10 @@ export default class OneTicker extends CombatModule {
             return;
         }
 
+        if (primary.reload !== 1) return;
+
         const turretReloadPerTick = ScriptConfig.SERVER_UPDATE_SPEED / ScriptConfig.TURRET_GEAR_RELOAD;
-        const turretReloaded = player.getReload(2) + turretReloadPerTick >= 1;
-        if (primary.reload !== 1 || !turretReloaded) return;
+        if (!(player.getReload(2) + turretReloadPerTick >= 1)) return;
 
         const minDistSq = this.minDist * this.minDist;
         const distanceSq = getDistSq(nearestEnemy.real_position, player.real_position);
@@ -244,7 +250,7 @@ export default class OneTicker extends CombatModule {
         if (!firstStep) return;
 
         const firstStepState = firstStep.state;
-        const primaryRange = items.weapons[primary.id].range;
+        const primaryRange = items.weapons[primary.id].range - 2;
         firstStepState.skinIndex = STORE_HAT_MAP.BULL_HELMET;
 
         let secondStep: OneTickStep | null = null;
@@ -258,7 +264,7 @@ export default class OneTicker extends CombatModule {
             firstStepState.weaponIndex = primary.id;
             const state = MovementPhysicsSimulator.simTick(firstStepState, moveDir);
 
-            if (!CombatUtils.getCombatDistance(state, enemyState, primaryRange - 2)) continue;
+            if (!CombatUtils.getCombatDistance(state, enemyState, primaryRange)) continue;
             this.secondStepBuf.moveIndex = i;
             this.secondStepBuf.state = state;
             this.secondStepBuf.weaponIndex = state.weaponIndex;
@@ -268,25 +274,28 @@ export default class OneTicker extends CombatModule {
 
         if (!secondStep) return;
 
-        const myPositionalSpot = PlayerStateManager.placementMap.get(player.sid);
-        const enemyPositionalSpot = PlayerStateManager.placementMap.get(nearestEnemy.sid);
-        const isFasterExecution = PlayerStateManager.updatesBefore(myPositionalSpot, enemyPositionalSpot);
-
         let totalDmg = 25 + primary.dmg * 1.5;
-        const bTickOffset = ModManager.tick - nearestEnemy.bullTick;
-
-        const knockbackAction = this.simActions[0][0];
-        knockbackAction.pos.x = secondStep.state.x;
-        knockbackAction.pos.y = secondStep.state.y;
-        knockbackAction.knockPower = primary.totalKnock;
-        knockbackAction.dontUse = !isFasterExecution;
-
-        const simResult = MovementPhysicsSimulator.simulate(enemyState, this.simActions, 1);
-        const isTankAfterSoldier = nearestEnemy.lastSkinIndex === STORE_HAT_MAP.SOLDIER_HELMET && nearestEnemy.skinIndex === STORE_HAT_MAP.TANK_GEAR;
-        const isTankOrSoldier = (nearestEnemy.clowned && nearestEnemy.lastSkinIndex === STORE_HAT_MAP.SOLDIER_HELMET) || isTankAfterSoldier || nearestEnemy.skinIndex === STORE_HAT_MAP.SOLDIER_HELMET;
+        const bTickOffset = ModManager.serverTick - nearestEnemy.bullTick;
 
         if (bTickOffset % 9 === 8) totalDmg += 5;
-        if (!nearestEnemy.trap || nearestEnemy.damages.length) totalDmg += simResult.spikesHit * 35;
+
+        if (!nearestEnemy.trap || nearestEnemy.damages.length) {
+            const myPositionalSpot = PlayerStateManager.placementMap.get(player.sid);
+            const enemyPositionalSpot = PlayerStateManager.placementMap.get(nearestEnemy.sid);
+            const isFasterExecution = PlayerStateManager.updatesBefore(myPositionalSpot, enemyPositionalSpot);
+
+            const knockbackAction = this.simActions[0][0];
+            knockbackAction.pos.x = secondStep.state.x;
+            knockbackAction.pos.y = secondStep.state.y;
+            knockbackAction.knockPower = primary.totalKnock;
+            knockbackAction.dontUse = !isFasterExecution;
+
+            const simResult = MovementPhysicsSimulator.simulate(enemyState, this.simActions, 1, SimulationOptions.get().toggleGatherRawDamage());
+            totalDmg += simResult.totalDamage;
+        }
+
+        const isTankAfterSoldier = nearestEnemy.lastSkinIndex === STORE_HAT_MAP.SOLDIER_HELMET && nearestEnemy.skinIndex === STORE_HAT_MAP.TANK_GEAR;
+        const isTankOrSoldier = (nearestEnemy.clowned && nearestEnemy.lastSkinIndex === STORE_HAT_MAP.SOLDIER_HELMET) || isTankAfterSoldier || nearestEnemy.skinIndex === STORE_HAT_MAP.SOLDIER_HELMET;
         if (isTankOrSoldier && !ignoreHats && this.willStayInSoldier(nearestEnemy)) totalDmg *= .75;
         if (nearestEnemy.skinIndex === STORE_HAT_MAP.EMP_HELMET && !ignoreHats) totalDmg -= 25;
         if (totalDmg < 100) return;

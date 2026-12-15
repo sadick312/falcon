@@ -8,7 +8,7 @@ export default class FakeSocket {
 
     handlers: {
         [K in EventKey]?: EventCallback<K>
-    } = {};
+    } = Object.create(null);
 
     on<K extends EventKey>(event: K, callback: EventCallback<K>) {
         (this.handlers as any)[event] = callback;

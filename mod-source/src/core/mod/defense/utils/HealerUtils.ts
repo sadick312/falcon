@@ -12,6 +12,10 @@ export default class HealerUtils {
         return reload >= Math.min(this.RELOAD_BUFFER, 1 - ScriptConfig.SERVER_UPDATE_SPEED / speed - 1e-6);
     }
 
+    static isFood(id: number) {
+        return id === 0 || id === 1 || id === 2;
+    }
+
     static getFoodValue(foodId: number) {
         if (foodId === 0) return 20;
         if (foodId === 1) return 40;

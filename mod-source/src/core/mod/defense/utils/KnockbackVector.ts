@@ -1,9 +1,13 @@
+import getDirComp from "@utils/angle/getDirComp";
 import { Point } from "@mod-types/index";
 
 export interface KnockbackVector {
     attacker?: number;
     pos: Point;
     kb: number;
+    projected?: Point;
+    nextProjected?: Point;
+    prepared?: boolean;
     used: boolean;
     canceled: boolean;
 }
@@ -29,5 +33,21 @@ export function pushKnockVector(target: KnockbackVector[], pool: KnockbackVector
         vec.used = false;
         vec.attacker = attacker;
     }
+    vec.prepared = false;
     target.push(vec);
+}
+
+// The same vector can be tested against many spikes. Keep both endpoints
+// with its pool slot and refresh them on first use, including delayed hits.
+export function projectKnockback(vec: KnockbackVector, pos: Point, next: Point, delta: number) {
+    const travel = vec.kb * delta;
+    const a = vec.projected ??= { x: 0, y: 0 };
+    const b = vec.nextProjected ??= { x: 0, y: 0 };
+    const dir = getDirComp(pos, vec.pos);
+    a.x = pos.x + dir.x * travel;
+    a.y = pos.y + dir.y * travel;
+    const nextDir = getDirComp(next, vec.pos);
+    b.x = next.x + nextDir.x * travel;
+    b.y = next.y + nextDir.y * travel;
+    vec.prepared = true;
 }

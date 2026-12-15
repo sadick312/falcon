@@ -2,8 +2,11 @@ import Menu, { IMenuItem } from "@menu/Menu";
 import drawItemBody from "@menu/utils/drawItemBody";
 import drawItemLabel from "@menu/utils/drawItemLabel";
 
-export default function drawNumberInput(item: IMenuItem, contentElement: HTMLElement) {
-    const isInDropdownContent = contentElement !== Menu.contentElement;
+export default function drawNumberInput(
+    item: IMenuItem,
+    contentElement: HTMLElement,
+    isInDropdownContent: boolean = contentElement !== Menu.contentElement
+) {
 
     const body = drawItemBody();
     body.style.pointerEvents = "none";
@@ -38,9 +41,11 @@ export default function drawNumberInput(item: IMenuItem, contentElement: HTMLEle
     input.addEventListener("input", () => {
         if (!input.validity.valid || !Number.isFinite(input.valueAsNumber)) return;
         item.status = input.value;
-        if (!item.neverSave) Menu.saveSettings();
     });
 
-    input.addEventListener("change", () => { input.value = String(item.status); });
+    input.addEventListener("change", () => {
+        input.value = String(item.status);
+        if (!item.neverSave) Menu.saveSettings();
+    });
     contentElement.appendChild(body);
 }

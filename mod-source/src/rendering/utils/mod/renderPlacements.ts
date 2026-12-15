@@ -4,16 +4,21 @@ import Client from "../../../core/Client";
 import Menu from "../../../core/menu/Menu";
 import CameraManager from "../../core/CameraManager";
 import SpriteCache from "../../core/SpriteCache";
+import WindowResizer from "../../core/WindowResizer";
 import { mainContext } from "../../RendererSystem";
-import RendererUtils from "../../RendererUtils";
+import RendererUtils, { isOnScreen } from "../../RendererUtils";
 
 export default function renderPlacements(dt: number) {
+    const markers = Client.markers;
+    if (markers.length === 0) return;
+
     const buf = CameraManager.getOffset();
     const xOffset = buf[0];
     const yOffset = buf[1];
 
     const shouldDraw = !!Menu.getValue("renderPlacements");
-    const markers = Client.markers;
+    let drewAny = false;
+    let savedStyle = false;
 
     for (let i = 0, len = markers.length; i < len; i++) {
         const marker = markers[i];
@@ -30,9 +35,19 @@ export default function renderPlacements(dt: number) {
         const item = items.list[marker.id];
         if (!item) continue;
 
-        mainContext.save();
-        mainContext.translate(marker.x - xOffset, marker.y - yOffset);
+        const screenX = marker.x - xOffset;
+        const screenY = marker.y - yOffset;
+        if (!isOnScreen(screenX, screenY, item.scale)) continue;
 
+        if (!savedStyle) {
+            savedStyle = true;
+            mainContext.save();
+        } else if (drewAny) {
+            WindowResizer.resetTransform(mainContext);
+        }
+        drewAny = true;
+
+        mainContext.translate(screenX, screenY);
         mainContext.rotate(marker.dir);
         mainContext.globalAlpha = marker.type !== PlacementTypes.NORMAL ? 1 : marker.id === 15 ? .45 : .65;
 
@@ -60,7 +75,7 @@ export default function renderPlacements(dt: number) {
                 -sprite.height / 2
             );
         }
-
-        mainContext.restore();
     }
+
+    if (savedStyle) mainContext.restore();
 }

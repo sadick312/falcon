@@ -6,4 +6,5 @@ declare global {
     }
 }
 
-window.initFalconClient = () => Loader.main(); // Glorious index.ts file
+let startup: Promise<void> | undefined;
+window.initFalconClient = () => startup ??= Loader.main();

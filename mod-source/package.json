@@ -10,15 +10,12 @@
         "build": "node packaging/build.mjs"
     },
     "devDependencies": {
-        "@types/cloudflare-turnstile": "^0.2.2",
-        "@types/emojione": "^2.2.9",
-        "@types/msgpack-lite": "^0.1.12"
-    },
-    "dependencies": {
-        "@msgpack/msgpack": "^3.1.3",
         "emojione": "^4.5.0",
         "esbuild": "^0.27.3",
         "esbuild-plugin-inline-css": "^0.0.1",
         "esbuild-plugin-inline-worker": "^0.1.1"
+    },
+    "dependencies": {
+        "@msgpack/msgpack": "^3.1.3"
     }
 }

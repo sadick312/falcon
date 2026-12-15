@@ -6,6 +6,7 @@ import Angle from "@core/mod/combat/placing/Angle";
 import { FinderOptions } from "@core/mod/combat/placing/AngleFinder";
 import ModManager from "@core/ModManager";
 import PacketTracker from "@core/utils/PacketTracker";
+import Menu from "@menu/Menu";
 import Placer, { PlacementTypes } from "@placing/utils/Placer";
 
 export class Replacement {
@@ -45,37 +46,38 @@ export default class AutoReplacer extends Placer {
 
     execute(player: Player, killedObject?: GameObject, peek?: boolean) {
         if (!player || player.health <= 0) return;
+        const totalActions = PacketTracker.request("PLACE", 4);
+        if (!totalActions) return;
         this.replacementFinderOptions.obj = killedObject;
 
-        const now = performance.now();
-        const bestAngles = this.start(player, 4, this.replacementFinderOptions, peek);
-        if (!bestAngles.length) return;
-
-        let isSpikeTick = false;
-        const totalActions = PacketTracker.request("PLACE", 4);
-        let len = Math.min(bestAngles.length, totalActions);
+        const now = peek ? 0 : performance.now();
+        const bestAngles = this.start(player, totalActions, this.replacementFinderOptions, peek);
+        const len = bestAngles.length;
+        if (!len) return;
 
         if (peek) {
-            this.peekAngles.length = len;
+            const peekAngles = this.peekAngles;
+            peekAngles.length = len;
+
             for (let i = 0; i < len; i++) {
-                this.peekAngles[i] = bestAngles[i];
+                peekAngles[i] = bestAngles[i];
             }
 
-            return this.peekAngles;
+            return peekAngles;
         }
 
+        let isSpikeTick = false;
         let placedAny = false;
         for (let i = 0; i < len; i++) {
             const item = bestAngles[i];
-            if (this.shouldSkip(item)) continue;
+            if (this.shouldSkip(item) || !this.place(item, PlacementTypes.REPLACE)) continue;
             if (item.isSpike && item.spikeTick) isSpikeTick = true;
 
-            this.place(item, PlacementTypes.REPLACE);
             this.appendReplacement(item);
             placedAny = true;
         }
 
-        if (isSpikeTick && CombatUtils.isAttackPrimary(player.weapons[0]))
+        if (isSpikeTick && (CombatUtils.isAttackPrimary(player.weapons[0]) || Menu.getValue("appleAllowsLowDamagePri")))
             AttackManager.spikeTicker.consider = true;
 
         if (placedAny) ModManager.activityList.push("autoReplace");

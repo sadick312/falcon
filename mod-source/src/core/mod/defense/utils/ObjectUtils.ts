@@ -2,38 +2,30 @@ import { ListItem } from "@constants/items";
 import Player from "@constants/Player";
 import ObjectManager from "@core/logic/ObjectManager";
 import getDir from "@utils/angle/getDir";
-import getDist from "@utils/geometry/getDist";
+import getDistSq from "@utils/geometry/getDistSq";
 import placeDistance, { PLAYER_RADIUS } from "@utils/geometry/placeDistance";
 import IntervalHelper, { Interval } from "@utils/geometry/IntervalHelper";
 
 export default class ObjectUtils {
     private static readonly MAX_INTERVALS = 64;
     public static readonly spikeArcBuffer: Interval[] = Array.from({ length: ObjectUtils.MAX_INTERVALS }, () => [0, 0]);
-    public static spikeArcBufferLength = 0;
 
-    private static readonly swapBuffer: Interval[] = Array.from({ length: ObjectUtils.MAX_INTERVALS }, () => [0, 0]);
-
-    static getSpikeBounceArc(builder: Player, victim: Player, item: ListItem, ignoreSID?: number): number {
+    static getSpikeBounceArc(builder: Player, victim: Player, item: ListItem, ignoreSID?: number, placementRadius = placeDistance(item)): number {
         const builderPos = builder.real_position;
         const victimPos = victim.real_position;
 
-        const dist = getDist(builderPos, victimPos);
+        const distSq = getDistSq(builderPos, victimPos);
+        const hitBoxScale = item.scale + PLAYER_RADIUS;
+        const maxDist = placementRadius + hitBoxScale;
+
+        if (distSq === 0 || distSq > maxDist * maxDist) {
+            return 0;
+        }
+
+        const dist = Math.sqrt(distSq);
         const builderToVictim = getDir(victimPos, builderPos);
 
-        const placementRadius = placeDistance(item);
-        const hitBoxScale = item.scale + PLAYER_RADIUS;
-
-        if (dist > placementRadius + hitBoxScale) {
-            ObjectUtils.spikeArcBufferLength = 0;
-            return 0;
-        }
-
-        if (dist === 0) {
-            ObjectUtils.spikeArcBufferLength = 0;
-            return 0;
-        }
-
-        const num = (placementRadius * placementRadius) + (dist * dist) - (hitBoxScale * hitBoxScale);
+        const num = (placementRadius * placementRadius) + distSq - (hitBoxScale * hitBoxScale);
         const den = 2 * dist * placementRadius;
 
         let cosVal = num / den;
@@ -41,43 +33,36 @@ export default class ObjectUtils {
         else if (cosVal > 1) cosVal = 1;
 
         const theta = Math.acos(cosVal);
-        const minAngle = builderToVictim - theta;
-        const maxAngle = builderToVictim + theta;
+        const arcs = ObjectUtils.spikeArcBuffer;
+        arcs[0][0] = builderToVictim - theta;
+        arcs[0][1] = builderToVictim + theta;
+        let count = 1;
 
-        ObjectUtils.spikeArcBuffer[0][0] = minAngle;
-        ObjectUtils.spikeArcBuffer[0][1] = maxAngle;
-        ObjectUtils.spikeArcBufferLength = 1;
+        const candidates = ObjectManager.pool.placementCandidates(builderPos, placementRadius + item.scale);
+        const computeBuf = IntervalHelper.computeBuffer;
+        const intervalBuf = IntervalHelper.intervalBuffer;
 
-        const closeObjects = ObjectManager.pool.closeObjects;
-        for (let i = 0, len = closeObjects.length; i < len; i++) {
-            const gameObject = closeObjects[i];
-            if (ignoreSID === gameObject.sid) continue;
+        for (let i = 0, len = candidates.length; i < len && count > 0; i++) {
+            const gameObject = candidates[i];
+            if (!gameObject.active || gameObject.isGhost || ignoreSID === gameObject.sid) continue;
 
-            const blockedCount = IntervalHelper.computeInterval(builderPos, gameObject, item);
+            const blockedCount = IntervalHelper.computeInterval(builderPos, gameObject, item, placementRadius);
             if (blockedCount === 0) continue;
 
-            for (let j = 0; j < blockedCount; j++) {
-                if (ObjectUtils.spikeArcBufferLength === 0) break;
+            for (let j = 0; j < blockedCount && count > 0; j++) {
+                const bStart = computeBuf[j][0];
+                const bEnd = computeBuf[j][1];
+                if (count === 1 && (bEnd <= arcs[0][0] || bStart >= arcs[0][1])) continue;
 
-                const currentCount = ObjectUtils.spikeArcBufferLength;
-                for (let k = 0; k < currentCount; k++) {
-                    ObjectUtils.swapBuffer[k][0] = ObjectUtils.spikeArcBuffer[k][0];
-                    ObjectUtils.swapBuffer[k][1] = ObjectUtils.spikeArcBuffer[k][1];
-                }
-
-                const bStart = IntervalHelper.computeBuffer[j][0];
-                const bEnd = IntervalHelper.computeBuffer[j][1];
-
-                ObjectUtils.spikeArcBufferLength = IntervalHelper.subtractInterval(currentCount, bStart, bEnd, ObjectUtils.swapBuffer);
-                const nextCount = Math.min(ObjectUtils.spikeArcBufferLength, ObjectUtils.spikeArcBuffer.length);
-                ObjectUtils.spikeArcBufferLength = nextCount;
-                for (let k = 0; k < nextCount; k++) {
-                    ObjectUtils.spikeArcBuffer[k][0] = IntervalHelper.intervalBuffer[k][0];
-                    ObjectUtils.spikeArcBuffer[k][1] = IntervalHelper.intervalBuffer[k][1];
+                count = IntervalHelper.subtractInterval(count, bStart, bEnd, arcs);
+                if (count > arcs.length) count = arcs.length;
+                for (let k = 0; k < count; k++) {
+                    arcs[k][0] = intervalBuf[k][0];
+                    arcs[k][1] = intervalBuf[k][1];
                 }
             }
         }
 
-        return ObjectUtils.spikeArcBufferLength;
+        return count;
     }
 }

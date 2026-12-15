@@ -1,4 +1,5 @@
 import { accessoryMap, hatMap, STORE_ACCESSORY_MAP, STORE_HAT_MAP } from "@constants/store";
+import PacketTracker from "@core/utils/PacketTracker";
 import Client from "@core/Client";
 import HatSystem from "@core/mod/defense/defense-modules/HatSystem";
 import Menu from "@menu/Menu";
@@ -53,12 +54,30 @@ export default class AutoBuyer {
         isAccessory: false
     }];
 
+    private static pending?: ShopItem;
+    private static expires = 0;
+    private static balance = 0;
+
+    static reset() {
+        this.pending = undefined;
+    }
+
     static main(points: number) {
-        if (points <= 0) return;
+        if (!Number.isFinite(points) || points <= 0) return;
         if (!Menu.getValue("autoBuy")) return;
 
         const player = Client.player;
-        if (!player) return;
+        if (!player || !Client.alive || !Number.isFinite(player.points)) return;
+
+        // Ownership and points can arrive in either order. Wait for both
+        // before spending again, with a bounded retry for a lost request.
+        points = Math.min(points, player.points);
+        const pending = this.pending;
+        if (pending) {
+            const owned = (pending.isAccessory ? player.tails : player.skins)[pending.id];
+            if ((!owned || points >= this.balance) && performance.now() < this.expires) return;
+            this.pending = undefined;
+        }
 
         for (let i = 0; i < this.shopList.length; i++) {
             const entry = this.shopList[i];
@@ -66,7 +85,11 @@ export default class AutoBuyer {
             if (group[entry.id]) continue;
 
             const item = (entry.isAccessory ? accessoryMap : hatMap).get(entry.id);
-            if (item && item.price <= points) {
+            if (!item || !Number.isFinite(item.price) || item.price < 0) continue;
+            if (item.price <= points && PacketTracker.request("HAT_SWITCH", 1) > 0) {
+                this.pending = entry;
+                this.balance = points;
+                this.expires = performance.now() + 2000;
                 HatSystem.storeBuy(item.id, entry.isAccessory);
             }
             return;

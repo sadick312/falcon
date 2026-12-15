@@ -13,6 +13,7 @@ import ModManager from "@core/ModManager";
 import Menu from "@menu/Menu";
 import { Point } from "@mod-types/index";
 import PacketMap from "@root/utils/socket/PacketMap";
+import TickArbiter, { ArbiterPriority, ArbiterSlot } from "@core/utils/TickArbiter";
 import { Input } from "@ui/Hook";
 import ScriptConfig from "@utils/config/ScriptConfig";
 import lineInCircle from "@utils/geometry/lineInCircle";
@@ -23,21 +24,30 @@ export default class MovementManager {
 
     private static move(moveDir: number | null) {
         if (moveDir === this.lastMoveDir) return;
+        if (moveDir !== null && !Number.isFinite(moveDir)) return;
+        const manualOverride = Input.keys["ShiftLeft"];
+        const movePrio = AutoPusher.autoPushing
+            ? ArbiterPriority.PRESSURE
+            : Menu.getValue("autoPlay") && !manualOverride
+                ? ArbiterPriority.UTILITY
+                : ArbiterPriority.ESCAPE;
+        TickArbiter.observe(ArbiterSlot.MOVE, movePrio, AutoPusher.autoPushing ? "autopush" : "move");
+        Client.socket.sendMsg(PacketMap.CLIENT_TO_SERVER.MOVE, moveDir);
         this.lastMoveDir = moveDir;
         this.sentMovePacket = true;
-        Client.socket.sendMsg(PacketMap.CLIENT_TO_SERVER.MOVE, moveDir);
     }
 
-    private static decentGearBuf: [number, number, number] = [STORE_HAT_MAP.BOOSTER_HAT, 0, 0];
-    private static projectBuf: Point = { x: 0, y: 0 };
-    private static finalProjectBuf: Point = { x: 0, y: 0 };
+    private static readonly decentGearBuf: [number, number, number] = [STORE_HAT_MAP.BOOSTER_HAT, 0, 0];
+    private static readonly projectBuf: Point = { x: 0, y: 0 };
+    private static readonly finalProjectBuf: Point = { x: 0, y: 0 };
 
     static project(
         player: Player,
         moveDir: number,
         includeDecel?: boolean,
         customData?: [skinIndex: number | undefined, tailIndex: number | undefined, weaponIndex: number | undefined],
-        out?: Point
+        out?: Point,
+        decelOut?: Point
     ) {
         // Our own speed next tick follows the equips we already sent, not the 1-2 tick old server echo
         const isMe = player === Client.player;
@@ -47,12 +57,12 @@ export default class MovementManager {
         const delta = ScriptConfig.SERVER_UPDATE_SPEED;
 
         const wpn = items.weapons[weaponIndex];
-        const skin = hatMap.get(skinIndex)!;
-        const tail = accessoryMap.get(tailIndex)!;
+        const skin = hatMap.get(skinIndex);
+        const tail = accessoryMap.get(tailIndex);
 
         const spdMult = (player.buildIndex >= 0 ? .5 : 1) * (wpn?.spdMult || 1) *
-            (skin ? (skin.spdMult || 1) : 1) *
-            (tail ? (tail.spdMult || 1) : 1);
+            (skin?.spdMult || 1) *
+            (tail?.spdMult || 1);
 
         const realPos = player.real_position;
         const momentumX = player.next_position.x - realPos.x;
@@ -65,11 +75,18 @@ export default class MovementManager {
         let travelX: number;
         let travelY: number;
 
-        if (includeDecel) {
+        if (includeDecel || decelOut) {
             const frictionMult = MovementUtils.getFrictionMult(accelX, accelY, delta);
+            const slowX = momentumX + accelX * frictionMult;
+            const slowY = momentumY + accelY * frictionMult;
 
-            travelX = momentumX + accelX * frictionMult;
-            travelY = momentumY + accelY * frictionMult;
+            if (decelOut) {
+                decelOut.x = realPos.x + slowX;
+                decelOut.y = realPos.y + slowY;
+            }
+
+            travelX = includeDecel ? slowX : momentumX + accelX;
+            travelY = includeDecel ? slowY : momentumY + accelY;
         } else {
             travelX = momentumX + accelX;
             travelY = momentumY + accelY;
@@ -82,6 +99,18 @@ export default class MovementManager {
         }
 
         return { x: realPos.x + travelX, y: realPos.y + travelY };
+    }
+
+    static getPredictionDir(): number | null {
+        if (
+            Menu.getValue("autoPlay") &&
+            !Input.keys["ShiftLeft"] &&
+            !AutoPusher.autoPushing &&
+            !AttackManager.oneTicker.tapMode
+        ) {
+            return ModManager.autoPlayMoveDir;
+        }
+        return this.lastMoveDir;
     }
 
     static getMoveDir(peek = false) {
@@ -101,42 +130,65 @@ export default class MovementManager {
             return AutoPusher.moveDir;
         }
 
+        if (Menu.getValue("autoPlay") && !Input.keys["ShiftLeft"]) {
+            return ModManager.autoPlayMoveDir;
+        }
+
         return Client.lastMoveDir;
     }
 
     private static checkAngleCollision(moveDir: number) {
-        const closeObjects = ObjectManager.pool.closeObjects;
+        const pool = ObjectManager.pool;
         const player = Client.player;
 
+        if (!pool.closeObjects.length) return false;
         const decentGear = this.decentGearBuf;
         decentGear[1] = HatSystem.wornTail();
         decentGear[2] = player.weaponIndex;
 
         const realPos = player.real_position;
-        const project = this.project(player, moveDir, false, decentGear, this.projectBuf);
-        const finalProjection = this.project(player, moveDir, true, decentGear, this.finalProjectBuf);
+        const finalProjection = this.finalProjectBuf;
+        const project = this.project(player, moveDir, false, decentGear, this.projectBuf, finalProjection);
+        const minX = Math.min(realPos.x, project.x, finalProjection.x);
+        const maxX = Math.max(realPos.x, project.x, finalProjection.x);
+        const minY = Math.min(realPos.y, project.y, finalProjection.y);
+        const maxY = Math.max(realPos.y, project.y, finalProjection.y);
+        const reach = Math.max(maxX - minX, maxY - minY) + PLAYER_RADIUS;
+        const closeObjects = pool.placementCandidates(realPos, reach, finalProjection);
         const shouldIgnoreMyTeleports = Menu.getValue("safeWalkIgnoreMyTps");
         const safeWalkIgnoreAllyBoostPads = Menu.getValue("safeWalkIgnoreAllyBoostPads");
+        const cactusMinY = ScriptConfig.MAP_SIZE - ScriptConfig.SNOW_BIOME_TOP;
+        const sameProjection = project.x === finalProjection.x &&
+            project.y === finalProjection.y;
 
-        for (let i = 0; i < closeObjects.length; i++) {
+        for (let i = 0, len = closeObjects.length; i < len; i++) {
             const gameObject = closeObjects[i];
+            const isCactus = gameObject.type === 1 && gameObject.y >= cactusMinY;
+            const boostSpeed = gameObject.boostSpeed;
+            const teleport = gameObject.teleport;
 
-            const isEnemy = !Client.isFriendly(gameObject.ownerSID ?? -1);
-            const isSpike = gameObject.dmg;
-            const isBoostPad = gameObject.boostSpeed && (safeWalkIgnoreAllyBoostPads ? isEnemy : true);
-            const isCactus = gameObject.type === 1 && gameObject.y >= ScriptConfig.MAP_SIZE - ScriptConfig.SNOW_BIOME_TOP;
-
-            const isDangerousObject = isCactus || (isSpike && isEnemy);
-            const isTeleport = gameObject.teleport && (shouldIgnoreMyTeleports ? isEnemy : true);
-
-            if (!isBoostPad && !isTeleport && !isDangerousObject)
-                continue;
+            if (!isCactus && !gameObject.dmg && !boostSpeed && !teleport) continue;
 
             const scale = PLAYER_RADIUS + gameObject.getScale();
-            const projectCollision = lineInCircle(realPos, project, gameObject, scale);
-            const finalProjectCollision = lineInCircle(realPos, finalProjection, gameObject, scale);
+            const x = gameObject.x;
+            const y = gameObject.y;
 
-            if (projectCollision || finalProjectCollision) {
+            if (
+                x < minX - scale || x > maxX + scale ||
+                y < minY - scale || y > maxY + scale
+            ) continue;
+
+            if (
+                !isCactus &&
+                !(boostSpeed && !safeWalkIgnoreAllyBoostPads) &&
+                !(teleport && !shouldIgnoreMyTeleports) &&
+                Client.isFriendly(gameObject.ownerSID ?? -1)
+            ) continue;
+
+            if (
+                lineInCircle(realPos, project, gameObject, scale) ||
+                (!sameProjection && lineInCircle(realPos, finalProjection, gameObject, scale))
+            ) {
                 return true;
             }
         }
@@ -157,7 +209,7 @@ export default class MovementManager {
             AttackManager.currentAttackAction?.reason === "oneTick" ||
             AttackManager.oneTicker.tapMode ||
             AutoPusher.autoPushing ||
-            Menu.getValue("autoPlay")
+            (Menu.getValue("autoPlay") && !Input.keys["ShiftLeft"])
         ) {
             return;
         }
@@ -182,19 +234,18 @@ export default class MovementManager {
         let moveDir = this.getMoveDir();
         this.sentMovePacket = false;
 
-        try {
-            if (typeof moveDir !== "number") return;
-            if (!Menu.getValue("safeWalk")) return;
-            if (Input.keys["ShiftLeft"]) return;
-
-            const activityList = ModManager.activityList;
-            const isBlocked = this.checkAngleCollision(moveDir);
-            if (!isBlocked) return;
-
-            activityList.push("moveStop");
-            moveDir = null;
-        } finally {
-            this.move(moveDir);
+        if (typeof moveDir === "number" && Menu.getValue("safeWalk") && !Input.keys["ShiftLeft"]) {
+            try {
+                if (this.checkAngleCollision(moveDir)) {
+                    ModManager.activityList.push("moveStop");
+                    moveDir = null;
+                }
+            } catch (error) {
+                this.move(null);
+                throw error;
+            }
         }
+
+        this.move(moveDir);
     }
 }

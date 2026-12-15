@@ -1,3 +1,5 @@
+const PIT_TRAP_ID = 15;
+
 export default class Angle {
     isTrap: boolean;
     isSpike: boolean;
@@ -9,17 +11,13 @@ export default class Angle {
     spikePush = new Set<number>();
     pitSpike = new Set<number>();
     kill = new Set<number>();
-    reasons: string[] = [];
     spikeTick = false;
     appleInsta = false;
     shameGrind = false;
     preplace = false;
     overlap = false;
-    alignment = 0;
-    breaking = false;
     predict = false;
     replace = false;
-    predictBoost = 0;
 
     constructor(
         public x: number,
@@ -28,36 +26,40 @@ export default class Angle {
         public angle: number,
         public id: number
     ) {
-        this.isTrap = this.id === 15;
+        this.isTrap = this.id === PIT_TRAP_ID;
         this.isSpike = !this.isTrap;
     }
 
-    redefine(x: number, y: number, scale: number, angle: number, id: number, isPreplacement: boolean = false, predict?: boolean) {
+    redefine(
+        x: number,
+        y: number,
+        scale: number,
+        angle: number,
+        id: number,
+        isPreplacement = false,
+        predict = false
+    ) {
         this.x = x;
         this.y = y;
         this.scale = scale;
         this.angle = angle;
         this.id = id;
 
-        this.isTrap = this.id === 15;
+        this.isTrap = id === PIT_TRAP_ID;
         this.isSpike = !this.isTrap;
         this.grade = 0;
 
         this.priority = false;
         this.dontUse = false;
         this.overlap = false;
-        this.alignment = 0;
-        this.breaking = false;
-        this.predict = predict ?? false;
+        this.predict = predict;
         this.replace = false;
-        this.predictBoost = 0;
 
         // Most placement predictions skip grading, so these sets stay empty.
         if (this.spikePush.size) this.spikePush.clear();
         if (this.pitSpike.size) this.pitSpike.clear();
         if (this.kill.size) this.kill.clear();
 
-        this.reasons.length = 0;
         this.spikeTick = false;
         this.appleInsta = false;
         this.shameGrind = false;

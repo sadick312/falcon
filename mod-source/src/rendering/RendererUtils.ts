@@ -208,7 +208,6 @@ export default class RendererUtils {
 
     static nameY = 34;
 
-    static waterCurrent = 0.0011;
     static waveSpeed = 0.0001;
     static waveMax = 1.3;
 
@@ -228,8 +227,6 @@ export default class RendererUtils {
         "Meaty", "Sophia", "Vaja", "Joey", "Pendy", "Murdoch", "Theo",
         "Jared", "July", "Sonia", "Mel", "Dexter", "Quinn", "Milky"
     ];
-
-    static itemSprites = {};
 
     static drawBlob(ctx: CanvasRenderingContext2D, spikeCount: number, outerRadius: number, innerRadius: number) {
         const angleStep = Math.PI / spikeCount;
@@ -263,10 +260,14 @@ export default class RendererUtils {
     }
 
     static makeDarker(hex: string, percent: number) {
+        if (!Number.isFinite(percent)) return hex;
         const factor = 1 - Math.min(Math.max(percent, 0), 1);
         if (factor === 0) return "#000000";
 
         let cleanHex = hex.replace(/^#/, "");
+        if (!/^(?:[0-9a-f]{3}|[0-9a-f]{6})$/i.test(cleanHex)) {
+            return hex.startsWith("#") ? hex : `#${hex}`;
+        }
         if (cleanHex.length === 3) {
             cleanHex = cleanHex
                 .split("")
@@ -294,6 +295,14 @@ export default class RendererUtils {
     static accessPointers: Record<number, Accessory> = {};
 
     static renderTail(id: number, mainContext: CanvasRenderingContext2D) {
+        let tmpObj = this.accessPointers[id];
+
+        if (!tmpObj) {
+            const accessory = store.accessories.find(e => e.id == id);
+            if (!accessory) return;
+            tmpObj = this.accessPointers[id] = accessory;
+        }
+
         let tmpAccessory = this.accessSprites[id];
 
         if (!tmpAccessory) {
@@ -309,30 +318,26 @@ export default class RendererUtils {
             tmpAccessory = tmpImage;
         }
 
-        let tmpObj = this.accessPointers[id];
-
-        if (!tmpObj) {
-            tmpObj = store.accessories.find(e => e.id == id)!;
-            this.accessPointers[id] = tmpObj;
-        }
-
-        // unknown id (e.g. a server-only accessory): skip instead of throwing and hiding other players
-        if (!tmpObj) return;
-
         if (tmpAccessory.isLoaded) {
-            mainContext.save();
-            mainContext.translate(-20 - (tmpObj.xOff ?? 0), 0);
-            mainContext.drawImage(tmpAccessory, -tmpObj.scale / 2, -tmpObj.scale / 2, tmpObj.scale, tmpObj.scale);
-            mainContext.restore();
+            const halfScale = tmpObj.scale / 2;
+            mainContext.drawImage(tmpAccessory, -20 - (tmpObj.xOff ?? 0) - halfScale, -halfScale, tmpObj.scale, tmpObj.scale);
         }
     }
 
-    static skinSprites: Record<string, HTMLImageElement> = {};
+    static skinSprites: Record<number, HTMLImageElement> = {};
+    static skinTopSprites: Record<number, HTMLImageElement> = {};
     static skinPointers: Record<number, Hat> = {};
 
     static renderSkin(id: number, mainContext: CanvasRenderingContext2D, owner: Player, parent?: Hat, isTopSprite?: boolean) {
-        const hatId = id + (isTopSprite ? "_top" : "");
-        let tmpSkin = this.skinSprites[hatId];
+        let tmpObj = parent || this.skinPointers[id];
+        if (!tmpObj) {
+            const hat = store.hatMap.get(+id);
+            if (!hat) return;
+            tmpObj = this.skinPointers[id] = hat;
+        }
+
+        const cache = isTopSprite ? this.skinTopSprites : this.skinSprites;
+        let tmpSkin = cache[id];
 
         if (!tmpSkin) {
             const tmpImage = new Image();
@@ -342,28 +347,18 @@ export default class RendererUtils {
                 tmpImage.isLoaded = true;
             };
 
-            tmpImage.src = `../../img/hats/hat_${hatId}.png`;
-            this.skinSprites[hatId] = tmpImage;
+            tmpImage.src = isTopSprite ? `../../img/hats/hat_${id}_top.png` : `../../img/hats/hat_${id}.png`;
+            cache[id] = tmpImage;
             tmpSkin = tmpImage;
         }
-
-        let tmpObj = parent || this.skinPointers[id];
-        if (!tmpObj) {
-            tmpObj = store.hatMap.get(+id)!;
-            this.skinPointers[id] = tmpObj;
-        }
-
-        if (!tmpObj) return;
 
         if (tmpSkin.isLoaded) {
             mainContext.drawImage(tmpSkin, -tmpObj.scale / 2, -tmpObj.scale / 2, tmpObj.scale, tmpObj.scale);
         }
 
         if (!parent && tmpObj.topSprite) {
-            mainContext.save();
             mainContext.rotate(owner.skinRot);
             this.renderSkin(id, mainContext, owner, tmpObj, true);
-            mainContext.restore();
         }
     }
 
@@ -475,11 +470,11 @@ export default class RendererUtils {
         ctx.restore();
     }
 
-    static toolSprites: Record<string, HTMLImageElement> = {};
+    static toolSprites: Record<number, HTMLImageElement> = {};
 
     static renderTool(obj: Weapon, variant: WeaponVariant, x: number, y: number, ctx: CanvasRenderingContext2D) {
-        const tmpSrc = obj.src + variant.src;
-        let tmpSprite = this.toolSprites[tmpSrc];
+        const key = (obj.id << 4) | variant.id;
+        let tmpSprite = this.toolSprites[key];
 
         if (!tmpSprite) {
             tmpSprite = new Image();
@@ -489,8 +484,8 @@ export default class RendererUtils {
                 tmpSprite.isLoaded = true;
             };
 
-            tmpSprite.src = `../../img/weapons/${tmpSrc}.png`;
-            this.toolSprites[tmpSrc] = tmpSprite;
+            tmpSprite.src = `../../img/weapons/${obj.src}${variant.src}.png`;
+            this.toolSprites[key] = tmpSprite;
         }
 
         if (tmpSprite.isLoaded) {

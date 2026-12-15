@@ -3,11 +3,11 @@ import CombatUtils from "@combat-utils/CombatUtils";
 import items from "@constants/items";
 import { STORE_HAT_MAP } from "@constants/store";
 import Client from "@core/Client";
-import PlayerCombatManager from "@core/logic/players/core/PlayerCombatManager";
 import AttackManager from "@core/mod/combat/core/AttackManager";
 import AttackQueuePool, { AttackQueue } from "@core/mod/combat/core/AttackQueuePool";
 import HatSystem from "@core/mod/defense/defense-modules/HatSystem";
 import DefenseSystem from "@core/mod/defense/DefenseSystem";
+import AutoBreaker from "@core/mod/defense/modules/AutoBreaker";
 import ModManager from "@core/ModManager";
 import Menu from "@menu/Menu";
 import MovementPhysicsSimulator, { KnockbackSimAction } from "@simulation/MovementPhysicsSimulator";
@@ -51,23 +51,23 @@ export default class BarbarianKnockbacker extends CombatModule {
         if (!ModManager.enemyData.nearest) return false;
         if (!Menu.getValue("barbKnockback")) return false;
         if (DefenseSystem.canPlaceOnMe) return false;
-        if (!Client.player.skins[STORE_HAT_MAP.BARBARIAN_ARMOR]) return false;
+        if (Client.player.trap && AutoBreaker.allSpikesBuffer.length) return false;
+        if (Client.player.clowned || !Client.player.skins[STORE_HAT_MAP.BARBARIAN_ARMOR]) return false;
         return true;
     }
 
     protected execute() {
         const player = Client.player;
-        const nearestEnemy = ModManager.enemyData.nearest!;
-        if (nearestEnemy.trap) return;
+        const nearestEnemy = ModManager.enemyData.nearest;
+        if (!player || !nearestEnemy || nearestEnemy.trap) return;
 
-        const wpnData = items.weapons[nearestEnemy.weaponIndex];
+        const weaponIndex = nearestEnemy.weaponIndex;
+        const wpnData = items.weapons[weaponIndex];
         if (!wpnData || wpnData.projectile !== undefined) return;
 
-        const group = nearestEnemy.weaponIndex < 9 ? 0 : 1;
+        const group = weaponIndex < 9 ? 0 : 1;
         if (nearestEnemy.getLastReload(group) === 1) return;
-        const enemyWeapon = PlayerCombatManager.fetch(nearestEnemy, group);
-
-        if (enemyWeapon.reload < 1) return;
+        if (nearestEnemy.reloads[weaponIndex] !== 1) return;
         if (!CombatUtils.getCombatDistance(player, nearestEnemy, wpnData.range - 1)) return;
 
         const kbAction = this.simActions[1][0];

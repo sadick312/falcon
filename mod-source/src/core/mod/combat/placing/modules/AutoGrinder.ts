@@ -31,16 +31,18 @@ export default class AutoGrinder {
         if (typeof tpId !== "number") return false;
         const offset = Math.PI * .45;
 
-        const primaryLimit = parseInt(Menu.getValue("grindPrimaryLimit"));
-        const secondaryLimit = parseInt(Menu.getValue("grindSecondaryLimit"));
-        const hasPrimaryReached = player.weaponData.primaryVariant >= primaryLimit;
-
         const primaryId = player.weapons[0];
         const secondaryId = player.weapons[1];
 
-        const haveSecondary = typeof secondaryId === "number";
-        const isProjectile = haveSecondary && items.weapons[secondaryId].projectile !== undefined;
-        const hasSecondaryReached = !haveSecondary || isProjectile || player.weaponData.secondaryVariant >= secondaryLimit;
+        if (!items.weapons[primaryId]) return false;
+
+        const primaryLimit = parseInt(Menu.getValue("grindPrimaryLimit"));
+        const hasPrimaryReached = player.weaponData.primaryVariant >= primaryLimit;
+
+        const secondary = items.weapons[secondaryId];
+        const haveSecondary = !!secondary;
+        const hasSecondaryReached = !secondary || secondary.projectile !== undefined ||
+            player.weaponData.secondaryVariant >= parseInt(Menu.getValue("grindSecondaryLimit"));
 
         if (hasPrimaryReached && hasSecondaryReached) {
             Menu.setValue("autoGrind", false);
@@ -73,22 +75,24 @@ export default class AutoGrinder {
         this.aimDir = aimDir;
 
         if (shouldUseSecondaryAssist) targetId = secondaryId;
-        const closeObjects = ObjectManager.pool.closeObjects;
-        const secondaryHitDamage = haveSecondary
-            ? BreakerUtils.getObjectDamage(player, 1, !player.skins[STORE_HAT_MAP.TANK_GEAR])
-            : 0;
-        const wpnRange = items.weapons[primaryId].range - 1;
         let hasTurrets = false;
 
         if (tpId === LIST_ID_MAP.TURRET) {
+            const closeObjects = ObjectManager.pool.closeObjects;
+            const wpnRange = items.weapons[primaryId].range - 1;
+            let secondaryHitDamage: number | undefined = haveSecondary ? undefined : 0;
+
             for (let i = 0, len = closeObjects.length; i < len; i++) {
                 const gameObject = closeObjects[i];
-                if (!gameObject || gameObject.id !== LIST_ID_MAP.TURRET) continue;
+                if (!gameObject?.active || gameObject.isGhost || gameObject.id !== LIST_ID_MAP.TURRET) continue;
 
-                const tmpDir = getDir(gameObject, player.real_position);
-                if (getAngleDist(aimDir, tmpDir) > ScriptConfig.GATHER_ANGLE) continue;
+                if (secondaryHitDamage === undefined)
+                    secondaryHitDamage = BreakerUtils.getObjectDamage(player, 1, !player.skins[STORE_HAT_MAP.TANK_GEAR]);
+
                 if (gameObject.health > secondaryHitDamage) continue;
                 if (!BreakerUtils.getObjectAttackDistance(player, gameObject, wpnRange)) continue;
+                const tmpDir = getDir(gameObject, player.real_position);
+                if (getAngleDist(aimDir, tmpDir) > ScriptConfig.GATHER_ANGLE) continue;
 
                 if (shouldUseSecondaryAssist) targetId = primaryId;
                 hasTurrets = true;

@@ -19,12 +19,11 @@ export default class GatherAnimationEvent extends MessageHandler<GatherAnimation
     run(sid: number, didHit: boolean, index: number) {
         const player = PlayerManager.get(sid);
 
-        if (player) {
+        const wpn = items.weapons[index];
+        if (player && Number.isInteger(index) && wpn) {
             PlayerCombatManager.update(player, index, undefined, true);
             player.reloads[index] = 0;
 
-            const wpn = items.weapons[index];
-            if (!wpn) return;
             player.pendingHitWeapons.push(index);
             player.animTime = player.animSpeed = wpn.speed;
             player.targetAngle = (didHit ? -ScriptConfig.HIT_ANGLE : -Math.PI);
@@ -39,6 +38,10 @@ export default class GatherAnimationEvent extends MessageHandler<GatherAnimation
                 if (player.next_state.slowMult <= 0) player.next_state.slowMult = 0;
             }
 
+            const hits = didHit && Client.buildingsHit.length ? Client.buildingsHit : undefined;
+            if (hits) Client.buildingsHit = [];
+            if (!hits && PotentialObjectManager.onRenderObjects.length === 0) return;
+
             ModManager.nextTick(() => {
                 const totalDamage = BreakerUtils.getObjectDamage(player, index < 9 ? 0 : 1, player.skinIndex !== STORE_HAT_MAP.TANK_GEAR);
                 const onRenderObjects = PotentialObjectManager.onRenderObjects;
@@ -52,32 +55,20 @@ export default class GatherAnimationEvent extends MessageHandler<GatherAnimation
                     if (getAngleDist(tmpDir, player.d2) > ScriptConfig.GATHER_ANGLE) continue;
                     obj.health -= totalDamage;
                 }
+
+                if (!hits) return;
+                for (let i = 0; i < hits.length; i++) {
+                    const obj = hits[i];
+                    if (!obj.active) continue;
+                    obj.health -= totalDamage;
+                    if (obj.health <= 0) obj.health = obj.maxHealth - totalDamage;
+                    if (sid === Client.mySID) obj.playerDamageDealt += totalDamage;
+                    SocketListener.logPacket(
+                        PacketMap.CUSTOM_PACKETS.SERVER_TO_CLIENT.UPDATE_OBJECT_HEALTH,
+                        [obj.sid, obj.health]
+                    );
+                }
             });
-
-            if (didHit) {
-                const tmpB = Client.buildingsHit;
-                Client.buildingsHit = [];
-
-                ModManager.nextTick(() => {
-                    const totalDamage = BreakerUtils.getObjectDamage(player, index < 9 ? 0 : 1, player.skinIndex !== STORE_HAT_MAP.TANK_GEAR);
-
-                    for (let i = 0, len = tmpB.length; i < len; i++) {
-                        const obj = tmpB[i];
-
-                        obj.health -= totalDamage;
-                        if (obj.health <= 0) obj.health = obj.maxHealth - totalDamage;
-
-                        if (sid === Client.mySID) {
-                            obj.playerDamageDealt += totalDamage;
-                        }
-
-                        SocketListener.logPacket(
-                            PacketMap.CUSTOM_PACKETS.SERVER_TO_CLIENT.UPDATE_OBJECT_HEALTH,
-                            [obj.sid, obj.health]
-                        );
-                    }
-                });
-            }
         }
     }
 }

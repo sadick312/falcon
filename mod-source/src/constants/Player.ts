@@ -26,9 +26,45 @@ export interface IPlacePotential {
 function renderPlayerWeapon(ctx: CanvasRenderingContext2D, weapon: Weapon, weaponVariant: number) {
     RendererUtils.renderTool(weapon, ScriptConfig.WEAPON_VARIANTS[weaponVariant], 35, 0, ctx);
 
-    if (weapon.projectile && !weapon.hideProjectile) {
+    if (weapon.projectile !== undefined && !weapon.hideProjectile) {
         renderProjectile(35, 0, items.projectiles[weapon.projectile], ctx);
     }
+}
+
+const HAND_TRIG_WEAPON: { hCos: number; hSin: number; oCos: number; oSin: number; oDist: number }[] = [];
+const HAND_TRIG_BUILD: { hCos: number; hSin: number; oCos: number; oSin: number }[] = [];
+
+function getHandTrig(weaponIndex: number, isBuilding: boolean) {
+    const weapon = items.weapons[weaponIndex];
+    if (isBuilding) {
+        let entry = HAND_TRIG_BUILD[weaponIndex];
+        if (!entry) {
+            const handAngle = Math.PI / 4 * (weapon.armS ?? 1);
+            entry = {
+                hCos: Math.cos(handAngle),
+                hSin: Math.sin(handAngle),
+                oCos: Math.cos(-handAngle),
+                oSin: Math.sin(-handAngle)
+            };
+            HAND_TRIG_BUILD[weaponIndex] = entry;
+        }
+        return entry;
+    }
+
+    let entry = HAND_TRIG_WEAPON[weaponIndex];
+    if (!entry) {
+        const handAngle = Math.PI / 4 * (weapon.armS ?? 1);
+        const oHandAngle = weapon.hndS ?? 1;
+        entry = {
+            hCos: Math.cos(handAngle),
+            hSin: Math.sin(handAngle),
+            oCos: Math.cos(-handAngle * oHandAngle),
+            oSin: Math.sin(-handAngle * oHandAngle),
+            oDist: weapon.hndD ?? 1
+        };
+        HAND_TRIG_WEAPON[weaponIndex] = entry;
+    }
+    return entry;
 }
 
 export class ChatMessage {
@@ -38,27 +74,27 @@ export class ChatMessage {
     index: number = 0;
 
     maxOff: number = 0;
+    private cachedWidth: number = -1;
 
     constructor(
         public msg: string
     ) {
     }
 
-    render(baseY: number, mainContext: CanvasRenderingContext2D) {
-        mainContext.font = "28px Hammersmith One";
-
-        const textWidth = mainContext.measureText(this.msg).width + 17;
+    render(baseX: number, baseY: number, mainContext: CanvasRenderingContext2D) {
+        if (this.cachedWidth < 0) {
+            this.cachedWidth = mainContext.measureText(this.msg).width + 17;
+        }
+        const textWidth = this.cachedWidth;
+        const y = baseY + this.yOff;
 
         mainContext.fillStyle = "rgba(0, 0, 0, .25)";
-        mainContext.roundRect(-textWidth / 2, baseY - 23.5 + this.yOff, textWidth, 42, 4);
+        mainContext.beginPath();
+        mainContext.roundRect(baseX - textWidth / 2, y - 23.5, textWidth, 42, 4);
         mainContext.fill();
 
         mainContext.fillStyle = "#ffffff";
-        mainContext.lineJoin = "round";
-        mainContext.textAlign = "center";
-        mainContext.textBaseline = "middle";
-
-        mainContext.fillText(this.msg, 0, baseY + this.yOff);
+        mainContext.fillText(this.msg, baseX, y);
     }
 
     update(delta: number, index: number) {
@@ -242,8 +278,6 @@ export default class Player implements Entity {
     ticksNotNearby = 0;
     ignoreDamageConsideration = false;
 
-    healthHealed = 0;
-    damageTaken = 0;
     justAttacked = false;
 
     weaponData = {
@@ -269,6 +303,8 @@ export default class Player implements Entity {
 
         this.last_position.x = this.last_render_position.x = this.real_position.x = this.render_position.x = data[3];
         this.last_position.y = this.last_render_position.y = this.real_position.y = this.render_position.y = data[4];
+        this.next_position.x = this.next_state.x = data[3];
+        this.next_position.y = this.next_state.y = data[4];
 
         this.dir = data[5];
         this.health = data[6];
@@ -337,6 +373,19 @@ export default class Player implements Entity {
         // shame and damage history belong to the previous life
         this.clowned = false;
         this.damages.length = 0;
+        this.projDamages.length = 0;
+        this.pendingHitWeapons.length = 0;
+        this.hadProjDamages = false;
+        this.projFired = 0;
+        this.turretThreats = 0;
+        this.potentialTrap = undefined;
+        this.ignoreDamageConsideration = false;
+        this.shameTimer = 30e3;
+        this.weaponData.lastTickSincePrimaryReloaded = 0;
+        this.weaponData.lastTickSinceSecondaryReloaded = 0;
+        for (const id in this.reloadSpeeds) {
+            delete this.reloadSpeeds[Number(id)];
+        }
 
         for (let i = 0; i < this.weaponXP.length; i++) {
             this.weaponXP[i] = 0;
@@ -386,38 +435,52 @@ export default class Player implements Entity {
 
     render(mainContext: CanvasRenderingContext2D) {
         const weapon = items.weapons[this.weaponIndex];
-
-        const handAngle = Math.PI / 4 * (weapon.armS ?? 1);
-        const oHandAngle = (this.buildIndex === -1) ? (weapon.hndS ?? 1) : 1;
-        const oHandDist = (this.buildIndex === -1) ? (weapon.hndD ?? 1) : 1;
+        const isBuilding = this.buildIndex !== -1;
 
         if (this.tailIndex > 0) {
             RendererUtils.renderTail(this.tailIndex, mainContext);
         }
 
         // RENDER WEAPON BELOW HANDS:
-        if (this.buildIndex < 0 && !weapon.aboveHand) {
+        if (!isBuilding && !weapon.aboveHand) {
             renderPlayerWeapon(mainContext, weapon, this.weaponVariant);
         }
 
         mainContext.fillStyle = RendererUtils.skinColors[this.skinColor];
 
-        RendererUtils.drawCircle(
-            this.scale * Math.cos(handAngle),
-            this.scale * Math.sin(handAngle),
-            mainContext,
-            14
-        );
-
-        RendererUtils.drawCircle(
-            (this.scale * oHandDist) * Math.cos(-handAngle * oHandAngle),
-            (this.scale * oHandDist) * Math.sin(-handAngle * oHandAngle),
-            mainContext,
-            14
-        );
+        if (isBuilding) {
+            const trig = getHandTrig(this.weaponIndex, true);
+            RendererUtils.drawCircle(
+                this.scale * trig.hCos,
+                this.scale * trig.hSin,
+                mainContext,
+                14
+            );
+            RendererUtils.drawCircle(
+                this.scale * trig.oCos,
+                this.scale * trig.oSin,
+                mainContext,
+                14
+            );
+        } else {
+            const trig = getHandTrig(this.weaponIndex, false) as { hCos: number; hSin: number; oCos: number; oSin: number; oDist: number };
+            const oScale = this.scale * trig.oDist;
+            RendererUtils.drawCircle(
+                this.scale * trig.hCos,
+                this.scale * trig.hSin,
+                mainContext,
+                14
+            );
+            RendererUtils.drawCircle(
+                oScale * trig.oCos,
+                oScale * trig.oSin,
+                mainContext,
+                14
+            );
+        }
 
         // RENDER WEAPON ABOVE HAND:
-        if (this.buildIndex < 0 && weapon.aboveHand) {
+        if (!isBuilding && weapon.aboveHand) {
             renderPlayerWeapon(mainContext, weapon, this.weaponVariant);
         }
 
@@ -473,6 +536,8 @@ export default class Player implements Entity {
         toState.velY = fromState.velY;
         toState.team = fromState.team;
         toState.health = fromState.health;
+        toState.maxHealth = fromState.maxHealth;
+        toState.scale = fromState.scale;
         toState.skinIndex = fromState.skinIndex;
         toState.tailIndex = fromState.tailIndex;
         toState.buildIndex = fromState.buildIndex;
@@ -484,21 +549,7 @@ export default class Player implements Entity {
 
     static copyState(fromState: Readonly<PlayerSimulationState>) {
         const state = Player.getEmptyState();
-
-        state.sid = fromState.sid;
-        state.x = fromState.x;
-        state.y = fromState.y;
-        state.velX = fromState.velX;
-        state.velY = fromState.velY;
-        state.team = fromState.team;
-        state.health = fromState.health;
-        state.skinIndex = fromState.skinIndex;
-        state.tailIndex = fromState.tailIndex;
-        state.buildIndex = fromState.buildIndex;
-        state.weaponIndex = fromState.weaponIndex;
-        state.lockMove = fromState.lockMove;
-        state.slowMult = fromState.slowMult;
-        state.spikeDamages = fromState.spikeDamages;
+        Player.copyStateTo(fromState, state);
         return state;
     }
 
@@ -525,13 +576,15 @@ export default class Player implements Entity {
         state.velY = this.trap ? 0 : velY;
         state.team = this.team;
         state.health = this.health;
+        state.maxHealth = this.maxHealth;
+        state.scale = this.scale;
         state.skinIndex = this.skinIndex;
         state.tailIndex = this.tailIndex;
         state.buildIndex = this.buildIndex;
         state.weaponIndex = this.weaponIndex;
         state.lockMove = !!this.trap;
         state.spikeDamages = 0;
-        state.slowMult = this.justAttacked ? 1 - (items.weapons[this.weaponIndex].hitSlow ?? .3) : 1;
+        state.slowMult = this.justAttacked ? 1 - (items.weapons[this.weaponIndex]?.hitSlow ?? .3) : 1;
 
         return state;
     }

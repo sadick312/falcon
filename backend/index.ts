@@ -1,6 +1,11 @@
 import cors from "cors";
-import express from "express";
+import express, { Request, Response } from "express";
+import fs from "fs/promises";
 import path from "path";
+import { promisify } from "util";
+import { gzip } from "zlib";
+
+const gzipAsync = promisify(gzip);
 
 const app = express();
 
@@ -10,20 +15,105 @@ app.use(cors({
     allowedHeaders: ["authorization", "hardware_fingerprint", "content-type"]
 }));
 
+const ROOT_DIR = path.join(__dirname, "..");
+const INDEX_HTML_PATH = path.join(ROOT_DIR, "public", "index.html");
+const STYLE_CSS_PATH = path.join(ROOT_DIR, "public", "style.css");
+const BUNDLE_JS_PATH = path.join(ROOT_DIR, "mod-source", "dist", "bundle.js");
+const VERSIONS_PAYLOAD = { versions: { dev: "deployments/dev" }, latest: "dev" };
+
+interface CachedAsset {
+    mtimeMs: number;
+    etag: string;
+    raw: Buffer;
+    gzip: Buffer;
+}
+
+const assetCache = new Map<string, CachedAsset>();
+const pendingAssets = new Map<string, Promise<CachedAsset>>();
+
+async function loadAsset(filePath: string): Promise<CachedAsset> {
+    const pending = pendingAssets.get(filePath);
+    if (pending) return pending;
+
+    const task = (async (): Promise<CachedAsset> => {
+        const stat = await fs.stat(filePath);
+        const cached = assetCache.get(filePath);
+        if (cached && cached.mtimeMs === stat.mtimeMs && cached.raw.length === stat.size) {
+            return cached;
+        }
+        const raw = await fs.readFile(filePath);
+        const compressed = await gzipAsync(raw, { level: 6 });
+        const entry: CachedAsset = {
+            mtimeMs: stat.mtimeMs,
+            etag: `W/"${raw.length.toString(16)}-${stat.mtimeMs.toString(16)}"`,
+            raw,
+            gzip: compressed
+        };
+        assetCache.set(filePath, entry);
+        return entry;
+    })();
+
+    pendingAssets.set(filePath, task);
+    try {
+        return await task;
+    } finally {
+        pendingAssets.delete(filePath);
+    }
+}
+
+async function serveCachedAsset(req: Request, res: Response, filePath: string, contentType: string) {
+    try {
+        const entry = await loadAsset(filePath);
+
+        res.setHeader("Content-Type", contentType);
+        res.setHeader("ETag", entry.etag);
+        res.vary("Accept-Encoding");
+        res.setHeader("Cache-Control", "no-cache");
+
+        if (req.headers["if-none-match"] === entry.etag) {
+            res.status(304).end();
+            return;
+        }
+
+        const encoding = req.headers["accept-encoding"]
+            ? req.acceptsEncodings("gzip", "identity")
+            : "identity";
+        if (!encoding) {
+            res.status(406).end();
+            return;
+        }
+        if (encoding === "gzip") {
+            res.setHeader("Content-Encoding", "gzip");
+            res.send(entry.gzip);
+        } else {
+            res.send(entry.raw);
+        }
+    } catch (error) {
+        if (res.headersSent) return;
+        const code = (error as NodeJS.ErrnoException).code;
+        if (code === "ENOENT" || code === "ENOTDIR") {
+            res.status(404).end();
+            return;
+        }
+        console.error("[Falcon] Asset loading failed", error);
+        res.status(500).end();
+    }
+}
+
 app.get("/versions.json", (_, res) => {
-    res.json({ versions: { dev: "deployments/dev" }, latest: "dev" });
+    res.json(VERSIONS_PAYLOAD);
 });
 
-app.get("/deployments/dev/index.html", (_, res) => {
-    res.sendFile(path.join(__dirname, "..", "public", "index.html"));
+app.get("/deployments/dev/index.html", (req, res) => {
+    void serveCachedAsset(req, res, INDEX_HTML_PATH, "text/html; charset=utf-8");
 });
 
-app.get("/deployments/dev/style.css", (_, res) => {
-    res.sendFile(path.join(__dirname, "..", "public", "style.css"));
+app.get("/deployments/dev/style.css", (req, res) => {
+    void serveCachedAsset(req, res, STYLE_CSS_PATH, "text/css; charset=utf-8");
 });
 
-app.get("/deployments/dev/bundle.js", (_, res) => {
-    res.sendFile(path.join(__dirname, "..", "mod-source", "dist", "bundle.js"));
+app.get("/deployments/dev/bundle.js", (req, res) => {
+    void serveCachedAsset(req, res, BUNDLE_JS_PATH, "application/javascript; charset=utf-8");
 });
 
 // Loopback only: the launcher uses http://localhost:8080; nothing else on the network should reach this dev server.

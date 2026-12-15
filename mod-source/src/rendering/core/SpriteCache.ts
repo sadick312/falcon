@@ -7,20 +7,21 @@ import Menu from "../../core/menu/Menu";
 import RendererUtils, { itemRenderers, resRenderers } from "../RendererUtils";
 
 export default class SpriteCache {
-    private static gameResSprites: Record<string, HTMLCanvasElement> = {};
+    private static gameResSprites = new Map<number, HTMLCanvasElement>();
 
     static reset() {
-        this.gameResSprites = {};
-        this.iconSprites = {};
-        this.itemSprites = {};
+        this.gameResSprites.clear();
+        this.itemSpritesNormal.length = 0;
+        this.itemSpritesRed.length = 0;
     }
 
     static getResSprite(obj: GameObject) {
         const biomeID = (obj.y >= ScriptConfig.MAP_SIZE - ScriptConfig.SNOW_BIOME_TOP) ? 2 : ((obj.y <= ScriptConfig.SNOW_BIOME_TOP) ? 1 : 0);
-        const objId = (obj.type + "_" + obj.scale + "_" + biomeID);
+        const key = ((obj.type & 0xff) << 14) | (((obj.scale | 0) & 0xfff) << 2) | biomeID;
 
-        if (this.gameResSprites[objId])
-            return this.gameResSprites[objId];
+        const cached = this.gameResSprites.get(key);
+        if (cached)
+            return cached;
 
         const canvas = document.createElement("canvas");
         canvas.width = canvas.height = (obj.scale * 2.1) + RendererUtils.outlineWidth;
@@ -37,25 +38,31 @@ export default class SpriteCache {
         const renderer = resRenderers[obj.type];
         if (renderer) renderer(obj, tmpContext, biomeID);
 
-        this.gameResSprites[objId] = canvas;
+        this.gameResSprites.set(key, canvas);
         return canvas;
     }
 
-    private static itemSprites: Record<string, HTMLCanvasElement> = {};
+    private static itemSpritesNormal: (HTMLCanvasElement | undefined)[] = [];
+    private static itemSpritesRed: (HTMLCanvasElement | undefined)[] = [];
 
-    static getItemSprite(obj: GameObject | ListItem, asIcon?: boolean) {
-        let objId = `${obj.id}`;
+    static getItemSprite(obj: GameObject | ListItem, asIcon?: boolean, buildingOverlay?: boolean) {
+        const id = obj.id;
+        const isRedOverlay = Boolean(
+            obj.isGameObject &&
+            (obj.dmg || obj.trap) &&
+            (buildingOverlay !== undefined
+                ? buildingOverlay
+                : Menu.getValue("buildingOverlay")) &&
+            !Client.isFriendly(obj.ownerSID ?? -1)
+        );
 
-        if (Menu.getValue("buildingOverlay") && obj.isGameObject && (obj.dmg || obj.trap)) {
-            if (!Client.isFriendly(obj.ownerSID ?? -1)) {
-                objId += ` red-overlay`;
-            }
+        const bucket = isRedOverlay ? this.itemSpritesRed : this.itemSpritesNormal;
+        if (!asIcon) {
+            const cached = bucket[id];
+            if (cached) return cached;
         }
 
-        const objData = items.list[obj.id];
-
-        if (!asIcon && this.itemSprites[objId])
-            return this.itemSprites[objId];
+        const objData = items.list[id];
 
         const scale = obj.scale;
         const padding = (objData.spritePadding || 0);
@@ -74,9 +81,12 @@ export default class SpriteCache {
         tmpContext.lineWidth = RendererUtils.outlineWidth * (asIcon ? (size / 81) : 1);
 
         const renderer = itemRenderers[obj.name];
-        if (renderer) renderer(obj, tmpContext, objId);
+        if (renderer) {
+            const objId = isRedOverlay ? `${id} red-overlay` : `${id}`;
+            renderer(obj, tmpContext, objId);
+        }
 
-        if (!asIcon) this.itemSprites[objId] = canvas;
+        if (!asIcon) bucket[id] = canvas;
         return canvas;
     }
 

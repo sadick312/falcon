@@ -12,7 +12,7 @@ export default function renderAutoPlayMovementLine() {
     if (Client.socket instanceof FakeSocket) return;
     if (!Menu.getValue("autoPlay")) return;
 
-    const moveDir = MovementManager.getMoveDir();
+    const moveDir = MovementManager.getMoveDir(true);
     if (typeof moveDir !== "number") return;
 
     const buf = CameraManager.getOffset();

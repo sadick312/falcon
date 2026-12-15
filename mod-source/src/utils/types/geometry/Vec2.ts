@@ -4,10 +4,6 @@ export default class Vec2 {
         public y: number
     ) { }
 
-    mag() {
-        return Math.sqrt(this.x * this.x + this.y * this.y);
-    }
-
     magSq() {
         return this.x * this.x + this.y * this.y;
     }
@@ -42,22 +38,7 @@ export default class Vec2 {
         }
     }
 
-    scale(s: number) {
-        return new Vec2(this.x * s, this.y * s);
-    }
-
     dot(other: Vec2) {
         return this.x * other.x + this.y * other.y;
-    }
-
-    cross(other: Vec2) {
-        return this.x * other.y - this.y * other.x;
-    }
-
-    lerp(other: Vec2, t: number) {
-        return new Vec2(
-            this.x + (other.x - this.x) * t,
-            this.y + (other.y - this.y) * t
-        );
     }
 }

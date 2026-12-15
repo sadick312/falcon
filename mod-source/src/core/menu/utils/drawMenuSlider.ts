@@ -2,7 +2,11 @@ import Menu, { IMenuItem } from "../Menu";
 import drawItemBody from "./drawItemBody";
 import drawItemLabel from "./drawItemLabel";
 
-export default function drawMenuSlider(item: IMenuItem, contentElement: HTMLElement) {
+export default function drawMenuSlider(
+    item: IMenuItem,
+    contentElement: HTMLElement,
+    isInDropdownContent: boolean = contentElement !== Menu.contentElement
+) {
     const body = drawItemBody();
     body.style.pointerEvents = "none";
 
@@ -17,7 +21,7 @@ export default function drawMenuSlider(item: IMenuItem, contentElement: HTMLElem
         body.appendChild(iconHolderElem);
     }
 
-    drawItemLabel(item, body, contentElement !== Menu.contentElement);
+    drawItemLabel(item, body, isInDropdownContent);
 
     const slider = document.createElement("input");
     slider.classList.add("menuSlider");
@@ -32,7 +36,7 @@ export default function drawMenuSlider(item: IMenuItem, contentElement: HTMLElem
     body.appendChild(slider);
 
     const sliderDisplay = document.createElement("div");
-    sliderDisplay.style = "color: var(--theme-primary); font-size: 16px; width: 50px; margin-left: 10px; text-align: right;";
+    sliderDisplay.style.cssText = "color: var(--theme-primary); font-size: 16px; width: 50px; margin-left: 10px; text-align: right;";
     body.appendChild(sliderDisplay);
 
     sliderDisplay.innerText = item.status || "0";

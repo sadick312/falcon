@@ -1,3 +1,4 @@
+import { STORE_HAT_MAP } from "@constants/store";
 import Client from "@core/Client";
 import AutoBuyer from "@core/mod/utils/AutoBuyer";
 import MessageHandler from "@core/socket/events/utils/MessageHandler";
@@ -8,7 +9,7 @@ type StoreItemsUpdatePacket = typeof PacketMap.SERVER_TO_CLIENT.UPDATE_STORE_ITE
 export default class StoreItemsUpdateEvent extends MessageHandler<StoreItemsUpdatePacket> {
     run(type: boolean, id: number, index: number) {
         const player = Client.player;
-        if (!player) return;
+        if (!player || !Number.isSafeInteger(id) || id < 0) return;
 
         if (index) {
             if (!type) {
@@ -21,6 +22,8 @@ export default class StoreItemsUpdateEvent extends MessageHandler<StoreItemsUpda
                 player.skins[id] = true;
             } else {
                 player.skinIndex = id;
+                if (!player.clowned && id === STORE_HAT_MAP.SHAME) player.startShameTimer();
+                player.clowned = id === STORE_HAT_MAP.SHAME;
             }
         }
 

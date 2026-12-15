@@ -17,7 +17,7 @@ const script = new vm.Script(buildSync({
     external: ["@core/Client", "@menu/Menu", "@core/socket/SocketListener", "@core/utils/TickProfiler"]
 }).outputFiles[0].text);
 
-function game(weapons, items, autoUpgrade = true) {
+function game(weapons, items, autoUpgrade = true, allLateWeapons = false) {
     const node = () => ({ style: {} });
     const holder = {
         style: {}, children: [],
@@ -41,7 +41,7 @@ function game(weapons, items, autoUpgrade = true) {
         player: { weapons, items, upgradePoints: 0, upgrAge: 2 },
         socket: { sendMsg(type, ...args) { if (manager.manage(type, args)) sent.push([type, ...args]); } }
     };
-    const options = { autoUpgrade, "7thSlot": "38" };
+    const options = { autoUpgrade, allLateWeapons, "7thSlot": "38" };
     const mocks = { "@core/Client": client, "@menu/Menu": { getValue: id => options[id] } };
     const module = {};
     script.runInNewContext({ module, document, require: id => mocks[id] ?? {} });
@@ -170,3 +170,28 @@ console.log("PASS: server confirmation, reordered inventory, stale clicks, death
     assert.deepEqual(manual.sent, []);
 }
 console.log("PASS: classic Auto Upgrade and 7th Slot preferences");
+
+{
+    // allLateWeapons toggle on: Age 8 shows Great Axe (2), Katana (4), Crossbow (12), Power Mill (28);
+    // Age 9 shows Repeater (13), Musket (15), Poison Spikes (24), Spinning Spikes (25), Spawn Pad (36)
+    const g8 = game([5, 10], [0], true, true);
+    g8.U(2, 8);
+    assert.deepEqual(g8.choices(), [2, 4, 12, 28], "all Age 8 weapons and items shown regardless of prerequisites");
+    assert.deepEqual(g8.sent, [], "Age 8 stays manual");
+    const first8 = g8.pick(28);
+    const second8 = g8.pick(4);
+    first8();
+    second8();
+    assert.deepEqual(g8.sent, [["H", 28]], "one choice per age");
+    assert.deepEqual(g8.choices(), []);
+
+    const g9 = game([5, 10], [0], true, true);
+    g9.U(1, 9);
+    assert.deepEqual(g9.choices(), [13, 15, 24, 25, 36], "all Age 9 weapons and items shown regardless of prerequisites");
+    const first9 = g9.pick(25);
+    const second9 = g9.pick(15);
+    first9();
+    second9();
+    assert.deepEqual(g9.sent, [["H", 25]], "one choice per age at Age 9");
+}
+console.log("PASS: allLateWeapons toggle shows all Age 8/9 weapons and items with one choice per age");

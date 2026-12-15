@@ -23,12 +23,16 @@ export default class CameraManager {
     }
 
     static lerpEntities(delta: number) {
+        if (!Number.isFinite(delta) || delta < 0) delta = 0;
         const players = PlayerManager.players.visible.all;
+        const animals = ais.all;
         const playersLen = players.length;
-        const totalLen = playersLen + ais.all.length;
+        const totalLen = playersLen + animals.length;
 
         for (let i = 0; i < totalLen; i++) {
-            const entity = players[i] || ais.all[i - playersLen];
+            const entity = i < playersLen
+                ? players[i]
+                : animals[i - playersLen];
 
             if (entity.forcePos) {
                 entity.render_position.x = entity.real_position.x;
@@ -47,6 +51,7 @@ export default class CameraManager {
         const player = Client.player;
 
         if (player) {
+            if (!Number.isFinite(player.render_position.x) || !Number.isFinite(player.render_position.y)) return;
             const dx = player.render_position.x - this.camX;
             const dy = player.render_position.y - this.camY;
 

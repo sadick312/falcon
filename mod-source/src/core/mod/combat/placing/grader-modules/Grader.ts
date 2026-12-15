@@ -9,46 +9,43 @@ import ModManager from "@core/ModManager";
 import getAngleDist from "@utils/angle/getAngleDist";
 import getDir from "@utils/angle/getDir";
 import ScriptConfig from "@utils/config/ScriptConfig";
-import getDist from "@utils/geometry/getDist";
 import getDistSq from "@utils/geometry/getDistSq";
-import withinDist from "@utils/geometry/withinDist";
 
-const DESERT_TOP = ScriptConfig.MAP_SIZE - ScriptConfig.SNOW_BIOME_TOP;
-
-interface GraderEnemyCache {
-    directionMap: Map<number, number>;
-    distanceSqMap: Map<number, number>;
-    trapsNearMap: Map<number, number>;
-    spikesNearMap: Map<number, number>;
-}
-
-interface GraderInternalCache {
-    enemies: GraderEnemyCache;
-    canAbuse: boolean;
-}
+const TWO_PI = Math.PI * 2;
+const DECAY_TICKS = 18;
+const DECAY_ANGLE_TOLERANCE = .12;
 
 export default abstract class Grader {
-    constructor() { }
+    protected static readonly DESERT_TOP = ScriptConfig.MAP_SIZE - ScriptConfig.SNOW_BIOME_TOP;
 
-    protected internalCache: GraderInternalCache = {
-        enemies: {
-            directionMap: new Map(),
-            distanceSqMap: new Map(),
-            trapsNearMap: new Map(),
-            spikesNearMap: new Map()
-        },
-        canAbuse: false
-    };
+    protected canAbuse = true;
+    protected trapsNear = 0;
+    protected spikesNear = 0;
+    private readonly nearObjects: GameObject[] = [];
+    private nearCount = 0;
 
-    factorAngleAbuse(item: Angle, enemy: Player) {
-        const scale = item.scale + enemy.placePotential.objectScale;
+    protected isEnemyInTrap(enemy: Player, ignoreBreaking: boolean): boolean {
+        const trap = enemy.trap;
+        return !!(trap && trap.active && !trap.isGhost && (!ignoreBreaking || !trap.willBreak));
+    }
+
+    factorAngleAbuse(item: Angle, enemy: Player): boolean {
+        const placePotential = enemy.placePotential;
+        const len = placePotential.allBufferIndex;
+        if (len === 0) return true;
+
+        const scale = item.scale + placePotential.objectScale;
         const scaleSq = scale * scale;
+        const all = placePotential.all;
+        const ix = item.x;
+        const iy = item.y;
 
-        for (let i = 0, len = enemy.placePotential.allBufferIndex; i < len; i++) {
-            const placeData = enemy.placePotential.all[i];
-            const distanceSq = getDistSq(placeData, item);
+        for (let i = 0; i < len; i++) {
+            const placeData = all[i];
+            const dx = placeData.x - ix;
+            const dy = placeData.y - iy;
 
-            if (distanceSq <= scaleSq) {
+            if (dx * dx + dy * dy <= scaleSq) {
                 item.priority = true;
                 return false;
             }
@@ -57,32 +54,36 @@ export default abstract class Grader {
         return true;
     }
 
-    private factorAlignment(obj: GameObject, item: Angle) {
+    private factorAlignment(obj: GameObject, item: Angle, distanceSq = getDistSq(obj, item)) {
         const totalScale = obj.scale + item.scale;
-        const dist = getDist(obj, item);
         const dir = getDir(obj, item);
 
         item.grade += 1.5 * (1 - (getAngleDist(dir, item.angle) / Math.PI));
         if (totalScale > 0) {
-            item.alignment = 1.5 * (1 - (dist / totalScale));
-            item.grade += item.alignment;
+            item.grade += 1.5 * (1 - (Math.sqrt(distanceSq) / totalScale));
         }
     }
 
     private factorPreplaceAlignment(item: Angle) {
         let total = 0;
+        let distanceSq = 0;
         let obj: GameObject | undefined;
         const willBreakObjects = ModManager.willBreakObjects;
+        const ix = item.x;
+        const iy = item.y;
+        const itemScale = item.scale;
 
         for (let i = 0, len = willBreakObjects.length; i < len; i++) {
             const gameObj = willBreakObjects[i];
             if (!gameObj) continue;
-            if (!withinDist(item, gameObj, gameObj.scale + item.scale)) continue;
 
-            if (gameObj.isBreaking) {
-                item.breaking = true;
-            }
+            const radius = gameObj.scale + itemScale;
+            const dx = ix - gameObj.x;
+            const dy = iy - gameObj.y;
+            const d2 = dx * dx + dy * dy;
+            if (d2 >= radius * radius) continue;
 
+            distanceSq = d2;
             obj = gameObj;
             total++;
 
@@ -94,57 +95,75 @@ export default abstract class Grader {
         }
 
         if (!obj || item.overlap) return;
-        this.factorAlignment(obj, item);
+        this.factorAlignment(obj, item, distanceSq);
     }
 
     protected applyDecay(item: Angle) {
-        const usedAngles = PlacementSystem.usedAngles;
         const usedAnglesCount = PlacementSystem.usedAnglesCount;
         if (usedAnglesCount === 0) return;
 
+        const usedAngles = PlacementSystem.usedAngles;
         const tick = ModManager.tick;
         const len = usedAngles.length;
-        const head = PlacementSystem.usedAnglesHead;
+        const itemAngle = item.angle;
+        let idx = PlacementSystem.usedAnglesHead - 1;
+        if (idx < 0) idx += len;
 
         for (let i = 0; i < usedAnglesCount; i++) {
             // Newest first from the write head: Placer resets the count (fast movement) without moving the head,
-            // so slots 0..count-1 were often stale and the same angle got placed again
-            const used = usedAngles[(head - 1 - i + len) % len];
+            // so slots 0..count-1 were often stale and the same angle got placed again.
+            const used = usedAngles[idx];
+            if (--idx < 0) idx = len - 1;
 
-            const tickOffset = tick - used.tick;
-            if (tickOffset > 18) continue;
+            if (tick - used.tick > DECAY_TICKS) break;
 
-            const isOverlapping = getAngleDist(item.angle, used.angle) <= .12;
-            if (!isOverlapping) continue;
-
-            item.dontUse = true;
-            break;
+            if (getAngleDist(itemAngle, used.angle) <= DECAY_ANGLE_TOLERANCE) {
+                item.dontUse = true;
+                break;
+            }
         }
     }
 
-    private factorPotentialObjects(item: Angle, allowPreplace: boolean) {
+    private factorPotentialObjects(item: Angle, allowPreplace: boolean): number {
         const closeObjects = PotentialObjectManager.closeObjects;
+        const len = closeObjects.length;
+        if (len === 0) return 0;
 
-        for (let i = 0, len = closeObjects.length; i < len; i++) {
+        const tick = ModManager.tick;
+        const radius = item.scale + 50;
+        const radiusSq = radius * radius;
+        const canPredict = !item.preplace && allowPreplace;
+        const penalty = item.preplace ? 1 : .5;
+        const ix = item.x;
+        const iy = item.y;
+        let predictBoost = 0;
+
+        for (let i = 0; i < len; i++) {
             const obj = closeObjects[i];
-            if (!obj || !obj.active) continue;
-            if (!withinDist(item, obj, item.scale + 50)) continue;
-            if (ModManager.tick - obj.tick <= 1) continue;
+            if (!obj || !obj.active || tick - obj.tick <= 1) continue;
 
-            if (!item.preplace && allowPreplace && obj.willBreak) {
+            const dx = ix - obj.x;
+            const dy = iy - obj.y;
+            if (dx * dx + dy * dy > radiusSq) continue;
+
+            if (canPredict && obj.willBreak) {
                 item.predict = true;
                 item.grade += .75;
-                item.predictBoost += .75;
+                predictBoost += .75;
                 continue;
             }
 
-            item.grade -= item.preplace ? 1 : .5;
+            item.grade -= penalty;
         }
+
+        return predictBoost;
     }
 
-    private static nearObjectsBuf: GameObject[] = [];
-
     prepare(item: Angle, enemies: Player[], allowPreplace: boolean, replaceObj?: GameObject) {
+        // Reset per-angle state before any rejection path.
+        this.nearCount = 0;
+        this.canAbuse = true;
+
         if (replaceObj) item.replace = true;
 
         if (!item.preplace) {
@@ -152,76 +171,22 @@ export default abstract class Grader {
             if (item.dontUse) return;
         }
 
-        const allSpikes = ObjectManager.pool.allSpikes;
-        const allTraps = ObjectManager.pool.allTraps;
-        const { directionMap, distanceSqMap, trapsNearMap, spikesNearMap } = this.internalCache.enemies;
-
-        directionMap.clear();
-        distanceSqMap.clear();
-        trapsNearMap.clear();
-        spikesNearMap.clear();
-
-        this.factorPotentialObjects(item, allowPreplace);
-
-        // Pre-filter objects near this candidate angle once instead of rescanning allSpikes+allTraps per enemy
-        const nearObjects = Grader.nearObjectsBuf;
-        let nearCount = 0;
-        const spikesLength = allSpikes.length;
-        const totalLength = spikesLength + allTraps.length;
-
-        if (enemies.length > 0) {
-            for (let j = 0; j < totalLength; j++) {
-                const gameObject = allSpikes[j] ?? allTraps[j - spikesLength];
-                if (!gameObject || !gameObject.active || gameObject.isGhost) continue;
-                if (item.preplace && gameObject.willBreak) continue;
-                if (!withinDist(item, gameObject, 15 + item.scale + gameObject.scale)) continue;
-                nearObjects[nearCount++] = gameObject;
-            }
-        }
-
-        let canAbuse = true;
-
+        const predictBoost = this.factorPotentialObjects(item, allowPreplace);
         for (let i = 0, len = enemies.length; i < len; i++) {
-            const enemy = enemies[i];
-            const pos = enemy.real_position;
-
-            const distanceSq = getDistSq(pos, item);
-
-            directionMap.set(enemy.sid, getDir(pos, item));
-            distanceSqMap.set(enemy.sid, distanceSq);
-
-            const proposedCanAbuse = this.factorAngleAbuse(item, enemy);
-            if (canAbuse) canAbuse = proposedCanAbuse;
-
-            let trapsNear = 0;
-            let spikesNear = 0;
-
-            for (let j = 0; j < nearCount; j++) {
-                const gameObject = nearObjects[j];
-                const isTeam = Client.isTeam(enemy, gameObject.ownerSID ?? -1);
-                const isTrap = gameObject.trap && !isTeam;
-                const isSpike = gameObject.dmg && !isTeam;
-                const isCactus = gameObject.type === 1 && gameObject.y >= DESERT_TOP;
-
-                if (isCactus || isSpike) {
-                    spikesNear++;
-                } else if (isTrap) {
-                    trapsNear++;
-                }
+            // Once priority is set no later enemy can change either flag.
+            if (!this.factorAngleAbuse(item, enemies[i])) {
+                this.canAbuse = false;
+                break;
             }
-
-            trapsNearMap.set(enemy.sid, trapsNear);
-            spikesNearMap.set(enemy.sid, spikesNear);
         }
 
         if (item.predict && !item.priority) {
             item.predict = false;
-            item.grade -= item.predictBoost;
+            item.grade -= predictBoost;
         }
 
-        if (item.replace) {
-            const obj = replaceObj!;
-            this.factorAlignment(obj, item);
+        if (item.replace && replaceObj) {
+            this.factorAlignment(replaceObj, item);
         }
 
         if (item.preplace) {
@@ -233,7 +198,63 @@ export default abstract class Grader {
             this.factorPreplaceAlignment(item);
         }
 
-        this.internalCache.canAbuse = canAbuse;
+        if (item.dontUse || !enemies.length || (item.isTrap && item.preplace)) return;
+        const pool = ObjectManager.pool;
+        this.collectNearby(item, pool.allSpikes);
+        this.collectNearby(item, pool.allTraps);
+    }
+
+    private collectNearby(item: Angle, objects: GameObject[]) {
+        const len = objects.length;
+        if (len === 0) return;
+
+        const baseRadius = 15 + item.scale;
+        const ix = item.x;
+        const iy = item.y;
+        const isPreplace = item.preplace;
+        const nearObjects = this.nearObjects;
+        let nearCount = this.nearCount;
+
+        for (let i = 0; i < len; i++) {
+            const obj = objects[i];
+            if (!obj || !obj.active || obj.isGhost || (isPreplace && obj.willBreak)) continue;
+
+            const dx = ix - obj.x;
+            const dy = iy - obj.y;
+            const r = baseRadius + obj.scale;
+            if (dx * dx + dy * dy <= r * r) {
+                nearObjects[nearCount++] = obj;
+            }
+        }
+
+        this.nearCount = nearCount;
+    }
+
+    // Each enemy is consumed immediately. No per-angle maps or SID lookups.
+    protected countNearby(enemy: Player) {
+        let spikes = 0;
+        let traps = 0;
+        const nearObjects = this.nearObjects;
+        const count = this.nearCount;
+        const desertTop = Grader.DESERT_TOP;
+
+        for (let i = 0; i < count; i++) {
+            const obj = nearObjects[i];
+            if (obj.type === 1 && obj.y >= desertTop) {
+                spikes++;
+            } else if (!Client.isTeam(enemy, obj.ownerSID ?? -1)) {
+                if (obj.dmg) spikes++;
+                else if (obj.trap) traps++;
+            }
+        }
+
+        this.spikesNear = spikes;
+        this.trapsNear = traps;
+    }
+
+    protected directionScore(item: Angle, enemy: Player): number {
+        const dir = getDir(enemy.real_position, item);
+        return (Math.PI - getAngleDist(item.angle, dir)) / TWO_PI;
     }
 
     abstract grade(item: Angle, enemy: Player): void;

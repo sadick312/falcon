@@ -9,6 +9,7 @@ import PushSpikeMethod, { PushStrikeContext } from "@core/mod/combat/modules/pus
 import GameEventTracker from "@core/mod/utils/GameEventTracker";
 import ModManager from "@core/ModManager";
 import PacketMap from "@core/PacketMap";
+import getDir from "@utils/angle/getDir";
 import withinDist from "@utils/geometry/withinDist";
 
 interface PredictiveHitData {
@@ -28,11 +29,17 @@ export default class PredictiveMethod extends PushSpikeMethod {
         const attackAction = this.attackAction;
         attackAction.grade = 2;
         attackAction.cost = 1;
+        attackAction.onSelect = () => {
+            this.hasAttacked = true;
+        };
     }
 
-    private commit() {
+    private commit(targetEnemy: Player, player: Player) {
         const attackAction = this.attackAction;
         AttackManager.prepareBullHitSequence(attackAction.sequence, "predictiveSpikeStrikes");
+        attackAction.sequence[0].customAim = targetEnemy !== ModManager.enemyData.nearest
+            ? getDir(targetEnemy.real_position, player.real_position)
+            : undefined;
         AttackManager.addAttackQueue(attackAction);
     }
 
@@ -42,27 +49,28 @@ export default class PredictiveMethod extends PushSpikeMethod {
 
             if (this.attackData.enemy) {
                 const enemy = this.attackData.enemy;
-                if (enemy.visible) enemy.profilingData.tankUseHits[this.attackData.id][this.attackData.dt]--;
-                else enemy.profilingData.tankUseHits[this.attackData.id][this.attackData.dt]++;
+                const wpnHits = enemy.profilingData.tankUseHits[this.attackData.id];
+                if (wpnHits) {
+                    if (enemy.visible) wpnHits[this.attackData.dt]--;
+                    else wpnHits[this.attackData.dt]++;
+                }
             }
 
             this.attackData.dt = 0;
             this.attackData.enemy = undefined;
         }
 
-        const nearestEnemy = ModManager.enemyData.nearest;
+        const nearestEnemy = AutoPusher.targetEnemy ?? ModManager.enemyData.nearest;
         const spike = AutoPusher.theSpike;
         const player = Client.player;
 
         if (!spike) return;
         if (!nearestEnemy) return;
 
-        const enemyPos = nearestEnemy.real_position;
         const scale = 35.8 + spike.scale;
 
-        const willHitSpike = withinDist(nearestEnemy.next_position, spike, scale - .8);
-        const isHittingSpike = withinDist(enemyPos, spike, scale);
-        if (!willHitSpike && !isHittingSpike) return;
+        if (!withinDist(nearestEnemy.next_position, spike, scale - .8) &&
+            !withinDist(nearestEnemy.real_position, spike, scale)) return;
 
         const myPrimary = PlayerCombatManager.fetch(player, 0);
         if (myPrimary.reload !== 1 || AttackManager.getBullHitDamage(myPrimary.dmg) + spike.dmg < 100) return;
@@ -85,26 +93,25 @@ export default class PredictiveMethod extends PushSpikeMethod {
     execute(ctx: PushStrikeContext) {
         const { nearestEnemy, primary, spike, scale } = ctx;
 
-        const enemyPos = nearestEnemy.real_position;
-        const willHitSpike = withinDist(nearestEnemy.next_position, spike, scale - .8);
-        const isHittingSpike = withinDist(enemyPos, spike, scale);
-
-        if (!willHitSpike && !isHittingSpike) return;
         if (primary.reload !== 1) return;
+        if (!withinDist(nearestEnemy.next_position, spike, scale - .8) &&
+            !withinDist(nearestEnemy.real_position, spike, scale)) return;
 
         const tankUseHits = nearestEnemy.profilingData.tankUseHits[nearestEnemy.weaponIndex];
         if (!tankUseHits) return;
         let highestHits = -Infinity;
         let highestIndex = -Infinity;
 
-        for (let i = 0; i < tankUseHits.length; i++) {
-            if (tankUseHits[i] <= 0) {
+        for (let i = 1, len = tankUseHits.length; i < len; i++) {
+            const hits = tankUseHits[i];
+
+            if (hits <= 0) {
                 tankUseHits[i] = 0;
                 continue;
             }
 
-            if (highestHits < tankUseHits[i]) {
-                highestHits = tankUseHits[i];
+            if (hits > highestHits) {
+                highestHits = hits;
                 highestIndex = i;
             }
         }
@@ -118,8 +125,7 @@ export default class PredictiveMethod extends PushSpikeMethod {
         this.attackData.dt = highestIndex;
         this.attackData.enemy = nearestEnemy;
         this.attackData.id = nearestEnemy.weaponIndex;
-        this.hasAttacked = true;
 
-        this.commit();
+        this.commit(nearestEnemy, ctx.player);
     }
 }

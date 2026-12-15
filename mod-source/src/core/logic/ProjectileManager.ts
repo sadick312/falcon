@@ -10,7 +10,6 @@ import DefenseSystem from "@core/mod/defense/DefenseSystem";
 import GameEventTracker from "@core/mod/utils/GameEventTracker";
 import ModManager from "@core/ModManager";
 import PacketMap from "@root/utils/socket/PacketMap";
-import ScriptConfig from "@utils/config/ScriptConfig";
 import getDistSq from "@utils/geometry/getDistSq";
 import withinDist from "@utils/geometry/withinDist";
 import inRange from "@utils/math/inRange";
@@ -21,67 +20,129 @@ export default class ProjectileManager {
 
     static update() {
         const projectiles = this.simulationProjectiles.all;
+        const len = projectiles.length;
+        let hasActive = false;
 
-        for (let i = 0, len = projectiles.length; i < len; i++) {
-            if (projectiles[i].active) projectiles[i].update();
+        for (let i = 0; i < len; i++) {
+            const projectile = projectiles[i];
+            if (projectile.active) {
+                projectile.update();
+                if (projectile.active) hasActive = true;
+            }
         }
+
+        // Prevent unbounded projectile list growth during long sessions or hidden tabs
+        if (!hasActive && len > 64) {
+            this.simulationProjectiles.removeAll();
+            const visual = this.projectiles.all;
+            let anyVisualActive = false;
+            for (let i = 0, vlen = visual.length; i < vlen; i++) {
+                if (visual[i]?.active) {
+                    anyVisualActive = true;
+                    break;
+                }
+            }
+            if (!anyVisualActive) this.projectiles.removeAll();
+        }
+    }
+
+    private static readonly shotGeneration = new WeakMap<Player, number>();
+
+    static resetShots(player: Player) {
+        player.projFired = 0;
+        this.shotGeneration.set(player, (this.shotGeneration.get(player) ?? 0) + 1);
+    }
+
+    // Shots expire after SHOT_LIFETIME_TICKS brain ticks (was a 4 x 111 ms wall-clock setTimeout, which background
+    // tab throttling and replay speed changes stretched or shrank). FIFO: every shot gets the same lifetime.
+    private static readonly SHOT_LIFETIME_TICKS = 4;
+    private static readonly pendingShots: { source: Player; generation: number | undefined; expireTick: number }[] = [];
+    private static pendingShotsHead = 0;
+
+    static expireShots(tick: number) {
+        const queue = this.pendingShots;
+        let head = this.pendingShotsHead;
+        while (head < queue.length && queue[head].expireTick <= tick) {
+            const shot = queue[head++];
+            if (this.shotGeneration.get(shot.source) === shot.generation && shot.source.projFired > 0) shot.source.projFired--;
+        }
+        if (head === queue.length) {
+            queue.length = 0;
+            head = 0;
+        } else if (head >= 64) {
+            queue.splice(0, head);
+            head = 0;
+        }
+        this.pendingShotsHead = head;
+    }
+
+    static clearPendingShots() {
+        this.pendingShots.length = 0;
+        this.pendingShotsHead = 0;
     }
 
     private static bulletPositionBuffer = { x: 0, y: 0 };
     private static turretPositionBuffer = { x: 0, y: 0 };
 
     static add(x: number, y: number, dir: number, range: number, speed: number, indx: number, layer: number, sid: number) {
+        if (!Number.isInteger(indx) || !items.projectiles[indx] || !Number.isFinite(dir) ||
+            !Number.isFinite(x) || !Number.isFinite(y) || !Number.isFinite(speed) || !Number.isFinite(range)) return;
         const tick = ModManager.tick;
         const visiblePlayers = PlayerManager.players.visible.all;
         const bulletPosition = this.bulletPositionBuffer;
         const turretPosition = this.turretPositionBuffer;
 
-        bulletPosition.x = x - Math.cos(dir) * 70;
-        bulletPosition.y = y - Math.sin(dir) * 70;
+        const turretSpeed = speed === 1.5;
+        let bulletPositionReady = false;
 
-        turretPosition.x = x;
-        turretPosition.y = y;
+        if (turretSpeed) {
+            turretPosition.x = x;
+            turretPosition.y = y;
+        }
 
         let source: Player | null = null;
         let isTurret = false;
 
-        for (const player of visiblePlayers) {
-            const secondary = items.weapons[player.weaponData.secondary];
+        for (let i = 0, len = visiblePlayers.length; i < len; i++) {
+            const player = visiblePlayers[i];
+            if (!player) continue;
             const realPosition = player.real_position;
-            const nextPosition = player.next_position;
 
-            if (speed === 1.5 && (withinDist(realPosition, turretPosition, 35) || withinDist(nextPosition, turretPosition, 35))) {
+            if (turretSpeed && (withinDist(realPosition, turretPosition, 35) || withinDist(player.next_position, turretPosition, 35))) {
                 source = player;
                 isTurret = true;
                 break;
-            } else if (secondary && typeof secondary.projectile == "number" && withinDist(realPosition, bulletPosition, 35)) {
+            }
+
+            const secondary = items.weapons[player.weaponData.secondary];
+            if (!secondary || typeof secondary.projectile !== "number") continue;
+
+            if (!bulletPositionReady) {
+                bulletPosition.x = x - Math.cos(dir) * 70;
+                bulletPosition.y = y - Math.sin(dir) * 70;
+                bulletPositionReady = true;
+            }
+
+            if (withinDist(realPosition, bulletPosition, 35)) {
                 source = player;
                 break;
             }
         }
 
-        let assigned = false;
+        let owner = -1;
 
         if (source) {
             GameEventTracker.updateTracker(source.sid, PacketMap.SERVER_TO_CLIENT.ADD_PROJECTILE);
-            const simProj = this.simulationProjectiles.get(sid);
-
-            if (simProj && !simProj.active) {
-                simProj.init(indx, x, y, dir, speed, range, layer, source.sid);
-            } else {
-                this.simulationProjectiles.add(new SimulationProjectile(sid, indx, x, y, dir, speed, range, layer, source.sid));
-            }
-
-            if (!Client.isFriendly(source.sid) && !isTurret) {
+            owner = source.sid;
+            const hostile = !isTurret && !Client.isFriendly(source.sid);
+            if (hostile) {
                 source.projFired++;
 
                 if (source.projFired > 1) {
                     DefenseSystem.isBeingBowInstaed = true;
                 }
 
-                setTimeout(() => {
-                    source.projFired--;
-                }, ScriptConfig.SERVER_UPDATE_SPEED * 4);
+                this.pendingShots.push({ source, generation: this.shotGeneration.get(source), expireTick: tick + this.SHOT_LIFETIME_TICKS });
             }
 
             if (isTurret) {
@@ -90,13 +151,12 @@ export default class ProjectileManager {
             } else {
                 const weaponID = speed == 1.6 ? 9 : speed == 2.5 ? 12 : speed == 2 ? 13 : 15;
 
-                if (Client.player && !Client.isFriendly(source.sid)) {
-                    const isDiaPolearm = source.weaponData.primary === WEAPON_ID_MAP.POLEARM && source.weaponData.primaryVariant >= WEAPON_VARIANT_MAP.DIAMOND;
-                    const isUsingOneTickSecondary = weaponID === WEAPON_ID_MAP.CROSSBOW || weaponID === WEAPON_ID_MAP.REPEATER_CROSSBOW;
-                    const distanceSq = getDistSq(source.real_position, Client.player.real_position);
-                    const rangedThreats = ModManager.enemyData.rangedInstaThreats > 0;
+                if (hostile && Client.player && ModManager.enemyData.rangedInstaThreats > 0 &&
+                    (weaponID === WEAPON_ID_MAP.CROSSBOW || weaponID === WEAPON_ID_MAP.REPEATER_CROSSBOW)) {
+                    const weaponData = source.weaponData;
 
-                    if (isDiaPolearm && inRange(distanceSq, 90000, 136900) && rangedThreats && isUsingOneTickSecondary) {
+                    if (weaponData.primary === WEAPON_ID_MAP.POLEARM && weaponData.primaryVariant >= WEAPON_VARIANT_MAP.DIAMOND &&
+                        inRange(getDistSq(source.real_position, Client.player.real_position), 90000, 136900)) {
                         DefenseSystem.isBeingBowInstaed = true;
                         DefenseSystem.forceSoldierTicks += 3;
                         source.ignoreDamageConsideration = true;
@@ -110,7 +170,6 @@ export default class ProjectileManager {
                 source.weaponData.lastSecondaryTickHit = tick;
             }
 
-            assigned = true;
         } else if (speed === 1.5) {
             const allTurrets = ObjectManager.allTurrets.all;
 
@@ -119,31 +178,21 @@ export default class ProjectileManager {
                 if (getDistSq(turretPosition, gameObject) > 5) continue;
 
                 // turret object always has ownerSID defined (at least it should)
-                const simProj = this.simulationProjectiles.get(sid);
-                if (simProj && !simProj.active) {
-                    simProj.init(indx, x, y, dir, speed, range, layer, gameObject.ownerSID!);
-                } else {
-                    this.simulationProjectiles.add(new SimulationProjectile(sid, indx, x, y, dir, speed, range, layer, gameObject.ownerSID!));
-                }
-
-                assigned = true;
+                owner = gameObject.ownerSID ?? -1;
                 break;
             }
         }
 
         // did not assign source to projectile so just assume it is enemy
-        if (!assigned) {
-            const simProj = this.simulationProjectiles.get(sid);
-
-            if (simProj && !simProj.active) {
-                simProj.init(indx, x, y, dir, speed, range, layer, -1);
-            } else {
-                this.simulationProjectiles.add(new SimulationProjectile(sid, indx, x, y, dir, speed, range, layer, -1));
-            }
+        const simProj = this.simulationProjectiles.get(sid);
+        if (!simProj) {
+            this.simulationProjectiles.add(new SimulationProjectile(sid, indx, x, y, dir, speed, range, layer, owner));
+        } else {
+            simProj.init(indx, x, y, dir, speed, range, layer, owner);
         }
 
         const hadProj = this.projectiles.get(sid);
-        if (hadProj && !hadProj.active) {
+        if (hadProj) {
             hadProj.init(x, y, dir, range, speed, layer, indx);
         } else {
             const proj = new Projectile(x, y, dir, range, speed, sid, layer, indx);

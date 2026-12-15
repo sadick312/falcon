@@ -1,4 +1,3 @@
-import items from "@constants/items";
 import Player from "@constants/Player";
 import Client from "@core/Client";
 import PlayerCombatManager, { WeaponFetchData } from "@core/logic/players/core/PlayerCombatManager";
@@ -8,6 +7,7 @@ import AttackQueuePool, { AttackQueue } from "@core/mod/combat/core/AttackQueueP
 import CombatModule from "@core/mod/combat/utils/CombatModule";
 import CombatUtils from "@core/mod/combat/utils/CombatUtils";
 import HatSystem from "@core/mod/defense/defense-modules/HatSystem";
+import AutoBreaker from "@core/mod/defense/modules/AutoBreaker";
 import ModManager from "@core/ModManager";
 import Menu from "@menu/Menu";
 import MovementPhysicsSimulator, { DamageSimAction, KnockbackSimAction } from "@simulation/MovementPhysicsSimulator";
@@ -32,6 +32,7 @@ export default class AutoAttacker extends CombatModule {
         if (!HatSystem.allowHatSwitch()) return false;
         if (!ModManager.enemyData.nearest) return false;
         if (!Menu.getValue("attackFactoringKB:hits")) return false;
+        if (Client.player.trap && AutoBreaker.allSpikesBuffer.length) return false;
         return true;
     }
 
@@ -69,33 +70,26 @@ export default class AutoAttacker extends CombatModule {
         sameTickKbAction.knockPower = nextTickKbAction.knockPower = primary.totalKnock;
         sameTickKbAction.pos = nextTickKbAction.pos = player.real_position;
 
-        if (PlayerStateManager.updatesBefore(myPositionalSpot, enemyPositionalSpot)) {
-            sameTickKbAction.dontUse = false;
-            nextTickKbAction.dontUse = true;
-        } else {
-            sameTickKbAction.dontUse = true;
-            nextTickKbAction.dontUse = false;
-        }
+        const sameTick = PlayerStateManager.updatesBefore(myPositionalSpot, enemyPositionalSpot);
+        sameTickKbAction.dontUse = !sameTick;
+        nextTickKbAction.dontUse = sameTick;
     }
 
     execute() {
-        const nearestEnemy = ModManager.enemyData.nearest!;
-        if (nearestEnemy.trap) return;
-
+        const nearestEnemy = ModManager.enemyData.nearest;
         const player = Client.player;
+        if (!player || !nearestEnemy || nearestEnemy.trap) return;
+
         const primary = PlayerCombatManager.fetch(player, 0);
         if (primary.reload !== 1) return;
 
-        const primaryRange = items.weapons[primary.id].range
-        if (!CombatUtils.getCombatDistance(player, nearestEnemy, primaryRange)) return;
+        if (!CombatUtils.canAttack(nearestEnemy, player, primary.id)) return;
 
         this.modifyActions(player, nearestEnemy, primary);
 
-        const simResult = MovementPhysicsSimulator.simulate(nearestEnemy.getSimulationState(), this.simulationActions, 1);
-        const hasHitSpikes = simResult.spikesHit >= 3; // ensures shame gain
-        const enemyKilled = simResult.pitTrapped || simResult.oneTicked; // enemy literally dies if these happen
-        const damagedEnemyEnough = hasHitSpikes || enemyKilled;
-        if (!damagedEnemyEnough) return;
+        const ticks = this.simulationActions[1][0].dontUse ? 1 : 2;
+        const simResult = MovementPhysicsSimulator.simulate(nearestEnemy.getSimulationState(), this.simulationActions, ticks);
+        if (!(simResult.spikesHit >= 3 || simResult.pitTrapped || simResult.oneTicked)) return;
 
         const attackAction = this.attackAction;
         attackAction.grade = 0; // reset

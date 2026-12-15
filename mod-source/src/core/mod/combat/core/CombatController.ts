@@ -1,17 +1,19 @@
 import { ais } from "@constants/Ai";
 import items, { WEAPON_ID_MAP } from "@constants/items";
-import { STORE_ACCESSORY_ID, STORE_ACCESSORY_MAP, STORE_HAT_ID, STORE_HAT_MAP } from "@constants/store";
+import { STORE_HAT_ID, STORE_HAT_MAP } from "@constants/store";
 import Client from "@core/Client";
 import ObjectManager from "@core/logic/ObjectManager";
 import AttackManager from "@core/mod/combat/core/AttackManager";
 import AttackQueuePool, { AttackAction } from "@core/mod/combat/core/AttackQueuePool";
 import HatSystem from "@core/mod/defense/defense-modules/HatSystem";
+import MovementManager from "@core/mod/defense/defense-modules/MovementManager";
 import AutoBreaker from "@core/mod/defense/modules/AutoBreaker";
 import ObjectBreaker from "@core/mod/defense/modules/ObjectBreaker";
 import ModManager from "@core/ModManager";
 import Menu from "@menu/Menu";
 import AutoGrinder from "@placing/modules/AutoGrinder";
 import PacketMap from "@root/utils/socket/PacketMap";
+import TickArbiter, { ArbiterPriority, ArbiterSlot } from "@core/utils/TickArbiter";
 import { Input } from "@ui/Hook";
 import withinDist from "@utils/geometry/withinDist";
 
@@ -19,6 +21,7 @@ type CombatControllerMode = "autobreak" | "tankspam" | "autobreakspike" | "bulls
 
 export default class CombatController {
     static tankSpam = false;
+    static manualAutoGather = false;
     static attackState = {
         confirm: false,
         status: false
@@ -27,7 +30,31 @@ export default class CombatController {
     static mustBeSoldier = false;
     static currentMode: CombatControllerMode = "none";
     static skinIndex: STORE_HAT_ID = STORE_HAT_MAP.IGNORE;
-    static tailIndex: STORE_ACCESSORY_ID = STORE_ACCESSORY_MAP.IGNORE;
+    static suppressAttackThisTick = false;
+    static weaponSelectRequested = false;
+    private static lastWalkHold = -Infinity;
+
+    static beginTick() {
+        this.currentMode = "none";
+        this.skinIndex = STORE_HAT_MAP.IGNORE;
+        this.mustBeSoldier = false;
+        this.attackState.confirm = false;
+        this.suppressAttackThisTick = false;
+        this.weaponSelectRequested = false;
+    }
+
+    static suppressAttack() {
+        this.attackState.confirm = false;
+        this.suppressAttackThisTick = true;
+    }
+
+    static reset() {
+        this.beginTick();
+        this.tankSpam = false;
+        this.manualAutoGather = false;
+        this.attackState.status = false;
+        this.lastWalkHold = -Infinity;
+    }
 
     static bestWeaponForBreak(): number;
     static bestWeaponForBreak(mode: "id"): number;
@@ -45,12 +72,24 @@ export default class CombatController {
 
     static selectWeapon(id: number = Client.weaponIndex, requiredSwitchCheck?: boolean) {
         if (this.needsWeaponSwitch(id) && requiredSwitchCheck) return;
+        const prio = this.currentMode === "autobreak" || this.currentMode === "autobreakspike"
+            ? ArbiterPriority.ESCAPE
+            : AttackManager.currentAttackAction
+                ? ArbiterPriority.KILL
+                : ArbiterPriority.PRESSURE;
+        TickArbiter.observe(ArbiterSlot.HELD_ITEM, prio, "weapon");
         Client.socket.sendMsg(PacketMap.CLIENT_TO_SERVER.SELECT_TO_BUILD, id, true);
+        this.weaponSelectRequested = true;
         Client.weaponIndex = id;
     }
 
+    /** Despite the name: true when `id` is already in hand, so a select can be skipped. */
     static needsWeaponSwitch(id: number) {
-        return Client.weaponIndex === id && Client.player.weaponIndex === id;
+        const player = Client.player;
+        // The server keeps weaponIndex while an item is held (buildIndex >= 0): a manual item key (1-9) or a
+        // place the server rejected leaves the item in hand, and every "hit" then tries to place it instead
+        // of swinging. Only skip the select when the server shows no item held.
+        return Client.weaponIndex === id && player.weaponIndex === id && !(player.buildIndex >= 0);
     }
 
     static sendAutoGather() {
@@ -58,7 +97,7 @@ export default class CombatController {
     }
 
     static hitOnce() {
-        if (Client.player.health <= 0) return;
+        if (Client.player.health <= 0 || this.suppressAttackThisTick) return;
         this.attackState.confirm = true;
     }
 
@@ -66,11 +105,21 @@ export default class CombatController {
         ObjectBreaker.gameObjectQueue.length = 0;
     }
 
+    private static hasWeapon(weapons: readonly number[], wpnId: number) {
+        return weapons[0] === wpnId || weapons[1] === wpnId;
+    }
+
     private static manageHitAction(currentKillAction: Readonly<AttackAction | undefined>) {
         if (!currentKillAction) return false;
         const nearestEnemy = ModManager.enemyData.nearest;
 
-        if (!HatSystem.allowHatSwitch()) {
+        const forcedHat = HatSystem.forcedDefenseHat();
+        const hatIncompatible =
+            forcedHat !== STORE_HAT_MAP.IGNORE &&
+            !currentKillAction.skinData[1] &&
+            currentKillAction.skinData[0] !== forcedHat;
+
+        if (!this.hasWeapon(Client.player.weapons, currentKillAction.wpnId) || hatIncompatible) {
             AttackManager.stopAttackAction();
             return false;
         }
@@ -94,35 +143,71 @@ export default class CombatController {
             ModManager.activityList.push(currentKillAction.reason);
 
         this.selectWeapon(currentKillAction.wpnId);
-        if (!currentKillAction.noAttack)
+        if (currentKillAction.noAttack) {
+            this.suppressAttack();
+        } else {
             this.hitOnce();
+        }
 
         return true;
     }
 
+    static reconcileDefense() {
+        const action = AttackManager.currentAttackAction;
+        if (!action) return;
+
+        const forcedHat = HatSystem.forcedDefenseHat();
+        if (forcedHat === STORE_HAT_MAP.IGNORE) return;
+
+        const requestedId = action.skinData[0];
+        const isAccessory = action.skinData[1];
+        if (isAccessory || requestedId === forcedHat) return;
+
+        this.suppressAttack();
+        AttackManager.stopAttackAction();
+        ModManager.activityList.push("defenseCancelAttack");
+    }
+
     static postTick() {
         const player = Client.player;
+        if (!player) return;
         const currentKillAction = AttackManager.currentAttackAction;
-        if (!currentKillAction) return;
+        if (
+            !currentKillAction &&
+            this.attackState.confirm &&
+            (this.currentMode === "object breaking" || this.currentMode === "pit object breaking") &&
+            this.skinIndex === STORE_HAT_MAP.TANK_GEAR &&
+            ModManager.tick !== this.lastWalkHold + 1 &&
+            (!HatSystem.allowHatSwitch() || HatSystem.wornHat() !== STORE_HAT_MAP.TANK_GEAR)
+        ) {
+            this.lastWalkHold = ModManager.tick;
+            this.suppressAttack();
+        }
+    }
 
-        const wpnId = currentKillAction.wpnId;
-        if (!currentKillAction.noAttack && player.weapons.includes(wpnId) && items.weapons[wpnId].projectile !== undefined)
-            player.reloads[currentKillAction.wpnId] = 0;
+    static commitProjectileReload() {
+        const action = AttackManager.currentAttackAction;
+        const player = Client.player;
+        if (!player || !action || action.noAttack) return;
+        if (this.suppressAttackThisTick || !this.attackState.status) return;
+
+        const wpnId = action.wpnId;
+        if (this.hasWeapon(player.weapons, wpnId) && items.weapons[wpnId]?.projectile !== undefined) {
+            player.reloads[wpnId] = 0;
+        }
     }
 
     private static bullHitSequence = AttackQueuePool.createAttackSequence();
     private static checkReload(group: 0 | 1) {
         const player = Client.player;
-        const weapons = player.weapons;
+        const weaponId = player.weapons[group];
 
-        if (player.getReload(group) !== 1) {
-            ModManager.activityList.push(`reloading${group === 1 ? "Secondary" : "Primary"}`);
-            this.selectWeapon(weapons[group], true);
-            return true;
-        }
+        if (typeof weaponId !== "number" || player.getReload(group) === 1) return false;
 
-        return false;
-    };
+        ModManager.activityList.push(group === 1 ? "reloadingSecondary" : "reloadingPrimary");
+        this.selectWeapon(weaponId, true);
+        return true;
+    }
 
     private static tankSpamTargetBuf = { hasAny: false, hasBuilding: false };
 
@@ -133,13 +218,18 @@ export default class CombatController {
 
         const player = Client.player;
         const range = (items.weapons[weaponId]?.range ?? 65) + 45;
-        const closeObjects = ObjectManager.pool.closeObjects;
+        const playerPos = player.real_position;
+        const playerNext = player.next_position;
+        const closeObjects = ObjectManager.pool.placementCandidates(playerPos, range, playerNext);
 
         for (let i = 0, len = closeObjects.length; i < len; i++) {
             const obj = closeObjects[i];
-            if (!obj.active) continue;
+            if (!obj.active || obj.isGhost) continue;
+            if (res.hasAny && !obj.hasHealth) continue;
+
             const hitDist = range + obj.scale;
-            if (!withinDist(player.real_position, obj, hitDist) && !withinDist(player.next_position, obj, hitDist)) continue;
+            if (!withinDist(playerPos, obj, hitDist) && !withinDist(playerNext, obj, hitDist)) continue;
+
             res.hasAny = true;
             if (obj.hasHealth) {
                 res.hasBuilding = true;
@@ -170,12 +260,13 @@ export default class CombatController {
     static main() {
         try {
             const player = Client.player;
+            if (!player) return;
             const weapons = player.weapons;
             const activityList = ModManager.activityList;
 
             this.currentMode = "none";
             this.skinIndex = STORE_HAT_MAP.IGNORE;
-            this.tailIndex = STORE_ACCESSORY_MAP.IGNORE;
+            this.mustBeSoldier = false;
 
             if (this.manageHitAction(AttackManager.currentAttackAction)) return;
 
@@ -186,12 +277,13 @@ export default class CombatController {
 
             if (this.tankSpam) {
                 activityList.push("tankSpam");
-                const bestId = Input.keys["ShiftLeft"] ? player.weapons[0] : this.bestWeaponForBreak();
-                const targets = this.scanTankSpamTargets(bestId);
+                const bestId = Input.keys["ShiftLeft"] ? weapons[0] : this.bestWeaponForBreak();
 
-                // Standing still: spam every reload, Tank Gear on the hit tick, Soldier between (user rule 2026-12-09).
-                // Walking: only with a target, so Tank Gear (spdMult 0.3) doesn't brake the walk.
-                const isStill = typeof Client.lastMoveDir !== "number";
+                // Standing still always permits a hit and Tank Gear.
+                // Walking requires a target, and Tank Gear requires a building.
+                const isStill = typeof MovementManager.getMoveDir(true) !== "number";
+                const targets = isStill ? this.tankSpamTargetBuf : this.scanTankSpamTargets(bestId);
+
                 if (targets.hasAny || isStill) {
                     this.currentMode = "tankspam";
                     this.selectWeapon(bestId, true);
@@ -204,12 +296,6 @@ export default class CombatController {
                 }
             }
 
-            if (AutoGrinder.main()) {
-                this.currentMode = "autogrind";
-                activityList.push("autoGrind");
-                return;
-            }
-
             if (Input.keys["Space"]) {
                 this.currentMode = "bullspam";
                 activityList.push("bullSpam");
@@ -218,13 +304,19 @@ export default class CombatController {
 
                 if (player.getReload(0) === 1) {
                     if (HatSystem.allowHatSwitch()) {
-                        this.skinIndex = id === WEAPON_ID_MAP.DAGGERS ? STORE_HAT_MAP.SOLDIER_HELMET : STORE_HAT_MAP.BULL_HELMET;
+                        this.skinIndex = AttackManager.getBullHitHat(id);
                     }
                     AttackManager.prepareBullHitSequence(this.bullHitSequence);
                     AttackManager.setAttackAction(this.bullHitSequence[0]);
                     this.manageHitAction(AttackManager.currentAttackAction);
                 }
 
+                return;
+            }
+
+            if (AutoGrinder.main()) {
+                this.currentMode = "autogrind";
+                activityList.push("autoGrind");
                 return;
             }
 

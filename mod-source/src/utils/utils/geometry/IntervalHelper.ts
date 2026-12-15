@@ -12,10 +12,10 @@ export type Interval = [start: number, end: number];
 export default class IntervalHelper {
     private static readonly MAX_INTERVALS = 64;
     public static readonly intervalBuffer: Interval[] = Array.from({ length: IntervalHelper.MAX_INTERVALS }, () => [0, 0]);
-    public static intervalBufferLength = 0;
 
     public static readonly computeBuffer: Interval[] = Array.from({ length: 2 }, () => [0, 0]);
-    public static computeBufferLength = 0;
+
+    private static readonly scratchBuffer: Interval[] = Array.from({ length: IntervalHelper.MAX_INTERVALS }, () => [0, 0]);
 
     static subtractInterval(
         inputCount: number,
@@ -25,10 +25,25 @@ export default class IntervalHelper {
     ): number {
         let resultCount = 0;
         const out = IntervalHelper.intervalBuffer;
+        inputCount = Math.min(inputCount, inputBuffer.length);
+        while (out.length < inputCount * 2) {
+            out.push([0, 0]);
+            IntervalHelper.scratchBuffer.push([0, 0]);
+        }
+        let source = inputBuffer;
+        if (source === out) {
+            const copyCount = Math.min(inputCount, out.length);
+            const scratch = IntervalHelper.scratchBuffer;
+            for (let i = 0; i < copyCount; i++) {
+                scratch[i][0] = out[i][0];
+                scratch[i][1] = out[i][1];
+            }
+            source = scratch;
+        }
 
-        for (let i = 0; i < inputCount; i++) {
-            const iStart = inputBuffer[i][0];
-            const iEnd = inputBuffer[i][1];
+        for (let i = 0; i < inputCount && resultCount < out.length; i++) {
+            const iStart = source[i][0];
+            const iEnd = source[i][1];
 
             if (bEnd <= iStart || bStart >= iEnd) {
                 out[resultCount][0] = iStart;
@@ -43,20 +58,18 @@ export default class IntervalHelper {
                 resultCount++;
             }
 
-            if (bEnd < iEnd) {
+            if (bEnd < iEnd && resultCount < out.length) {
                 out[resultCount][0] = bEnd;
                 out[resultCount][1] = iEnd;
                 resultCount++;
             }
         }
 
-        IntervalHelper.intervalBufferLength = resultCount;
         return resultCount;
     }
 
-    static computeInterval(playerPos: Point, obj: GameObject, item: ListItem): number {
+    static computeInterval(playerPos: Point, obj: GameObject, item: ListItem, placementOffset = placeDistance(item)): number {
         const itemScale = item.scale;
-        const placementOffset = placeDistance(item);
         const placeDistanceSq = placementOffset * placementOffset;
 
         const objScale = obj.blocker ? obj.blocker : (obj.getScale(0.6, obj.isItem) - 0.05);
@@ -66,18 +79,24 @@ export default class IntervalHelper {
         const distanceSq = getDistSq(playerPos, obj);
 
         if (distanceSq > maxReach * maxReach) {
-            IntervalHelper.computeBufferLength = 0;
             return 0;
         }
 
         if ((obj.blocker && distanceSq < AngleFinder.CLOSEST_BLOCKER_DISTANCE_SQ) || distanceSq < AngleFinder.CLOSEST_OBJ_DISTANCE_SQ) {
             IntervalHelper.computeBuffer[0][0] = 0;
             IntervalHelper.computeBuffer[0][1] = Math.PI * 2;
-            IntervalHelper.computeBufferLength = 1;
             return 1;
         }
 
         const distance = Math.sqrt(distanceSq);
+        if (totalRadius >= distance + placementOffset) {
+            IntervalHelper.computeBuffer[0][0] = 0;
+            IntervalHelper.computeBuffer[0][1] = Math.PI * 2;
+            return 1;
+        }
+        if (distance === 0 || placementOffset === 0 || placementOffset >= distance + totalRadius) {
+            return 0;
+        }
         const num = placeDistanceSq + distanceSq - (totalRadius * totalRadius);
         const den = 2 * distance * placementOffset;
 
@@ -95,13 +114,11 @@ export default class IntervalHelper {
             IntervalHelper.computeBuffer[0][1] = Math.PI * 2;
             IntervalHelper.computeBuffer[1][0] = 0;
             IntervalHelper.computeBuffer[1][1] = end;
-            IntervalHelper.computeBufferLength = 2;
             return 2;
         }
 
         IntervalHelper.computeBuffer[0][0] = start;
         IntervalHelper.computeBuffer[0][1] = end;
-        IntervalHelper.computeBufferLength = 1;
         return 1;
     }
 }

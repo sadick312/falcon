@@ -24,6 +24,7 @@ interface AllocationPool {
 }
 
 export default class PacketTracker {
+    static generation = 0;
     private static isInitialized = false;
     private static history = new Float64Array(500);
 
@@ -35,10 +36,13 @@ export default class PacketTracker {
     private static queuedPackets = 0;
     static TOTAL_FOOD = 3;
 
-    private static get maxCapacity() {
-        const parsed = parseInt(Menu.getValue("packetBudgetLimit"));
-        return isNaN(parsed) ? 80 : parsed;
-    };
+    private static limitSetting?: string;
+    private static strictnessSetting?: string;
+    private static capacity = 60;
+    private static ticksAhead = 2;
+
+    // One hint for now and one for each of the four prediction horizons.
+    private static readonly recentCounts = new Uint16Array(5);
 
     private static preallocationPool: AllocationPool = {
         ATTACK: PacketAllocationPool.ATTACK,
@@ -50,12 +54,13 @@ export default class PacketTracker {
     };
 
     static init() {
+        this.generation++;
         this.isInitialized = true;
         this.head = 0;
         this.count = 0;
         this.reservedPackets = 0;
         this.queuedPackets = 0;
-        this.history.fill(0);
+        this.recentCounts.fill(0);
         this.allocate();
     }
 
@@ -65,15 +70,25 @@ export default class PacketTracker {
 
     static adjustFoodAllocation(foodID: number) {
         const val = HealerUtils.getFoodValue(foodID);
+        if (!(val > 0)) return;
         const total = Math.ceil(100 / val);
 
         if (total === this.TOTAL_FOOD) return;
+        const oldCost = PacketAllocationPool.FOOD * this.TOTAL_FOOD;
+        const newCost = PacketAllocationPool.FOOD * total;
         this.TOTAL_FOOD = total;
 
-        const totalFoodCost = PacketAllocationPool.FOOD * this.TOTAL_FOOD;
         this.BASELINE = PacketAllocationPool.ATTACK + PacketAllocationPool.AIM +
-            PacketAllocationPool.HAT_SWITCH + totalFoodCost +
+            PacketAllocationPool.HAT_SWITCH + newCost +
             PacketAllocationPool.MOVE + PacketAllocationPool.WEAPON_SELECT;
+
+        if (this.isInitialized) {
+            const prevRemaining = this.preallocationPool.FOOD;
+            const consumed = Math.max(0, oldCost - prevRemaining);
+            const nextRemaining = Math.max(0, newCost - consumed);
+            this.preallocationPool.FOOD = nextRemaining;
+            this.currentBaseline += nextRemaining - prevRemaining;
+        }
     }
 
     static allocate() {
@@ -112,26 +127,40 @@ export default class PacketTracker {
 
     static request(type: keyof typeof PacketAllocationPool, amount: number, paddingAmount: number = 0) {
         if (!this.isInitialized) return 0;
+        if (!Number.isFinite(amount) || amount <= 0) return 0;
+        amount = Math.floor(amount);
         if (amount <= 0) return 0;
+        const padding = Number.isFinite(paddingAmount) ? Math.max(0, paddingAmount) : 0;
 
-        const halfAvgPing = PingTracker.getAveragePing() / 2;
-        const realNow = performance.now() - halfAvgPing;
+        const now = performance.now();
         const unitCost = PacketAllocationPool[type];
-
         const reserved = this.currentBaseline + this.reservedPackets + this.queuedPackets;
-        const capacity = this.maxCapacity;
-        const maxAllowedCost = capacity - this.getCurrent() - reserved;
+        const limit = Menu.getValue("packetBudgetLimit");
+        if (limit !== this.limitSetting) {
+            this.limitSetting = limit;
+            const parsed = parseInt(limit);
+            this.capacity = isNaN(parsed) ? 60 : parsed;
+        }
+        const capacity = this.capacity;
+        const maxAllowedCost = capacity - this.countAt(now) - reserved;
         if (maxAllowedCost < unitCost) return 0;
 
         amount = Math.min(amount, Math.floor(maxAllowedCost / unitCost));
-        const ticksAhead = parseInt(Menu.getValue("packetBudgetStrictness"));
-        const ticksToPredict = isNaN(ticksAhead) ? 2 : ticksAhead;
+        const strictness = Menu.getValue("packetBudgetStrictness");
+        if (strictness !== this.strictnessSetting) {
+            this.strictnessSetting = strictness;
+            const parsed = parseInt(strictness);
+            this.ticksAhead = isNaN(parsed) ? 2 : parsed;
+        }
 
-        for (let i = 1; i <= ticksToPredict; i++) {
+        // Same ping source (median) as HatSystem echo windows and preplace timing.
+        const halfAvgPing = PingTracker.getSmoothedPing() / 2;
+        const realNow = now - halfAvgPing;
+        for (let i = 1; i <= this.ticksAhead; i++) {
             const futureTime = realNow + (ScriptConfig.SERVER_UPDATE_SPEED * i) - (halfAvgPing * i);
-            const futureHeadroom = capacity - this.countAt(futureTime) - reserved - i * this.BASELINE;
+            const futureHeadroom = capacity - this.countAt(futureTime, i) - reserved - i * this.BASELINE;
 
-            if (futureHeadroom < unitCost + paddingAmount) return 0;
+            if (futureHeadroom < unitCost + padding) return 0;
             amount = Math.min(amount, Math.floor(futureHeadroom / unitCost));
         }
 
@@ -142,9 +171,7 @@ export default class PacketTracker {
         if (!this.isInitialized) return;
 
         const now = performance.now();
-        if (this.history[this.head] > 0 && now - this.history[this.head] <= 1e3) return;
-
-        this.history[this.head] = now
+        this.history[this.head] = now;
         this.head = (this.head + 1) % this.history.length;
         this.count = Math.min(this.count + 1, this.history.length);
     }
@@ -154,11 +181,24 @@ export default class PacketTracker {
     }
 
     static queue() { this.queuedPackets++; }
-    static dequeue() { this.queuedPackets--; }
+    // Static arrow so it can be passed as a TaskScheduler onCancel without binding.
+    static readonly dequeue = () => { if (PacketTracker.queuedPackets) PacketTracker.queuedPackets--; };
 
     // The history is chronological, even across wrap. Do not discard expired
     // entries here: a high-ping prediction may query an earlier instant.
-    private static countAt(now: number) {
+    private static countAt(now: number, horizon = 0) {
+        if (!this.count) return 0;
+        // Validate both sides of the previous expiry boundary. This remains
+        // exact across writes, ring wrap and a prediction moving backwards.
+        if (horizon < this.recentCounts.length) {
+            const hint = this.recentCounts[horizon];
+            const history = this.history;
+            let first = this.head - hint;
+            if (first < 0) first += history.length;
+            if (hint <= this.count && (!hint || now - history[first] <= 1000) &&
+                (hint === this.count || now - history[first ? first - 1 : history.length - 1] > 1000)) return hint;
+        }
+
         let lo = 0, hi = this.count;
         while (lo < hi) {
             const mid = (lo + hi) >>> 1;
@@ -167,6 +207,7 @@ export default class PacketTracker {
             if (now - time > 1000) hi = mid;
             else lo = mid + 1;
         }
+        if (horizon < this.recentCounts.length) this.recentCounts[horizon] = lo;
         return lo;
     }
 }

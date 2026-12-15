@@ -6,6 +6,7 @@ import AttackQueuePool, { AttackQueue } from "@core/mod/combat/core/AttackQueueP
 import CombatModule from "@core/mod/combat/utils/CombatModule";
 import CombatUtils from "@core/mod/combat/utils/CombatUtils";
 import HatSystem from "@core/mod/defense/defense-modules/HatSystem";
+import AutoBreaker from "@core/mod/defense/modules/AutoBreaker";
 import ModManager from "@core/ModManager";
 import Menu from "@menu/Menu";
 
@@ -44,6 +45,8 @@ export default class ShameGrinder extends CombatModule {
         this.attackAction.cost = 1;
     }
 
+    reset() { this.forget(-1); }
+
     private forget(sid: number) {
         this.targetSid = sid;
         this.fakes = 0;
@@ -60,15 +63,15 @@ export default class ShameGrinder extends CombatModule {
 
     /** Whether Apple Insta should wait this tick because the enemy is still being ground down. */
     holdsAppleInsta() {
-        if (!ShameGrinder.isOn()) return false;
         const enemy = ModManager.enemyData.nearest;
-        return !!enemy && !!enemy.trap && enemy.sid === this.targetSid && !this.finished;
+        if (!enemy || !enemy.trap || enemy.sid !== this.targetSid || this.finished) return false;
+        return ShameGrinder.isOn();
     }
 
     update() {
         const enemy = ModManager.enemyData.nearest;
 
-        if (!enemy || !enemy.trap) {
+        if (!enemy || !enemy.trap || enemy.trap.active === false || enemy.trap.isGhost) {
             if (this.targetSid !== -1) this.forget(-1);
             return;
         }
@@ -101,9 +104,9 @@ export default class ShameGrinder extends CombatModule {
     }
 
     protected canExecute() {
-        if (!ShameGrinder.isOn()) return false;
         if (AttackManager.isAttacking()) return false;
         if (!HatSystem.allowHatSwitch()) return false;
+        if (Client.player.trap && AutoBreaker.allSpikesBuffer.length) return false;
         if (AttackManager.checkForAutoPushingStatus()) return false;
         return this.holdsAppleInsta();
     }

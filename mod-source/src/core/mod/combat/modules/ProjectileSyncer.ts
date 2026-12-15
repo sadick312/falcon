@@ -1,4 +1,3 @@
-import items from "@constants/items";
 import Client from "@core/Client";
 import PlayerCombatManager from "@core/logic/players/core/PlayerCombatManager";
 import AttackManager from "@core/mod/combat/core/AttackManager";
@@ -30,18 +29,21 @@ export default class ProjectileSyncer extends CombatModule {
 
     protected execute() {
         const myPlayer = Client.player;
-        const nearestEnemy = ModManager.enemyData.nearest!;
-        if (nearestEnemy.turretThreats === 0 && nearestEnemy.projDamages.length === 0) return;
+        const nearestEnemy = ModManager.enemyData.nearest;
+        if (!myPlayer || !nearestEnemy) return;
+
+        const turretThreats = nearestEnemy.turretThreats;
+        const damages = nearestEnemy.projDamages;
+        const count = damages.length;
+        if (turretThreats === 0 && count === 0) return;
 
         const primary = PlayerCombatManager.fetch(myPlayer, 0);
         if (primary.reload !== 1) return;
+        if (!CombatUtils.canAttack(nearestEnemy, myPlayer, primary.id)) return;
 
-        const weaponRange = items.weapons[primary.id].range;
-        if (!CombatUtils.getCombatDistance(myPlayer, nearestEnemy, weaponRange)) return;
-
-        let totalDamage = nearestEnemy.turretThreats * 25;
-        for (let i = 0, len = nearestEnemy.projDamages.length; i < len; i++) {
-            totalDamage += nearestEnemy.projDamages[i];
+        let totalDamage = turretThreats * 25;
+        for (let i = 0; i < count; i++) {
+            totalDamage += damages[i];
         }
 
         if (AttackManager.getBullHitDamage(primary.dmg) + totalDamage < 100) return;

@@ -26,7 +26,9 @@ import GameEventTracker from "@core/mod/utils/GameEventTracker";
 import PingTracker from "@core/mod/utils/PingTracker";
 import PacketBatcher from "@core/utils/PacketBatcher";
 import PacketTracker from "@core/utils/PacketTracker";
+import PacketRecorder from "@services/packet-recorder/PacketRecorder";
 import Menu, { ChatLog } from "@menu/Menu";
+import TickArbiter, { ArbiterPriority, ArbiterSlot } from "@core/utils/TickArbiter";
 import TickProfiler from "@core/utils/TickProfiler";
 import { Point } from "@mod-types/index";
 import AutoGrinder from "@placing/modules/AutoGrinder";
@@ -37,8 +39,7 @@ import getAngleDist from "@utils/angle/getAngleDist";
 import getDir from "@utils/angle/getDir";
 import ScriptConfig from "@utils/config/ScriptConfig";
 import getElem from "@utils/dom/getElem";
-import getDist from "@utils/geometry/getDist";
-import withinDist from "@utils/geometry/withinDist";
+import getDistSq from "@utils/geometry/getDistSq";
 
 type TickTask = () => void;
 
@@ -85,6 +86,8 @@ const activityListDisplay = getElem("activity-list-display");
 
 export default class ModManager {
     static tick = 0;
+    /** Real server updates only (watchdog lag ticks excluded). Use for anything aligned to the server's 9-tick regen cycle. */
+    static serverTick = 0;
     static activityList: string[] = [];
     static willBreakObjects: GameObject[] = [];
     static enemyData: IEnemyData = {
@@ -96,7 +99,29 @@ export default class ModManager {
     };
 
     static brainState: ModBrainState = this.createDefaultState();
+    private static readonly brainTemplate: ModBrainState = this.createDefaultState();
+    private static readonly reusableBrain: ModBrainState = { ...this.brainTemplate };
+    private static readonly nestedDefaults: ModBrainState = this.createDefaultState();
     private static tickQueue: TickTask[] = [];
+
+    private static resetBrainState(): ModBrainState {
+        const s = Object.assign(this.reusableBrain, this.brainTemplate);
+        const d = this.nestedDefaults;
+
+        s.damages.length = 0;
+        s.sources.length = 0;
+        s.activityList.length = 0;
+        s.preHitStates.length = 0;
+        s.randomHitStates.length = 0;
+        s.latePreHitStates.length = 0;
+
+        Object.assign(s.breakerInternal, d.breakerInternal);
+        Object.assign(s.healingInternal, d.healingInternal);
+        Object.assign(s.spikeTickPot, d.spikeTickPot);
+        Object.assign(s.trapData, d.trapData);
+
+        return s;
+    }
 
     private static createDefaultState(): ModBrainState {
         return {
@@ -139,15 +164,15 @@ export default class ModManager {
         const action = AttackManager.currentAttackAction;
 
         if (action) {
-            const type = action.aimType;
-            const nearestEnemy = this.enemyData.nearest;
-            const trapAim = nearestEnemy && nearestEnemy.trap ? getDir(nearestEnemy.trap, player.real_position) : 0;
-            return typeof action.customAim !== "undefined" ? action.customAim : type === "nearest" ? this.enemyData.angle : trapAim;
+            if (action.customAim !== undefined) return action.customAim;
+            if (action.aimType === "nearest") return this.enemyData.angle;
+            const trap = this.enemyData.nearest?.trap;
+            return trap ? getDir(trap, player.real_position) : 0;
         } else if (CombatController.currentMode === "autobreak" || CombatController.currentMode === "autobreakspike") {
             return AutoBreaker.aimAngle;
         } else if (CombatController.currentMode === "object breaking" || CombatController.currentMode === "pit object breaking") {
             return ObjectBreaker.aimAngle;
-        } else if (Menu.getValue("autoGrind")) {
+        } else if (CombatController.currentMode === "autogrind") {
             return AutoGrinder.aimDir;
         } else if (!autoaimmer || CombatController.tankSpam) {
             return Input.getAttackDir();
@@ -157,95 +182,160 @@ export default class ModManager {
     }
 
     static updateDirection() {
-        const aimAngle = this.getAttackDir(true);
+        let aimAngle = this.getAttackDir(true);
+        const restoreManualAim = PlacementSystem.aimDirty && (
+            CombatController.manualAutoGather || CombatController.attackState.confirm
+        );
 
-        if (typeof aimAngle === "number") {
-            Client.socket.sendMsg(PacketMap.CLIENT_TO_SERVER.SEND_AIM, aimAngle);
+        if (aimAngle === undefined && restoreManualAim) {
+            aimAngle = Input.getAttackDir();
         }
+
+        if (typeof aimAngle === "number" && Number.isFinite(aimAngle)) {
+            Client.socket.sendMsg(PacketMap.CLIENT_TO_SERVER.SEND_AIM, aimAngle);
+            PlacementSystem.aimDirty = false;
+        }
+    }
+
+    // fetch() returns a rotating buffer. Keep only the scalars that are
+    // invariant across this tick's object scan, indexed by visible player.
+    private static readonly attackProfiles: {
+        x: number;
+        y: number;
+        isMe: boolean;
+        primaryRange: number;
+        primaryDamage: number;
+        hammerRange: number;
+        hammerDamage: number;
+        ready: boolean;
+    }[] = [];
+
+    private static attackProfile(index: number, player: Player) {
+        const profile = this.attackProfiles[index] ??= {
+            x: 0, y: 0, isMe: false, primaryRange: 0, primaryDamage: 0, hammerRange: 0, hammerDamage: 0, ready: false
+        };
+        if (profile.ready) return profile;
+        const primary = PlayerCombatManager.fetch(player, 0);
+        const secondary = player !== Client.player || player.weapons[1] === WEAPON_ID_MAP.GREAT_HAMMER
+            ? PlayerCombatManager.fetch(player, 1) : undefined;
+        const interval = ScriptConfig.SERVER_UPDATE_SPEED;
+        profile.primaryRange = items.weapons[primary.id].range;
+        profile.primaryDamage = primary.reload + interval / primary.reloadSpeed >= 1
+            ? BreakerUtils.getObjectDamage(player, 0) : 0;
+        profile.hammerRange = items.weapons[WEAPON_ID_MAP.GREAT_HAMMER].range;
+        profile.hammerDamage = secondary?.id === WEAPON_ID_MAP.GREAT_HAMMER &&
+            secondary.reload + interval / secondary.reloadSpeed >= 1 ? BreakerUtils.getObjectDamage(player, 1) : 0;
+        profile.ready = true;
+        return profile;
     }
 
     private static updateObjects() {
         const onRenderObjects = PotentialObjectManager.onRenderObjects;
         const closeObjects = ObjectManager.pool.closeObjects;
         const players = PlayerManager.players.visible.all;
+        const playerLen = players.length;
         this.willBreakObjects.length = 0;
 
+        let myMaxWeaponRange = -1;
+        for (let j = 0; j < playerLen; j++) {
+            const p = players[j];
+            const profile = this.attackProfiles[j] ??= {
+                x: 0, y: 0, isMe: false, primaryRange: 0, primaryDamage: 0, hammerRange: 0, hammerDamage: 0, ready: false
+            };
+            profile.x = p.real_position.x;
+            profile.y = p.real_position.y;
+            profile.isMe = p.sid === Client.mySID;
+            profile.ready = false;
+            if (profile.isMe) {
+                const myProfile = this.attackProfile(j, p);
+                myMaxWeaponRange = Math.max(myProfile.primaryRange, myProfile.hammerRange);
+            }
+        }
         const closeObjectsLength = closeObjects.length;
         const totalLength = closeObjectsLength + onRenderObjects.length;
         // Our aim and mouse direction can't change inside this loop: read them once, not once per object
         const aimDir = this.getAttackDir(true);
         const mouseDir = Input.getAttackDir();
+        const sameAim = typeof aimDir === "number" && Object.is(aimDir, mouseDir);
 
         for (let i = 0; i < totalLength; i++) {
-            const gameObject: GameObject | PotentialObject = closeObjects[i] ?? onRenderObjects[i - closeObjectsLength];
+            const gameObject: GameObject | PotentialObject = i < closeObjectsLength
+                ? closeObjects[i]
+                : onRenderObjects[i - closeObjectsLength];
             gameObject.willBreak = false;
             gameObject.totalDamagePotential = 0;
             gameObject.isBreaking = false;
+            if (gameObject.isFakeObject && Client.isFriendly(gameObject.ownerSID ?? -1)) continue;
+            const objX = gameObject.x;
+            const objY = gameObject.y;
+            const nearbyRange = 250 + gameObject.scale;
+            const nearbyRangeSq = nearbyRange * nearbyRange;
+            const myRange = myMaxWeaponRange >= 0 ? myMaxWeaponRange + gameObject.scale : 0;
+            const myRangeSq = myRange * myRange;
+            const isFakeObject = gameObject.isFakeObject;
 
-            for (let j = 0, player_len = players.length; j < player_len; j++) {
-                const player = players[j];
+            for (let j = 0; j < playerLen; j++) {
+                const pSlot = this.attackProfiles[j];
+                const isMe = pSlot.isMe;
 
-                if (gameObject.isFakeObject) {
-                    if (player.sid === Client.mySID) continue;
-                    if (Client.isFriendly(gameObject.ownerSID ?? -1)) continue;
-                    if (!Client.isTeam(player, gameObject.ownerSID ?? -1)) continue;
-                } else if (player.sid === Client.mySID) {
-                    const tmpDir = getDir(gameObject, player.real_position);
-
-                    const withinPrevIntentArc = typeof aimDir === "number" && getAngleDist(aimDir, tmpDir) <= ScriptConfig.GATHER_ANGLE;
-                    const withinCurrentMouseArc = getAngleDist(mouseDir, tmpDir) <= ScriptConfig.GATHER_ANGLE;
-                    if (!withinPrevIntentArc && !withinCurrentMouseArc) continue;
-                } else {
-                    if (!withinDist(player.real_position, gameObject, 250 + gameObject.scale)) continue;
+                if (isFakeObject) {
+                    if (isMe) continue;
+                    if (!Client.isTeam(players[j], gameObject.ownerSID ?? -1)) continue;
                 }
 
-                const primary = PlayerCombatManager.fetch(player, 0);
-                const secondary = PlayerCombatManager.fetch(player, 1);
+                const dx = pSlot.x - objX;
+                const dy = pSlot.y - objY;
+                const distanceSq = dx * dx + dy * dy;
+                if (isMe) {
+                    if (distanceSq >= myRangeSq) continue;
+                    const tmpDir = Math.atan2(objY - pSlot.y, objX - pSlot.x);
 
-                const primaryWpn = items.weapons[primary.id];
-                const secondaryWpn = items.weapons[secondary.id];
+                    const withinPrevIntentArc = typeof aimDir === "number" && getAngleDist(aimDir, tmpDir) <= ScriptConfig.GATHER_ANGLE;
+                    if (!withinPrevIntentArc &&
+                        (sameAim || !(getAngleDist(mouseDir, tmpDir) <= ScriptConfig.GATHER_ANGLE))) continue;
+                } else if (!isFakeObject && distanceSq >= nearbyRangeSq) {
+                    continue;
+                }
 
-                const primaryReloadPerTick = ScriptConfig.SERVER_UPDATE_SPEED / primary.reloadSpeed;
-                const secondaryReloadPerTick = ScriptConfig.SERVER_UPDATE_SPEED / secondary.reloadSpeed;
+                const profile = pSlot.ready ? pSlot : this.attackProfile(j, players[j]);
+                const primaryRange = profile.primaryRange + gameObject.scale;
+                const hammerRange = profile.hammerRange + gameObject.scale;
+                const primaryInRange = distanceSq < primaryRange * primaryRange;
+                const hammerInRange = distanceSq < hammerRange * hammerRange;
+                const weaponDamage = Math.max(
+                    primaryInRange ? profile.primaryDamage : 0,
+                    hammerInRange ? profile.hammerDamage : 0
+                );
 
-                const primaryWillBeReloaded = primary.reload + primaryReloadPerTick >= 1;
-                const secondaryWillBeReloaded = secondary.reload + secondaryReloadPerTick >= 1;
-
-                const canPrimaryHit = BreakerUtils.getObjectAttackDistance(player, gameObject, primaryWpn.range);
-                const canSecondaryHit = BreakerUtils.getObjectAttackDistance(player, gameObject, secondaryWpn.range);
-                const isGreatHammer = secondary.id === WEAPON_ID_MAP.GREAT_HAMMER;
-
-                const primaryDamage = canPrimaryHit && primaryWillBeReloaded ?
-                    BreakerUtils.getObjectDamage(player, 0) : 0;
-
-                const secondaryDamage = canSecondaryHit && isGreatHammer && secondaryWillBeReloaded ?
-                    BreakerUtils.getObjectDamage(player, 1) : 0;
-
-                const weaponDamage = Math.max(primaryDamage, secondaryDamage);
-
-                if (Client.mySID === player.sid) gameObject.isBreaking = true;
+                if (isMe && (primaryInRange || (profile.hammerDamage > 0 && hammerInRange))) gameObject.isBreaking = true;
                 if (weaponDamage <= 0) continue;
 
                 gameObject.totalDamagePotential += weaponDamage;
                 if (gameObject.health > gameObject.totalDamagePotential) continue;
-                if (!gameObject.willBreak && !gameObject.isFakeObject) this.willBreakObjects.push(gameObject);
+                if (!gameObject.willBreak && !isFakeObject && i < closeObjectsLength) this.willBreakObjects.push(closeObjects[i]);
 
                 gameObject.willBreak = true;
-                if (Client.mySID === player.sid) break;
+                if (isMe) break;
             }
         }
     }
 
     private static preTick() {
+        TickArbiter.resetTick();
+        CombatController.beginTick();
+        AttackManager.beginTick();
+        DefenseSystem.beginTick();
+        HatSystem.beginTick();
+        MovementManager.sentMovePacket = false;
+
         const player = Client.player;
-        this.brainState = this.createDefaultState();
+        this.brainState = PacketRecorder.isRecording() ? this.createDefaultState() : this.resetBrainState();
         this.brainState.damages.push(...player.damages);
         this.brainState.pingTime = PingTracker.getCurrentPing();
         this.brainState.shameCount = player.shameCount;
         this.brainState.effectiveBatchWindow = PacketBatcher.effectiveBatchWindow;
         this.brainState.realBatchWindow = PacketBatcher.realBatchWindow;
 
-        HatSystem.sentHatPacket = false;
         ObjectManager.pool.populate();
     }
 
@@ -265,17 +355,38 @@ export default class ModManager {
                 console.error("[Falcon] queued tick action failed:", err);
             }
         }
-        queue.splice(0, len);
+        if (len === 0) return;
+        if (queue.length > len) queue.copyWithin(0, len);
+        queue.length = Math.max(0, queue.length - len);
     }
 
     /** Our player died: drop per-life state so nothing from the old life runs after respawn. */
     static onDeath() {
         this.tickQueue.length = 0;
+        this.enemyData.nearest = null;
+        this.enemyData.all.length = 0;
+        this.enemyData.nearby.length = 0;
+        this.willBreakObjects.length = 0;
+        this.justAttacked.length = 0;
+        this.activityList.length = 0;
+        this.autoPlayMoveDir = null;
         AttackManager.stopAttackAction();
+        AttackManager.spikeTicker.consider = false;
+        AttackManager.antiBuller.consider = false;
+        AttackManager.oneTicker.tapMode = false;
+        AttackManager.shameGrinder.reset();
+        AttackManager.resetModuleErrors();
+        PlacementSystem.reset();
+        GameEventTracker.prepare();
+        GameEventTracker.clean();
         AutoPusher.reset();
         CombatController.tankSpam = false;
+        CombatController.reset();
+        DefenseSystem.reset();
+        AutoBreaker.reset();
         HatSystem.reset();
         MovementManager.reset();
+        TickArbiter.resetTick();
     }
 
     private static updatePlacementAngles() {
@@ -309,7 +420,7 @@ export default class ModManager {
 
             const wpnId = otherPlayer.weaponIndex;
             const wpn = items.weapons[wpnId];
-            const tmpDir = getDir(player.real_position, otherPlayer.real_position);
+            if (!wpn) continue;
 
             if (!CombatUtils.getCombatDistance(otherPlayer, player, wpn.range - 1)) continue;
             if (PlayerStateManager.updatesBefore(myPositionalSpot, PlayerStateManager.placementMap.get(otherPlayer.sid))) continue;
@@ -319,7 +430,7 @@ export default class ModManager {
             const wasReloaded = otherPlayer.getLastReload(wpnGroup) === 1;
 
             if (!isReloaded || wasReloaded) continue;
-            this.applyKnockbackOnState(tmpDir, wpn.knock ?? 0);
+            this.applyKnockbackOnState(getDir(player.real_position, otherPlayer.real_position), wpn.knock ?? 0);
         }
 
         for (let i = 0; i < justAttacked.length; i++) {
@@ -328,15 +439,16 @@ export default class ModManager {
 
             const wpnId = otherPlayer.weaponIndex;
             const wpn = items.weapons[wpnId];
-            const tmpDir = getDir(player.real_position, otherPlayer.real_position);
+            if (!wpn) continue;
 
             if (!CombatUtils.getCombatDistance(otherPlayer, player, wpn.range - 1)) continue;
             if (PlayerStateManager.updatesBefore(PlayerStateManager.placementMap.get(otherPlayer.sid), myPositionalSpot)) continue;
+            const tmpDir = getDir(player.real_position, otherPlayer.real_position);
             if (getAngleDist(otherPlayer.d2, tmpDir) > ScriptConfig.GATHER_ANGLE) continue;
             this.applyKnockbackOnState(tmpDir, wpn.knock ?? 0);
         }
 
-        const moveDir = MovementManager.getMoveDir(true);
+        const moveDir = MovementManager.getPredictionDir();
         player.next_state.spikeDamages = 0;
 
         const newState = MovementPhysicsSimulator.simTick(player.next_state, moveDir);
@@ -360,34 +472,66 @@ export default class ModManager {
 
     static resolveAttackState() {
         const attackState = CombatController.attackState;
+        const desired = !CombatController.suppressAttackThisTick &&
+            (attackState.confirm || CombatController.manualAutoGather);
 
-        if (attackState.confirm && !attackState.status) {
-            attackState.status = true;
-            CombatController.sendAutoGather();
-        } else if (attackState.status && !attackState.confirm) {
-            attackState.status = false;
-            CombatController.sendAutoGather();
+        try {
+            if (desired !== attackState.status) {
+                TickArbiter.observe(
+                    ArbiterSlot.ATTACK,
+                    desired ? ArbiterPriority.PRESSURE : ArbiterPriority.UTILITY,
+                    desired ? "attack_on" : "attack_off"
+                );
+                CombatController.sendAutoGather();
+                attackState.status = desired;
+            }
+
+            if (desired && attackState.confirm) {
+                CombatController.commitProjectileReload();
+            }
+        } finally {
+            attackState.confirm = false;
         }
-
-        attackState.confirm = false;
     }
 
     private static lastActivityHtml = "";
+    private static readonly lastActivities: string[] = [];
 
     private static updateBrainUI() {
+        const previous = this.lastActivities;
+
         if (!Menu.getValue("showActivity")) {
+            previous.length = 0;
+
             if (this.lastActivityHtml !== "") {
                 this.lastActivityHtml = "";
                 activityListDisplay.innerHTML = "";
             }
+
             return;
         }
 
-        // one DOM write per tick only when activity actually changes
-        let html = "";
-        for (let i = 0; i < this.activityList.length; i++) {
-            html += `<span>${this.activityList[i]}</span>`;
+        const current = this.activityList;
+        const len = current.length;
+
+        if (previous.length === len) {
+            let i = 0;
+
+            while (i < len && previous[i] === current[i]) i++;
+
+            if (i === len) return;
         }
+
+        let html = "";
+
+        for (let i = 0; i < len; i++) {
+            const activity = current[i];
+            previous[i] = activity;
+            html += `<span>${activity}</span>`;
+        }
+
+        previous.length = len;
+
         if (html !== this.lastActivityHtml) {
             this.lastActivityHtml = html;
             activityListDisplay.innerHTML = html;
@@ -417,14 +561,41 @@ export default class ModManager {
         PlacementSystem.totalPlacements = 0;
     }
 
-    private static autoPlayMovement() {
-        if (Input.keys["ShiftLeft"]) return;
-        if (!Menu.getValue("autoPlay")) return;
+    private static readonly orbitTarget: Point = { x: 0, y: 0 };
+    static autoPlayMoveDir: number | null = null;
+    private static followToRaw: unknown;
+    private static followToValue = NaN;
 
-        const followTo = parseInt(Menu.getValue("followTo"));
-        const nearest = isNaN(followTo) ? undefined : followTo > 0 ?
-            PlayerManager.players.visible.all.find(e => e.sid === followTo) :
-            this.enemyData.nearest;
+    private static autoPlayMovement() {
+        if (Input.keys["ShiftLeft"] || !Menu.getValue("autoPlay")) {
+            this.autoPlayMoveDir = null;
+            return;
+        }
+
+        const rawFollow = Menu.getValue("followTo");
+        if (rawFollow !== this.followToRaw) {
+            this.followToValue = parseInt(rawFollow);
+            this.followToRaw = rawFollow;
+        }
+        const followTo = this.followToValue;
+        let nearest: Player | null | undefined;
+
+        if (!isNaN(followTo)) {
+            if (followTo > 0) {
+                const visible = PlayerManager.players.visible.all;
+
+                for (let i = 0, len = visible.length; i < len; i++) {
+                    const candidate = visible[i];
+
+                    if (candidate.sid === followTo) {
+                        nearest = candidate;
+                        break;
+                    }
+                }
+            } else {
+                nearest = this.enemyData.nearest;
+            }
+        }
 
         const playerPos = Client.player.real_position;
 
@@ -432,25 +603,23 @@ export default class ModManager {
             const enemyPos = nearest.real_position;
             const enemyAngle = nearest === ModManager.enemyData.nearest ? this.enemyData.angle : getDir(nearest.real_position, playerPos);
 
-            if (getDist(enemyPos, playerPos) <= 85) {
+            if (getDistSq(enemyPos, playerPos) <= 85 * 85) {
                 const targetAngle = enemyAngle + Math.PI / 2;
-                const orbitTarget = {
-                    x: enemyPos.x + Math.cos(targetAngle) * 85,
-                    y: enemyPos.y + Math.sin(targetAngle) * 85
-                };
+                const orbitTarget = this.orbitTarget;
+                orbitTarget.x = enemyPos.x + Math.cos(targetAngle) * 85;
+                orbitTarget.y = enemyPos.y + Math.sin(targetAngle) * 85;
 
-                Client.lastMoveDir = getDir(orbitTarget, playerPos);
+                this.autoPlayMoveDir = getDir(orbitTarget, playerPos);
             } else {
-                Client.lastMoveDir = enemyAngle;
+                this.autoPlayMoveDir = enemyAngle;
             }
 
             return;
         }
 
-        Client.lastMoveDir = null;
+        this.autoPlayMoveDir = null;
     }
 
-    private static lastWeaponIndex = 0;
     static justAttacked: Player[] = [];
 
     static stepErrorCounts: Record<string, number> = {};
@@ -458,6 +627,7 @@ export default class ModManager {
     private static runtimeHistory = new Float64Array(20);
     private static runtimeHead = 0;
     private static runtimeCount = 0;
+    private static runtimeSum = 0;
     static avgBrainRuntime = 0;
     static maxBrainRuntime = 0;
 
@@ -469,13 +639,15 @@ export default class ModManager {
 
     // isolates one tick step: a throw is logged and the rest of the tick (incl. cleanup) still runs.
     // fn + thisArg instead of a closure so no function objects are allocated every tick.
-    private static safe(name: string, fn: (...args: any[]) => unknown, thisArg: unknown, arg?: unknown) {
-        if (this.safeModeDisabled.has(name)) return;
+    private static safe(name: string, fn: (...args: any[]) => unknown, thisArg: unknown, arg?: unknown): boolean {
+        if (this.safeModeDisabled.has(name)) return false;
 
+        let succeeded = false;
         const t0 = TickProfiler.enabled ? performance.now() : 0;
         try {
             fn.call(thisArg, arg);
             this.consecutiveStepErrors[name] = 0;
+            succeeded = true;
         } catch (error) {
             const count = (this.stepErrorCounts[name] ?? 0) + 1;
             this.stepErrorCounts[name] = count;
@@ -486,6 +658,7 @@ export default class ModManager {
             this.checkSafeMode(name);
         }
         if (TickProfiler.enabled) TickProfiler.record(name, performance.now() - t0);
+        return succeeded;
     }
 
     // safe mode: an optional step that fails every tick for SAFE_MODE_THRESHOLD ticks in a row
@@ -516,18 +689,21 @@ export default class ModManager {
 
     static main() {
         // Dead: modules would only waste packets (watchdog fake ticks keep coming) and carry state into the next life
-        if (!Client.alive) return;
+        if (!Client.alive || !Client.player) {
+            // Free this tick's partial reservations so the first tick after respawn starts from a full baseline.
+            PacketTracker.allocate();
+            return;
+        }
 
         const startTime = performance.now();
 
         // prep the tick
         this.safe("preTick", this.preTick, this);
         this.safe("resolveQueuedActions", this.resolveQueuedActions, this);
+        // compute autoplay direction before state prediction reads it
+        this.safe("autoPlayMovement", this.autoPlayMovement, this);
         this.safe("updateStates", this.updateStates, this);
         this.safe("GameEventTracker.prepare", GameEventTracker.prepare, GameEventTracker);
-
-        // not important but "player" inputs go first
-        this.safe("autoPlayMovement", this.autoPlayMovement, this);
 
         // important stuff
         this.safe("AutoBreaker.preTick", AutoBreaker.preTick, AutoBreaker);
@@ -539,20 +715,27 @@ export default class ModManager {
 
         // less important stuff
         this.safe("AutoPusher.main", AutoPusher.main, AutoPusher);
-        this.safe("AttackManager.main", AttackManager.main, AttackManager);
-        this.safe("CombatController.main", CombatController.main, CombatController);
+        if (!this.safe("AttackManager.main", AttackManager.main, AttackManager)) {
+            AttackManager.stopAttackAction();
+        }
+        if (!this.safe("CombatController.main", CombatController.main, CombatController)) {
+            AttackManager.stopAttackAction();
+            CombatController.suppressAttack();
+        }
 
-        if (this.lastWeaponIndex === Client.weaponIndex) PacketTracker.free("WEAPON_SELECT", "ALL");
-        this.lastWeaponIndex = Client.weaponIndex;
+        if (!CombatController.weaponSelectRequested) PacketTracker.free("WEAPON_SELECT", "ALL");
 
         // respond to the threats while factoring in what the other modules are trying to do
         this.safe("DefenseSystem.respond", DefenseSystem.respond, DefenseSystem);
+        this.safe("CombatController.reconcileDefense", CombatController.reconcileDefense, CombatController);
 
         // resolve all the important modules; separate steps so a hat error cannot skip movement (Safe Walk)
         this.safe("HatSystem.main", HatSystem.main, HatSystem);
         this.safe("MovementManager.main", MovementManager.main, MovementManager);
         this.safe("DefenseSystem.resolve", DefenseSystem.resolve, DefenseSystem);
         this.safe("PlacementSystem.main", PlacementSystem.main, PlacementSystem);
+        // Ensure any deferred weapon re-select after heal/placement lands before aim and attack packets.
+        this.safe("PlacementSystem.flushWeaponReselect", PlacementSystem.flushWeaponReselect, PlacementSystem);
 
         // do final actions and clean up
         this.safe("DefenseSystem.conclude", DefenseSystem.conclude, DefenseSystem);
@@ -567,18 +750,24 @@ export default class ModManager {
         const runtime = performance.now() - startTime;
         this.brainState.modBrainRuntime = runtime;
         if (TickProfiler.enabled) TickProfiler.record("tick total", runtime);
-        this.runtimeHistory[this.runtimeHead] = runtime;
-        this.runtimeHead = (this.runtimeHead + 1) % this.runtimeHistory.length;
-        this.runtimeCount = Math.min(this.runtimeCount + 1, this.runtimeHistory.length);
+        const history = this.runtimeHistory;
+        const head = this.runtimeHead;
+        const expired = this.runtimeCount === history.length ? history[head] : 0;
+        this.runtimeSum += runtime - expired;
+        history[head] = runtime;
+        this.runtimeHead = (head + 1) % history.length;
+        this.runtimeCount = Math.min(this.runtimeCount + 1, history.length);
 
-        let sum = 0;
-        let max = 0;
-        for (let i = 0; i < this.runtimeCount; i++) {
-            const val = this.runtimeHistory[i];
-            sum += val;
-            if (val > max) max = val;
+        this.avgBrainRuntime = this.runtimeSum / this.runtimeCount;
+        if (runtime >= this.maxBrainRuntime) {
+            this.maxBrainRuntime = runtime;
+        } else if (expired >= this.maxBrainRuntime) {
+            let max = 0;
+            for (let i = 0; i < this.runtimeCount; i++) {
+                const val = history[i];
+                if (val > max) max = val;
+            }
+            this.maxBrainRuntime = max;
         }
-        this.avgBrainRuntime = sum / this.runtimeCount;
-        this.maxBrainRuntime = max;
     }
 }

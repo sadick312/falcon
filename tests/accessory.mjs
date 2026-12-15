@@ -26,6 +26,7 @@ function compile(adaptive) {
         define: { __FALCON_ADAPTIVE_ACCESSORIES__: String(adaptive) },
         external: ["@core/Client", "@core/ModManager", "@menu/Menu", "@constants/Player",
             "@core/logic/ObjectManager", "@core/logic/players/*", "@core/mod/combat/core/*", "@core/mod/defense/DefenseSystem",
+            "@core/mod/defense/defense-modules/MovementManager",
             "@core/mod/defense/modules/AutoBreaker", "@core/mod/defense/utils/BreakerUtils"]
     });
     return new vm.Script(result.outputFiles[0].text);
@@ -44,14 +45,16 @@ function scenario(script = experiment) {
         real_position: { x: 0, y: 5000 }
     };
     const enemy = { real_position: { x: 220, y: 5000 } };
-    const mod = { tick: 0, activityList: [], brainState: {}, enemyData: { nearest: enemy } };
+    const mod = { tick: 0, activityList: [], brainState: {}, enemyData: { nearest: enemy, nearby: [enemy] } };
     const attack = { antiBuller: {}, oneTicker: { getMoveHat: () => -1 } };
     const combat = { currentMode: "none", skinIndex: -1, attackState: { confirm: false } };
-    const defense = { skinIndex: -1, state: { spikeThreats: 0, totalDamage: 0 } };
+    const defense = { skinIndex: -1, state: { spikeThreats: 0, totalDamage: 0, sources: [] } };
+    const client = { player, lastMoveDir: 0, socket: { sendMsg: (...args) => { sent.push(args); packets.add(); } } };
     const mocks = {
-        Client: { player, socket: { sendMsg: (...args) => { sent.push(args); packets.add(); } } },
+        Client: client,
         Menu: { getValue: id => options[id] }, ModManager: mod, AttackManager: attack,
         CombatController: combat, DefenseSystem: defense, AutoBreaker: { allSpikesBuffer: [] },
+        MovementManager: { getMoveDir: () => client.lastMoveDir },
         ObjectManager: { pool: { simObjects: [] } }, Player: class { static copyState(p) { return { ...p }; } },
         PlayerStateManager: { placementMap: new Map() }, PlayerManager: {}, BreakerUtils: {}
     };
@@ -79,7 +82,7 @@ function scenario(script = experiment) {
         }
         return sent.filter(packet => packet[3]).map(packet => packet[2]);
     }
-    return { tick, sent, player, enemy, options, attack, combat, defense, hats, skins, ping,
+    return { tick, sent, client, player, enemy, options, attack, combat, defense, hats, skins, ping,
         simulation: module.exports.simulation, monkey, shadow, blood, cx };
 }
 
@@ -96,7 +99,11 @@ function scenario(script = experiment) {
     assert.deepEqual(s.tick(3), [], "phase follows the tick even if a tick is skipped");
     assert.deepEqual(s.tick(4), [s.monkey]);
     s.enemy.real_position.x = 351;
-    assert.deepEqual(s.tick(5), [], "far enemy stays on Monkey");
+    assert.deepEqual(s.tick(5), [], "far enemy while moving stays on Monkey");
+    s.player.tailIndex = s.monkey;
+    s.client.lastMoveDir = null;
+    assert.deepEqual(s.tick(7), [], "standing still stays on Monkey (no wasted packets)");
+    s.client.lastMoveDir = 0;
     s.enemy.real_position.x = 350;
     s.options.speedNearEnemy = false;
     assert.deepEqual(s.tick(6), [s.shadow], "classic toggle off");
@@ -140,14 +147,18 @@ for (const key of ["monkey", "shadow", undefined]) {
     const s = scenario();
     s.player.tails[s.blood] = s.player.tails[s.cx] = true;
     s.player.trap = {};
-    assert.deepEqual(s.tick(0), [s.shadow]);
+    assert.deepEqual(s.tick(0), [s.shadow], "trapped stays on combat wing (no wasted alternation)");
+    assert.deepEqual(s.tick(1), [], "trapped next tick stays on Shadow");
     s.player.trap = null;
     s.combat.currentMode = "tankspam";
-    assert.deepEqual(s.tick(2), []);
+    s.client.lastMoveDir = null;
+    assert.deepEqual(s.tick(2), [s.monkey], "tankspam standing uses Monkey Tail");
+    s.client.lastMoveDir = 0;
+    assert.deepEqual(s.tick(3), [], "tankspam walking keeps Monkey Tail");
     s.combat.currentMode = "none";
     s.player.shameCount = 4;
     s.attack.currentAttackAction = { skinData: [s.skins.BULL_HELMET, false] };
-    assert.deepEqual(s.tick(4), [s.blood]);
+    assert.deepEqual(s.tick(4), [s.blood], "Blood Wings triggers at shame >= 4");
     s.options.antiBull = true;
     s.enemy.real_position.x = 200;
     s.player.skins[s.skins.SOLDIER_HELMET] = true;
@@ -174,6 +185,74 @@ for (const script of [classic, experiment]) {
     assert.equal(s.hats.wornTail(), s.monkey, "death drops pending state");
     s.player.visible = false;
     assert.deepEqual(s.tick(7), []);
+}
+{
+    // Trapped & breaking upgrades:
+    // 1. Trapped while holding movement key keeps Soldier Helmet (never Booster Hat)
+    const s = scenario();
+    s.player.skins[s.skins.SOLDIER_HELMET] = true;
+    s.player.skins[s.skins.BOOSTER_HAT] = true;
+    s.player.trap = { willBreak: false };
+    s.enemy.real_position.x = 500; // far enemy so shouldUseDefensiveGear is false
+    s.player.real_position.y = 5000;
+    s.tick(1);
+    assert.ok(s.sent.some(p => !p[3] && p[2] === s.skins.SOLDIER_HELMET), "trapped equips Soldier instead of Booster");
+
+    // 2. Trap escape tick (willBreak) pre-equips Monkey Tail for instant escape speed
+    s.player.trap = { willBreak: true };
+    assert.deepEqual(s.tick(2), [s.monkey], "trap willBreak switches to Monkey Tail for escape");
+
+    // 3. Trapped with close enemy & antiBull equips Corrupt X Wings even with Tool Hammer
+    s.player.weapons = [0];
+    s.player.weaponData = { primary: 0 };
+    s.player.tails[s.cx] = true;
+    s.options.antiBull = true;
+    s.enemy.real_position.x = 180;
+    s.player.trap = { willBreak: false };
+    assert.deepEqual(s.tick(3), [s.cx], "trapped with close enemy uses Corrupt X Wings");
+
+    // 4. Low HP prevents self-lethal bullTick; unowned combat hat falls through to Soldier; Spike Gear + CX sync same tick
+    const s2 = scenario();
+    s2.player.health = 50;
+    s2.player.shameCount = 3;
+    s2.player.bullTick = 0;
+    s2.player.skins[s2.skins.BULL_HELMET] = true;
+    s2.player.skins[s2.skins.SOLDIER_HELMET] = true;
+    s2.defense.state.totalDamage = 48; // 48 + 5 >= 50 HP -> must not bullTick
+    assert.equal(s2.hats.canTick(false), false, "no bullTick when totalDamage + 5 >= current HP");
+    s2.defense.state.totalDamage = 0;
+    s2.player.health = 100;
+    s2.combat.skinIndex = s2.skins.TANK_GEAR; // not owned -> must fall through to Soldier, not drop hat
+    s2.enemy.real_position.x = 180;
+    s2.enemy.getReload = () => 1;
+    s2.enemy.getReloadSpeed = () => 700;
+    s2.tick(1);
+    assert.ok(s2.sent.some(p => !p[3] && p[2] === s2.skins.SOLDIER_HELMET), "unowned Tank Gear falls through to Soldier");
+
+    // 5. No bullTick while trapped, and dropping Corrupt X Wings to Monkey Tail does not leave Spike Gear on
+    s2.player.trap = { willBreak: false };
+    assert.equal(s2.hats.canTick(false), false, "no bullTick while trapped");
+    s2.player.trap = null;
+    s2.combat.skinIndex = -1;
+    s2.player.skins[s2.skins.SPIKE_GEAR] = true;
+    s2.player.skins[s2.skins.BOOSTER_HAT] = true;
+    s2.player.skinIndex = s2.skins.SPIKE_GEAR;
+    s2.player.tailIndex = s2.cx;
+    s2.attack.antiBuller.consider = true;
+    s2.enemy.real_position.x = 260; // out of antiBull range (<=200) -> plannedAccId = Monkey Tail
+    s2.tick(2);
+    assert.ok(s2.sent.some(p => !p[3] && p[2] === s2.skins.BOOSTER_HAT), "leaving Corrupt X Wings drops Spike Gear");
+
+    // 6. ObjectBreaker Soldier decision is not overridden by optional bullTick
+    s2.player.shameCount = 3;
+    s2.player.bullTick = 3;
+    s2.player.health = 100;
+    s2.player.skinIndex = 0;
+    s2.combat.currentMode = "object breaking";
+    s2.combat.skinIndex = s2.skins.SOLDIER_HELMET;
+    s2.tick(3);
+    assert.ok(s2.sent.some(p => !p[3] && p[2] === s2.skins.SOLDIER_HELMET), "ObjectBreaker Soldier is not overridden by bullTick");
+    assert.ok(!s2.sent.some(p => !p[3] && p[2] === s2.skins.BULL_HELMET), "bullTick must not override ObjectBreaker Soldier");
 }
 console.log("PASS: actual HatSystem priorities, parity, ownership, budget, delayed echoes and death");
 

@@ -141,7 +141,8 @@ async function main() {
 
         console.log("Uploaded files to GitHub");
     } catch (e) {
-        console.log(e);
+        console.error(e);
+        process.exitCode = 1;
     }
 }
 

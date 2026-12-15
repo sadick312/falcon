@@ -3,6 +3,7 @@ import Projectile from "@constants/Projectile";
 import ProjectileManager from "@core/logic/ProjectileManager";
 import ModManager from "@core/ModManager";
 import CameraManager from "@rendering/core/CameraManager";
+import WindowResizer from "@rendering/core/WindowResizer";
 import { mainContext } from "@rendering/RendererSystem";
 import RendererUtils, { isOnScreen } from "@rendering/RendererUtils";
 
@@ -10,7 +11,8 @@ const projectileSprites: Record<string, HTMLImageElement> = {};
 
 export function renderProjectile(x: number, y: number, obj: Projectile | IProjectile, ctx: CanvasRenderingContext2D) {
     if (obj.src) {
-        const tmpSrc = items.projectiles[obj.indx].src!;
+        const tmpSrc = items.projectiles[obj.indx]?.src;
+        if (!tmpSrc) return;
         let tmpSprite = projectileSprites[tmpSrc];
 
         if (!tmpSprite) {
@@ -40,47 +42,50 @@ export function renderProjectile(x: number, y: number, obj: Projectile | IProjec
     }
 }
 
+let lastCleanupTick = -1;
+
 export default function renderProjectiles(delta: number, layer: number) {
     const projectiles = ProjectileManager.projectiles.all;
+    const len = projectiles.length;
+    if (len === 0) return;
+
     const buf = CameraManager.getOffset();
     const xOffset = buf[0];
     const yOffset = buf[1];
 
-    for (let i = 0, len = projectiles.length; i < len; i++) {
+    let drewAny = false;
+    for (let i = 0; i < len; i++) {
         const proj = projectiles[i];
 
         if (proj && proj.active && proj.layer == layer) {
             proj.update(delta);
+            if (!proj.active) continue;
 
             const tmpX = proj.x - xOffset;
             const tmpY = proj.y - yOffset;
 
             if (isOnScreen(tmpX, tmpY, proj.scale)) {
-                mainContext.save();
+                if (drewAny) WindowResizer.resetTransform(mainContext);
+                drewAny = true;
                 mainContext.translate(tmpX, tmpY);
                 mainContext.rotate(proj.dir);
 
                 renderProjectile(0, 0, proj, mainContext);
-
-                mainContext.restore();
             }
         }
     }
+    if (drewAny) WindowResizer.resetTransform(mainContext);
 
-    if (layer === 1 && ModManager.tick % 90 === 0) {
-        let totalInactive = 0;
-
-        for (let i = 0, len = projectiles.length; i < len; i++) {
+    const tick = ModManager.tick;
+    if (layer === 1 && tick !== lastCleanupTick && tick % 90 === 0) {
+        lastCleanupTick = tick;
+        for (let i = 0; i < len; i++) {
             const proj = projectiles[i];
 
-            if (proj && !proj.active) {
-                totalInactive++;
-            }
+            if (proj?.active) return;
         }
 
-        if (totalInactive === projectiles.length) {
-            ProjectileManager.projectiles.removeAll();
-            ProjectileManager.simulationProjectiles.removeAll();
-        }
+        ProjectileManager.projectiles.removeAll();
+        ProjectileManager.simulationProjectiles.removeAll();
     }
 }

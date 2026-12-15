@@ -4,7 +4,6 @@ import CombatUtils from "@combat-utils/CombatUtils";
 import { STORE_HAT_MAP } from "@constants/store";
 import Client from "@core/Client";
 import ObjectManager from "@core/logic/ObjectManager";
-import PlayerCombatManager from "@core/logic/players/core/PlayerCombatManager";
 import AttackManager from "@core/mod/combat/core/AttackManager";
 import AttackQueuePool, { AttackQueue } from "@core/mod/combat/core/AttackQueuePool";
 import AutoPusher from "@core/mod/combat/core/AutoPusher";
@@ -36,51 +35,48 @@ export default class TurretAPAssister extends CombatModule {
 
     protected canExecute() {
         if (!ModManager.enemyData.nearest) return false;
-        if (!Menu.getValue("turretBulletAssistOnAP")) return false;
+        if (!Menu.getValue("attackInPush") || !Menu.getValue("turretBulletAssistOnAP")) return false;
         if (!HatSystem.allowHatSwitch()) return false;
         if (AttackManager.isAttacking()) return false;
         if (AttackManager.oneTicker.tapMode) return false;
-        if (!Client.player.skins[STORE_HAT_MAP.TURRET_GEAR]) return false;
+        if (Client.player.clowned || !Client.player.skins[STORE_HAT_MAP.TURRET_GEAR]) return false;
         return true;
     }
 
+    private static readonly MAX_RANGE_SQ = 300 * 300;
+    private static readonly ONE_TICK_MIN_SQ = (OneTicker.MIN_DIST - 45) ** 2;
+    private static readonly ONE_TICK_MAX_SQ = (OneTicker.MAX_DIST + 45) ** 2;
+
     protected execute() {
         const player = Client.player;
-        const enemy = ModManager.enemyData.nearest!;
-        if (!enemy.trap) return;
+        const enemy = ModManager.enemyData.nearest;
+        if (!player || !enemy?.trap) return;
         if (enemy.damages.length === 0) return;
         if (enemy.skinIndex === STORE_HAT_MAP.EMP_HELMET) return;
         if (AutoPusher.autoPushing && !player.trap) return;
-        if (getDistSq(enemy.real_position, enemy.next_position) >= 25) return;
 
-        const distSq = getDistSq(enemy.real_position, player.real_position);
-        if (distSq > 300 * 300) return;
+        const enemyPosition = enemy.real_position;
+        if (getDistSq(enemyPosition, enemy.next_position) >= 25) return;
 
-        const turret = PlayerCombatManager.fetch(player, 2);
-        if (turret.reload !== 1) return;
+        const distSq = getDistSq(enemyPosition, player.real_position);
+        if (distSq > TurretAPAssister.MAX_RANGE_SQ) return;
+        if (player.getReload(2) !== 1) return;
 
-        const minDist = OneTicker.MIN_DIST - 45;
-        const maxDist = OneTicker.MAX_DIST + 45;
-        if (inRange(distSq, minDist * minDist, maxDist * maxDist) && OneTicker.canOneTick()) return;
+        if (inRange(distSq, TurretAPAssister.ONE_TICK_MIN_SQ, TurretAPAssister.ONE_TICK_MAX_SQ) && OneTicker.canOneTick()) return;
         if (!CombatUtils.canTurretHit(enemy)) return;
-
-        let spikeHit = false;
 
         const allSpikes = ObjectManager.pool.allSpikes;
         for (let i = 0, len = allSpikes.length; i < len; i++) {
             const obj = allSpikes[i];
-            const canDamage = !Client.isTeam(enemy, obj.ownerSID ?? -1);
+            if (!obj?.active || obj.isGhost) continue;
+            if (!withinDist(enemyPosition, obj, obj.scale + 36)) continue;
+            if (Client.isTeam(enemy, obj.ownerSID ?? -1)) continue;
 
-            if (!canDamage) continue;
-            if (!withinDist(enemy.real_position, obj, obj.scale + 36)) continue;
-            spikeHit = true;
-            break;
+            const attackAction = this.attackAction;
+            attackAction.sequence[0].wpnId = Client.weaponIndex;
+            AttackManager.addAttackQueue(attackAction);
+            return;
         }
-
-        if (!spikeHit) return;
-        const attackAction = this.attackAction;
-        attackAction.sequence[0].wpnId = Client.weaponIndex;
-        AttackManager.addAttackQueue(attackAction);
     }
 
     update() { }

@@ -2,7 +2,6 @@ import CombatModule from "@combat-utils/CombatModule";
 import CombatUtils from "@combat-utils/CombatUtils";
 import { STORE_HAT_MAP } from "@constants/store";
 import Client from "@core/Client";
-import PlayerCombatManager from "@core/logic/players/core/PlayerCombatManager";
 import AttackManager from "@core/mod/combat/core/AttackManager";
 import AttackQueuePool, { AttackQueue } from "@core/mod/combat/core/AttackQueuePool";
 import HatSystem from "@core/mod/defense/defense-modules/HatSystem";
@@ -53,20 +52,20 @@ export default class TurretGearKnockbacker extends CombatModule {
         if (AttackManager.isAttacking()) return false;
         if (!HatSystem.allowHatSwitch()) return false;
         if (!ModManager.enemyData.nearest) return false;
-        if (!Menu.getValue("turretGearKB")) return false;
-        if (AutoBreaker.allSpikesBuffer.length) return false;
-        if (DefenseSystem.canPlaceOnMe) return false;
-        if (!Client.player.skins[STORE_HAT_MAP.TURRET_GEAR]) return false;
-        return true;
+        if (AutoBreaker.allSpikesBuffer.length || DefenseSystem.canPlaceOnMe) return false;
+
+        const player = Client.player;
+        if (!player || player.clowned || !player.skins[STORE_HAT_MAP.TURRET_GEAR]) return false;
+        return !!Menu.getValue("turretGearKB");
     }
 
     protected execute() {
         const player = Client.player;
-        const nearestEnemy = ModManager.enemyData.nearest!;
+        const nearestEnemy = ModManager.enemyData.nearest;
+        if (!player || !nearestEnemy) return;
         if (nearestEnemy.trap || nearestEnemy.skinIndex === STORE_HAT_MAP.EMP_HELMET) return;
 
-        const turret = PlayerCombatManager.fetch(player, 2);
-        if (turret.reload !== 1) return;
+        if (player.getReload(2) !== 1) return;
         if (!withinDist(nearestEnemy.real_position, player.real_position, 700)) return;
         if (!CombatUtils.canTurretHit(nearestEnemy)) return;
 

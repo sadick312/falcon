@@ -23,10 +23,6 @@ export default class EntityHandler<T extends Entity> {
         return this.entitiesMap.get(sid);
     }
 
-    has(sid: number) {
-        return this.entitiesMap.has(sid);
-    }
-
     remove(sid: number) {
         const entity = this.get(sid);
         if (!entity) return;

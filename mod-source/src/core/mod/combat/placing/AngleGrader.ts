@@ -1,14 +1,18 @@
 import ModManager from "@core/ModManager";
-import AngleFinder, { FinderOptions } from "@placing/AngleFinder";
+import Angle from "@placing/Angle";
+import type { FinderOptions } from "@placing/AngleFinder";
 import SpikeGrader from "@placing/grader-modules/SpikeGrader";
 import TrapGrader from "@placing/grader-modules/TrapGrader";
 
 export default class AngleGrader {
-    private static spikeGrader = new SpikeGrader();
-    private static trapGrader = new TrapGrader();
+    private static readonly spikeGrader = new SpikeGrader();
+    private static readonly trapGrader = new TrapGrader();
 
-    static grade(index: number, options: Readonly<FinderOptions>) {
-        const angleData = AngleFinder.angleBuffer[index];
+    static beginBatch() {
+        this.spikeGrader.beginBatch();
+    }
+
+    static grade(angleData: Angle, options: Readonly<FinderOptions>) {
         const nearby = ModManager.enemyData.nearby;
         const grader = angleData.isSpike ? this.spikeGrader : this.trapGrader;
 
@@ -19,5 +23,15 @@ export default class AngleGrader {
             grader.grade(angleData, nearby[i]);
             if (angleData.dontUse) return;
         }
+    }
+
+    static gradeSpikesBatch(
+        angles: readonly Angle[],
+        startIdx: number,
+        endIdx: number,
+        options: Readonly<FinderOptions>
+    ) {
+        const nearby = ModManager.enemyData.nearby;
+        this.spikeGrader.gradeBatch(angles, startIdx, endIdx, nearby, !!options.preplace, options.obj);
     }
 }

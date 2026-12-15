@@ -45,8 +45,9 @@ export default async function drawSavedConfigs() {
 
         deleteButton.onclick = async (ev) => {
             ev.stopPropagation();
-            delete savedConfigs[key];
-            ClientStorage.setItem("falcon-configs", JSON.stringify(savedConfigs));
+            const latest = Menu.readStorageJSON("falcon-configs");
+            delete latest[key];
+            ClientStorage.setItem("falcon-configs", JSON.stringify(latest));
             Menu.renderItems(menuContent.configs);
         };
 
@@ -62,7 +63,10 @@ export default async function drawSavedConfigs() {
         body.appendChild(settingButton);
 
         body.onclick = async () => {
-            await Menu.loadSettings(savedConfigs[key]);
+            const latest = Menu.readStorageJSON("falcon-configs");
+            const config = latest[key];
+            if (!Object.prototype.hasOwnProperty.call(latest, key) || !config || typeof config !== "object" || Array.isArray(config)) return;
+            await Menu.loadSettings(config);
             // persist it, otherwise a page reload brings the previous settings back
             Menu.saveSettings();
         };

@@ -1,6 +1,7 @@
 import items, { WEAPON_ID_MAP } from "@constants/items";
 import Player from "@constants/Player";
 import Client from "@core/Client";
+import ModManager from "@core/ModManager";
 import ObjectManager from "@core/logic/ObjectManager";
 import { PlayerSimulationState } from "@simulation/SimulationStates";
 import lineInRect from "@utils/geometry/lineInRect";
@@ -14,7 +15,21 @@ export default class CombatUtils {
         return WEAPON_ID_MAP.KATANA === id || WEAPON_ID_MAP.POLEARM === id;
     }
 
+    private static sightTick = -1;
+    private static sightTarget?: Player;
+    private static clearSight = false;
+
     static canTurretHit(victim: Player) {
+        // Combat modules run synchronously against one populated object pool.
+        if (this.sightTick !== ModManager.tick || this.sightTarget !== victim) {
+            this.clearSight = this.scanTurretLine(victim);
+            this.sightTarget = victim;
+            this.sightTick = ModManager.tick;
+        }
+        return this.clearSight;
+    }
+
+    private static scanTurretLine(victim: Player) {
         const playerPos = Client.player.real_position;
         const victimPos = victim.real_position;
         const minX = Math.min(playerPos.x, victimPos.x);
@@ -25,7 +40,7 @@ export default class CombatUtils {
 
         for (let i = 0, len = closeObjects.length; i < len; i++) {
             const gameObject = closeObjects[i];
-            if (gameObject.ignoreCollision || gameObject.layer < 1) continue;
+            if (!gameObject.active || gameObject.isGhost || gameObject.ignoreCollision || gameObject.layer < 1) continue;
 
             const tmpScale = gameObject.getScale();
             if (
@@ -62,7 +77,7 @@ export default class CombatUtils {
     }
 
     static canAttack(victim: Player, attacker: Player, weaponId: number) {
-        const range = items.weapons[weaponId].range;
-        return this.getCombatDistance(attacker, victim, range);
+        const weapon = items.weapons[weaponId];
+        return !!weapon && this.getCombatDistance(attacker, victim, weapon.range);
     }
 }

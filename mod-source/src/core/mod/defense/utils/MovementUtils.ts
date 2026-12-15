@@ -7,6 +7,7 @@ export default class MovementUtils {
     private static cachedInvOneMinusR = 1 / (1 - MovementUtils.cachedR);
 
     static getFrictionMult(accelX: number, accelY: number, delta: number) {
+        if (!(delta > 0) || !Number.isFinite(delta)) return 0;
         let r = this.cachedR;
         let logR = this.cachedLogR;
         let invOneMinusR = this.cachedInvOneMinusR;
@@ -15,7 +16,13 @@ export default class MovementUtils {
             r = Math.pow(0.993, delta);
             logR = Math.log(r);
             invOneMinusR = 1 / (1 - r);
+            this.cachedDelta = delta;
+            this.cachedR = r;
+            this.cachedLogR = logR;
+            this.cachedInvOneMinusR = invOneMinusR;
         }
+
+        if (r === 1) return 0;
 
         const accelMagSq = accelX * accelX + accelY * accelY;
 

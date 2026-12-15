@@ -6,6 +6,7 @@ import getElem from "@utils/dom/getElem";
 const notificationDisplay = getElem<"div">("notification-display");
 
 function sendRequestResponse(tmp: AllianceNotifi, accepted: boolean) {
+    if (Client.allianceNotifications[0] !== tmp) return;
     Client.socket.sendMsg(
         PacketMap.CLIENT_TO_SERVER.JOIN_REQUEST,
         tmp.sid,
@@ -40,6 +41,7 @@ export default function updateNotifications() {
         notifButton_b.onclick = () => sendRequestResponse(tmp, true);
         notificationDisplay.appendChild(notifButton_b);
     } else {
+        notificationDisplay.replaceChildren();
         notificationDisplay.style.display = "none";
     }
 }

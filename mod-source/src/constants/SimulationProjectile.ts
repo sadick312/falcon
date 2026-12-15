@@ -56,9 +56,10 @@ export default class SimulationProjectile implements Entity {
     }
 
     listHandlerIndex = -1;
+    private readonly hitBuffer: (GameObject | Player)[] = [];
 
     private handleMovement(dt: number) {
-        let tmpSpeed = this.speed * dt;
+        const tmpSpeed = this.speed * dt;
 
         this.x += tmpSpeed * Math.cos(this.dir);
         this.y += tmpSpeed * Math.sin(this.dir);
@@ -67,32 +68,33 @@ export default class SimulationProjectile implements Entity {
         if (this.range <= 0) {
             this.x += this.range * Math.cos(this.dir);
             this.y += this.range * Math.sin(this.dir);
-            tmpSpeed = 1;
             this.range = 0;
             this.active = false;
         }
-
-        return tmpSpeed;
     }
 
     private gatherCollisions(tmpSpeed: number) {
-        const hitList: (GameObject | Player)[] = [];
+        const hitList = this.hitBuffer;
+        hitList.length = 0;
+        const endX = this.x + tmpSpeed * Math.cos(this.dir);
+        const endY = this.y + tmpSpeed * Math.sin(this.dir);
         const players = PlayerManager.players.visible.all;
         const gameObjects = ObjectManager.pool.closeObjects;
 
         for (let i = 0, len = players.length; i < len; i++) {
             const player = players[i];
+            if (!player) continue;
             const playerPos = player.real_position;
             const playerNext = player.next_position;
             const isEnemy = this.ownerSID === -1 ? Client.isFriendly(player.sid) : !Client.isTeam(player, this.ownerSID);
 
-            if (player && isEnemy) {
+            if (isEnemy) {
                 if (player.sid === Client.mySID && lineInRect(
                     playerNext.x - 35, playerNext.y - 35,
                     playerNext.x + 35, playerNext.y + 35,
                     this.x, this.y,
-                    this.x + tmpSpeed * Math.cos(this.dir),
-                    this.y + tmpSpeed * Math.sin(this.dir),
+                    endX,
+                    endY,
                 )) {
                     hitList.push(player);
                     continue;
@@ -102,8 +104,8 @@ export default class SimulationProjectile implements Entity {
                     playerPos.x - 35, playerPos.y - 35,
                     playerPos.x + 35, playerPos.y + 35,
                     this.x, this.y,
-                    this.x + tmpSpeed * Math.cos(this.dir),
-                    this.y + tmpSpeed * Math.sin(this.dir),
+                    endX,
+                    endY,
                 )) {
                     hitList.push(player);
                 }
@@ -112,18 +114,17 @@ export default class SimulationProjectile implements Entity {
 
         for (let i = 0, len = gameObjects.length; i < len; i++) {
             const gameObject = gameObjects[i];
+            if (!gameObject?.active || gameObject.isGhost || this.layer > gameObject.layer || gameObject.ignoreCollision) continue;
             const tmpScale = gameObject.getScale();
 
-            if (gameObject.active && this.layer <= gameObject.layer && !gameObject.ignoreCollision) {
-                if (lineInRect(
-                    gameObject.x - tmpScale, gameObject.y - tmpScale,
-                    gameObject.x + tmpScale, gameObject.y + tmpScale,
-                    this.x, this.y,
-                    this.x + tmpSpeed * Math.cos(this.dir),
-                    this.y + tmpSpeed * Math.sin(this.dir)
-                )) {
-                    hitList.push(gameObject);
-                }
+            if (lineInRect(
+                gameObject.x - tmpScale, gameObject.y - tmpScale,
+                gameObject.x + tmpScale, gameObject.y + tmpScale,
+                this.x, this.y,
+                endX,
+                endY
+            )) {
+                hitList.push(gameObject);
             }
         }
 
@@ -153,13 +154,20 @@ export default class SimulationProjectile implements Entity {
             hitObj.projDamages.push(this.dmg);
         }
 
+        hitList.length = 0;
         this.active = false;
         this.range = 0;
     }
 
     update(dt: number = ScriptConfig.SERVER_UPDATE_SPEED) {
-        const tmpSpeed = this.handleMovement(dt);
-        const hitList = this.gatherCollisions(tmpSpeed);
+        if (!this.active || !Number.isFinite(dt) || dt <= 0) return;
+        const travel = Math.min(this.range, this.speed * dt);
+        if (!(travel > 0) || !Number.isFinite(travel)) {
+            this.active = false;
+            return;
+        }
+        const hitList = this.gatherCollisions(travel);
         this.resolveCollisions(hitList);
+        if (this.active) this.handleMovement(dt);
     }
 }

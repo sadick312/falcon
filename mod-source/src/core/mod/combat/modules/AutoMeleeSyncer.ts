@@ -41,14 +41,22 @@ export default class AutoMeleeSyncer extends CombatModule {
         if (!partner || !partner.visible) return;
 
         const ourPrimary = PlayerCombatManager.fetch(player, 0);
+        if (ourPrimary.reload !== 1) return;
+
         const partnerPrimary = PlayerCombatManager.fetch(partner, 0);
-        if (ourPrimary.reload !== 1 || partnerPrimary.reload !== 1) return;
+        if (partnerPrimary.reload !== 1) return;
         if (AttackManager.getBullHitDamage(ourPrimary.dmg) + partnerPrimary.dmg * 1.5 < 100) return;
+
+        const partnerWeapon = items.weapons[partnerPrimary.id];
+        const ourWeapon = items.weapons[ourPrimary.id];
+        if (!partnerWeapon || !ourWeapon) return;
 
         const allEnemies = ModManager.enemyData.all;
         const myPositionalSpot = PlayerStateManager.placementMap.get(player.sid);
         const partnerPositionalSpot = PlayerStateManager.placementMap.get(partner.sid);
 
+        const partnerRange = partnerWeapon.range - 1;
+        const ourRange = ourWeapon.range - 1;
         let angleX = 0;
         let angleY = 0;
         let commit = false;
@@ -58,13 +66,11 @@ export default class AutoMeleeSyncer extends CombatModule {
             if (enemy.sid === meleeSyncTarget) continue;
 
             const enemyPositionalSpot = PlayerStateManager.placementMap.get(enemy.sid);
-            let allyRangeDecrement = 1;
-            let myRangeDecrement = 1;
+            if (!CombatUtils.getCombatDistance(partner, enemy, partnerRange,
+                PlayerStateManager.updatesBefore(partnerPositionalSpot, enemyPositionalSpot))) continue;
 
-            const canPartnerHit = CombatUtils.getCombatDistance(partner, enemy, items.weapons[partnerPrimary.id].range - allyRangeDecrement, PlayerStateManager.updatesBefore(partnerPositionalSpot, enemyPositionalSpot));
-            const canWeHit = CombatUtils.getCombatDistance(player, enemy, items.weapons[ourPrimary.id].range - myRangeDecrement, PlayerStateManager.updatesBefore(myPositionalSpot, enemyPositionalSpot));
-
-            if (canPartnerHit && canWeHit) {
+            if (CombatUtils.getCombatDistance(player, enemy, ourRange,
+                PlayerStateManager.updatesBefore(myPositionalSpot, enemyPositionalSpot))) {
                 const angleTo = getDir(enemy.next_position, player.next_position);
                 angleX += Math.cos(angleTo);
                 angleY += Math.sin(angleTo);

@@ -11,6 +11,14 @@
         "falcon-launcher"
     ],
     "scripts": {
+        "typecheck": "tsc --noEmit -p mod-source && tsc --noEmit -p backend && tsc --noEmit -p falcon-launcher && tsc --noEmit -p packaging",
+        "wasm:build": "node packaging/build-wasm.mjs",
+        "build:all": "npm run mod:build && npm run ext:build && npm run build",
+        "test:wasm": "node tests/pathfinder.mjs && node tests/sim-wasm.mjs && node tests/angles-wasm.mjs && node tests/sim-wired.mjs && node tests/autopush-wasm.mjs",
+        "bench:wasm": "node tests/pathfinder.mjs --bench && node tests/sim-wasm.mjs --bench && node tests/angles-wasm.mjs --bench && node tests/sim-wired.mjs --bench && node tests/autopush-wasm.mjs --bench && node tests/sim-sync-bench.mjs",
+        "test": "node tests/verify.mjs && node tests/upgrades.mjs && node tests/accessory.mjs && node tests/runtime.mjs && node tests/spatial.mjs && node tests/distribution.mjs && node tests/multi-trap-ring-push.mjs && node tests/conflicts.mjs && npm run test:wasm",
+        "check": "npm run typecheck && npm run build:all && npm test",
+        "bench": "node tests/runtime.mjs --bench && node tests/spatial.mjs --compare --bench",
         "dev:start": "ts-node backend/index.ts",
         "mod:watch": "npm run watch --workspace=mod-source",
         "mod:build": "npm run build --workspace=mod-source",
@@ -28,8 +36,7 @@
         "axios": "^1.18.1",
         "cors": "^2.8.6",
         "dotenv": "^17.4.2",
-        "express": "^5.2.1",
-        "path": "^0.12.7"
+        "express": "^5.2.1"
     },
     "devDependencies": {
         "@types/cors": "^2.8.19",

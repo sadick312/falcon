@@ -14,6 +14,8 @@ export default class PlayerPlacementManager {
     private static finderOptions: FinderOptions = { spike: true, preplace: true };
     private static readonly MAX_TRACK_DIST_SQ = 900 * 900;
     private static readonly MAX_ON_ME_DIST_SQ = 250 * 250;
+    private static readonly SPIKE_SCALE = items.list[9].scale;
+    private static readonly SPIKE_PLACE_SCALE = placeDistance(items.list[9]);
 
     private static computeFor(player: Player, arrType: PlacementArrs, bufType: PlacementBuffers): boolean {
         const myPlayer = Client.player;
@@ -24,30 +26,24 @@ export default class PlayerPlacementManager {
 
         if (count === 0) return false;
 
-        const spikeItem = items.list[9];
-        const spikeScale = spikeItem.scale;
-        const placeScale = placeDistance(spikeItem);
         const placePotential = player.placePotential;
         const arr = placePotential[arrType];
 
-        placePotential.range = placeScale;
-        placePotential.objectScale = spikeScale;
+        placePotential.range = this.SPIKE_PLACE_SCALE;
+        placePotential.objectScale = this.SPIKE_SCALE;
 
+        const onMe = arrType === "onMe";
+        const registerObjects = !onMe && player.weaponData.primary !== WEAPON_ID_MAP.TOOL_HAMMER;
         let hasPreplaceSamples = false;
+
         for (let i = 0; i < count; i++) {
             const item = buffer[i];
             if (item.preplace) hasPreplaceSamples = true;
-
-            if (arrType === "onMe") {
-                if (withinDist(myPos, item, PLAYER_RADIUS + item.scale))
-                    arr[placePotential[bufType]++].redefine(item.x, item.y, item.scale, item.angle, item.id);
-
-                continue;
-            }
+            if (onMe && !withinDist(myPos, item, PLAYER_RADIUS + item.scale)) continue;
 
             arr[placePotential[bufType]++].redefine(item.x, item.y, item.scale, item.angle, item.id);
 
-            if (player.weaponData.primary !== WEAPON_ID_MAP.TOOL_HAMMER && !item.preplace) {
+            if (registerObjects && !item.preplace) {
                 PotentialObjectManager.add(item.x, item.y, player.sid);
             }
         }
@@ -82,7 +78,10 @@ export default class PlayerPlacementManager {
         }
 
         this.finderOptions.preplace = false;
-        this.computeFor(player, "onMe", "onMeBufferIndex");
-        this.finderOptions.preplace = true;
+        try {
+            this.computeFor(player, "onMe", "onMeBufferIndex");
+        } finally {
+            this.finderOptions.preplace = true;
+        }
     }
 }

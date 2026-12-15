@@ -25,8 +25,19 @@ export default class SpikeTickPatternRec {
         max: 3
     };
 
-    static process(reset: boolean = false) {
-        if (!Menu.getValue("usePatternRec")) return true;
+    static reset() {
+        const data = this.data;
+        data.amount = 0;
+        data.resolveOccurances = 0;
+        data.hasOccuredBefore = false;
+        data.reset = false;
+        data.lastOccured = performance.now();
+        data.currentMax = data.max;
+        data.resetTicks = 0;
+    }
+
+    static process(reset: boolean = false, enabled = !!Menu.getValue("usePatternRec")) {
+        if (!enabled) return true;
 
         const data = this.data;
         if (!reset && data.currentMax === 1 && Client.player.shameCount === 0) return true;

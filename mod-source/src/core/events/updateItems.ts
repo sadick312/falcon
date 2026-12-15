@@ -10,13 +10,27 @@ export default function updateItems(data: number[] | null, wpn: boolean) {
     if (data) {
         if (wpn) {
             player.weapons = data;
+            if (player.weaponData) {
+                if (typeof data[0] === "number") {
+                    player.weaponData.primary = data[0];
+                    player.weaponData.primaryConfirmed = true;
+                }
+                if (typeof data[1] === "number") {
+                    player.weaponData.secondary = data[1];
+                    player.weaponData.secondaryConfirmed = true;
+                }
+            }
             // Apply a confirmed replacement in the currently selected slot.
             // A manual slot switch while waiting must survive the inventory reply.
             const slot = items.weapons[Client.weaponIndex]?.type;
             const replacement = data[slot];
-            if (slot !== undefined && items.weapons[replacement]?.type === slot) Client.weaponIndex = replacement;
+            if (slot !== undefined && items.weapons[replacement]?.type === slot) {
+                Client.weaponIndex = replacement;
+            } else if (!data.includes(Client.weaponIndex) && Number.isInteger(data[0]) && items.weapons[data[0]]) {
+                Client.weaponIndex = data[0];
+            }
         } else player.items = data;
-    } else if (!player.weapons.includes(Client.weaponIndex)) {
+    } else if (!player.weapons.includes(Client.weaponIndex) && items.weapons[player.weapons[0]]) {
         Client.weaponIndex = player.weapons[0];
     }
 

@@ -6,6 +6,7 @@ import ObjectPool from "@core/logic/ObjectPool";
 import PlayerManager from "@core/logic/players/PlayerManager";
 import PotentialObjectManager from "@core/logic/PotentialObjectManager";
 import AutoPusher from "@core/mod/combat/core/AutoPusher";
+import CombatController from "@core/mod/combat/core/CombatController";
 import PlacementSystem from "@core/mod/combat/core/PlacementSystem";
 import DefenseSystem from "@core/mod/defense/DefenseSystem";
 import ModManager from "@core/ModManager";
@@ -27,6 +28,75 @@ export default class ObjectManager {
 
     private static gridMap: Map<number, GameObject[]> = new Map();
     private static chunkSize = 1440;
+    private static spatialVersion = 0;
+    private static cachedPlaceRangeRaw: unknown = undefined;
+    private static cachedPlaceRangeVal = 0;
+
+    // Only persistent renderer-owned arrays should be registered here.
+    private static readonly renderQueries = new Map<GameObject[], {
+        version: number;
+        minChunkX: number;
+        minChunkY: number;
+        maxChunkX: number;
+        maxChunkY: number;
+        layers: GameObject[][] | undefined;
+    }>();
+
+    static refreshRenderCandidates(
+        target: GameObject[],
+        minX: number,
+        minY: number,
+        maxX: number,
+        maxY: number,
+        layers?: GameObject[][]
+    ): void {
+        const size = this.chunkSize;
+        const minChunkX = (minX / size) | 0;
+        const minChunkY = (minY / size) | 0;
+        const maxChunkX = (maxX / size) | 0;
+        const maxChunkY = (maxY / size) | 0;
+        const version = this.spatialVersion;
+
+        let query = this.renderQueries.get(target);
+
+        if (query) {
+            query.layers = layers;
+            if (
+                query.version === version &&
+                query.minChunkX === minChunkX &&
+                query.minChunkY === minChunkY &&
+                query.maxChunkX === maxChunkX &&
+                query.maxChunkY === maxChunkY
+            ) return;
+
+            query.version = -1;
+        } else {
+            query = {
+                version: -1,
+                minChunkX,
+                minChunkY,
+                maxChunkX,
+                maxChunkY,
+                layers
+            };
+            this.renderQueries.set(target, query);
+        }
+
+        target.length = 0;
+        this.appendChunkBounds(
+            minChunkX,
+            minChunkY,
+            maxChunkX,
+            maxChunkY,
+            target
+        );
+
+        query.minChunkX = minChunkX;
+        query.minChunkY = minChunkY;
+        query.maxChunkX = maxChunkX;
+        query.maxChunkY = maxChunkY;
+        query.version = version;
+    }
 
     static add(sid: number, x: number, y: number, dir: number, scale: number, type: number, id: number, setSID: boolean, owner?: number) {
         // game client re-inits an existing sid in place; drop the old copy everywhere, else gridMap keeps a ghost
@@ -64,9 +134,11 @@ export default class ObjectManager {
         }
 
         const key = this.getKey(x, y);
-        if (!this.gridMap.has(key)) this.gridMap.set(key, []);
-        this.gridMap.get(key)!.push(gameObject);
-        this.pool.invalidate();
+        const chunk = this.gridMap.get(key);
+        if (chunk) chunk.push(gameObject);
+        else this.gridMap.set(key, [gameObject]);
+        this.spatialVersion++;
+        this.pool.onAdd(gameObject, key);
     }
 
     static getObject(sid: number) {
@@ -80,12 +152,13 @@ export default class ObjectManager {
         return (cx << 16) | (cy & 0xFFFF);
     }
 
-    static getObjectsByBounds(minX: number, minY: number, maxX: number, maxY: number, targetArray: GameObject[] = []): GameObject[] {
-        const minChunkX = (minX / this.chunkSize) | 0;
-        const maxChunkX = (maxX / this.chunkSize) | 0;
-        const minChunkY = (minY / this.chunkSize) | 0;
-        const maxChunkY = (maxY / this.chunkSize) | 0;
-
+    private static appendChunkBounds(
+        minChunkX: number,
+        minChunkY: number,
+        maxChunkX: number,
+        maxChunkY: number,
+        targetArray: GameObject[]
+    ): GameObject[] {
         for (let cx = minChunkX; cx <= maxChunkX; cx++) {
             for (let cy = minChunkY; cy <= maxChunkY; cy++) {
                 const searchKey = (cx << 16) | (cy & 0xFFFF);
@@ -134,7 +207,9 @@ export default class ObjectManager {
             if (index >= 0) {
                 objects[index] = objects[objects.length - 1];
                 objects.pop();
-                this.pool.invalidate();
+                if (objects.length === 0) this.gridMap.delete(key);
+                this.spatialVersion++;
+                this.pool.onRemove(gameObject, key);
             }
         }
     }
@@ -142,21 +217,23 @@ export default class ObjectManager {
     private static checkPosBuf = { x: 0, y: 0 };
 
     static checkItem(x: number, y: number, scale: number, id: number) {
+        if (!Number.isFinite(x) || !Number.isFinite(y) || !Number.isFinite(scale) || scale < 0 || !Number.isInteger(id)) {
+            return false;
+        }
         if (id != 18 && y >= this.riverMinY && y <= this.riverMaxY) {
             return false;
         }
 
-        const gameObjects = this.pool.closeObjects;
         const pos = this.checkPosBuf;
         pos.x = x;
         pos.y = y;
+        const gameObjects = this.pool.placementCandidates(pos, scale);
 
         for (let i = 0, len = gameObjects.length; i < len; i++) {
             const gameObject = gameObjects[i];
             if (!gameObject || !gameObject.active) continue;
 
-            const blockS = gameObject.blocker ? gameObject.blocker : gameObject.getScale(.6, gameObject.isItem);
-            const combinedScale = scale + blockS;
+            const combinedScale = scale + gameObject.placementScale;
 
             if (withinDist(pos, gameObject, combinedScale)) {
                 return false;
@@ -194,8 +271,16 @@ export default class ObjectManager {
                 }
             }
 
-            if (Menu.getValue("autoPlacing") && Menu.getValue("replacer") && ModManager.enemyData.nearest) {
-                const placementRange = parseInt(Menu.getValue("autoPlaceRange"));
+            // Same rule as PlacementSystem.main: no combat placing while AutoGrinder owns the held item and the
+            // spots around us (it breaks its own buildings on purpose; the replacer would fill those spots).
+            if (Client.alive && Client.player && Menu.getValue("autoPlacing") && Menu.getValue("replacer") && ModManager.enemyData.nearest &&
+                CombatController.currentMode !== "autogrind") {
+                const rawRange = Menu.getValue("autoPlaceRange");
+                if (rawRange !== this.cachedPlaceRangeRaw) {
+                    this.cachedPlaceRangeRaw = rawRange;
+                    this.cachedPlaceRangeVal = parseInt(rawRange);
+                }
+                const placementRange = this.cachedPlaceRangeVal;
                 const nearestEnemy = ModManager.enemyData.nearest;
                 const player = Client.player;
 
@@ -213,6 +298,21 @@ export default class ObjectManager {
         if (typeof ownerSID !== "number") {
             this.pool.clear();
             this.gridMap.clear();
+            this.spatialVersion++;
+
+            // Release cached world references even if rendering is disabled.
+            for (const [objects, query] of this.renderQueries) {
+                objects.length = 0;
+
+                const layers = query.layers;
+                if (layers) {
+                    for (let i = 0, len = layers.length; i < len; i++) {
+                        if (layers[i]) layers[i].length = 0;
+                    }
+                }
+            }
+
+            this.renderQueries.clear();
             this.allTurrets.removeAll();
             gameObjects.removeAll();
             return;

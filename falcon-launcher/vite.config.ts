@@ -1,7 +1,7 @@
 import { crx } from "@crxjs/vite-plugin";
 import { resolve } from "path";
 import { defineConfig } from "vite";
-import manifest from "./manifest.json";
+import manifest from "./manifest.json" with { type: "json" };
 
 export default defineConfig({
     plugins: [
@@ -22,7 +22,7 @@ export default defineConfig({
     build: {
         rollupOptions: {
             input: {
-                dashboard: resolve(__dirname, "index.html")
+                dashboard: resolve(import.meta.dirname, "index.html")
             }
         }
     },

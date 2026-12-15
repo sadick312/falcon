@@ -1,6 +1,7 @@
 import items, { LIST_ID_MAP } from "@constants/items";
 import Client from "@core/Client";
 import ModManager from "@core/ModManager";
+import getDistSq from "@utils/geometry/getDistSq";
 import withinDist from "@utils/geometry/withinDist";
 
 export class PotentialObject {
@@ -102,6 +103,12 @@ export default class PotentialObjectManager {
         allObjects.push(new PotentialObject(x, y, ownerSID, ModManager.tick));
     }
 
+    static reset() {
+        this.allObjects.length = 0;
+        this.closeObjects.length = 0;
+        this.onRenderObjects.length = 0;
+    }
+
     static query() {
         const allObjects = this.allObjects;
         const closeObjects = this.closeObjects;
@@ -111,21 +118,21 @@ export default class PotentialObjectManager {
         closeObjects.length = 0;
 
         const player = Client.player;
+        const playerPos = player.real_position;
         for (let i = 0; i < allObjects.length; i++) {
             const obj = allObjects[i];
             if (!obj || !obj.active) continue;
 
-            if (!withinDist(player.real_position, obj, 800)) {
+            const distSq = getDistSq(playerPos, obj);
+            if (distSq > 640_000) {
                 obj.ticksOut++;
                 if (obj.ticksOut >= 9 * 10) obj.active = false;
                 continue;
-            } else {
-                obj.ticksOut = 0;
-                onRenderObjects.push(obj);
             }
+            obj.ticksOut = 0;
+            onRenderObjects.push(obj);
 
-            if (!withinDist(player.real_position, obj, 200)) continue;
-            closeObjects.push(obj);
+            if (distSq <= 40_000) closeObjects.push(obj);
         }
     }
 }

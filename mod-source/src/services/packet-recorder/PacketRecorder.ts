@@ -18,12 +18,18 @@ export default class PacketRecorder {
     ]);
 
     private static permanentData = new Map<string, PacketLog>();
+    private static permanentPlayers = new Map<string, PacketLog>();
+    private static gameObjectSidIndex = new Map<number, number>();
     private static timeSlots: PacketLog[][] = Array.from({ length: PacketRecorder.TOTAL_SLOTS }, () => []);
 
     private static slotIndex = 0;
     private static lastSlotTime = 0;
     private static intervalId: number | null = null;
     private static isInitialized = false;
+
+    static isRecording(): boolean {
+        return this.isInitialized;
+    }
 
     static init() {
         if (this.isInitialized) return;
@@ -55,6 +61,8 @@ export default class PacketRecorder {
         }
         this.isInitialized = false;
         this.permanentData.clear();
+        this.permanentPlayers.clear();
+        this.gameObjectSidIndex.clear();
         this.idToSidMap = {};
         this.sidToIdMap = {};
         // the 15 s ring buffer too, or the next session's .fpl starts with the old server's packets
@@ -71,13 +79,13 @@ export default class PacketRecorder {
                 const positions = packet.data[0] as number[];
                 if (!Array.isArray(positions)) continue;
 
-                for (let j = 0; j < positions.length; j += 4) {
+                for (let j = 0; j + 3 < positions.length; j += 4) {
                     const sid = positions[j];
                     const x = positions[j + 1];
                     const y = positions[j + 2];
 
                     const playerId = this.sidToIdMap[sid];
-                    const logData = this.permanentData.get(`player_${playerId}`);
+                    const logData = playerId ? this.permanentPlayers.get(playerId) : undefined;
                     if (!logData || !Array.isArray(logData.packetData.data[0])) continue;
 
                     logData.packetData.data[0][3] = x;
@@ -91,11 +99,21 @@ export default class PacketRecorder {
                 if (packetData.type !== PacketMap.SERVER_TO_CLIENT.LOAD_GAME_OBJECT) continue;
 
                 const gameObjects = packetData.data[0];
-
-                for (let i = 0; i < gameObjects.length; i += 8) {
-                    if (gameObjects[i] === packet.data[0]) {
-                        gameObjects.splice(i, 8);
-                        break;
+                const targetSid = packet.data[0] as number;
+                const idx = this.gameObjectSidIndex.get(targetSid);
+                if (idx !== undefined) {
+                    const len = gameObjects.length;
+                    const lastStart = len - 8;
+                    this.gameObjectSidIndex.delete(targetSid);
+                    if (idx < lastStart && idx + 8 <= len) {
+                        const movedSid = gameObjects[lastStart] as number;
+                        for (let k = 0; k < 8; k++) {
+                            gameObjects[idx + k] = gameObjects[lastStart + k];
+                        }
+                        if (movedSid !== targetSid) this.gameObjectSidIndex.set(movedSid, idx);
+                        gameObjects.length = lastStart;
+                    } else if (idx < len) {
+                        gameObjects.length = idx;
                     }
                 }
             } else if (packet.type === PacketMap.SERVER_TO_CLIENT.KILL_OBJECTS) {
@@ -106,21 +124,41 @@ export default class PacketRecorder {
                 if (packetData.type !== PacketMap.SERVER_TO_CLIENT.LOAD_GAME_OBJECT) continue;
 
                 const gameObjects = packetData.data[0];
+                const owner = packet.data[0];
+                const length = gameObjects.length;
+                let start = 0;
+                let write = 0;
 
-                for (let i = 0; i < gameObjects.length; i += 8) {
-                    if (gameObjects[i + 7] === packet.data[0]) {
-                        gameObjects.splice(i, 8);
-                        i -= 8;
+                // Move contiguous runs of surviving records at most once.
+                for (let j = 0; j < length; j += 8) {
+                    if (gameObjects[j + 7] !== owner) continue;
+
+                    if (write < start && start < j) {
+                        gameObjects.copyWithin(write, start, j);
+                    }
+
+                    write += j - start;
+                    start = Math.min(j + 8, length);
+                }
+
+                if (start > 0) {
+                    if (start < length) {
+                        gameObjects.copyWithin(write, start, length);
+                    }
+                    gameObjects.length = write + (length - start);
+                    this.gameObjectSidIndex.clear();
+                    for (let j = 0, newLen = gameObjects.length; j < newLen; j += 8) {
+                        this.gameObjectSidIndex.set(gameObjects[j] as number, j);
                     }
                 }
             } else if (packet.type === PacketMap.SERVER_TO_CLIENT.ADD_PLAYER) {
                 const playerId = Array.isArray(packet.data[0]) ? packet.data[0][0] : packet.data[0];
-                this.permanentData.set(`player_${playerId}`, log);
+                this.permanentPlayers.set(playerId, log);
             } else if (packet.type === PacketMap.SERVER_TO_CLIENT.REMOVE_PLAYER) {
                 const playerId = packet.data[0];
                 const playerSid = this.idToSidMap[playerId];
 
-                this.permanentData.delete(`player_${playerId}`);
+                this.permanentPlayers.delete(playerId);
                 delete this.idToSidMap[playerId];
                 delete this.sidToIdMap[playerSid];
             } else if (packet.type === PacketMap.SERVER_TO_CLIENT.LOAD_GAME_OBJECT) {
@@ -128,11 +166,32 @@ export default class PacketRecorder {
 
                 if (!gameObjectsMap) {
                     this.permanentData.set(PacketMap.SERVER_TO_CLIENT.LOAD_GAME_OBJECT, log);
+                    const arr = packet.data[0];
+                    for (let j = 0, len = arr.length; j < len; j += 8) {
+                        this.gameObjectSidIndex.set(arr[j] as number, j);
+                    }
                 } else {
                     const packetData = gameObjectsMap.packetData!;
 
                     if (packetData.type == PacketMap.SERVER_TO_CLIENT.LOAD_GAME_OBJECT) {
-                        packetData.data[0].push(...packet.data[0]);
+                        const target = packetData.data[0];
+                        const source = packet.data[0];
+
+                        for (let j = 0, len = source.length; j < len; j += 8) {
+                            const sid = source[j] as number;
+                            const existingIdx = this.gameObjectSidIndex.get(sid);
+                            if (existingIdx !== undefined && existingIdx + 8 <= target.length) {
+                                for (let k = 0; k < 8; k++) {
+                                    target[existingIdx + k] = source[j + k];
+                                }
+                            } else {
+                                const base = target.length;
+                                for (let k = 0; k < 8 && j + k < len; k++) {
+                                    target.push(source[j + k]);
+                                }
+                                this.gameObjectSidIndex.set(sid, base);
+                            }
+                        }
                     }
                 }
             }
@@ -140,10 +199,15 @@ export default class PacketRecorder {
     }
 
     private static idToSidMap: Record<string, number> = {};
-    private static sidToIdMap: Record<string, number> = {};
+    private static sidToIdMap: Record<number, string> = {};
 
     static add(packetId: string, log: PacketLog) {
         if (!this.isInitialized) return;
+        if (!Number.isFinite(log.timestamp) || !log.packetData) return;
+        if (log.packetData.type === PacketMap.SERVER_TO_CLIENT.LOAD_GAME_OBJECT) {
+            const rows = log.packetData.data[0];
+            if (!Array.isArray(rows) || rows.length % 8 !== 0) return;
+        }
         this.advanceSlots(log.timestamp);
 
         if (this.IGNORED_PACKETS.has(packetId)) {
@@ -155,7 +219,7 @@ export default class PacketRecorder {
             return;
         }
 
-        if (!log.packetData) throw new Error("");
+        if (!log.packetData) throw new Error("PacketRecorder: permanent packet missing packetData");
         const { type, data } = log.packetData;
 
         if (type === PacketMap.SERVER_TO_CLIENT.ADD_PLAYER) {
@@ -165,16 +229,16 @@ export default class PacketRecorder {
             this.idToSidMap[playerId] = playerSid;
             this.sidToIdMap[playerSid] = playerId;
 
-            if (playerSid === Client.mySID) {
-                log.timestamp = Math.max(0, performance.now() - 15e3);
-            }
-
-            if (this.permanentData.has(`player_${playerId}`)) {
+            if (this.permanentPlayers.has(playerId)) {
                 this.timeSlots[this.slotIndex].push(log);
                 return;
             }
 
-            this.permanentData.set(`player_${playerId}`, log);
+            if (playerSid === Client.mySID) {
+                log.timestamp = Math.max(0, log.timestamp - 15e3);
+            }
+
+            this.permanentPlayers.set(playerId, log);
         } else if (type === PacketMap.SERVER_TO_CLIENT.SET_UP_GAME) {
             this.permanentData.set(PacketMap.SERVER_TO_CLIENT.SET_UP_GAME, log);
         } else if (type === PacketMap.SERVER_TO_CLIENT.SET_INIT_DATA) {
@@ -189,64 +253,78 @@ export default class PacketRecorder {
     static compileBinaryLog(): Uint8Array | null {
         this.advanceSlots(performance.now());
 
-        const historicalPackets = [
-            ...this.timeSlots.slice(this.slotIndex + 1),
-            ...this.timeSlots.slice(0, this.slotIndex + 1)
-        ].flat();
+        const allPackets: PacketLog[] = [];
+        for (const v of this.permanentData.values()) allPackets.push(v);
+        for (const v of this.permanentPlayers.values()) allPackets.push(v);
+        const permanentCount = allPackets.length;
+        const slots = this.timeSlots;
+        const slotCount = slots.length;
 
-        if (historicalPackets.length === 0) return null;
+        for (let i = 1; i <= slotCount; i++) {
+            const slot = slots[(this.slotIndex + i) % slotCount];
 
-        const baseTimestamp = historicalPackets[0].timestamp;
-        const permanentPackets = Array.from(this.permanentData.values());
-
-        for (let i = 0; i < permanentPackets.length; i++) {
-            if (permanentPackets[i].timestamp < baseTimestamp)
-                permanentPackets[i].timestamp = baseTimestamp;
+            for (let j = 0, len = slot.length; j < len; j++) {
+                allPackets.push(slot[j]);
+            }
         }
 
-        const allPackets = [...permanentPackets, ...historicalPackets].sort((a, b) => a.timestamp - b.timestamp);
+        if (allPackets.length === permanentCount) return null;
 
-        const chunks: Uint8Array[] = [];
-        let totalLength = 0;
+        const baseTimestamp = allPackets[permanentCount].timestamp;
+        const count = allPackets.length;
+        const order = new Array<number>(count);
+        const timestamps = new Float64Array(count);
 
-        for (let i = 0, len = allPackets.length; i < len; i++) {
-            const packet = allPackets[i];
+        for (let i = 0; i < count; i++) {
+            order[i] = i;
+            const ts = allPackets[i].timestamp;
+            timestamps[i] = i < permanentCount && ts < baseTimestamp ? baseTimestamp : ts;
+        }
 
-            const timestampBuf = new Uint8Array(8);
-            new DataView(timestampBuf.buffer).setFloat64(0, packet.timestamp, true);
-            chunks.push(timestampBuf);
-            totalLength += 8;
+        order.sort((a, b) => timestamps[a] - timestamps[b]);
 
-            const packetBuffer = new Uint8Array(encode([packet.packetData.type, packet.packetData.data]));
-            const packetLengthBuf = new Uint8Array(4);
-            new DataView(packetLengthBuf.buffer).setInt32(0, packetBuffer.length, true);
+        const packets = new Array<Uint8Array>(count);
+        const brains = new Array<Uint8Array | undefined>(count);
 
-            chunks.push(packetLengthBuf, packetBuffer);
-            totalLength += 4 + packetBuffer.length;
+        // Each record has an 8-byte timestamp and two 4-byte lengths.
+        let totalLength = count * 16;
+
+        for (let i = 0; i < count; i++) {
+            const packet = allPackets[order[i]];
+
+            const payload = encode([packet.packetData.type, packet.packetData.data]);
+            packets[i] = payload;
+            totalLength += payload.length;
 
             if (packet.brainState) {
-                const brainBuffer = new Uint8Array(encode(packet.brainState));
-
-                const brainLengthBuf = new Uint8Array(4);
-                new DataView(brainLengthBuf.buffer).setInt32(0, brainBuffer.length, true);
-
-                chunks.push(brainLengthBuf, brainBuffer);
-                totalLength += 4 + brainBuffer.length;
-            } else {
-                const zeroLengthBuf = new Uint8Array(4);
-                new DataView(zeroLengthBuf.buffer).setInt32(0, 0, true);
-
-                chunks.push(zeroLengthBuf);
-                totalLength += 4;
+                const brain = encode(packet.brainState);
+                brains[i] = brain;
+                totalLength += brain.length;
             }
         }
 
         const resultBuffer = new Uint8Array(totalLength);
-
+        const view = new DataView(resultBuffer.buffer);
         let offset = 0;
-        for (const chunk of chunks) {
-            resultBuffer.set(chunk, offset);
-            offset += chunk.length;
+
+        for (let i = 0; i < count; i++) {
+            const payload = packets[i];
+            const brain = brains[i];
+
+            view.setFloat64(offset, timestamps[order[i]], true);
+            view.setInt32(offset + 8, payload.length, true);
+            offset += 12;
+
+            resultBuffer.set(payload, offset);
+            offset += payload.length;
+
+            view.setInt32(offset, brain?.length ?? 0, true);
+            offset += 4;
+
+            if (brain) {
+                resultBuffer.set(brain, offset);
+                offset += brain.length;
+            }
         }
 
         return resultBuffer;

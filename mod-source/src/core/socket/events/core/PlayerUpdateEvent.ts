@@ -3,6 +3,7 @@ import { LIST_ID_MAP, WEAPON_ID_MAP, WEAPON_VARIANT_MAP } from "@constants/items
 import { STORE_HAT_MAP } from "@constants/store";
 import Client from "@core/Client";
 import PlayerCombatManager from "@core/logic/players/core/PlayerCombatManager";
+import ProjectileManager from "@core/logic/ProjectileManager";
 import PlayerStateManager from "@core/logic/players/core/PlayerStateManager";
 import PlayerManager from "@core/logic/players/PlayerManager";
 import TextManager from "@core/logic/TextManager";
@@ -22,13 +23,17 @@ import inRange from "@utils/math/inRange";
 type UpdatePlayerPacket = typeof PacketMap.SERVER_TO_CLIENT.UPDATE_PLAYERS;
 
 export default class PlayerUpdateEvent extends MessageHandler<UpdatePlayerPacket> {
-    private tmpSidSet = new Set();
+    private readonly positioned: ReturnType<typeof PlayerManager.get>[] = [];
     static lastReceive = 0;
 
-    private preTick() {
+    private preTick(positions: number[]) {
         Client.buildingsHit.length = 0;
 
         ModManager.tick++;
+        // The lag watchdog (PacketBatcher) replays an empty update while we are alive; a real one always lists us.
+        // Only real server ticks advance serverTick, so Bull/hat-regen alignment (% 9) survives lag spikes.
+        if (positions.length > 0 || !Client.alive) ModManager.serverTick++;
+        ProjectileManager.expireShots(ModManager.tick);
         ModManager.enemyData.nearest = null;
         ModManager.enemyData.nearby.length = 0;
         ModManager.enemyData.all.length = 0;
@@ -37,13 +42,16 @@ export default class PlayerUpdateEvent extends MessageHandler<UpdatePlayerPacket
 
     private onTick(positions: any[], attributes: any[]) {
         const player = Client.player;
+        const replay = Client.mode === "replay" && PacketReplayer.slowTime !== 0;
         // The lag watchdog (PacketBatcher) replays an empty update; keep the last gold order so that tick's gold-index reads still work
         if (positions.length > 0) PlayerStateManager.placementMap.clear();
 
         let placement = 0;
+        const positioned = this.positioned;
+        positioned.length = Math.floor(positions.length / 4);
 
-        for (let i = 0; i < positions.length; i += 4) {
-            const player = PlayerManager.get(positions[i]);
+        for (let i = 0; i + 3 < positions.length; i += 4) {
+            const player = positioned[i >> 2] = PlayerManager.get(positions[i]);
             if (!player) continue;
 
             PlayerStateManager.trackPlacement(positions[i], placement);
@@ -55,7 +63,7 @@ export default class PlayerUpdateEvent extends MessageHandler<UpdatePlayerPacket
             player.last_render_position.x = player.render_position.x;
             player.last_render_position.y = player.render_position.y;
 
-            player.still = player.real_position.x == positions[i + 1] && player.real_position.y == positions[i + 2];
+            player.still = lastX === positions[i + 1] && lastY === positions[i + 2];
             player.real_position.x = positions[i + 1];
             player.real_position.y = positions[i + 2];
 
@@ -76,13 +84,15 @@ export default class PlayerUpdateEvent extends MessageHandler<UpdatePlayerPacket
             player.deltaTime = 0;
 
             PlayerManager.players.visible.add(player);
-            player.forcePos = Client.mode === "replay" && PacketReplayer.slowTime !== 0 ? true : !player.visible;
+            player.forcePos = replay || !player.visible;
             player.stateUpdate.position = true;
             player.visible = true;
         }
 
-        for (let i = 0; i < attributes.length; i += 10) {
-            const player = PlayerManager.get(attributes[i]);
+        for (let i = 0; i + 9 < attributes.length; i += 10) {
+            // Live packets pair these rows. Replays can send independent arrays.
+            const row = positioned[i / 10];
+            const player = row?.sid === attributes[i] ? row : PlayerManager.get(attributes[i]);
             if (!player) continue;
 
             player.buildIndex = attributes[i + 1];
@@ -91,7 +101,6 @@ export default class PlayerUpdateEvent extends MessageHandler<UpdatePlayerPacket
 
             const newTeam = attributes[i + 4];
             SocketListener.handleAllianceUpdates(player, newTeam);
-            player.team = newTeam;
 
             player.isLeader = attributes[i + 5];
             if (player.skinIndex !== STORE_HAT_MAP.SHAME) player.lastSkinIndex = player.skinIndex;
@@ -105,7 +114,10 @@ export default class PlayerUpdateEvent extends MessageHandler<UpdatePlayerPacket
             player.next_state.x = player.real_position.x;
             player.next_state.y = player.real_position.y;
             player.stateUpdate.attribute = true;
-            PlayerManager.players.visible.add(player);
+            if (player !== row) {
+                PlayerManager.players.visible.add(player);
+                player.visible = true;
+            }
 
             if (!player.clowned && player.skinIndex === STORE_HAT_MAP.SHAME) player.startShameTimer();
             player.clowned = player.skinIndex === STORE_HAT_MAP.SHAME;
@@ -133,7 +145,6 @@ export default class PlayerUpdateEvent extends MessageHandler<UpdatePlayerPacket
     private postTick(hidden: number[]) {
         if (!Client.player) return;
         let smallestDistance = Infinity;
-        this.tmpSidSet.clear();
 
         const players = PlayerManager.players.handler.all;
         const stackedText = Menu.getValue("stackedText");
@@ -153,7 +164,7 @@ export default class PlayerUpdateEvent extends MessageHandler<UpdatePlayerPacket
             if (!player) continue;
 
             if (player.clowned && player.skinIndex === STORE_HAT_MAP.SHAME)
-                player.shameTimer -= ScriptConfig.SERVER_UPDATE_SPEED;
+                player.shameTimer = Math.max(0, player.shameTimer - ScriptConfig.SERVER_UPDATE_SPEED);
 
             // Do not reset last_render_position or deltaTime here: onTick already updates them
             // when real positions arrive, and resetting them on empty watchdog ticks brakes interpolation.
@@ -177,29 +188,28 @@ export default class PlayerUpdateEvent extends MessageHandler<UpdatePlayerPacket
                     ModManager.enemyData.nearest = player;
                 }
 
-                const primaryId = player.weaponData.primary;
-                const secondaryId = player.weaponData.secondary;
-
-                const isGreatHammer = secondaryId === WEAPON_ID_MAP.GREAT_HAMMER;
-                const isShield = secondaryId === WEAPON_ID_MAP.WOODEN_SHIELD;
-                const isMcGrabby = secondaryId === WEAPON_ID_MAP.MC_GRABBY;
-                const isKatana = primaryId === WEAPON_ID_MAP.KATANA;
-                const isMusket = secondaryId === WEAPON_ID_MAP.MUSKET && player.weaponData.secondaryConfirmed;
-                const isHomoWeapon = (secondaryId === WEAPON_ID_MAP.CROSSBOW || secondaryId === WEAPON_ID_MAP.REPEATER_CROSSBOW) && player.weaponData.secondaryConfirmed;
-                const hasNormalHammer = primaryId === WEAPON_ID_MAP.TOOL_HAMMER;
-                const canBowInsta = !hasNormalHammer && !isGreatHammer && !isShield && !isKatana && !isMcGrabby && !isMusket && !isHomoWeapon;
-
-                const hasDiaPolearm = player.weaponData.primary === WEAPON_ID_MAP.POLEARM && player.weaponData.primaryVariant >= WEAPON_VARIANT_MAP.DIAMOND;
-                const hasCorrectBow = player.weaponData.secondary === WEAPON_ID_MAP.CROSSBOW || player.weaponData.secondary === WEAPON_ID_MAP.REPEATER_CROSSBOW;
-                const canBoostTick = hasDiaPolearm && hasCorrectBow && player.getReload(0) === 1 && player.getReload(1) === 1 && player.getReload(2) === 1;
-
-                // idk if these ranges are right, just guessed pls no attack me :(
-                if (canBoostTick && inRange(distanceSq, 90_000, 136_900)) {
-                    ModManager.enemyData.rangedInstaThreats++;
-                }
-
-                if (inRange(distanceSq, 250_000, 562_500) && canBowInsta && DefenseUtils.isInLineOfSight(player, PlayerCombatManager.fetch(player, 1))) {
-                    ModManager.enemyData.rangedInstaThreats++;
+                if (inRange(distanceSq, 90_000, 136_900)) {
+                    const primaryId = player.weaponData.primary;
+                    const secondaryId = player.weaponData.secondary;
+                    const hasDiaPolearm = primaryId === WEAPON_ID_MAP.POLEARM && player.weaponData.primaryVariant >= WEAPON_VARIANT_MAP.DIAMOND;
+                    const hasCorrectBow = secondaryId === WEAPON_ID_MAP.CROSSBOW || secondaryId === WEAPON_ID_MAP.REPEATER_CROSSBOW;
+                    if (hasDiaPolearm && hasCorrectBow && player.getReload(0) === 1 && player.getReload(1) === 1 && player.getReload(2) === 1) {
+                        ModManager.enemyData.rangedInstaThreats++;
+                    }
+                } else if (inRange(distanceSq, 250_000, 562_500)) {
+                    const primaryId = player.weaponData.primary;
+                    const secondaryId = player.weaponData.secondary;
+                    const isGreatHammer = secondaryId === WEAPON_ID_MAP.GREAT_HAMMER;
+                    const isShield = secondaryId === WEAPON_ID_MAP.WOODEN_SHIELD;
+                    const isMcGrabby = secondaryId === WEAPON_ID_MAP.MC_GRABBY;
+                    const isKatana = primaryId === WEAPON_ID_MAP.KATANA;
+                    const isMusket = secondaryId === WEAPON_ID_MAP.MUSKET && player.weaponData.secondaryConfirmed;
+                    const isHomoWeapon = (secondaryId === WEAPON_ID_MAP.CROSSBOW || secondaryId === WEAPON_ID_MAP.REPEATER_CROSSBOW) && player.weaponData.secondaryConfirmed;
+                    const hasNormalHammer = primaryId === WEAPON_ID_MAP.TOOL_HAMMER;
+                    if (!hasNormalHammer && !isGreatHammer && !isShield && !isKatana && !isMcGrabby && !isMusket && !isHomoWeapon &&
+                        DefenseUtils.isInLineOfSight(player, PlayerCombatManager.fetch(player, 1))) {
+                        ModManager.enemyData.rangedInstaThreats++;
+                    }
                 }
 
                 if (distanceSq <= 136_900) {
@@ -221,7 +231,6 @@ export default class PlayerUpdateEvent extends MessageHandler<UpdatePlayerPacket
 
             player.stateUpdate.attribute = false;
             player.stateUpdate.position = false;
-            this.tmpSidSet.add(player.sid);
         }
 
         if (stackedText) TextManager.flushStacked();
@@ -229,32 +238,33 @@ export default class PlayerUpdateEvent extends MessageHandler<UpdatePlayerPacket
         for (let i = 0, len = players.length; i < len; i++) {
             const player = players[i];
 
-            if (!this.tmpSidSet.has(player.sid)) {
+            if (!player.visible) {
                 player.resetReloads();
             }
 
-            player.healthHealed = 0;
-            player.damageTaken = 0;
         }
 
-        if (ModManager.enemyData.nearest)
-            ModManager.enemyData.angle = getDir(ModManager.enemyData.nearest.real_position, Client.player.real_position);
+        const nearest = ModManager.enemyData.nearest;
+        ModManager.enemyData.angle = nearest ? getDir(nearest.real_position, myPos) : 0;
     }
 
     run(positions: number[], attributes: any[], hidden: any[]) {
-        this.preTick();
-        this.onTick(positions, attributes);
-        this.postTick(hidden);
+        try {
+            this.preTick(positions);
+            this.onTick(positions, attributes);
+            this.postTick(hidden);
 
-        // run the mod brain regardless of socket instance but
-        // log brainState to debug if changes result in correct response while in replay mode
-        // used to fix healing issues and stuff :)
+            // run the mod brain regardless of socket instance but
+            // log brainState to debug if changes result in correct response while in replay mode
+            // used to fix healing issues and stuff :)
 
-        ModManager.main();
-        if (Client.socket instanceof FakeSocket)
-            console.log(ModManager.brainState);
-
-        // Every player, not only visible enemies: a teammate's damage list otherwise grew for its whole life
-        for (const p of PlayerManager.players.handler.all) p.damages.length = 0;
+            ModManager.main();
+            if (Client.socket instanceof FakeSocket)
+                console.log(ModManager.brainState);
+        } finally {
+            // Every player, not only visible enemies: a teammate's damage list otherwise grew for its whole life
+            const allPlayers = PlayerManager.players.handler.all;
+            for (let i = 0, len = allPlayers.length; i < len; i++) allPlayers[i].damages.length = 0;
+        }
     }
 }

@@ -13,6 +13,7 @@ import SpriteCache from "@rendering/core/SpriteCache";
 import WindowResizer from "@rendering/core/WindowResizer";
 import RenderingConfig from "@rendering/RenderingConfig";
 import PacketMap from "@root/utils/socket/PacketMap";
+import Socket from "@core/socket/Socket";
 import Loader, { loadingCirclePage } from "@ui/Loader";
 import getElem from "@utils/dom/getElem";
 
@@ -28,22 +29,16 @@ const moveKeys: Record<number, [number, number]> = {
 };
 
 function getMoveDir(): number | null {
+    const keys = Input.keys;
     let dx = 0;
     let dy = 0;
 
-    for (const key in moveKeys) {
-        const keyNum = Number(key);
+    if (keys[87] || keys[38]) dy -= 1;
+    if (keys[83] || keys[40]) dy += 1;
+    if (keys[65] || keys[37]) dx -= 1;
+    if (keys[68] || keys[39]) dx += 1;
 
-        if (Input.keys[keyNum]) {
-            const buf = moveKeys[keyNum];
-            const mx = buf[0], my = buf[1];
-
-            dx += mx;
-            dy += my;
-        }
-    }
-
-    return (dx === 0 && dy === 0) ? null : parseFloat(Math.atan2(dy, dx).toFixed(2));
+    return (dx === 0 && dy === 0) ? null : Math.round(Math.atan2(dy, dx) * 100) / 100;
 }
 
 const gameCanvas = getElem<"canvas">("game-canvas");
@@ -59,7 +54,7 @@ export class Input {
         gameCanvas.addEventListener("mousemove", (event) => {
             Input.mouseX = event.clientX;
             Input.mouseY = event.clientY;
-        });
+        }, { passive: true });
     }
 
     static getAttackDir() {
@@ -100,7 +95,7 @@ function toggleChat() {
 }
 
 gameCanvas.addEventListener("mouseup", (event) => {
-    if (event.button === 0) {
+    if (event.button === 0 && Client.alive && Client.player) {
         CombatController.tankSpam = !CombatController.tankSpam;
     }
 });
@@ -120,8 +115,8 @@ gameCanvas.addEventListener("wheel", (event) => {
     RenderingConfig.maxScreenWidth = Math.min(RenderingConfig.baseScreenWidth * 4, Math.max(RenderingConfig.baseScreenWidth * 0.25, RenderingConfig.maxScreenWidth));
     RenderingConfig.maxScreenHeight = Math.min(RenderingConfig.baseScreenHeight * 4, Math.max(RenderingConfig.baseScreenHeight * 0.25, RenderingConfig.maxScreenHeight));
 
-    WindowResizer.resize();
-});
+    WindowResizer.zoomDirty = true;
+}, { passive: true });
 
 export function resetScreenSize() {
     RenderingConfig.maxScreenWidth = RenderingConfig.baseScreenWidth;
@@ -129,9 +124,9 @@ export function resetScreenSize() {
     WindowResizer.resize();
 }
 
-window.onblur = () => {
+window.addEventListener("blur", () => {
     resetMovementDir();
-};
+});
 
 function isKeyboardActive() {
     return chatInput.style.display !== "block" && allianceHolder.style.display !== "flex" && document.activeElement?.tagName !== "INPUT" && !document.activeElement?.classList.contains("menuConfigUIInput");
@@ -143,6 +138,8 @@ document.addEventListener("keydown", (event) => {
     if (!Client.player) return;
 
     if (event.code === "Enter") {
+        if (event.repeat) return;
+        if (chatInput.style.display !== "block" && !isKeyboardActive()) return;
         toggleChat();
     } else if (isKeyboardActive()) {
         Input.keys[event.code] = true;
@@ -159,6 +156,8 @@ document.addEventListener("keydown", (event) => {
                 resetScreenSize();
             } else if (event.code === "KeyE") {
                 if (event.repeat) return;
+                CombatController.manualAutoGather = !CombatController.manualAutoGather;
+                CombatController.attackState.status = !CombatController.attackState.status;
                 Client.socket.sendMsg(
                     PacketMap.CLIENT_TO_SERVER.AUTO_GATHER,
                     1
@@ -210,11 +209,12 @@ document.addEventListener("keydown", (event) => {
 });
 
 document.addEventListener("keyup", (event) => {
+    const wasPressed = Input.keys[event.keyCode] === true;
     Input.keys[event.code] = false;
     Input.keys[event.keyCode] = false;
     Input.keys[event.key] = false;
 
-    if (moveKeys[event.keyCode]) {
+    if (wasPressed && moveKeys[event.keyCode]) {
         sendMoveDir();
     }
 });
@@ -227,6 +227,7 @@ export default function Hook() {
     nameInput.value = ClientStorage.getItem("moo_name") ?? "";
 
     enterGameBtn.onclick = () => {
+        if (!Client.socket || (Client.socket instanceof Socket && Client.socket.readyState !== WebSocket.OPEN)) return;
         ClientStorage.setItem("moo_name", nameInput.value);
 
         Client.socket.sendMsg(
@@ -242,9 +243,7 @@ export default function Hook() {
     };
 
     allianceBtn.onclick = () => {
-        if (allianceHolder.style.display === "none")
-            allianceHolder.style.display = "flex";
-        else allianceHolder.style.display = "none";
+        allianceHolder.style.display = allianceHolder.style.display === "flex" ? "none" : "flex";
 
         resetMovementDir();
         updateClanMenu();

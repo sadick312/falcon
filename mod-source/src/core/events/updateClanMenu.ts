@@ -28,10 +28,11 @@ export default function updateClanMenu() {
             allianceMenu.appendChild(allianceItem);
 
             if (Client.player.isOwner && Client.alliancePlayers[i] != Client.mySID) {
+                const sid = Client.alliancePlayers[i] as number;
                 const joinAlBtn = document.createElement("div");
                 joinAlBtn.className = "join-alliance-btn";
                 joinAlBtn.innerText = "Kick";
-                joinAlBtn.onclick = () => kickFromClan(Client.alliancePlayers[i] as number);
+                joinAlBtn.onclick = () => kickFromClan(sid);
                 allianceItem.appendChild(joinAlBtn);
             }
         }

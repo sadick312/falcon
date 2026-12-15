@@ -1,4 +1,3 @@
-import Client from "@core/Client";
 import CameraManager from "@rendering/core/CameraManager";
 import RenderingConfig from "@rendering/RenderingConfig";
 import ScriptConfig from "@utils/config/ScriptConfig";
@@ -37,8 +36,6 @@ export default function renderBackground(mainContext: CanvasRenderingContext2D) 
     const buf = CameraManager.getOffset();
     const yOffset = buf[1];
 
-    const player = Client.player;
-
     const maxScreenWidth = RenderingConfig.maxScreenWidth;
     const maxScreenHeight = RenderingConfig.maxScreenHeight;
 
@@ -46,30 +43,28 @@ export default function renderBackground(mainContext: CanvasRenderingContext2D) 
     const viewBottom = yOffset + maxScreenHeight;
 
     const mapHeight = ScriptConfig.MAP_SIZE;
-    const hasPlayer = !!player;
 
     for (const biome of BiomeHandler.fetch()) {
         if (viewBottom > biome.top && viewTop < biome.bottom) {
-            const topCheck = hasPlayer && biome.top > 0 ? player.render_position.y - maxScreenHeight / 2 >= biome.top : hasPlayer;
-            const bottomCheck = hasPlayer && biome.bottom < mapHeight ? player.render_position.y + maxScreenHeight / 2 <= biome.bottom : hasPlayer;
+            const topCheck = biome.top === 0 || viewTop >= biome.top;
+            const bottomCheck = biome.bottom === mapHeight || viewBottom <= biome.bottom;
 
-            if (player && topCheck && bottomCheck) {
+            if (topCheck && bottomCheck) {
                 mainContext.fillStyle = biome.color;
                 mainContext.fillRect(0, 0, maxScreenWidth, maxScreenHeight);
             } else {
                 mainContext.fillStyle = biome.color;
 
                 if (biome.top === 0 && viewTop < 0) {
-                    const y = viewTop - viewTop;
                     const height = biome.bottom - viewTop;
 
-                    mainContext.fillRect(0, y, maxScreenWidth, height);
+                    mainContext.fillRect(0, 0, maxScreenWidth, height);
                     continue;
                 }
 
                 if (biome.bottom === mapHeight && viewBottom > mapHeight) {
                     const y = Math.max(0, biome.top - viewTop);
-                    mainContext.fillRect(0, y, maxScreenWidth, viewBottom);
+                    mainContext.fillRect(0, y, maxScreenWidth, maxScreenHeight - y);
                     continue;
                 }
 

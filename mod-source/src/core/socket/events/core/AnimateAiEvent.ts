@@ -18,10 +18,13 @@ export default class AnimateAiEvent extends MessageHandler<AnimateAiPacket> {
             ai.animIndex = 0;
 
             const tmpB = Client.buildingsHit;
+            if (!tmpB.length) return;
             Client.buildingsHit = [];
 
             ModManager.nextTick(() => {
-                for (const obj of tmpB) {
+                for (let i = 0; i < tmpB.length; i++) {
+                    const obj = tmpB[i];
+                    if (!obj.active) continue;
                     obj.health -= 232;
                     if (obj.health <= 0) obj.health = obj.maxHealth - 232;
 

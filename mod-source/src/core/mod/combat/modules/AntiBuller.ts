@@ -1,9 +1,10 @@
 import CombatUtils from "@combat-utils/CombatUtils";
+import items from "@constants/items";
 import { accessories, CORRUPT_X_WINGS_INDEX, hats, SPIKE_GEAR_INDEX, STORE_ACCESSORY_MAP, STORE_HAT_MAP } from "@constants/store";
 import Client from "@core/Client";
 import HatSystem from "@core/mod/defense/defense-modules/HatSystem";
 import ObjectManager from "@core/logic/ObjectManager";
-import PlayerCombatManager from "@core/logic/players/core/PlayerCombatManager";
+import PlayerCombatManager, { WeaponFetchData } from "@core/logic/players/core/PlayerCombatManager";
 import AttackManager from "@core/mod/combat/core/AttackManager";
 import AttackQueuePool, { AttackQueue } from "@core/mod/combat/core/AttackQueuePool";
 import CombatModule from "@core/mod/combat/utils/CombatModule";
@@ -35,7 +36,7 @@ export default class AntiBuller extends CombatModule {
         AttackManager.addAttackQueue(attackAction);
     }
 
-    private hasPredictedBullHit() {
+    private hasPredictedBullHit(primary: WeaponFetchData) {
         const player = Client.player;
         if (AttackManager.isAttacking() || !player.skins[STORE_HAT_MAP.BULL_HELMET]) return false;
 
@@ -45,7 +46,7 @@ export default class AntiBuller extends CombatModule {
 
         if (HatSystem.wornHat() !== STORE_HAT_MAP.SPIKE_GEAR || HatSystem.wornTail() !== STORE_ACCESSORY_MAP.CORRUPT_X_WINGS) return false;
 
-        const primary = PlayerCombatManager.fetch(player, 0);
+        if (!CombatUtils.getCombatDistance(player, nearestEnemy, items.weapons[primary.id].range)) return false;
         const enemyPrimary = PlayerCombatManager.fetch(nearestEnemy, 0);
         const sgReflection = hats[SPIKE_GEAR_INDEX].dmg!;
         const cxReflection = accessories[CORRUPT_X_WINGS_INDEX].dmg!;
@@ -73,7 +74,6 @@ export default class AntiBuller extends CombatModule {
             return;
         }
 
-        const ourPrimary = PlayerCombatManager.fetch(player, 0);
         const nearby = ModManager.enemyData.nearby;
         const nearestEnemy = ModManager.enemyData.nearest;
 
@@ -86,43 +86,42 @@ export default class AntiBuller extends CombatModule {
             return;
         }
 
-        if (ourPrimary.reload === 1 && this.hasPredictedBullHit()) return;
+        const ourPrimary = PlayerCombatManager.fetch(player, 0);
+        if (ourPrimary.reload === 1 && this.hasPredictedBullHit(ourPrimary)) return;
         this.consider = false;
 
         let totalDamage = 0;
         let consider = false;
-        let spikesNear = false;
-        const allSpikes = ObjectManager.pool.allSpikes;
-
-        for (let i = 0, len = allSpikes.length; i < len; i++) {
-            const gameObject = allSpikes[i];
-            if (!gameObject) continue;
-
-            if (Client.isFriendly(gameObject.ownerSID ?? -1)) continue;
-            if (!withinDist(player.real_position, gameObject, 150)) continue;
-
-            spikesNear = true;
-            break;
-        }
-
-        const canForceAntiBull = Menu.getValue("forceAntiBull") && !DefenseSystem.canPlaceOnMe && !spikesNear;
+        let needsForceCheck = false;
 
         for (let i = 0, len = nearby.length; i < len; i++) {
             const enemy = nearby[i];
+            if (!enemy) continue;
             const enemyPrimary = PlayerCombatManager.fetch(enemy, 0);
-            const wasPrimaryReloaded = enemy.getLastReload(0) === 1;
-            const isCorrectPrimary = CombatUtils.isAttackPrimary(enemyPrimary.id);
-
             if (enemyPrimary.reload < 1) continue;
-            if (enemy === nearestEnemy && isCorrectPrimary && (canForceAntiBull || !wasPrimaryReloaded)) {
-                consider = true;
+
+            if (enemy === nearestEnemy && CombatUtils.isAttackPrimary(enemyPrimary.id)) {
+                if (enemy.getLastReload(0) !== 1) consider = true;
+                else needsForceCheck = true;
             }
 
             totalDamage += enemyPrimary.dmg * 1.5;
+            if (totalDamage >= 100) return;
         }
 
-        if (totalDamage >= 100) return;
-        if (!consider) return;
+        if (!consider) {
+            if (!needsForceCheck || DefenseSystem.canPlaceOnMe || !Menu.getValue("forceAntiBull")) return;
+
+            const spikes = ObjectManager.pool.allSpikes;
+            const playerPos = player.real_position;
+            for (let i = 0, len = spikes.length; i < len; i++) {
+                const obj = spikes[i];
+                if (!obj?.active || obj.isGhost || !withinDist(playerPos, obj, 150)) continue;
+                if (Client.isFriendly(obj.ownerSID ?? -1)) continue;
+                return;
+            }
+        }
+
         this.consider = true;
     }
 

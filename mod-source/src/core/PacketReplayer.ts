@@ -28,10 +28,15 @@ pauseIcon.onclick = () => {
     pauseIcon.blur();
 };
 
+let displayedSecond = -1;
+
 function setDurationNow(now: number) {
-    const formatNumber = Math.ceil(now / 1e3);
-    durationNow.innerText = `00:${formatNumber < 10 ? "0" : ""}${formatNumber}`;
-    durationSlider.value = now.toString();
+    const second = Math.ceil(now / 1e3);
+    if (second !== displayedSecond) {
+        displayedSecond = second;
+        durationNow.textContent = `00:${second < 10 ? "0" : ""}${second}`;
+    }
+    durationSlider.value = String(now);
 }
 
 durationSlider.onfocus = () => {
@@ -224,6 +229,7 @@ export default class PacketReplayer {
         try {
             if (Client.socket instanceof Socket) return;
             if (this.isPaused) return;
+            if (!Number.isFinite(dt) || dt < 0) return;
 
             this.currentDelta += dt;
             if (this.currentDelta >= this.totalDuration) {
@@ -238,54 +244,64 @@ export default class PacketReplayer {
             const pct = this.totalDuration > 0 ? (this.currentDelta / this.totalDuration) * 100 : 0;
             durationSliderPadding.style.width = `${pct}%`;
 
+            let latestBrain: PacketLog["brainState"];
             for (let i = this.currentIndex; i < this.allData.length; i++) {
                 const logData = this.allData[i];
-                const packet = logData.packetData!;
-
                 if (logData.timestamp > this.currentDelta) break;
+
                 this.currentIndex = i + 1;
+
+                const packet = logData.packetData;
+                if (!packet || !Array.isArray(packet.data)) continue;
                 if ((this.quickTime || this.slowTime) && this.IGNORE_PACKETS.has(packet.type)) continue;
 
                 const type = packet.type as keyof MOOMOO_SERVER_TO_CLIENT_MAP;
                 const callback = Client.socket.handlers[type];
+                if (typeof callback !== "function") continue;
+
                 const data = packet.data as never[];
-
-                if (!callback) continue;
-                callback(...data);
-
-                if (logData.brainState) {
-                    const raw = logData.brainState as Partial<ModBrainState>;
-                    const state = { ...this.defaultVisualState, ...raw };
-
-                    brainStateDump.style.whiteSpace = "pre-line";
-                    brainStateDump.textContent =
-                        `activityList: [${state.activityList.join(",")}]\n` +
-                        `canPlaceOnMe: ${state.canPlaceOnMe}\n` +
-                        `damages: [${state.damages.join(",")}]\n` +
-                        `packets: ${state.packets}\n` +
-                        `healingResponse: ${state.healingResponse}\n` +
-                        `healingUsed: ${state.healingUsed}\n` +
-                        `sources: [${state.sources.join(",")}]\n` +
-                        `tick: ${state.tick}\n` +
-                        `storeData: { hat: ${state.hatUsed}, acc: ${state.accUsed} }\n` +
-                        `trapHitState: ${state.trapHitState}\n` +
-                        `preHitChances: ${state.preHitChances}\n` +
-                        `preHitStates: ${JSON.stringify(state.preHitStates)}\n` +
-                        `randomHitStates: ${JSON.stringify(state.randomHitStates)}\n` +
-                        `latePreHitStates: ${JSON.stringify(state.latePreHitStates)}\n` +
-                        `effectiveBatchWindow: ${state.effectiveBatchWindow}\n` +
-                        `realBatchWindow: ${state.realBatchWindow}\n` +
-                        `health: ${state.healingInternal.currentHealth}\n` +
-                        `totalDamage: ${state.totalDamage.toFixed(2)}\n` +
-                        `breakerInternal: { ${!state.breakerInternal.isConsidering ? `` : `rSpike: ${state.breakerInternal.replaceSpike}, rTrap: ${state.breakerInternal.replaceTrap}, tBreakFaster: ${state.breakerInternal.trapBreakFaster}`} }\n` +
-                        `healingInternal: { pDmg: ${state.healingInternal.expectedDamage}, hpADmg: ${state.healingInternal.healthAfterDamage}, fHat: ${state.healingInternal.alreadyForcedHat}, empDmg: ${state.healingInternal.empDamage}, hpAS: ${state.healingInternal.healthAfterSoldier}, willDie: ${state.healingInternal.willDieIfDoNothing} }\n` +
-                        `spikeTickPot: { amt: ${state.spikeTickPot.amount}, max: ${state.spikeTickPot.currentMax}, res: ${state.spikeTickPot.resolveOccurances}, occured: ${state.spikeTickPot.hasOccuredBefore}, reTicks: ${state.spikeTickPot.resetTicks} }\n` +
-                        `trapState: { is: ${state.isTrapped}, was: ${state.wasTrapped} }\n` +
-                        `trap: { x: ${state.trapData.x}, y: ${state.trapData.y} }\n` +
-                        `pingTime: ${state.pingTime.toFixed(3)}\n` +
-                        `modRunTime: ${state.modBrainRuntime}\n` +
-                        `modVersion: ${state.modVersion}`;
+                try {
+                    callback(...data);
+                } catch (error) {
+                    console.warn(`[Falcon] Replay packet "${String(type)}" failed`, error);
+                    continue;
                 }
+
+                if (logData.brainState) latestBrain = logData.brainState;
+            }
+
+            if (latestBrain) {
+                const raw = latestBrain as Partial<ModBrainState>;
+                const state = { ...this.defaultVisualState, ...raw };
+
+                brainStateDump.style.whiteSpace = "pre-line";
+                brainStateDump.textContent =
+                    `activityList: [${state.activityList.join(",")}]\n` +
+                    `canPlaceOnMe: ${state.canPlaceOnMe}\n` +
+                    `damages: [${state.damages.join(",")}]\n` +
+                    `packets: ${state.packets}\n` +
+                    `healingResponse: ${state.healingResponse}\n` +
+                    `healingUsed: ${state.healingUsed}\n` +
+                    `sources: [${state.sources.join(",")}]\n` +
+                    `tick: ${state.tick}\n` +
+                    `storeData: { hat: ${state.hatUsed}, acc: ${state.accUsed} }\n` +
+                    `trapHitState: ${state.trapHitState}\n` +
+                    `preHitChances: ${state.preHitChances}\n` +
+                    `preHitStates: ${JSON.stringify(state.preHitStates)}\n` +
+                    `randomHitStates: ${JSON.stringify(state.randomHitStates)}\n` +
+                    `latePreHitStates: ${JSON.stringify(state.latePreHitStates)}\n` +
+                    `effectiveBatchWindow: ${state.effectiveBatchWindow}\n` +
+                    `realBatchWindow: ${state.realBatchWindow}\n` +
+                    `health: ${state.healingInternal.currentHealth}\n` +
+                    `totalDamage: ${state.totalDamage.toFixed(2)}\n` +
+                    `breakerInternal: { ${!state.breakerInternal.isConsidering ? `` : `rSpike: ${state.breakerInternal.replaceSpike}, rTrap: ${state.breakerInternal.replaceTrap}, tBreakFaster: ${state.breakerInternal.trapBreakFaster}`} }\n` +
+                    `healingInternal: { pDmg: ${state.healingInternal.expectedDamage}, hpADmg: ${state.healingInternal.healthAfterDamage}, fHat: ${state.healingInternal.alreadyForcedHat}, empDmg: ${state.healingInternal.empDamage}, hpAS: ${state.healingInternal.healthAfterSoldier}, willDie: ${state.healingInternal.willDieIfDoNothing} }\n` +
+                    `spikeTickPot: { amt: ${state.spikeTickPot.amount}, max: ${state.spikeTickPot.currentMax}, res: ${state.spikeTickPot.resolveOccurances}, occured: ${state.spikeTickPot.hasOccuredBefore}, reTicks: ${state.spikeTickPot.resetTicks} }\n` +
+                    `trapState: { is: ${state.isTrapped}, was: ${state.wasTrapped} }\n` +
+                    `trap: { x: ${state.trapData.x}, y: ${state.trapData.y} }\n` +
+                    `pingTime: ${state.pingTime.toFixed(3)}\n` +
+                    `modRunTime: ${state.modBrainRuntime}\n` +
+                    `modVersion: ${state.modVersion}`;
             }
         } finally {
             this.quickTime = false;
