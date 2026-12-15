@@ -16,7 +16,7 @@ export default class PacketBatcher {
 
     private static isPolling = false;
     static readonly BATCH_WINDOW = .05;
-    private static readonly MAX_BATCH_AGE_MS = 1;
+    private static readonly MAX_BATCH_AGE_MS = .5;
 
     static effectiveBatchWindow = .05; // relative to updatePlayers
     static realBatchWindow = .05; // relative to the actual last packet received

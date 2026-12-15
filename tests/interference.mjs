@@ -304,3 +304,18 @@ for (const echo of [false,true]) {
 }
 player.shameCount = 0;
 console.log("PASS: A12 Bull credit only after echo");
+
+imports.PacketMap.default.SERVER_TO_CLIENT = {UPDATE_PLAYERS:"a"};
+provide("PlayerUpdateEvent",{lastReceive:performance.now()});
+const batcher = load("core/utils/PacketBatcher");
+const order = [];
+batcher.init({processPacket:key=>order.push(key)});
+batcher.add("a",[]);
+batcher.add("x",[]);
+batcher.firstPacketCollected = performance.now() - .6;
+batcher.lastPacketCollected = performance.now() + 1; // simulate a continuing burst
+batcher.poll();
+batcher.stop();
+batcher.channel.port1.close();
+assert.deepEqual(order,["x","a"],"flush a continuous burst by half a millisecond, update last");
+console.log("PASS: B2 bounded burst, update last");
