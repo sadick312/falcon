@@ -128,3 +128,5 @@
 - 2026-12-16 `B1`: 400 örnekte 4/2/1 ms eşiklerinde p99 gecikme 11,52/13,64/14,80 ms. 1 ms hassasiyet doğrulanmadı, eşik değişmedi.
 
 - 2026-12-16 `B2`: Kesintisiz akışta üst sınır 1 → 0,5 ms. p50/p99 bekleme 1,002/1,178 → 0,502/0,701 ms, yoklama 449/1117 → 214/233. Normal sessiz aralık korunur.
+
+- 2026-12-16 `B3`: Boş watchdog güncellemesinde yemek ve savunma şapkası çalışır, saldırı durur. Hareket, satın alma ve yerleşim yeni konumları bekler. Kayıtta synthetic alanı var.

@@ -319,3 +319,17 @@ batcher.stop();
 batcher.channel.port1.close();
 assert.deepEqual(order,["x","a"],"flush a continuous burst by half a millisecond, update last");
 console.log("PASS: B2 bounded burst, update last");
+
+resetAttack();
+let queued = 0;
+mod.nextTick(()=>queued++);
+damage = 110;
+combat.manualAutoGather = true;
+player.skinIndex = 0;
+tick(true);
+assert.equal(queued,0);
+assert.deepEqual(sent,[["c",false,6,false]]);
+assert.equal(mod.brainState.synthetic,true);
+combat.reset();
+mod.tickQueue.length = 0;
+console.log("PASS: B3 synthetic tick only handles survival");

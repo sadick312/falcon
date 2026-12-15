@@ -498,6 +498,12 @@ export default class HatSystem {
         Client.socket.sendMsg(PacketMap.CLIENT_TO_SERVER.STORE, true, id, isAccessory);
     }
 
+    static survivalOnly() {
+        if (!Client.player.visible || Client.player.clowned) return;
+        const forced = this.forcedDefenseHat();
+        if (forced !== STORE_HAT_MAP.IGNORE) this.storeEquip(forced, false);
+    }
+
     static main() {
         // Dead (we left the update list): equips are pointless and only burn packets
         if (!Client.player.visible) return;

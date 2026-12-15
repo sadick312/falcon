@@ -258,7 +258,7 @@ export default class PlayerUpdateEvent extends MessageHandler<UpdatePlayerPacket
             // log brainState to debug if changes result in correct response while in replay mode
             // used to fix healing issues and stuff :)
 
-            ModManager.main();
+            ModManager.main(positions.length === 0 && Client.alive);
             if (Client.socket instanceof FakeSocket)
                 console.log(ModManager.brainState);
         } finally {

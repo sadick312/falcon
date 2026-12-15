@@ -44,6 +44,7 @@ import getDistSq from "@utils/geometry/getDistSq";
 type TickTask = () => void;
 
 export interface ModBrainState {
+    synthetic: boolean;
     tick: number;
     damages: number[];
     sources: string[];
@@ -125,6 +126,7 @@ export default class ModManager {
 
     private static createDefaultState(): ModBrainState {
         return {
+            synthetic: false,
             tick: -1,
             modBrainRuntime: -1,
             preHitChances: -1,
@@ -693,7 +695,7 @@ export default class ModManager {
         Menu.addChatLog(new ChatLog(msg));
     }
 
-    static main() {
+    static main(synthetic = false) {
         // Dead: modules would only waste packets (watchdog fake ticks keep coming) and carry state into the next life
         if (!Client.alive || !Client.player) {
             // Free this tick's partial reservations so the first tick after respawn starts from a full baseline.
@@ -705,16 +707,20 @@ export default class ModManager {
 
         // prep the tick
         this.safe("preTick", this.preTick, this);
-        this.safe("resolveQueuedActions", this.resolveQueuedActions, this);
-        // compute autoplay direction before state prediction reads it
-        this.safe("autoPlayMovement", this.autoPlayMovement, this);
+        this.brainState.synthetic = synthetic;
+        if (!synthetic) {
+            this.safe("resolveQueuedActions", this.resolveQueuedActions, this);
+            this.safe("autoPlayMovement", this.autoPlayMovement, this);
+        }
         this.safe("updateStates", this.updateStates, this);
         this.safe("GameEventTracker.prepare", GameEventTracker.prepare, GameEventTracker);
 
         // important stuff
-        this.safe("AutoBreaker.preTick", AutoBreaker.preTick, AutoBreaker);
+        if (!synthetic) this.safe("AutoBreaker.preTick", AutoBreaker.preTick, AutoBreaker);
         this.safe("DefenseSystem.start", DefenseSystem.start, DefenseSystem);
         this.safe("DefenseSystem.decideSurvivalHat", DefenseSystem.decideSurvivalHat, DefenseSystem);
+
+        if (synthetic) return this.finishSynthetic(startTime);
 
         // important preprocessing
         this.safe("updateObjects", this.updateObjects, this);
@@ -779,5 +785,21 @@ export default class ModManager {
             }
             this.maxBrainRuntime = max;
         }
+    }
+
+    private static finishSynthetic(startTime: number) {
+        // A watchdog update has no new positions. Never start a swing or run placement plans.
+        AttackManager.stopAttackAction();
+        CombatController.suppressAttack();
+        this.safe("DefenseSystem.respond", DefenseSystem.respond, DefenseSystem);
+        this.safe("HatSystem.survivalOnly", HatSystem.survivalOnly, HatSystem);
+        this.safe("DefenseSystem.resolve", DefenseSystem.resolve, DefenseSystem);
+        this.safe("PlacementSystem.flushWeaponReselect", PlacementSystem.flushWeaponReselect, PlacementSystem);
+        this.safe("DefenseSystem.conclude", DefenseSystem.conclude, DefenseSystem);
+        this.safe("resolveAttackState", this.resolveAttackState, this);
+        this.safe("postTick", this.postTick, this);
+        this.safe("PacketTracker.allocate", PacketTracker.allocate, PacketTracker);
+        this.safe("GameEventTracker.clean", GameEventTracker.clean, GameEventTracker);
+        this.brainState.modBrainRuntime = performance.now() - startTime;
     }
 }
