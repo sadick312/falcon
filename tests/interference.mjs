@@ -127,3 +127,14 @@ assert.equal(attacks.hasPendingAttack(),false,"an impossible equip must not hold
 assert.ok(!sent.some(p=>p[0]==="K"));
 player.skins[7] = true;
 console.log("PASS: A2 one equip defers, two equips hit");
+
+resetAttack();
+player.clowned = true;
+player.skinIndex = 45;
+player.tailIndex = 19;
+hats.lastClownProbeTick = mod.tick;
+tick();
+assert.deepEqual(sent.filter(p=>p[0]==="c"), [["c",false,7,false]], "attack gear outranks probe cooldown");
+assert.ok(!sent.some(p=>p[0]==="K"), "a clown lock cannot confirm the attack");
+player.clowned = false;
+console.log("PASS: A3 attack hat wins over recovery probe");

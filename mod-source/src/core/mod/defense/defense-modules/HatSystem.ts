@@ -511,9 +511,13 @@ export default class HatSystem {
         const clowned = Client.player.clowned;
         const probeClown = clowned && ModManager.tick - this.lastClownProbeTick >= this.CLOWN_PROBE_TICKS;
         if (!clowned) this.lastClownProbeTick = -Infinity;
-        let hatId = clowned && !probeClown ? STORE_HAT_MAP.IGNORE : this.fetchBestHat(accId, forcedHat, enemyDistSq, allowDefensiveHats);
+        const attackHat = currentAction && !currentAction.skinData[1] ? currentAction.skinData[0] : STORE_HAT_MAP.IGNORE;
+        // A real request can itself clear a stale clown lock. Never substitute a probe for it.
+        const needsHat = forcedHat !== STORE_HAT_MAP.IGNORE || attackHat !== STORE_HAT_MAP.IGNORE;
+        let hatId = clowned && !probeClown && !needsHat ? STORE_HAT_MAP.IGNORE :
+            this.fetchBestHat(accId, forcedHat, enemyDistSq, allowDefensiveHats);
         // A fresh spawn may own no hats. Unequip is still a valid recovery probe.
-        if (probeClown && hatId === STORE_HAT_MAP.IGNORE) hatId = 0;
+        if (probeClown && !needsHat && hatId === STORE_HAT_MAP.IGNORE) hatId = 0;
         // Finish planning both slots before sending either packet.
         if (leaveMonkey) this.storeEquip(accId, true);
         if (hatId !== STORE_HAT_MAP.IGNORE) {
