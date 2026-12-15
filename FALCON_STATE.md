@@ -120,3 +120,5 @@
 - 2026-12-16 `A8`: Gecikmeli yerleşim ikinci yön paketi üretmez. Kırıcı dolum sırasında nişan alır, gerekirse yön bir sonraki tick’te düzeltilir.
 
 - 2026-12-16 `A9`: Elle otomatik toplamada fare yönünü izleme isteğe bağlıdır. Varsayılan kapalı, kırıcı ve saldırı nişanı öncelikli.
+
+- 2026-12-16 `A13`: Kuşanma yanıtı gerçek sunucu sayacıyla tick başında işlenir. Şapka ve aksesuar okumaları artık durumu değiştirmez.

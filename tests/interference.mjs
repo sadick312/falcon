@@ -47,6 +47,7 @@ for (const key of ["ModManager","CombatController","HatSystem","AttackManager","
 load("core/utils/TickArbiter");
 load("utils/constants/store");
 load("utils/constants/items");
+provide("scriptConfiguration.json", JSON.parse(readFileSync("mod-source/src/utils/utils/config/scriptConfiguration.json","utf8")));
 load("utils/utils/config/ScriptConfig");
 const core = "core/mod/combat/core/";
 const def = "core/mod/defense/";
@@ -272,3 +273,14 @@ mod.updateDirection();
 assert.deepEqual(sent,[["D",.75]]);
 combat.reset();
 console.log("PASS: A9 manual gather mouse aim opt-in");
+
+hats.reset();
+player.skinIndex = 6;
+hats.storeEquip(7,false);
+mod.tick += 4;
+mod.serverTick += 4;
+assert.equal(hats.wornHat(),7,"reads do not expire an equip mid-step");
+hats.beginTick();
+assert.equal(hats.wornHat(),6);
+assert.equal(hats.pendingId[0],-1);
+console.log("PASS: A13 echo settlement only at tick start");

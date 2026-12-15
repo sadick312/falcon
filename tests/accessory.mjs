@@ -74,7 +74,8 @@ function scenario(script = experiment) {
         mod.tick = index;
         sent.length = 0;
         packets.allocate();
-        hats.sentHatPacket = false;
+        mod.serverTick = index;
+        hats.beginTick();
         hats.main();
         for (const [type, buy] of sent) {
             assert.equal(type, packetMap.CLIENT_TO_SERVER.STORE);

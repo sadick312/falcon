@@ -32,6 +32,10 @@ export default class HatSystem {
     private static lastClownProbeTick = -Infinity;
 
     static beginTick() {
+        if (Client.player) {
+            this.settle(0, Client.player.skinIndex);
+            this.settle(1, Client.player.tailIndex);
+        }
         this.sentHatPacket = false;
         this.bullTickPlanned = false;
         if (Client.player && Client.player.shameCount <= 0) {
@@ -417,24 +421,19 @@ export default class HatSystem {
     private static readonly pendingTick = [-Infinity, -Infinity];
     private static readonly earliestEcho = [-Infinity, -Infinity];
 
-    private static wornId(isAccessory: boolean) {
-        const slot = isAccessory ? 1 : 0;
-        const player = Client.player;
-        const serverId = isAccessory ? player.tailIndex : player.skinIndex;
+    private static settle(slot: number, serverId: number) {
         const pending = this.pendingId[slot];
-        if (pending === -1) return serverId;
+        if (pending === -1) return;
+        const tick = ModManager.serverTick;
+        // A rapid swap back can match a stale update before its own echo.
+        if (serverId === pending ? tick >= this.earliestEcho[slot] : tick > this.echoDeadline[slot])
+            this.pendingId[slot] = -1;
+    }
 
-        const tick = ModManager.tick;
-
-        if (serverId === pending) {
-            // An old echo must not acknowledge a rapid swap back.
-            if (tick < this.earliestEcho[slot]) return pending;
-        } else if (!(tick > this.echoDeadline[slot])) {
-            return pending;
-        }
-
-        this.pendingId[slot] = -1;
-        return serverId;
+    private static wornId(isAccessory: boolean) {
+        const pending = this.pendingId[isAccessory ? 1 : 0];
+        if (pending !== -1) return pending;
+        return isAccessory ? Client.player.tailIndex : Client.player.skinIndex;
     }
 
     /** Accessory the server will have when our next packets land (unconfirmed equip, else server value). */
@@ -466,7 +465,7 @@ export default class HatSystem {
         Client.socket.sendMsg(PacketMap.CLIENT_TO_SERVER.STORE, false, id, isAccessory);
         // A later ping sample must not shorten a swap-back's echo window.
         const tick = ModManager.tick;
-        const arrival = tick + Math.ceil(PingTracker.getSmoothedPing() / ScriptConfig.SERVER_UPDATE_SPEED);
+        const arrival = ModManager.serverTick + Math.ceil(PingTracker.getSmoothedPing() / ScriptConfig.SERVER_UPDATE_SPEED);
         const hadPending = this.pendingId[slot] !== -1;
         this.earliestEcho[slot] = hadPending ? Math.max(this.earliestEcho[slot], arrival) : -Infinity;
         this.echoDeadline[slot] = hadPending ? Math.max(this.echoDeadline[slot], arrival + 1) : arrival + 1;
