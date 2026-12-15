@@ -124,3 +124,5 @@
 - 2026-12-16 `A13`: Kuşanma yanıtı gerçek sunucu sayacıyla tick başında işlenir. Şapka ve aksesuar okumaları artık durumu değiştirmez.
 
 - 2026-12-16 `A12`: Bull hasar riski hemen hesaba katılır. Döngü yalnız onay gelirse ilerler. Sağlık güncellemesi, zaman aşımı veya şapka değişimi bekleyen kaydı siler.
+
+- 2026-12-16 `B1`: 400 örnekte 4/2/1 ms eşiklerinde p99 gecikme 11,52/13,64/14,80 ms. 1 ms hassasiyet doğrulanmadı, eşik değişmedi.
