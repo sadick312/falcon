@@ -15,6 +15,8 @@ export default class SimulationProjectile implements Entity {
     dmg: number;
     scale: number;
     active = true;
+    private cosDir: number;
+    private sinDir: number;
 
     constructor(
         public sid: number,
@@ -29,6 +31,8 @@ export default class SimulationProjectile implements Entity {
         const data = items.projectiles[indx];
         this.dmg = data.dmg;
         this.scale = data.scale;
+        this.cosDir = Math.cos(dir);
+        this.sinDir = Math.sin(dir);
     }
 
     init(
@@ -44,6 +48,8 @@ export default class SimulationProjectile implements Entity {
         this.x = x;
         this.y = y;
         this.dir = dir;
+        this.cosDir = Math.cos(dir);
+        this.sinDir = Math.sin(dir);
         this.speed = speed;
         this.range = range;
         this.layer = layer;
@@ -56,28 +62,28 @@ export default class SimulationProjectile implements Entity {
     }
 
     listHandlerIndex = -1;
-    private readonly hitBuffer: (GameObject | Player)[] = [];
+    private static readonly hitBuffer: (GameObject | Player)[] = [];
 
     private handleMovement(dt: number) {
         const tmpSpeed = this.speed * dt;
 
-        this.x += tmpSpeed * Math.cos(this.dir);
-        this.y += tmpSpeed * Math.sin(this.dir);
+        this.x += tmpSpeed * this.cosDir;
+        this.y += tmpSpeed * this.sinDir;
         this.range -= tmpSpeed;
 
         if (this.range <= 0) {
-            this.x += this.range * Math.cos(this.dir);
-            this.y += this.range * Math.sin(this.dir);
+            this.x += this.range * this.cosDir;
+            this.y += this.range * this.sinDir;
             this.range = 0;
             this.active = false;
         }
     }
 
     private gatherCollisions(tmpSpeed: number) {
-        const hitList = this.hitBuffer;
+        const hitList = SimulationProjectile.hitBuffer;
         hitList.length = 0;
-        const endX = this.x + tmpSpeed * Math.cos(this.dir);
-        const endY = this.y + tmpSpeed * Math.sin(this.dir);
+        const endX = this.x + tmpSpeed * this.cosDir;
+        const endY = this.y + tmpSpeed * this.sinDir;
         const players = PlayerManager.players.visible.all;
         const gameObjects = ObjectManager.pool.closeObjects;
 

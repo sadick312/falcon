@@ -16,6 +16,7 @@ import TextManager from "@core/logic/TextManager";
 import CombatController from "@core/mod/combat/core/CombatController";
 import PlacementSystem from "@core/mod/combat/core/PlacementSystem";
 import AutoBuyer from "@core/mod/utils/AutoBuyer";
+import MovementPhysicsSimulator from "@core/mod/simulation/MovementPhysicsSimulator";
 import PingTracker from "@core/mod/utils/PingTracker";
 import ModManager from "@core/ModManager";
 import { packetReplayerUI } from "@core/PacketReplayer";
@@ -176,6 +177,7 @@ export default class SocketListener {
         AutoBuyer.reset();
         Client.markers.length = 0;
         Client.buildingsHit.length = 0;
+        MovementPhysicsSimulator.reset();
     }
 
     static unhook() {

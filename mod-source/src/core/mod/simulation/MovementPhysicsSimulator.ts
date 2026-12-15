@@ -129,6 +129,12 @@ export default class MovementPhysicsSimulator {
         this.collisionMarker++;
     }
 
+    static reset() {
+        this.collisionMap.length = 0;
+        this.tmpCollisionMap.length = 0;
+        this.collisionMarker = 1;
+    }
+
     private static getGameObjects(): Readonly<GameObjectSimulationState>[] {
         return ObjectManager.pool.simObjects;
     }
@@ -185,47 +191,8 @@ export default class MovementPhysicsSimulator {
                 if (action.damage)
                     this.damageVictim(victim, action.damage, res, options);
             } else if (action.type === "place") {
-                const data = action.placementData;
-                const item = items.list[data.id];
-                const idx = this.internalTmpObjects.length;
-                let simObj = this.tmpObjectPool[idx];
-                if (!simObj) {
-                    simObj = {
-                        active: true,
-                        sid: 0,
-                        x: 0,
-                        y: 0,
-                        scale: 0,
-                        type: 0,
-                        dmg: 0,
-                        teleport: false,
-                        boostSpeed: 0,
-                        ignoreCollision: false,
-                        trap: false,
-                        health: Infinity,
-                        ownerSID: undefined,
-                        dir: 0,
-                        willBreak: false
-                    };
-                    this.tmpObjectPool[idx] = simObj;
-                }
-                simObj.active = true;
-                // unique synthetic SID (<= -2) so it never matches default ignoreObjectSID (-1) or real server SIDs (>= 0)
-                simObj.sid = -(idx + 2);
-                simObj.x = data.pos.x;
-                simObj.y = data.pos.y;
-                simObj.dir = 0;
-                simObj.scale = item.scale * (item.colDiv ?? 1);
-                simObj.type = item.type!;
-                simObj.dmg = item.dmg ?? 0;
-                simObj.teleport = item.teleport ?? false;
-                simObj.boostSpeed = item.boostSpeed ?? 0;
-                simObj.ignoreCollision = item.ignoreCollision ?? false;
-                simObj.trap = item.trap ?? false;
-                simObj.health = item.health ?? Infinity;
-                simObj.ownerSID = data.ownerSID;
-                simObj.willBreak = false;
-                this.internalTmpObjects.push(simObj);
+                const simObj = this.fillTmpObject(this.internalTmpObjects.length, action.placementData);
+                if (simObj) this.internalTmpObjects.push(simObj);
             } else if (action.type === "damage") {
                 this.damageVictim(victim, action.damage, res, options);
             }
@@ -668,8 +635,9 @@ export default class MovementPhysicsSimulator {
         return undefined;
     }
 
-    private static fillTmpObject(idx: number, data: PlacementSimAction["placementData"]): GameObjectSimulationState {
+    private static fillTmpObject(idx: number, data: PlacementSimAction["placementData"]): GameObjectSimulationState | undefined {
         const item = items.list[data.id];
+        if (!item) return undefined;
         let simObj = this.tmpObjectPool[idx];
         if (!simObj) {
             simObj = {
