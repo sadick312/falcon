@@ -364,3 +364,28 @@ for (const valid of [true,false]) {
     assert.equal(tracker.reservedPackets,0);
 }
 console.log("PASS: B4 valid near-deadline recovery and counted stale drop");
+
+const listeners = {};
+class MockSocket {
+    readyState = 1;
+    on(k,cb) { listeners[k] = cb; }
+    sendMsg(...args) {sent.push(args);}
+}
+provide("Socket",MockSocket);
+provide("PlayerUpdateEvent",class {});
+const ping = load("core/mod/utils/PingTracker");
+const map = imports.PacketMap.default;
+map.SERVER_TO_CLIENT.PING_RESPONSE = "p";
+map.SERVER_TO_CLIENT.UPDATE_PLAYER_VALUE = "v";
+map.CLIENT_TO_SERVER.PING_SOCKET = "0";
+const listener = load("core/socket/SocketListener");
+const timer = globalThis.setInterval;
+let interval;
+try {
+    globalThis.setInterval = (_,ms) => (interval = ms);
+    listener.hookEvents(new MockSocket());
+} finally { globalThis.setInterval = timer; }
+assert.equal(interval,1000);
+for(const value of [51,52,2000,50,49]) ping.update(value);
+assert.equal(ping.getSmoothedPing(),51);
+console.log("PASS: B5 one-second sampling and median");

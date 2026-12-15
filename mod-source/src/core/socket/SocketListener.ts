@@ -70,7 +70,7 @@ export default class SocketListener {
     static isInitialized = false;
 
     private static socket: Socket | FakeSocket;
-    private static lastPingSocket = 0;
+    private static lastPingSocket = -Infinity;
     private static pingIntervalId: ReturnType<typeof setInterval> | null = null;
     private static deathLogTimer?: ReturnType<typeof setTimeout>;
     private static respawnTimer?: ReturnType<typeof setTimeout>;
@@ -81,7 +81,10 @@ export default class SocketListener {
         if (!this.isInitialized) return;
         if (this.socket instanceof Socket && this.socket.readyState !== WebSocket.OPEN) return;
 
-        this.lastPingSocket = performance.now();
+        const now = performance.now();
+        // Replies have no sequence number. Do not overwrite a slow sample.
+        if (now - this.lastPingSocket < 5000) return;
+        this.lastPingSocket = now;
         this.socket.sendMsg(PacketMap.CLIENT_TO_SERVER.PING_SOCKET);
     }
 
@@ -188,6 +191,7 @@ export default class SocketListener {
         TaskScheduler.stop();
         ProjectileManager.clearPendingShots();
         PacketRecorder.destroy();
+        this.lastPingSocket = -Infinity;
         PingTracker.reset();
         if (this.isInitialized) {
             AutoBuyer.reset();
@@ -214,7 +218,7 @@ export default class SocketListener {
         if (socket instanceof Socket) {
             this.pingSocket();
             if (this.pingIntervalId) clearInterval(this.pingIntervalId);
-            this.pingIntervalId = setInterval(() => this.pingSocket(), 2500);
+            this.pingIntervalId = setInterval(() => this.pingSocket(), 1000);
         }
 
         const playerUpdateEvent = new PlayerUpdateEvent(this.socket);
@@ -310,6 +314,8 @@ export default class SocketListener {
 
         this.socket.on(PacketMap.SERVER_TO_CLIENT.PING_RESPONSE, () => {
             const rawPing = performance.now() - this.lastPingSocket;
+            if (!Number.isFinite(rawPing)) return;
+            this.lastPingSocket = -Infinity;
             PingTracker.update(rawPing);
 
             Client.pingTime = Math.round(rawPing * 1e3) / 1e3;

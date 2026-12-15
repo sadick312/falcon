@@ -132,3 +132,5 @@
 - 2026-12-16 `B3`: Boş watchdog güncellemesinde yemek ve savunma şapkası çalışır, saldırı durur. Hareket, satın alma ve yerleşim yeni konumları bekler. Kayıtta synthetic alanı var.
 
 - 2026-12-16 `B4`: Önceki tick’ten en fazla 4 ms sapan geçerli yerleşim aynı oyuncu, konum ve hedefle tekrar kontrol edilir. İptal edilen gruplar preplaceDrops alanında görünür. Zamanlayıcı işlevleri yeniden kullanılır.
+
+- 2026-12-16 `B5`: Ping her saniye ölçülür. Yavaş cevap üzerine yazılmaz, 5 saniye sonra tekrar denenir. Beş örneğin medyanı korunur.
