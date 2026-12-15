@@ -732,6 +732,7 @@ export default class ModManager {
 
         // resolve all the important modules; separate steps so a hat error cannot skip movement (Safe Walk)
         this.safe("HatSystem.main", HatSystem.main, HatSystem);
+        this.safe("CombatController.verifyEquipment", CombatController.verifyEquipment, CombatController);
         this.safe("MovementManager.main", MovementManager.main, MovementManager);
         this.safe("DefenseSystem.resolve", DefenseSystem.resolve, DefenseSystem);
         this.safe("PlacementSystem.main", PlacementSystem.main, PlacementSystem);

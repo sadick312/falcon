@@ -1,6 +1,6 @@
 import { ais } from "@constants/Ai";
 import items, { WEAPON_ID_MAP } from "@constants/items";
-import { STORE_HAT_ID, STORE_HAT_MAP } from "@constants/store";
+import { STORE_ACCESSORY_MAP, STORE_HAT_ID, STORE_HAT_MAP } from "@constants/store";
 import Client from "@core/Client";
 import ObjectManager from "@core/logic/ObjectManager";
 import AttackManager from "@core/mod/combat/core/AttackManager";
@@ -166,6 +166,19 @@ export default class CombatController {
         this.suppressAttack();
         AttackManager.stopAttackAction();
         ModManager.activityList.push("defenseCancelAttack");
+    }
+
+    static verifyEquipment() {
+        const action = AttackManager.currentAttackAction;
+        if (!action || !this.attackState.confirm) return;
+        const required = action.skinData[0];
+        const ready = action.skinData[1] ? HatSystem.wornTail() === required :
+            required === STORE_HAT_MAP.IGNORE || (!Client.player.clowned && HatSystem.wornHat() === required);
+        if (ready && HatSystem.wornTail() !== STORE_ACCESSORY_MAP.MONKEY_TAIL) return;
+
+        this.suppressAttack();
+        AttackManager.deferCurrentHit();
+        ModManager.activityList.push("waitForEquipment");
     }
 
     static postTick() {

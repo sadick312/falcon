@@ -104,3 +104,5 @@
 - NotebookLM MCP bağlantısı çalışmıyor (Google girişi kaydedilmiyor, 2026-12-09). Karar: kalıcı notlar bu dosyada ve `LESSONS.md`te tutulur, NotebookLM kullanılmaz.
 
 - 2026-12-16 `A1`: Hayatta kalma şapkası saldırıdan önce seçilir, yemek ve yansıma kontrolü yerinde kalır. Ölümcül hasar testinde 2 → 1 paket.
+
+- 2026-12-16 `A2`: İki kuşanma gerektiğinde tek paket varsa vuruş bekler. Aynı hedef ve hazır silah tekrar doğrulanır. Test 3 → 2 paket.

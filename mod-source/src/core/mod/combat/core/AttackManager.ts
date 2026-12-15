@@ -32,6 +32,7 @@ export default class AttackManager {
     private static currentAttackActionHead = 3;
     private static followUpSid?: number;
     private static followUpTick = -1;
+    private static deferredIndex = -1;
 
     private static attackQueue: Readonly<AttackQueue>[] = [];
     private static activeModule = -1;
@@ -157,8 +158,22 @@ export default class AttackManager {
         this.placeIntent.appleInstaIntent = false;
     }
 
+    // Keep the pooled sequence intact. Manual holds are sampled again from input.
+    static deferCurrentHit() {
+        const index = this.currentAttackActionHead - 1;
+        if (index < 0 || index > 1 || this._currentAttackActions[index] !== this._currentAttackAction) return;
+        // Give the missing packet one more tick, then let modules re-evaluate
+        // the target instead of pinning the queue behind unavailable gear.
+        if (this.deferredIndex === index) return this.stopAttackAction();
+        this.deferredIndex = index;
+        this.currentAttackActionHead = index;
+        this.followUpTick = ModManager.tick + 1;
+        this._currentAttackAction = undefined;
+    }
+
     static stopAttackAction() {
         this.currentAttackActionHead = 3;
+        this.deferredIndex = -1;
         this._currentAttackAction = undefined;
         this.followUpSid = undefined;
         this.followUpTick = -1;
@@ -256,17 +271,17 @@ export default class AttackManager {
         const tick = ModManager.tick;
         attackQueue.length = 0;
 
-        // A queued second hit belongs to the same enemy on the next tick only.
-        if (this.currentAttackActionHead === 1 && this.hasPendingAttack()) {
+        // Follow-ups and deferred hits belong to the same enemy on the next tick only.
+        if (this.hasPendingAttack()) {
             const target = ModManager.enemyData.nearest;
-            const next = this._currentAttackActions[1];
+            const next = this._currentAttackActions[this.currentAttackActionHead];
             const player = Client.player;
             if (player.clowned || !target || target.sid !== this.followUpSid || tick !== this.followUpTick ||
                 !player.weapons.includes(next.wpnId) || (!next.noAttack && player.reloads[next.wpnId] !== 1))
                 this.stopAttackAction();
         }
 
-        const preserveFollowUp = this.currentAttackActionHead === 1 && this.hasPendingAttack();
+        const preserveFollowUp = this.hasPendingAttack();
 
         this.probePlacements();
         for (let i = 0; i < modulesLength; i++) {
@@ -321,6 +336,7 @@ export default class AttackManager {
 
             AttackQueuePool.copySequenceOver(bestQueue.sequence, this._currentAttackActions)
             this.currentAttackActionHead = 0;
+            this.deferredIndex = -1;
             this.followUpSid = ModManager.enemyData.nearest?.sid;
             this.followUpTick = tick + 1;
             bestQueue.onSelect?.();
@@ -332,6 +348,7 @@ export default class AttackManager {
             const action = this._currentAttackActions[head];
             this._currentAttackAction = action.dontUse ? undefined : action;
             this.currentAttackActionHead = head + 1;
+            if (head === 0) this.followUpTick = tick + 1;
         } else {
             this._currentAttackAction = undefined;
         }
