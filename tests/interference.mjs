@@ -173,7 +173,7 @@ Object.assign(player,{items:[0,3,6,10,15],itemCounts:[],next_position:player.rea
 const trap = {sid:20,x:100,y:5000,active:true,ownerSID:9};
 mod.enemyData.nearest = {sid:2,trap,real_position:trap,next_position:trap,dir:0};
 provide("AutoPusher",{autoPushing:true});
-provide("ObjectManager",{pool:{allTraps:[trap],allSpikes:[]},checkItem:()=>true});
+provide("ObjectManager",{pool:{allTraps:[trap],allSpikes:[],populate:noop},checkItem:()=>true});
 provide("AutoMiller",{main:noop});
 provide("SocketListener",{logPacket:noop});
 imports.Client.Marker = class { active = true; };
@@ -182,6 +182,12 @@ const tracker = load("core/utils/PacketTracker");
 client.socket.sendMsg = (...args) => { sent.push(args); tracker.add(); };
 const Angle = load(placing+"Angle");
 load(placing+"utils/Placer");
+let task;
+provide("TaskScheduler", {
+    setTimeout(callback,ms,cancel) { task = {callback,ms,cancel}; },
+    cancel(callback) { if (task?.callback === callback) {task.cancel(); task = null;} }
+});
+provide("PlayerUpdateEvent",{lastReceive:0});
 load(placing+"modules/AutoPlacer");
 load(placing+"modules/AutoReplacer");
 load(placing+"modules/MultiTrapRingPlacer");
@@ -333,3 +339,28 @@ assert.equal(mod.brainState.synthetic,true);
 combat.reset();
 mod.tickQueue.length = 0;
 console.log("PASS: B3 synthetic tick only handles survival");
+
+const ap = ps.AutoPlacer;
+options.prioritizeCombatPlacements = false;
+options.preplacer = true;
+mod.enemyData.nearest = {sid:2,real_position:trap,next_position:trap};
+mod.brainState.synthetic = false;
+for (const valid of [true,false]) {
+    tracker.init();
+    ps.reset();
+    sent.length = 0;
+    kill.preplace = true;
+    imports.PlayerUpdateEvent.default.lastReceive = performance.now();
+    ap.preStart(player);
+    ap.execute(player);
+    assert.ok(task);
+    assert.equal(tracker.reservedPackets,3);
+    ap.deadline = performance.now() + (valid ? 2 : 30);
+    mod.tick++;
+    mod.brainState.preplaceDrops = 0;
+    ap.preStart(player);
+    assert.equal(sent.filter(p=>p[0]==="F").length, Number(valid));
+    assert.equal(mod.brainState.preplaceDrops,Number(!valid));
+    assert.equal(tracker.reservedPackets,0);
+}
+console.log("PASS: B4 valid near-deadline recovery and counted stale drop");

@@ -45,6 +45,7 @@ type TickTask = () => void;
 
 export interface ModBrainState {
     synthetic: boolean;
+    preplaceDrops: number;
     tick: number;
     damages: number[];
     sources: string[];
@@ -127,6 +128,7 @@ export default class ModManager {
     private static createDefaultState(): ModBrainState {
         return {
             synthetic: false,
+            preplaceDrops: 0,
             tick: -1,
             modBrainRuntime: -1,
             preHitChances: -1,

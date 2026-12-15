@@ -1,6 +1,7 @@
 import { LIST_ID_MAP } from "@constants/items";
 import Player from "@constants/Player";
 import Client from "@core/Client";
+import ObjectManager from "@core/logic/ObjectManager";
 import PlacementSystem from "@core/mod/combat/core/PlacementSystem";
 import { FinderOptions } from "@core/mod/combat/placing/AngleFinder";
 import PingTracker from "@core/mod/utils/PingTracker";
@@ -77,8 +78,12 @@ export default class AutoPlacer extends Placer {
     private requested = 0;
     private padding = 0;
     private shouldTick = false;
-    private resetVersion = 0;
-    private reservationVersion = 0;
+    private scheduled?: PreplacementQueue;
+    private scheduledPlayer?: Player;
+    private scheduledTarget?: number;
+    private originX = 0;
+    private originY = 0;
+    private deadline = 0;
     private reservedCount = 0;
     private reservationTrackerGeneration = -1;
     private planSeq = 0;
@@ -103,14 +108,13 @@ export default class AutoPlacer extends Placer {
     }
 
     private cancelReservation() {
-        this.reservationVersion++;
-        this.releaseReservation();
+        if (this.scheduled) TaskScheduler.cancel(this.fire);
+        this.release();
     }
 
     reset() {
         this.releasePlan();
         this.cancelReservation();
-        this.resetVersion++;
         this.preparedTick = -1;
         this.preComputeDuration = 0;
         this.requested = 0;
@@ -135,7 +139,7 @@ export default class AutoPlacer extends Placer {
         preplacement.tick = ModManager.tick;
     }
 
-    private executePreplaceBatch(arr: Preplacement[], count: number, planSeq: number) {
+    private executePreplaceBatch(arr: Preplacement[], count: number, planSeq: number, recovered = false) {
         const player = Client.player;
         if (!Client.alive || !player || player.health <= 0) return;
 
@@ -147,11 +151,16 @@ export default class AutoPlacer extends Placer {
                 const item = arr[i];
                 if (this.shouldSkip(item)) continue;
                 if (PlacementSystem.overlapsRecentPlacement(item.x, item.y, item.scale, planSeq, batchSeq)) continue;
-                if (this.place(item, item.predict ? PlacementTypes.PREDICTIVE : PlacementTypes.PREPLACE)) placedAny = true;
+                if (recovered && !ObjectManager.checkItem(item.x, item.y, item.scale, item.id)) continue;
+                if (this.place(item, item.predict ? PlacementTypes.PREDICTIVE : PlacementTypes.PREPLACE)) {
+                    placedAny = true;
+                    if (recovered) PlacementSystem.totalPlacements++;
+                }
             }
         } finally {
             PlacementSystem.flushWeaponReselect();
-            if (placedAny) ModManager.updateDirection();
+            if (placedAny && !recovered) ModManager.updateDirection();
+            if (recovered && !placedAny) ModManager.brainState.preplaceDrops++;
         }
     }
 
@@ -172,39 +181,59 @@ export default class AutoPlacer extends Placer {
             return;
         }
 
-        const tick = ModManager.tick;
-        const player = Client.player;
-        const resetVersion = this.resetVersion;
-
         this.cancelReservation();
-        const reservationVersion = this.reservationVersion;
+        this.scheduled = preplacement;
+        this.scheduledPlayer = Client.player;
+        this.scheduledTarget = ModManager.enemyData.nearest?.sid;
+        this.originX = Client.player.real_position.x;
+        this.originY = Client.player.real_position.y;
+        this.deadline = performance.now() + waitMs;
         this.reservedCount = count;
         this.reservationTrackerGeneration = PacketTracker.generation;
         PacketTracker.use("PLACE", count);
+        TaskScheduler.setTimeout(this.fire, waitMs, this.release);
+    }
 
-        const release = () => {
-            if (reservationVersion !== this.reservationVersion) return;
-            this.releaseReservation();
-        };
+    private readonly release = () => {
+        this.scheduled = undefined;
+        this.scheduledPlayer = undefined;
+        this.releaseReservation();
+    };
 
-        TaskScheduler.setTimeout(() => {
-            try {
-                if (reservationVersion !== this.reservationVersion) return;
-                if (resetVersion !== this.resetVersion) return;
-                if (tick !== ModManager.tick || preplacement.tick !== tick) return;
-                if (preplacement.count !== count || Client.player !== player) return;
-                if (!Menu.getValue("autoPlacing")) return;
+    private readonly fire = () => {
+        try {
+            this.finishPending(false);
+        } finally {
+            this.release();
+        }
+    };
 
-                this.executePreplaceBatch(arr, count, planSeq);
-            } finally {
-                release();
-            }
-        }, waitMs, release);
+    private finishPending(recover: boolean) {
+        const batch = this.scheduled;
+        if (!batch) return;
+        const player = Client.player;
+        if (this.reservationTrackerGeneration !== PacketTracker.generation || player !== this.scheduledPlayer ||
+            !Client.alive || !player || player.health <= 0 || !Menu.getValue("autoPlacing") ||
+            batch.tick + Number(recover) !== ModManager.tick || batch.count !== this.reservedCount ||
+            (recover && (Math.abs(this.deadline - performance.now()) > 4 ||
+                this.scheduledTarget !== ModManager.enemyData.nearest?.sid ||
+                player.real_position.x !== this.originX || player.real_position.y !== this.originY))) {
+            ModManager.brainState.preplaceDrops++;
+            return;
+        }
+        this.executePreplaceBatch(batch.placements, batch.count, batch.planSeq ?? 0, recover);
     }
 
     preStart(player: Player) {
         this.releasePlan();
-        this.cancelReservation();
+        this.planSeq = PlacementSystem.placementSeq;
+        if (this.scheduled) {
+            try {
+                this.finishPending(true);
+            } finally {
+                this.cancelReservation();
+            }
+        }
         this.preparedTick = -1;
         this.cachedBestAnglesCount = this.potentialPreplacements.count = 0;
         this.preComputeDuration = 0;
@@ -219,7 +248,6 @@ export default class AutoPlacer extends Placer {
         if (!(getDistSq(nearestEnemy.real_position, player.real_position) <= this.rangeSq)) return;
 
         const now = performance.now();
-        this.planSeq = PlacementSystem.placementSeq;
         const preplacer = !!Menu.getValue("preplacer");
         this.finderOptions.preplace = preplacer;
 

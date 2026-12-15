@@ -195,6 +195,8 @@ export default class PacketReplayer {
     ]);
 
     private static defaultVisualState: Readonly<ModBrainState> = {
+        synthetic: false,
+        preplaceDrops: 0,
         tick: -1000,
         damages: [676767],
         preHitChances: -1,
@@ -300,6 +302,7 @@ export default class PacketReplayer {
                     `trapState: { is: ${state.isTrapped}, was: ${state.wasTrapped} }\n` +
                     `trap: { x: ${state.trapData.x}, y: ${state.trapData.y} }\n` +
                     `pingTime: ${state.pingTime.toFixed(3)}\n` +
+                    `synthetic: ${state.synthetic ?? false}, preplace drops: ${state.preplaceDrops ?? 0}\n` +
                     `modRunTime: ${state.modBrainRuntime}\n` +
                     `modVersion: ${state.modVersion}`;
             }

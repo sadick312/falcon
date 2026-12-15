@@ -58,6 +58,23 @@ export default class TaskScheduler {
         }
     }
 
+    // Remove one outstanding timer by its stable callback. An already armed
+    // wake may run early for the next timer, which poll will re-arm.
+    static cancel(callback: () => void) {
+        const queue = this.timers;
+        for (let i = this.head; i < queue.length; i++) {
+            const task = queue[i];
+            if (task.callback !== callback) continue;
+            queue.copyWithin(i, i + 1);
+            queue.pop();
+            task.onCancel?.();
+            task.callback = this.wake;
+            task.onCancel = undefined;
+            if (this.freeTasks.length < 256) this.freeTasks.push(task);
+            return;
+        }
+    }
+
     static setTimeout(callback: () => void, speed: number, onCancel?: () => void) {
         if (!(speed > 0) || !Number.isFinite(speed)) return callback();
         const deadline = performance.now() + speed;
