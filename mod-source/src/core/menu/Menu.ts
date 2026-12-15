@@ -415,29 +415,19 @@ export default class Menu {
                 }
             }
 
-            if (hasDirectSpecial) {
-                for (const item of items) {
-                    if (item.type === "toggle") drawMenuToggle(item, contentElement, isNested, isInDropdownContent);
-                    else if (item.type === "select") drawMenuSelect(item, contentElement, isInDropdownContent);
-                    else if (item.type === "slider") drawMenuSlider(item, contentElement, isInDropdownContent);
-                    else if (item.type === "paragraph") drawMenuParagraph(item, contentElement);
-                    else if (item.type === "group") drawMenuGroup(item, contentElement);
-                    else if (item.type === "number") drawNumberInput(item, contentElement, isInDropdownContent);
-                    else if (item.type === "chat-log") drawChatLog();
-                    else if (item.type === "config-ui") drawConfigUI();
-                    else if (item.type === "saved-configs") drawSavedConfigs();
-                }
-            } else {
-                for (const item of items) {
-                    if (item.type === "toggle") drawMenuToggle(item, target, isNested, isInDropdownContent);
-                    else if (item.type === "select") drawMenuSelect(item, target, isInDropdownContent);
-                    else if (item.type === "slider") drawMenuSlider(item, target, isInDropdownContent);
-                    else if (item.type === "paragraph") drawMenuParagraph(item, target);
-                    else if (item.type === "group") drawMenuGroup(item, target);
-                    else if (item.type === "number") drawNumberInput(item, target, isInDropdownContent);
-                }
-                contentElement.appendChild(frag);
+            const container = hasDirectSpecial ? contentElement : target;
+            for (const item of items) {
+                if (item.type === "toggle") drawMenuToggle(item, container, isNested, isInDropdownContent);
+                else if (item.type === "select") drawMenuSelect(item, container, isInDropdownContent);
+                else if (item.type === "slider") drawMenuSlider(item, container, isInDropdownContent);
+                else if (item.type === "paragraph") drawMenuParagraph(item, container);
+                else if (item.type === "group") drawMenuGroup(item, container);
+                else if (item.type === "number") drawNumberInput(item, container, isInDropdownContent);
+                else if (item.type === "chat-log") drawChatLog();
+                else if (item.type === "config-ui") drawConfigUI();
+                else if (item.type === "saved-configs") drawSavedConfigs();
             }
+            if (!hasDirectSpecial) contentElement.appendChild(frag);
         } else {
             const noItemsElem = document.createElement("div");
             noItemsElem.classList.add("noTabTtems");

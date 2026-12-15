@@ -67,12 +67,6 @@ export class Text {
         return label;
     }
 
-    render(mainContext: CanvasRenderingContext2D, x = 0, y = 0) {
-        mainContext.font = this.getFont();
-        mainContext.fillStyle = this.color;
-        mainContext.fillText(this.getLabel(), x, y);
-    }
-
     update(delta: number) {
         if (!Number.isFinite(delta) || delta <= 0) return;
         this.life -= delta;

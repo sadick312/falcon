@@ -204,7 +204,6 @@ function importTemporaryObjects() {
 }
 
 export default class Loader {
-    private static toolSprites: Record<string, HTMLImageElement> = {};
     static skinColor = 0;
 
     private static prepareUI() {
@@ -238,7 +237,6 @@ export default class Loader {
 
                 const tmpSprite = new Image();
                 tmpSprite.crossOrigin = "anonymous";
-                this.toolSprites[tmp.src] = tmpSprite;
 
                 tmpSprite.onload = () => {
                     tmpSprite.onload = null;

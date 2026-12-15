@@ -3,6 +3,17 @@ import Client from "@core/Client";
 import { renderUpgrades } from "@core/events/updateUpgrades";
 import getElem from "@utils/dom/getElem";
 
+const actionBarItemCache: (HTMLDivElement | undefined)[] = [];
+
+function getActionBarItem(index: number): HTMLDivElement {
+    let elem = actionBarItemCache[index];
+    if (!elem || !elem.isConnected) {
+        elem = getElem<"div">(`action-bar-item-${index}`);
+        actionBarItemCache[index] = elem;
+    }
+    return elem;
+}
+
 export default function updateItems(data: number[] | null, wpn: boolean) {
     const player = Client.player;
     if (!player || !Client.alive) return;
@@ -36,11 +47,11 @@ export default function updateItems(data: number[] | null, wpn: boolean) {
 
     for (let i = 0; i < items.list.length; i++) {
         const tmpId = items.weapons.length + i;
-        getElem<"div">(`action-bar-item-${tmpId}`).style.display = player.items.includes(items.list[i].id) ? "inline-block" : "none";
+        getActionBarItem(tmpId).style.display = player.items.includes(items.list[i].id) ? "inline-block" : "none";
     }
 
     for (let i = 0; i < items.weapons.length; i++) {
-        getElem<"div">(`action-bar-item-${i}`).style.display = player.weapons[items.weapons[i].type] == items.weapons[i].id ? "inline-block" : "none";
+        getActionBarItem(i).style.display = player.weapons[items.weapons[i].type] == items.weapons[i].id ? "inline-block" : "none";
     }
 
     // U can precede V. Refresh eligibility using the new inventory without

@@ -24,10 +24,12 @@ export interface IPlacePotential {
 }
 
 function renderPlayerWeapon(ctx: CanvasRenderingContext2D, weapon: Weapon, weaponVariant: number) {
-    RendererUtils.renderTool(weapon, ScriptConfig.WEAPON_VARIANTS[weaponVariant], 35, 0, ctx);
+    const variant = ScriptConfig.WEAPON_VARIANTS[weaponVariant] ?? ScriptConfig.WEAPON_VARIANTS[0];
+    if (variant) RendererUtils.renderTool(weapon, variant, 35, 0, ctx);
 
     if (weapon.projectile !== undefined && !weapon.hideProjectile) {
-        renderProjectile(35, 0, items.projectiles[weapon.projectile], ctx);
+        const proj = items.projectiles[weapon.projectile];
+        if (proj) renderProjectile(35, 0, proj, ctx);
     }
 }
 
@@ -446,7 +448,7 @@ export default class Player implements Entity {
             renderPlayerWeapon(mainContext, weapon, this.weaponVariant);
         }
 
-        mainContext.fillStyle = RendererUtils.skinColors[this.skinColor];
+        mainContext.fillStyle = RendererUtils.skinColors[this.skinColor] ?? RendererUtils.skinColors[0];
 
         if (isBuilding) {
             const trig = getHandTrig(this.weaponIndex, true);

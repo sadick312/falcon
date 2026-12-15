@@ -16,8 +16,8 @@ function hideUpgrades() {
 }
 
 function submit(id: number) {
-    Client.socket.sendMsg(PacketMap.CLIENT_TO_SERVER.SEND_UPGRADE, id);
-    if (Client.upgradesObtained.has(Client.player.upgrAge)) hideUpgrades();
+    Client.socket?.sendMsg(PacketMap.CLIENT_TO_SERVER.SEND_UPGRADE, id);
+    if (Client.player && Client.upgradesObtained.has(Client.player.upgrAge)) hideUpgrades();
 }
 
 export default function updateUpgrades(points: number, age: number) {

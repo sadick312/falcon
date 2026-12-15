@@ -7,7 +7,7 @@ const notificationDisplay = getElem<"div">("notification-display");
 
 function sendRequestResponse(tmp: AllianceNotifi, accepted: boolean) {
     if (Client.allianceNotifications[0] !== tmp) return;
-    Client.socket.sendMsg(
+    Client.socket?.sendMsg(
         PacketMap.CLIENT_TO_SERVER.JOIN_REQUEST,
         tmp.sid,
         accepted

@@ -158,7 +158,7 @@ document.addEventListener("keydown", (event) => {
                 if (event.repeat) return;
                 CombatController.manualAutoGather = !CombatController.manualAutoGather;
                 CombatController.attackState.status = !CombatController.attackState.status;
-                Client.socket.sendMsg(
+                Client.socket?.sendMsg(
                     PacketMap.CLIENT_TO_SERVER.AUTO_GATHER,
                     1
                 );
@@ -184,13 +184,13 @@ document.addEventListener("keydown", (event) => {
 
                 if (typeof player.weapons[id] === "number") {
                     Client.weaponIndex = AutoGrinder.weaponIndex = player.weapons[id];
-                    Client.socket.sendMsg(
+                    Client.socket?.sendMsg(
                         PacketMap.CLIENT_TO_SERVER.SELECT_TO_BUILD,
                         player.weapons[id],
                         true
                     );
                 } else if (typeof player.items[id - player.weapons.length] === "number") {
-                    Client.socket.sendMsg(
+                    Client.socket?.sendMsg(
                         PacketMap.CLIENT_TO_SERVER.SELECT_TO_BUILD,
                         player.items[id - player.weapons.length],
                         false

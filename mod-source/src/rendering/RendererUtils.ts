@@ -211,12 +211,7 @@ export default class RendererUtils {
     static waveSpeed = 0.0001;
     static waveMax = 1.3;
 
-    static skinColors = [
-        "#bf8f54", "#cbb091", "#896c4b",
-        "#fadadc", "#ececec", "#c37373",
-        "#4c4c4c", "#ecaff7", "#738cc3",
-        "#8bc373", "#91b2db"
-    ];
+    static skinColors = RenderingConfig.skinColors;
 
     static cowNames = [
         "Sid", "Steph", "Bmoe", "Romn", "Jononthecool", "Fiona",
@@ -273,10 +268,6 @@ export default class RendererUtils {
                 .split("")
                 .map((char) => char + char)
                 .join("");
-        }
-
-        if (cleanHex.length !== 6) {
-            return hex.startsWith("#") ? hex : `#${hex}`;
         }
 
         const r = parseInt(cleanHex.slice(0, 2), 16);

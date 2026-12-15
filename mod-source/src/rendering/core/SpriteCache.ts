@@ -63,6 +63,11 @@ export default class SpriteCache {
         }
 
         const objData = items.list[id];
+        if (!objData) {
+            const empty = document.createElement("canvas");
+            empty.width = empty.height = 1;
+            return empty;
+        }
 
         const scale = obj.scale;
         const padding = (objData.spritePadding || 0);
