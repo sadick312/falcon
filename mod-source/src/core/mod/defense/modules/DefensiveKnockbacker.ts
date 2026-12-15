@@ -7,7 +7,6 @@ import PlayerCombatManager from "@core/logic/players/core/PlayerCombatManager";
 import PlayerStateManager from "@core/logic/players/core/PlayerStateManager";
 import AttackManager from "@core/mod/combat/core/AttackManager";
 import AttackQueuePool, { AttackQueue } from "@core/mod/combat/core/AttackQueuePool";
-import HatSystem from "@core/mod/defense/defense-modules/HatSystem";
 import DefenseModule from "@core/mod/defense/utils/DefenseModule";
 import ModManager from "@core/ModManager";
 import Menu from "@menu/Menu";
@@ -28,7 +27,6 @@ export default class DefensiveKnockbacker extends DefenseModule {
 
     protected canExecute() {
         if (AttackManager.isAttacking()) return false;
-        if (!HatSystem.allowHatSwitch()) return false;
         if (!Client.player.trap || !ModManager.enemyData.nearest || ModManager.enemyData.nearest.trap) return false;
         if (!Menu.getValue("defensiveKB")) return false;
         if (!Client.player.skins[STORE_HAT_MAP.TURRET_GEAR] && Menu.getValue("defKBRequireTurret")) return false;

@@ -35,7 +35,7 @@ export default class ObjectBreaker {
 
     /** Weapon for this break hit: the primary when it can finish the target while the best weapon reloads,
      *  or on the free post-hit tick right after a secondary swing when a no-Tank primary hit saves a Hammer hit. */
-    static getDoubleHitId(originalId: number, originalGroup: 0 | 1 | 2, targetObject: GameObject, allowTank = HatSystem.allowHatSwitch()): number {
+    static getDoubleHitId(originalId: number, originalGroup: 0 | 1 | 2, targetObject: GameObject, allowTank = HatSystem.canUseHat(STORE_HAT_MAP.TANK_GEAR)): number {
         const player = Client.player;
 
         const primaryId = player.weapons[0];

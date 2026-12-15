@@ -27,7 +27,7 @@ export default class VelocityAttacker extends CombatModule {
 
     protected canExecute() {
         if (AttackManager.isAttacking()) return false;
-        if (!HatSystem.allowHatSwitch()) return false;
+        if (!HatSystem.canUseHat(AttackManager.getBullHitHat(Client.player.weapons[0]))) return false;
         if (!ModManager.enemyData.nearest) return false;
         if (!Menu.getValue("velocityHits")) return false;
         if (DefenseSystem.canPlaceOnMe) return false;

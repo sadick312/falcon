@@ -36,7 +36,7 @@ export default class TurretAPAssister extends CombatModule {
     protected canExecute() {
         if (!ModManager.enemyData.nearest) return false;
         if (!Menu.getValue("attackInPush") || !Menu.getValue("turretBulletAssistOnAP")) return false;
-        if (!HatSystem.allowHatSwitch()) return false;
+        if (!HatSystem.canUseHat(STORE_HAT_MAP.TURRET_GEAR)) return false;
         if (AttackManager.isAttacking()) return false;
         if (AttackManager.oneTicker.tapMode) return false;
         if (Client.player.clowned || !Client.player.skins[STORE_HAT_MAP.TURRET_GEAR]) return false;

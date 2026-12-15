@@ -1135,7 +1135,7 @@ function bench(label, fn) {
 // 30. An unwearable defense hat (not owned / Hat Switching off) must not lock attacks or block Bull/EMP
 {
     const hatSrc = fs.readFileSync(path.join(MOD_SRC, "core", "mod", "defense", "defense-modules", "HatSystem.ts"), "utf8");
-    assert.ok(hatSrc.includes("return this.forcedDefenseHat() === STORE_HAT_MAP.IGNORE;"), "allowHatSwitch must use forcedDefenseHat");
+    assert.ok(hatSrc.includes("return forced === STORE_HAT_MAP.IGNORE || forced === id;"), "hat compatibility must respect the forced id");
     assert.ok(hatSrc.includes('!Menu.getValue("defensiveHatSwitching") || !Client.player.skins[id]'), "forcedDefenseHat must check the toggle and ownership");
     assert.ok(hatSrc.includes("const forcedHat = this.forcedDefenseHat();"), "fetchBestHat must use forcedDefenseHat");
     const modMgrSrc = fs.readFileSync(path.join(MOD_SRC, "core", "ModManager.ts"), "utf8");
@@ -1967,8 +1967,8 @@ ${requestBlock}
         WEAPON_ID_MAP: { GREAT_HAMMER: 10 },
         PlayerCombatManager: { fetch: () => ({ reload: 1, id: 5 }) },
         CombatUtils: { canAttack: () => true },
-        HatSystem: { allowHatSwitch: () => true },
-        AttackManager: { isAttacking: () => false, checkForAutoPushingStatus: () => false, prepareBullHitSequence: () => { }, addAttackQueue: q => queued.push(q) },
+        HatSystem: { canUseHat: () => true },
+        AttackManager: { getBullHitHat: () => 7, isAttacking: () => false, checkForAutoPushingStatus: () => false, prepareBullHitSequence: () => { }, addAttackQueue: q => queued.push(q) },
         AttackQueuePool: { createAttackQueue: () => ({ sequence: [], grade: 0, cost: 0 }) }
     };
     vm.runInNewContext(js, ctx);
@@ -2141,8 +2141,8 @@ ${requestBlock}
     const ab = src("core/mod/defense/modules/AutoBreaker.ts");
     const main = ab.slice(ab.indexOf("static main()"));
     const at = (s) => main.indexOf(s);
-    assert.ok(at("ObjectBreaker.breakHat(") > 0 && at("ObjectBreaker.breakHat(") < at("HatSystem.allowHatSwitch()"), "Tank check comes before the hold-offs");
-    assert.ok(at("HatSystem.allowHatSwitch()") < at("this.shouldUseTank()"), "hold-off order unchanged");
+    assert.ok(at("ObjectBreaker.breakHat(") > 0 && at("ObjectBreaker.breakHat(") < at("HatSystem.canUseHat(STORE_HAT_MAP.TANK_GEAR)"), "Tank check comes before the hold-offs");
+    assert.ok(at("HatSystem.canUseHat(STORE_HAT_MAP.TANK_GEAR)") < at("this.shouldUseTank()"), "hold-off order unchanged");
     assert.ok(/this\.holdOffOrHit\("tankHoldOff", this\.underPressure\)\) this\.underPressure = true;/.test(main), "a failed tank hold-off sets pressure");
     assert.ok(/this\.underPressure = true;\s*\n\s*return true;\s*\n\s*\}\s*\n\s*this\.underPressure = false;/.test(main), "pressure clears on a ready tick without the forced Soldier");
     assert.ok(/if \(!player\.trap\) \{[\s\S]*?this\.underPressure = false;/.test(main), "pressure clears when the trap is gone");

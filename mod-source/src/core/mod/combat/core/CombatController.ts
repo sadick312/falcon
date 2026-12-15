@@ -113,11 +113,7 @@ export default class CombatController {
         if (!currentKillAction) return false;
         const nearestEnemy = ModManager.enemyData.nearest;
 
-        const forcedHat = HatSystem.forcedDefenseHat();
-        const hatIncompatible =
-            forcedHat !== STORE_HAT_MAP.IGNORE &&
-            !currentKillAction.skinData[1] &&
-            currentKillAction.skinData[0] !== forcedHat;
+        const hatIncompatible = !currentKillAction.skinData[1] && !HatSystem.canUseHat(currentKillAction.skinData[0]);
 
         if (!this.hasWeapon(Client.player.weapons, currentKillAction.wpnId) || hatIncompatible) {
             AttackManager.stopAttackAction();
@@ -191,7 +187,7 @@ export default class CombatController {
             (this.currentMode === "object breaking" || this.currentMode === "pit object breaking") &&
             this.skinIndex === STORE_HAT_MAP.TANK_GEAR &&
             ModManager.tick !== this.lastWalkHold + 1 &&
-            (!HatSystem.allowHatSwitch() || HatSystem.wornHat() !== STORE_HAT_MAP.TANK_GEAR)
+            (!HatSystem.canUseHat(STORE_HAT_MAP.TANK_GEAR) || HatSystem.wornHat() !== STORE_HAT_MAP.TANK_GEAR)
         ) {
             this.lastWalkHold = ModManager.tick;
             this.suppressAttack();
@@ -313,15 +309,15 @@ export default class CombatController {
                 this.currentMode = "bullspam";
                 activityList.push("bullSpam");
                 const id = player.weapons[0];
-                this.selectWeapon(id, true);
-
+                const hat = AttackManager.getBullHitHat(id);
+                if (!HatSystem.canUseHat(hat)) return;
                 if (player.getReload(0) === 1) {
-                    if (HatSystem.allowHatSwitch()) {
-                        this.skinIndex = AttackManager.getBullHitHat(id);
-                    }
+                    this.skinIndex = hat;
                     AttackManager.prepareBullHitSequence(this.bullHitSequence);
                     AttackManager.setAttackAction(this.bullHitSequence[0]);
                     this.manageHitAction(AttackManager.currentAttackAction);
+                } else {
+                    this.selectWeapon(id, true);
                 }
 
                 return;

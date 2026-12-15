@@ -19,6 +19,7 @@ import AttackQueuePool, { AttackAction, AttackQueue } from "@core/mod/combat/cor
 import AutoPusher from "@core/mod/combat/core/AutoPusher";
 import PlacementSystem from "@core/mod/combat/core/PlacementSystem";
 import DefensiveKnockbacker from "@core/mod/defense/modules/DefensiveKnockbacker";
+import HatSystem from "@core/mod/defense/defense-modules/HatSystem";
 import ModModule from "@core/mod/utils/ModModule";
 import ModManager from "@core/ModManager";
 import Menu, { ChatLog } from "@menu/Menu";
@@ -96,6 +97,9 @@ export default class AttackManager {
     }
 
     static addAttackQueue(queue: AttackQueue) {
+        // Dynamic plans (push, reverse insta, defensive knockback) now know their first hat.
+        const skin = queue.sequence[0].skinData;
+        if (!skin[1] && !HatSystem.canUseHat(skin[0])) return;
         const index = this.attackQueue.length;
         this.queueOwners[index] = this.activeModule;
         this.attackQueue.push(queue);
@@ -272,7 +276,7 @@ export default class AttackManager {
         attackQueue.length = 0;
 
         // Follow-ups and deferred hits belong to the same enemy on the next tick only.
-        if (this.hasPendingAttack()) {
+        if (this.currentAttackActionHead < 2 && this.hasPendingAttack()) {
             const target = ModManager.enemyData.nearest;
             const next = this._currentAttackActions[this.currentAttackActionHead];
             const player = Client.player;
@@ -281,7 +285,7 @@ export default class AttackManager {
                 this.stopAttackAction();
         }
 
-        const preserveFollowUp = this.hasPendingAttack();
+        const preserveFollowUp = this.currentAttackActionHead < 2 && this.hasPendingAttack();
 
         this.probePlacements();
         for (let i = 0; i < modulesLength; i++) {

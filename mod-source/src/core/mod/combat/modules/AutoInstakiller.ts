@@ -9,7 +9,6 @@ import AttackManager from "@core/mod/combat/core/AttackManager";
 import AttackQueuePool, { AttackQueue } from "@core/mod/combat/core/AttackQueuePool";
 import CombatModule from "@core/mod/combat/utils/CombatModule";
 import CombatUtils from "@core/mod/combat/utils/CombatUtils";
-import HatSystem from "@core/mod/defense/defense-modules/HatSystem";
 import AutoBreaker from "@core/mod/defense/modules/AutoBreaker";
 import MovementPhysicsSimulator, { DamageSimAction, KnockbackSimAction, SimulationOptions, SimulationResult } from "@core/mod/simulation/MovementPhysicsSimulator";
 import ModManager from "@core/ModManager";
@@ -54,7 +53,6 @@ export default class AutoInstakiller extends CombatModule {
 
     protected canExecute() {
         if (AttackManager.isAttacking()) return false;
-        if (!HatSystem.allowHatSwitch()) return false;
         if (!ModManager.enemyData.nearest) return false;
         // both sequences need turret gear (25 dmg) and bull helmet; without them the insta cannot kill
         if (Client.player.clowned || !Client.player.skins[STORE_HAT_MAP.TURRET_GEAR] || !Client.player.skins[STORE_HAT_MAP.BULL_HELMET]) return false;

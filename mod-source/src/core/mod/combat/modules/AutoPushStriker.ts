@@ -3,7 +3,6 @@ import Client from "@core/Client";
 import PlayerCombatManager from "@core/logic/players/core/PlayerCombatManager";
 import AttackManager from "@core/mod/combat/core/AttackManager";
 import AutoPusher from "@core/mod/combat/core/AutoPusher";
-import HatSystem from "@core/mod/defense/defense-modules/HatSystem";
 import AutoBreaker from "@core/mod/defense/modules/AutoBreaker";
 import BullspamMethod from "@core/mod/combat/modules/push-strikes/modules/BullspamMethod";
 import PredictiveMethod from "@core/mod/combat/modules/push-strikes/modules/PredictiveMethod";
@@ -27,7 +26,6 @@ export default class AutoPusherStriker extends CombatModule {
         if (!AutoPusher.theSpike?.active || AutoPusher.theSpike.isGhost) return false;
         if (!(AutoPusher.targetEnemy ?? ModManager.enemyData.nearest)) return false;
         if (AttackManager.isAttacking()) return false;
-        if (!HatSystem.allowHatSwitch()) return false;
         if (Client.player.trap && AutoBreaker.allSpikesBuffer.length) return false;
         return true;
     }

@@ -47,7 +47,7 @@ export default class AppleInstakiller extends CombatModule {
 
         if (!enemy) return false;
         if (AttackManager.isAttacking()) return false;
-        if (!HatSystem.allowHatSwitch()) return false;
+        if (!HatSystem.canUseHat(STORE_HAT_MAP.TANK_GEAR)) return false;
         if (Client.player.clowned || !Client.player.skins[STORE_HAT_MAP.TANK_GEAR] || !Client.player.skins[STORE_HAT_MAP.BULL_HELMET]) return false;
         if (!Menu.getValue("autoPlacing")) return false;
         if (!Menu.getValue("replacer")) return false;

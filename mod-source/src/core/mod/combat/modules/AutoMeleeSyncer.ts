@@ -26,7 +26,7 @@ export default class AutoMeleeSyncer extends CombatModule {
     protected canExecute() {
         if (!ModManager.enemyData.all.length) return false;
         if (AttackManager.isAttacking()) return false;
-        if (!HatSystem.allowHatSwitch()) return false;
+        if (!HatSystem.canUseHat(AttackManager.getBullHitHat(Client.player.weapons[0]))) return false;
         if (!Menu.getValue("meleeSync")) return false;
         return true;
     }

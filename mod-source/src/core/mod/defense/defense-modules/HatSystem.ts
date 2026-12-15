@@ -68,8 +68,9 @@ export default class HatSystem {
         return id;
     }
 
-    static allowHatSwitch() {
-        return this.forcedDefenseHat() === STORE_HAT_MAP.IGNORE;
+    static canUseHat(id: number) {
+        const forced = this.forcedDefenseHat();
+        return forced === STORE_HAT_MAP.IGNORE || forced === id;
     }
 
     static canTick(execute = true) {

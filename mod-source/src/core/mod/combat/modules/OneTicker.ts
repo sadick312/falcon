@@ -74,7 +74,7 @@ export default class OneTicker extends CombatModule {
         }
 
         if (AttackManager.isAttacking()) return false;
-        if (!HatSystem.allowHatSwitch()) return false;
+        if (!HatSystem.canUseHat(STORE_HAT_MAP.TURRET_GEAR)) return false;
         if (Client.player.trap || AutoBreaker.allSpikesBuffer.length) return false;
         // the sequence equips turret gear then bull helmet; without them the kill math is wrong
         if (Client.player.clowned || !Client.player.skins[STORE_HAT_MAP.TURRET_GEAR] || !Client.player.skins[STORE_HAT_MAP.BULL_HELMET]) return false;

@@ -108,3 +108,5 @@
 - 2026-12-16 `A2`: İki kuşanma gerektiğinde tek paket varsa vuruş bekler. Aynı hedef ve hazır silah tekrar doğrulanır. Test 3 → 2 paket.
 
 - 2026-12-16 `A3`: Saldırı şapkası palyaço yoklamasının bekleme süresine takılmaz. Kilit sürerken vuruş yapılmaz.
+
+- 2026-12-16 `A4`: Zorunlu Soldier ile uyumlu AutoAttacker çalışır, Bull engellenir. Dinamik planlar ilk şapkaya göre elenir.

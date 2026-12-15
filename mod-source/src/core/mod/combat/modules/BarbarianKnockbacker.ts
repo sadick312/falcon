@@ -47,7 +47,7 @@ export default class BarbarianKnockbacker extends CombatModule {
 
     protected canExecute() {
         if (AttackManager.isAttacking()) return false;
-        if (!HatSystem.allowHatSwitch()) return false;
+        if (!HatSystem.canUseHat(STORE_HAT_MAP.BARBARIAN_ARMOR)) return false;
         if (!ModManager.enemyData.nearest) return false;
         if (!Menu.getValue("barbKnockback")) return false;
         if (DefenseSystem.canPlaceOnMe) return false;

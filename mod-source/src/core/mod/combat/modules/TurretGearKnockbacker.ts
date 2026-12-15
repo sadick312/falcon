@@ -50,7 +50,7 @@ export default class TurretGearKnockbacker extends CombatModule {
 
     protected canExecute() {
         if (AttackManager.isAttacking()) return false;
-        if (!HatSystem.allowHatSwitch()) return false;
+        if (!HatSystem.canUseHat(STORE_HAT_MAP.TURRET_GEAR)) return false;
         if (!ModManager.enemyData.nearest) return false;
         if (AutoBreaker.allSpikesBuffer.length || DefenseSystem.canPlaceOnMe) return false;
 

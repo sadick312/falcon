@@ -37,7 +37,7 @@ export default class SpikeTicker extends CombatModule {
     protected canExecute() {
         if (!this.consider) return false;
         if (AttackManager.isAttacking()) return false;
-        if (!HatSystem.allowHatSwitch()) return false;
+        if (!HatSystem.canUseHat(AttackManager.getBullHitHat(Client.player.weapons[0]))) return false;
         const target = ModManager.enemyData.nearest;
         const player = Client.player;
         if (!target || player.getReload(0) !== 1 || !CombatUtils.canAttack(target, player, player.weapons[0])) return false;

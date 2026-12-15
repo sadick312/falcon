@@ -549,7 +549,7 @@ export default class AutoBreaker {
                 return true;
             }
 
-            if (!HatSystem.allowHatSwitch()) {
+            if (!HatSystem.canUseHat(STORE_HAT_MAP.TANK_GEAR)) {
                 if (this.holdOffOrHit("tankHoldOff", this.underPressure)) this.underPressure = true;
                 return true;
             }

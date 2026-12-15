@@ -29,7 +29,7 @@ export default class AutoAttacker extends CombatModule {
 
     canExecute() {
         if (AttackManager.isAttacking()) return false;
-        if (!HatSystem.allowHatSwitch()) return false;
+        if (!HatSystem.canUseHat(AttackManager.getBullHitHat(Client.player.weapons[0]))) return false;
         if (!ModManager.enemyData.nearest) return false;
         if (!Menu.getValue("attackFactoringKB:hits")) return false;
         if (Client.player.trap && AutoBreaker.allSpikesBuffer.length) return false;

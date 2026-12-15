@@ -138,3 +138,25 @@ assert.deepEqual(sent.filter(p=>p[0]==="c"), [["c",false,7,false]], "attack gear
 assert.ok(!sent.some(p=>p[0]==="K"), "a clown lock cannot confirm the attack");
 player.clowned = false;
 console.log("PASS: A3 attack hat wins over recovery probe");
+
+load("core/mod/utils/ModModule");
+load("core/mod/combat/utils/CombatModule");
+provide("PlayerCombatManager",{fetch:()=>({id:player.weapons[0],reload:1,dmg:20,totalKnock:1})});
+provide("PlayerStateManager",{placementMap:new Map(),updatesBefore:()=>true});
+provide("CombatUtils",{canAttack:()=>true});
+provide("MovementPhysicsSimulator",{simulate:()=>({spikesHit:3})});
+const AutoAttacker = load("core/mod/combat/modules/AutoAttacker");
+attacks.moduleList = [new AutoAttacker()];
+options["attackFactoringKB:hits"] = true;
+for (const primary of [7,3]) {
+    resetAttack();
+    player.weapons[0] = primary;
+    player.reloads[primary] = 1;
+    player.tailIndex = 19;
+    mod.enemyData.nearest.getSimulationState = () => ({});
+    defense.forceSoldierTicks = 1;
+    tick();
+    assert.equal(sent.some(p=>p[0]==="K"), primary===7, "forced Soldier permits only the compatible AutoAttacker hit");
+    assert.ok(!sent.some(p=>p[0]==="c" && p[2]===7));
+}
+console.log("PASS: A4 forced Soldier with real AutoAttacker");
