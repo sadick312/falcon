@@ -23,8 +23,7 @@ function initTable() {
         const firstSpace = row.indexOf(" ");
         if (firstSpace <= 0) continue;
         const primary = row.slice(0, firstSpace);
-        const secondSpace = row.indexOf(" ", firstSpace + 1);
-        const codepoints = secondSpace === -1 ? row.slice(firstSpace + 1) : row.slice(firstSpace + 1, secondSpace);
+        const codepoints = row.slice(firstSpace + 1);
         const parts = codepoints.split("-");
         const nums = new Array<number>(parts.length);
         for (let j = 0; j < parts.length; j++) nums[j] = parseInt(parts[j], 16);
