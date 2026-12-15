@@ -1,6 +1,7 @@
 import { ais } from "@constants/Ai";
 import Client from "@core/Client";
 import PlayerManager from "@core/logic/players/PlayerManager";
+import Menu from "@menu/Menu";
 import RenderingConfig from "@rendering/RenderingConfig";
 import lerpAngle from "@utils/angle/lerpAngle";
 import ScriptConfig from "@utils/config/ScriptConfig";
@@ -28,6 +29,7 @@ export default class CameraManager {
         const animals = ais.all;
         const playersLen = players.length;
         const totalLen = playersLen + animals.length;
+        const clampRemote = Menu.getValue("clampRemoteMotion");
 
         for (let i = 0; i < totalLen; i++) {
             const entity = i < playersLen
@@ -40,7 +42,8 @@ export default class CameraManager {
                 entity.dir = entity.d2;
             } else {
                 entity.deltaTime += delta;
-                const t = Math.min(entity.still ? 1 : 1.7, entity.deltaTime / 170);
+                let t = Math.min(entity.still ? 1 : 1.7, entity.deltaTime / 170);
+                if (clampRemote && i < playersLen && entity !== Client.player && t > 1) t = 1;
 
                 entity.render_position.x = lerp(entity.last_render_position.x, entity.real_position.x, t);
                 entity.render_position.y = lerp(entity.last_render_position.y, entity.real_position.y, t);

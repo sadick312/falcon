@@ -760,6 +760,12 @@ export const menuContent: IMenuContent = {
         type: "toggle",
         status: false
     }, {
+        label: "Clamp Remote Motion",
+        id: "clampRemoteMotion",
+        description: "Stop other players at their last reported position when an update is late.",
+        type: "toggle",
+        status: false
+    }, {
         label: "Performance Mode",
         id: "performanceMode",
         description: "Draws at 1x pixel density. Less GPU work on high-DPI screens; the image looks slightly softer.",

@@ -435,3 +435,19 @@ for (const [local, analytics, expected] of [[undefined,false,true],[false,false,
 }
 delete globalThis.window;
 console.log("PASS: C1 default !plog, opt-out, analytics override");
+
+const other = {};
+const animal = {};
+provide("Ai",{}, {ais:{all:[animal]}});
+provide("PlayerManager",{players:{visible:{all:[player,other]}}});
+load("utils/utils/math/lerp");
+load("utils/utils/angle/lerpAngle");
+const camera = load("rendering/core/CameraManager");
+for (const clamp of [false,true]) {
+    options.clampRemoteMotion = clamp;
+    for (const entity of [player,other,animal])
+        Object.assign(entity,{deltaTime:0,still:false,render_position:{},last_render_position:{x:0,y:0},real_position:{x:10,y:0},d1:0,d2:0});
+    camera.lerpEntities(255);
+    assert.deepEqual([player,other,animal].map(e=>e.render_position.x),[15,clamp ? 10 : 15,15]);
+}
+console.log("PASS: B6 optional clamp only for other players");
