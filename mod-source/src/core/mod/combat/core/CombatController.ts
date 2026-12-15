@@ -29,14 +29,26 @@ export default class CombatController {
 
     static mustBeSoldier = false;
     static currentMode: CombatControllerMode = "none";
-    static skinIndex: STORE_HAT_ID = STORE_HAT_MAP.IGNORE;
+    private static requestedHat: STORE_HAT_ID = STORE_HAT_MAP.IGNORE;
+    private static hatPriority = 0;
+    private static readonly hatPriorities = { grind: 1, spam: 2, breaker: 3, escape: 4 } as const;
+
+    static get skinIndex() { return this.requestedHat; }
+
+    static requestHat(id: STORE_HAT_ID, owner: keyof typeof CombatController.hatPriorities) {
+        const priority = this.hatPriorities[owner];
+        if (priority <= this.hatPriority) return;
+        this.hatPriority = priority;
+        this.requestedHat = id;
+    }
     static suppressAttackThisTick = false;
     static weaponSelectRequested = false;
     private static lastWalkHold = -Infinity;
 
     static beginTick() {
         this.currentMode = "none";
-        this.skinIndex = STORE_HAT_MAP.IGNORE;
+        this.requestedHat = STORE_HAT_MAP.IGNORE;
+        this.hatPriority = 0;
         this.mustBeSoldier = false;
         this.attackState.confirm = false;
         this.suppressAttackThisTick = false;
@@ -274,7 +286,6 @@ export default class CombatController {
             const activityList = ModManager.activityList;
 
             this.currentMode = "none";
-            this.skinIndex = STORE_HAT_MAP.IGNORE;
             this.mustBeSoldier = false;
 
             if (this.manageHitAction(AttackManager.currentAttackAction)) return;
@@ -298,8 +309,11 @@ export default class CombatController {
                     this.selectWeapon(bestId, true);
 
                     if (player.getReload(bestId < 9 ? 0 : 1) === 1) {
-                        if (targets.hasBuilding || isStill) this.skinIndex = STORE_HAT_MAP.TANK_GEAR;
+                        if (targets.hasBuilding || isStill) this.requestHat(STORE_HAT_MAP.TANK_GEAR, "spam");
                         this.hitOnce();
+                    } else if (isStill && !ModManager.enemyData.nearest && !player.turretThreats &&
+                        HatSystem.wornHat() === STORE_HAT_MAP.TANK_GEAR) {
+                        this.requestHat(STORE_HAT_MAP.TANK_GEAR, "spam");
                     }
                     return;
                 }
@@ -312,7 +326,7 @@ export default class CombatController {
                 const hat = AttackManager.getBullHitHat(id);
                 if (!HatSystem.canUseHat(hat)) return;
                 if (player.getReload(0) === 1) {
-                    this.skinIndex = hat;
+                    this.requestHat(hat, "spam");
                     AttackManager.prepareBullHitSequence(this.bullHitSequence);
                     AttackManager.setAttackAction(this.bullHitSequence[0]);
                     this.manageHitAction(AttackManager.currentAttackAction);

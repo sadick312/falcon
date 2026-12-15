@@ -460,7 +460,7 @@ export default class AutoBreaker {
     // Under constant pressure the hold-offs below repeat every tick and the trap never breaks
     // (seen in death logs). After a few, hit anyway with the soldier helmet kept on.
     private static holdOffOrHit(reason: string, hitNow = false) {
-        CombatController.skinIndex = STORE_HAT_MAP.SOLDIER_HELMET;
+        CombatController.requestHat(STORE_HAT_MAP.SOLDIER_HELMET, "escape");
         CombatController.mustBeSoldier = true;
         ModManager.activityList.push(reason);
 
@@ -543,7 +543,7 @@ export default class AutoBreaker {
             const bestBreakId = this.useKatana ? id : CombatController.bestWeaponForBreak();
             if (ObjectBreaker.breakHat(id, this.targetObject.health, bestBreakId) !== STORE_HAT_MAP.TANK_GEAR) {
                 this.holdOffTicks = 0;
-                CombatController.skinIndex = STORE_HAT_MAP.SOLDIER_HELMET;
+                CombatController.requestHat(STORE_HAT_MAP.SOLDIER_HELMET, "escape");
                 CombatController.mustBeSoldier = false;
                 CombatController.hitOnce();
                 return true;
@@ -563,12 +563,12 @@ export default class AutoBreaker {
             this.holdOffTicks = 0;
             this.shouldUseTankLate = true;
             // Tank saves a hit here (the Soldier cases returned above, incl. a primary double hit that breaks without Tank)
-            CombatController.skinIndex = STORE_HAT_MAP.TANK_GEAR;
+            CombatController.requestHat(STORE_HAT_MAP.TANK_GEAR, "escape");
             CombatController.mustBeSoldier = false;
             CombatController.hitOnce();
         } else {
             CombatController.mustBeSoldier = false;
-            CombatController.skinIndex = STORE_HAT_MAP.SOLDIER_HELMET;
+            CombatController.requestHat(STORE_HAT_MAP.SOLDIER_HELMET, "escape");
         }
 
         return true;

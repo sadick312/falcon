@@ -114,3 +114,5 @@
 - 2026-12-16 `A5+C4`: Yeni öncelik ayarı kapalı başlar. Açıkken öldürücü ve savunma yerleşimleri halka ve değirmenden önce gelir. İki tuzak 6, diken + tuzak 5 paket. Aynı eşya için 3 paketlik sınır korunur.
 
 - 2026-12-16 `A6`: Nesne silinince ek yemek payı yoksa en fazla dört ipucu sonraki tick’te yeniden değerlendirilir. Eski oturum ve yeniden kullanılan nesne elenir.
+
+- 2026-12-16 `A7`: Kurtulma, kırıcı, elle saldırı ve öğütme şapka istekleri tek öncelik alanını kullanır. Yakında rakip yoksa dururken Tank yeniden dolumda korunur.

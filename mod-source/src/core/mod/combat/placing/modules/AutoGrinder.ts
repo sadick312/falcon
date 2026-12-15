@@ -117,7 +117,7 @@ export default class AutoGrinder {
         CombatController.selectWeapon(targetId, true);
         if (player.getReload(targetId < 9 ? 0 : 1) === 1) {
             if (player.skins[STORE_HAT_MAP.TANK_GEAR]) {
-                CombatController.skinIndex = STORE_HAT_MAP.TANK_GEAR;
+                CombatController.requestHat(STORE_HAT_MAP.TANK_GEAR, "grind");
             }
             CombatController.hitOnce();
         }

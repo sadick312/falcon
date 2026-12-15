@@ -192,7 +192,7 @@ export default class ObjectBreaker {
         // Aim immediately while reloading too, so SEND_AIM settles before the swing tick.
         CombatController.selectWeapon(id, true);
         if (player.getReload(id < 9 ? 0 : 1) === 1) {
-            CombatController.skinIndex = this.breakHat(id, this.targetObject.health);
+            CombatController.requestHat(this.breakHat(id, this.targetObject.health), "breaker");
             CombatController.hitOnce();
         }
 

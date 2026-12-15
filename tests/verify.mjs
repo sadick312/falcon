@@ -1067,14 +1067,14 @@ function bench(label, fn) {
     assert.ok(ccSrc.includes("scanTankSpamTargets"), "CombatController must scan for targets before tankSpam swings");
     assert.ok(ccSrc.includes('const isStill = typeof MovementManager.getMoveDir(true) !== "number";'), "tankSpam must know when the player stands still");
     assert.ok(ccSrc.includes("if (targets.hasAny || isStill) {"), "tankSpam swings with a target, or every reload while standing still");
-    assert.ok(ccSrc.includes("if (targets.hasBuilding || isStill) this.skinIndex = STORE_HAT_MAP.TANK_GEAR;"), "Tank Gear on the hit tick: building in range, or standing still");
+    assert.ok(ccSrc.includes("if (targets.hasBuilding || isStill) this.requestHat(STORE_HAT_MAP.TANK_GEAR, \"spam\");"), "Tank Gear on the hit tick: building in range, or standing still");
     const hatSrc = fs.readFileSync(path.join(MOD_SRC, "core", "mod", "defense", "defense-modules", "HatSystem.ts"), "utf8");
     assert.ok(hatSrc.includes('mode === "pit object breaking" || mode === "tankspam");'), "tankSpam counts as breaking, so it keeps the combat wing");
 
     const modMgrSrc = fs.readFileSync(path.join(MOD_SRC, "core", "ModManager.ts"), "utf8");
     const onDeathMatch = modMgrSrc.match(/static onDeath\(\)[\s\S]*?\n    \}/);
     assert.ok(onDeathMatch && onDeathMatch[0].includes("CombatController.tankSpam = false"), "ModManager.onDeath() must reset CombatController.tankSpam");
-    console.log("PASS: tankSpam standing = Soldier/Tank flip + combat wing; walking skips empty air; resets on death");
+    console.log("PASS: tankSpam standing = Tank on hit + combat wing; walking skips empty air; resets on death");
 }
 
 // 29. Sandbox (mm_exp) spawn detection unlocks trap (6) and spike (15) caps without affecting normal servers
@@ -2148,7 +2148,7 @@ ${requestBlock}
     assert.ok(/if \(!player\.trap\) \{[\s\S]*?this\.underPressure = false;/.test(main), "pressure clears when the trap is gone");
     assert.ok(!main.includes("holdOffOrHit(\"antiPreHit\", this.underPressure"), "the 1-tick anti pre-hit wait is not skipped");
     const ob = src("core/mod/defense/modules/ObjectBreaker.ts");
-    assert.ok(ob.includes("CombatController.skinIndex = this.breakHat(id, this.targetObject.health);"), "walk breaker uses the same Tank rule");
+    assert.ok(ob.includes("CombatController.requestHat(this.breakHat(id, this.targetObject.health), \"breaker\");"), "walk breaker uses the same Tank rule");
     for (const f of ["core/mod/defense/modules/AutoBreaker.ts", "core/mod/defense/modules/ObjectBreaker.ts"])
         assert.ok(!src(f).includes("twoHitRequireTank"), `${f}: twoHitRequireTank is gone (breakHat covers it)`);
     console.log("PASS: breaker uses Tank only when it saves a hit; a holding enemy no longer costs 2 ticks per hit");
