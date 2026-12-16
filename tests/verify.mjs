@@ -1887,6 +1887,10 @@ ${requestBlock}
     const content = fs.readFileSync(path.join(MOD_SRC, "core", "menu", "menuContent.ts"), "utf8");
     const analytics = content.slice(content.indexOf('id: "improvementLogging"'), content.indexOf('id: "autoSaveSettings"'));
     assert.ok(/\}\],\s*\/\/[^\n]*\n\s*status: false/.test(analytics), "Development Analytics defaults to off");
+    // The menu text says nothing is sent; that is only true while no upload address is compiled in.
+    const webhook = fs.readFileSync(path.join(MOD_SRC, "services", "webhook-sender", "WebhookSender.ts"), "utf8");
+    assert.ok(webhook.includes('private static readonly WEBHOOK_URL = "";'), "WEBHOOK_URL is set: update the Development Analytics description, it says nothing is sent");
+    assert.ok(analytics.includes("nothing is sent anywhere") && !/send anonymous|sending it to the webhook/.test(analytics), "Development Analytics description must not claim data is sent");
     assert.ok(menu.includes("static readonly SETTINGS_VERSION = 2;"), "settings version bumped for the migration");
     assert.ok(menu.includes("1: (data) => { delete data.improvementLogging; }"), "v1 saves drop the old analytics default");
     console.log("PASS: Auto Save off keeps saved settings; Development Analytics off by default (old saves migrated)");

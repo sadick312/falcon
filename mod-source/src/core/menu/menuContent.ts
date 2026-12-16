@@ -822,11 +822,11 @@ export const menuContent: IMenuContent = {
         label: "Development Analytics",
         id: "improvementLogging",
         type: "toggle",
-        description: "Allows the platform to automatically track and send anonymous logic and performance data to help make improvements.",
+        description: "Builds a replay log (.fpl) when you die. This build has no upload address, so nothing is sent anywhere. Use Download Local Copy to keep the file.",
         icon: GEAR_ICON_2,
         settings: [{
             label: "Download Local Copy",
-            description: "Downloads a local FPL file as well upon death instead of only sending it to the webhook.",
+            description: "Downloads the death replay (.fpl) to this computer.",
             id: "improvementLoggingLCopy",
             status: false,
             type: "toggle"
