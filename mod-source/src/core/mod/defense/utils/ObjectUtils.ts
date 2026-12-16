@@ -2,9 +2,12 @@ import { ListItem } from "@constants/items";
 import Player from "@constants/Player";
 import ObjectManager from "@core/logic/ObjectManager";
 import getDir from "@utils/angle/getDir";
+import normalizeAngle from "@utils/angle/normalizeAngle";
 import getDistSq from "@utils/geometry/getDistSq";
 import placeDistance, { PLAYER_RADIUS } from "@utils/geometry/placeDistance";
 import IntervalHelper, { Interval } from "@utils/geometry/IntervalHelper";
+
+const TWO_PI = Math.PI * 2;
 
 export default class ObjectUtils {
     private static readonly MAX_INTERVALS = 64;
@@ -34,9 +37,21 @@ export default class ObjectUtils {
 
         const theta = Math.acos(cosVal);
         const arcs = ObjectUtils.spikeArcBuffer;
-        arcs[0][0] = builderToVictim - theta;
-        arcs[0][1] = builderToVictim + theta;
+        // Blocked intervals from computeInterval are in [0, 2PI]: keep the arc in the same range (getDir gives
+        // [-PI, PI]), split at 0 when it wraps, and keep the arcs sorted, or no blocker is ever subtracted.
+        const start = normalizeAngle(builderToVictim - theta);
+        const end = start + 2 * theta;
         let count = 1;
+        if (end > TWO_PI) {
+            arcs[0][0] = 0;
+            arcs[0][1] = end - TWO_PI;
+            arcs[1][0] = start;
+            arcs[1][1] = TWO_PI;
+            count = 2;
+        } else {
+            arcs[0][0] = start;
+            arcs[0][1] = end;
+        }
 
         const candidates = ObjectManager.pool.placementCandidates(builderPos, placementRadius + item.scale);
         const computeBuf = IntervalHelper.computeBuffer;

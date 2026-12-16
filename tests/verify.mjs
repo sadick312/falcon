@@ -2322,6 +2322,58 @@ ${requestBlock}
     console.log("PASS: feature arbitration (AutoGrinder, AutoMiller, AutoPlacer, AutoPlay, AutoBreaker, weapon reselect)");
 }
 
+// ObjectUtils.getSpikeBounceArc: the arc is in the blocker range [0, 2PI] (getDir gave [-PI, PI], so an arc at a
+// negative angle never lost its blocked parts), and a wrapping arc is split at 0
+{
+    const { transformSync } = await import("esbuild");
+    const load = (rel, extra = {}) => {
+        const name = rel.match(/([^/]+)\.ts$/)[1];
+        const src = fs.readFileSync(path.join(MOD_SRC, ...rel.split("/")), "utf8")
+            .replace(/^import\s+.*$/gm, "")
+            .replace(/export default (class|function)/, "$1");
+        const ctx = { Math, ...extra };
+        // globalThis: `export type` makes esbuild treat the file as a module, where top-level `this` is undefined
+        vm.runInNewContext(transformSync(`${src}\nglobalThis.${name} = ${name};`, { loader: "ts" }).code, ctx);
+        return ctx;
+    };
+    const normalizeAngle = load("utils/utils/angle/normalizeAngle.ts").normalizeAngle;
+    const getDir = (end, start) => Math.atan2(end.y - start.y, end.x - start.x);
+    const getDistSq = (a, b) => (a.x - b.x) ** 2 + (a.y - b.y) ** 2;
+    const IntervalHelper = load("utils/utils/geometry/IntervalHelper.ts", { AngleFinder: {} }).IntervalHelper;
+    let blocked = null;
+    IntervalHelper.computeInterval = () => {
+        if (!blocked) return 0;
+        IntervalHelper.computeBuffer[0][0] = blocked[0];
+        IntervalHelper.computeBuffer[0][1] = blocked[1];
+        return 1;
+    };
+    const ObjectUtils = load("core/mod/defense/utils/ObjectUtils.ts", {
+        Array, ObjectManager: { pool: { placementCandidates: () => [{ active: true, isGhost: false, sid: 7 }] } },
+        IntervalHelper, getDir, getDistSq, normalizeAngle, PLAYER_RADIUS: 35, placeDistance: i => 35 + i.scale
+    }).ObjectUtils;
+    const spike = { scale: 45 };            // place distance 80, hit box 80
+    const at = (x, y) => ({ real_position: { x, y } });
+    // Main-realm arrays: deepStrictEqual compares prototypes, and the buffer lives in the vm realm
+    const arcs = () => [0, 1].map(i => [+ObjectUtils.spikeArcBuffer[i][0].toFixed(4), +ObjectUtils.spikeArcBuffer[i][1].toFixed(4)]);
+    const TWO = Math.PI * 2, r = v => +v.toFixed(4);
+
+    // Victim straight north (-PI/2): arc 7PI/6..11PI/6, blocker 3PI/2 +- 0.2 splits it
+    blocked = [3 * Math.PI / 2 - 0.2, 3 * Math.PI / 2 + 0.2];
+    assert.equal(ObjectUtils.getSpikeBounceArc(at(0, 0), at(0, -80), spike), 2, "blocker inside a negative-angle arc is subtracted");
+    assert.deepEqual(arcs(), [[r(7 * Math.PI / 6), r(blocked[0])], [r(blocked[1]), r(11 * Math.PI / 6)]]);
+    // Victim east (0): arc -PI/3..PI/3 wraps -> [0, PI/3] and [5PI/3, 2PI], sorted
+    blocked = null;
+    assert.equal(ObjectUtils.getSpikeBounceArc(at(0, 0), at(80, 0), spike), 2, "wrapping arc is split at 0");
+    assert.deepEqual(arcs(), [[0, r(Math.PI / 3)], [r(5 * Math.PI / 3), r(TWO)]]);
+    blocked = [0.1, 0.2];
+    assert.equal(ObjectUtils.getSpikeBounceArc(at(0, 0), at(80, 0), spike), 3, "blocker on the low side of a wrapping arc is subtracted");
+    // Victim south (PI/2): unchanged single arc PI/6..5PI/6
+    blocked = null;
+    assert.equal(ObjectUtils.getSpikeBounceArc(at(0, 0), at(0, 80), spike), 1);
+    assert.deepEqual(arcs()[0], [r(Math.PI / 6), r(5 * Math.PI / 6)]);
+    console.log("PASS: spike bounce arc uses the blocker angle range (negative and wrapping arcs lose their blocked parts)");
+}
+
 // Render loop isolation: a throwing overlay loses only itself; the next frame is scheduled before anything else in finally
 {
     const { transformSync } = await import("esbuild");
