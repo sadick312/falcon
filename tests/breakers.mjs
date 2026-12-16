@@ -1,0 +1,277 @@
+﻿import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { transformSync } from "esbuild";
+
+// Trap breaker (Auto Break) offline harness. Runs the real tick (ModManager.main) with the real
+// CombatController, AttackManager, HatSystem, DefenseSystem, AutoBreaker, ObjectBreaker, BreakerUtils and
+// PlayerCombatManager. After each tick a small server step applies our packets in send order (weapon
+// select "z", hat "c", aim "D", auto-gather toggle "K") and swings when the held weapon's reload is 1.
+// The swing hits every object in range inside the gather arc, like the game server.
+//
+// "Wasted ready tick": trapped, the breaker's weapon is ready (reload === 1) and no swing hit an object.
+
+const noop = () => {};
+const stub = () => new Proxy(function () {}, {
+    get: (t, k) => k === "__esModule" ? false : (k in t ? t[k] : (t[k] = stub())),
+    apply: noop, construct: () => ({})
+});
+const compiled = new Map();
+const compile = file => {
+    let code = compiled.get(file);
+    if (!code) compiled.set(file, code = transformSync(readFileSync(file, "utf8"), { loader: "ts", format: "cjs" }).code);
+    return code;
+};
+
+const TICK_MS = 111;
+
+function fixture({ weapons, ownsTank = true, enemy = null, spikeAt = null, trapAt = 0, threat = 0, options: extra = {}, modules = [], loadModules = [] }) {
+    const imports = {};
+    function provide(name, value, named = {}) {
+        Object.assign(imports[name] ??= {}, { __esModule: true, default: value }, named);
+        return value;
+    }
+    function load(path) {
+        const name = path.split("/").pop();
+        const mod = { exports: {} };
+        new Function("module", "exports", "require", compile("mod-source/src/" + path + ".ts"))(
+            mod, mod.exports, id => imports[id.split("/").pop()] ?? stub());
+        provide(name, mod.exports.default, mod.exports);
+        return imports[name];
+    }
+
+    const sent = [];
+    const options = { autoBreak: true, walkBreaker: true, defensiveHatSwitching: true, usePatternRec: true, ...extra };
+    for (const key of ["AutoBuyer", "ModManager", "CombatController", "HatSystem", "AttackManager", "AutoHealer", "DefenseSystem",
+        "AutoBreaker", "ObjectBreaker", "BreakerUtils", "PlayerCombatManager"])
+        provide(key, null);
+
+    const store = load("utils/constants/store");
+    const itemsModule = load("utils/constants/items");
+    const items = itemsModule.default;
+    const { WEAPON_ID_MAP, LIST_ID_MAP } = itemsModule;
+    provide("scriptConfiguration.json", JSON.parse(readFileSync("mod-source/src/utils/utils/config/scriptConfiguration.json", "utf8")));
+    const config = load("utils/utils/config/ScriptConfig");
+    for (const path of ["geometry/getDistSq", "geometry/getMagSq", "geometry/withinDist", "geometry/placeDistance", "angle/getDir", "angle/getAngleDist"])
+        load("utils/utils/" + path);
+    const GameObject = load("utils/constants/GameObject").default;
+    const { STORE_HAT_MAP } = store;
+
+    // Player.getReload / getReloadSpeed / getLastReload copied from constants/Player.ts
+    class Player {
+        getReload(group) {
+            if (group === 2) return this.reloads[53];
+            return this.reloads[group === 1 ? this.weaponData.secondary : this.weaponData.primary];
+        }
+        getReloadSpeed(id) { return this.reloadSpeeds[id] ?? items.weapons[id].speed; }
+        getLastReload(group) { return group === 1 ? this.weaponData.lastSecondaryReload : this.weaponData.lastPrimaryReload; }
+    }
+    provide("Player", Player);
+    const newPlayer = (sid, x, ws, fields = {}) => Object.assign(new Player(), {
+        sid, visible: true, items: [0], weapons: ws, weaponIndex: ws[ws.length - 1], buildIndex: -1,
+        reloads: Object.fromEntries([...ws.map(w => [w, 1]), [53, 1]]), reloadSpeeds: {}, pendingHitWeapons: [],
+        health: 100, maxHealth: 100, damages: [], projDamages: [], shameCount: 0, clowned: false, hitTime: -Infinity, food: 100,
+        real_position: { x, y: 5000 }, next_position: { x, y: 5000 }, skins: {}, tails: {}, skinIndex: 0, tailIndex: 0,
+        turretThreats: 0, trap: undefined, profilingData: { preHitAttacks: 0, latePreHitAttacks: 0, checkLateHit: false },
+        weaponData: {
+            primary: ws[0], secondary: ws[1] ?? -1, primaryVariant: 0, secondaryVariant: 0,
+            lastPrimaryTickHit: -10, lastSecondaryTickHit: -10, lastTurretTickHit: -10,
+            lastPrimaryReload: 1, lastSecondaryReload: 1
+        }
+    }, fields);
+
+    const player = newPlayer(1, 1000, weapons, { skins: { [STORE_HAT_MAP.SOLDIER_HELMET]: true, [STORE_HAT_MAP.TANK_GEAR]: ownsTank, [STORE_HAT_MAP.BULL_HELMET]: true } });
+    player.skinIndex = STORE_HAT_MAP.SOLDIER_HELMET;
+    const client = provide("Client", {
+        player, alive: true, mySID: 1, weaponIndex: player.weaponIndex, socket: { sendMsg: (...p) => sent.push(p) },
+        isFriendly: sid => sid === 1, isTeam: (p, sid) => sid === p.sid
+    });
+
+    // World: an enemy pit trap under us, optionally a spike next to us
+    const objects = [];
+    const addObject = (listId, x, y, ownerSID) => {
+        const obj = new GameObject(x, y, 0, items.list[listId].scale, 1, listId, ownerSID);
+        obj.sid = 100 + objects.length;
+        objects.push(obj);
+        return obj;
+    };
+    const trap = addObject(LIST_ID_MAP.PIT_TRAP, 1000 + 10 * Math.cos(trapAt), 5000 + 10 * Math.sin(trapAt), 2);
+    const spike = spikeAt === null ? null : addObject(LIST_ID_MAP.SPIKES, 1000 + 80 * Math.cos(spikeAt), 5000 + 80 * Math.sin(spikeAt), 2);
+    const pool = { allTraps: [], allSpikes: [], closeObjects: objects, populate() {
+        this.allTraps = objects.filter(o => o.active && o.trap);
+        this.allSpikes = objects.filter(o => o.active && o.dmg);
+    }, placementCandidates: () => objects.filter(o => o.active) };
+    provide("ObjectManager", { pool });
+
+    provide("Hook", {}, { Input: { keys: {}, getAttackDir: () => 0 } });
+    provide("Menu", { getValue: k => options[k], addChatLog: noop });
+    provide("PacketMap", { CLIENT_TO_SERVER: { SELECT_TO_BUILD: "z", STORE: "c", AUTO_GATHER: "K", SEND_HIT: "F", SEND_AIM: "D" } });
+    provide("TickProfiler", { enabled: false });
+    provide("PacketRecorder", { isRecording: () => false });
+    provide("MovementManager", { main: noop, getMoveDir: () => null });
+    provide("PlacementSystem", { AutoPlacer: { preStart: noop, releasePlan: noop, potentialPreplacements: { tick: -1 } }, main: noop, flushWeaponReselect: noop, aimDirty: false, tryPlace: () => false });
+    provide("PingTracker", { getCurrentPing: () => 55, getSmoothedPing: () => 55 });
+    provide("PacketTracker", { request: () => 1, free: noop, keepFood: noop, allocate: noop, adjustFoodAllocation: noop, TOTAL_FOOD: 4 });
+    provide("AutoPusher", { AUTO_PUSH_DISTANCE: 70, autoPushing: false, main: noop });
+    provide("AngleFinder", { compute: () => 0, angleBuffer: [] });
+    provide("ObjectUtils", { getSpikeBounceArc: () => 0, spikeArcBuffer: [] });
+    provide("PlayerStateManager", { placementMap: new Map([[1, 1], [2, 0]]), updatesBefore: (a, b) => a !== undefined && b !== undefined && a < b });
+    provide("CombatUtils", { canAttack: () => true, isAttackPrimary: () => true, isAntiBullablePrimary: () => false });
+    provide("MovementPhysicsSimulator", { simulate: () => ({ spikesHit: 3 }) });
+
+    load("core/utils/TickArbiter");
+    const pcm = load("core/logic/players/core/PlayerCombatManager");
+    const breakerUtils = load("core/mod/defense/utils/BreakerUtils");
+    const objectBreaker = load("core/mod/defense/modules/ObjectBreaker");
+    const autoBreaker = load("core/mod/defense/modules/AutoBreaker");
+    const core = "core/mod/combat/core/";
+    load(core + "AttackQueuePool");
+    const attacks = load(core + "AttackManager").default;
+    const combat = load(core + "CombatController").default;
+    const hats = load("core/mod/defense/defense-modules/HatSystem").default;
+    load("core/mod/defense/defense-modules/AutoHealer");
+    const defense = load("core/mod/defense/DefenseSystem").default;
+    load("core/mod/utils/AutoBuyer");
+    const mod = load("core/ModManager").default;
+    for (const path of loadModules) load(path);
+
+    mod.updateObjects = mod.autoPlayMovement = mod.postTick = noop;
+    mod.updateStates = () => {
+        // PlayerStateManager.checkPlayer: trapped while within 50.5 of an active enemy trap
+        player.trap = pool.allTraps.find(t => Math.hypot(t.x - player.real_position.x, t.y - player.real_position.y) <= 50.5);
+    };
+    defense.scanEnvironment = () => (defense.state.totalDamage = threat);
+    defense.considerProjectiles = noop;
+    attacks.moduleList = modules.map(m => typeof m === "function" ? m(imports) : m);
+
+    const others = [];
+    if (enemy) {
+        const e = newPlayer(2, 1000 + enemy.dist, enemy.weapons, { skinIndex: STORE_HAT_MAP.SOLDIER_HELMET, getSimulationState: () => ({}) });
+        others.push(e);
+        Object.assign(mod.enemyData, { nearest: e, nearby: [e], all: [e], angle: 0 });
+    }
+
+    const server = { autoGather: false, aim: 0 };
+    const variants = config.default.WEAPON_VARIANTS;
+    function swing() {
+        const w = player.weaponIndex;
+        const wpn = items.weapons[w];
+        const variant = w < 9 ? player.weaponData.primaryVariant : player.weaponData.secondaryVariant;
+        const hatMult = player.skinIndex === STORE_HAT_MAP.TANK_GEAR ? 3.3 : 1;
+        const damage = wpn.dmg * (variants[variant]?.val ?? 1) * (wpn.sDmg ?? 1) * hatMult;
+        const hit = [];
+        for (const obj of objects) {
+            if (!obj.active) continue;
+            const dist = Math.hypot(obj.x - player.real_position.x, obj.y - player.real_position.y);
+            const dir = Math.atan2(obj.y - player.real_position.y, obj.x - player.real_position.x);
+            let diff = Math.abs(dir - server.aim) % (Math.PI * 2);
+            if (diff > Math.PI) diff = Math.PI * 2 - diff;
+            if (dist - obj.scale > wpn.range || diff > config.default.GATHER_ANGLE) continue;
+            obj.health -= damage;
+            if (obj.health <= 0) obj.active = false;
+            hit.push(obj);
+        }
+        // what the mod learns from the gather animation (GatherAnimationEvent.run)
+        pcm.default.update(player, w, undefined, true);
+        player.reloads[w] = 0;
+        player.pendingHitWeapons.push(w);
+        return hit;
+    }
+
+    function serverStep() {
+        for (const p of sent) {
+            if (p[0] === "z") {
+                if (p[2]) { player.weaponIndex = p[1]; player.buildIndex = -1; } else player.buildIndex = p[1];
+            } else if (p[0] === "c" && !p[1]) {
+                if (p[3]) player.tailIndex = p[2]; else player.skinIndex = p[2];
+            } else if (p[0] === "K") server.autoGather = !server.autoGather;
+            else if (p[0] === "D") server.aim = p[1];
+        }
+        const w = player.weaponIndex;
+        if (!server.autoGather || player.buildIndex !== -1 || player.reloads[w] !== 1) return null;
+        return swing();
+    }
+
+    function tick() {
+        sent.length = mod.activityList.length = 0;
+        mod.tick++;
+        mod.serverTick++;
+        pcm.default.updateReloads(player, TICK_MS);
+        for (const e of others) pcm.default.updateReloads(e, TICK_MS);
+        mod.main();
+        assert.deepEqual(mod.stepErrorCounts, {}, "tick steps must not throw");
+        const trapped = !!player.trap;
+        const group = autoBreaker.default.currentBestGroup;
+        const ready = trapped && player.getReload(group) === 1;
+        const activity = mod.activityList.join(",");
+        const packets = sent.map(p => p[0]).join("");
+        const hit = serverStep();
+        return { trapped, ready, group, hit, swung: hit !== null, activity, packets, hat: player.skinIndex, weapon: player.weaponIndex };
+    }
+
+    return { imports, items, WEAPON_ID_MAP, LIST_ID_MAP, STORE_HAT_MAP, options, player, client, trap, spike, objects, mod, attacks, combat, hats, defense, autoBreaker: autoBreaker.default, objectBreaker: objectBreaker.default, breakerUtils: breakerUtils.default, pcm: pcm.default, others, tick };
+}
+
+// Play up to `ticks` ticks trapped. Returns wasted ready ticks, swings, the tick the trap broke and the longest
+// run of ready ticks without a swing that hit something.
+function play(setup, ticks = 20) {
+    const f = fixture(setup);
+    const log = [];
+    let wasted = 0, swings = 0, brokeAt = -1, gap = 0, maxGap = 0;
+    for (let i = 0; i < ticks; i++) {
+        const r = f.tick();
+        log.push(r);
+        if (r.hit?.length) swings++;
+        if (r.ready && !r.hit?.length) { wasted++; maxGap = Math.max(maxGap, ++gap); } else if (r.hit?.length) gap = 0;
+        if (!f.trap.active) { brokeAt = i; break; }
+    }
+    return { f, log, wasted, swings, brokeAt, maxGap };
+}
+
+const W = { GH: 10, POLEARM: 5, KATANA: 3 };
+{
+    const probe = fixture({ weapons: [5, 10] });
+    W.GH = probe.WEAPON_ID_MAP.GREAT_HAMMER;
+    W.POLEARM = probe.WEAPON_ID_MAP.POLEARM;
+    W.KATANA = probe.WEAPON_ID_MAP.KATANA;
+}
+
+const ENEMY = () => ({ dist: 90, weapons: [W.POLEARM, W.GH] });
+const cases = {
+    "no enemy near (GH + Polearm)": { weapons: [W.POLEARM, W.GH] },
+    "one-shot enemy near, defense lets Tank, no spike": { weapons: [W.POLEARM, W.GH], enemy: ENEMY() },
+    "one-shot enemy near, defense lets Tank, adjacent spike": { weapons: [W.POLEARM, W.GH], enemy: ENEMY(), spikeAt: Math.PI / 2 },
+    "one-shot enemy near, defense forces Soldier (Tank unusable)": { weapons: [W.POLEARM, W.GH], enemy: ENEMY(), threat: 110 },
+    "Tank Gear not owned": { weapons: [W.POLEARM, W.GH], ownsTank: false },
+    "Great Hammer + Katana (double hit)": { weapons: [W.KATANA, W.GH] },
+    "Great Hammer + Polearm": { weapons: [W.POLEARM, W.GH] }
+};
+// Suspect 1: a kill module (real AutoAttacker; its knockback sim says the enemy would hit 3 spikes) while trapped
+const AUTO_ATTACKER = {
+    trapAt: Math.PI, // trap centre behind us: a swing at the enemy (angle 0) misses it
+    options: { "attackFactoringKB:hits": true },
+    loadModules: ["core/mod/utils/ModModule", "core/mod/combat/utils/CombatModule", "core/mod/combat/modules/AutoAttacker"],
+    modules: [i => new i.AutoAttacker.default()]
+};
+const attackerCases = {
+    "AutoAttacker active, GH + Polearm": { weapons: [W.POLEARM, W.GH], enemy: ENEMY(), ...AUTO_ATTACKER },
+    "AutoAttacker active, GH + Katana": { weapons: [W.KATANA, W.GH], enemy: ENEMY(), ...AUTO_ATTACKER },
+    "AutoAttacker active, Polearm only": { weapons: [W.POLEARM], enemy: ENEMY(), ...AUTO_ATTACKER },
+    "AutoAttacker active, Katana only": { weapons: [W.KATANA], enemy: ENEMY(), ...AUTO_ATTACKER },
+    "Break Trap First on, Polearm only": { weapons: [W.POLEARM], enemy: ENEMY(), ...AUTO_ATTACKER, options: { ...AUTO_ATTACKER.options, trapBreakFirst: true } }
+};
+if (process.argv.includes("--report")) Object.assign(cases, attackerCases);
+
+const report = process.argv.includes("--report");
+const results = {};
+for (const [name, setup] of Object.entries(cases)) {
+    const r = play(setup);
+    results[name] = r;
+    if (report) {
+        console.log(`\n== ${name}: wasted ${r.wasted}, swings ${r.swings}, broke at tick ${r.brokeAt}, longest ready gap ${r.maxGap}`);
+        r.log.forEach((t, i) => console.log(String(i).padStart(2), t.ready ? "READY" : "     ", "g" + t.group, "w" + t.weapon, "hat" + t.hat,
+            t.hit?.length ? "HIT " + t.hit.map(o => o.name).join("/") : t.swung ? "SWING(no object)" : "    ", t.packets.padEnd(6), t.activity));
+    }
+}
+if (report) process.exit(0);
+
+console.log("PASS: breaker harness");
