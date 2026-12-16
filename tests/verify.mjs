@@ -1532,7 +1532,7 @@ ${requestBlock}
     const js = transformSync(`class S {\n    handlers: any = {};\n${field}\n${dispatch}\n}\nthis.S = S;`, { loader: "ts" }).code;
     const errors = [], logged = [];
     let okCalls = 0;
-    const ctx = { SocketListener: { logPacket: type => logged.push(type) }, console: { error: msg => errors.push(msg) } };
+    const ctx = { SocketListener: { logPacket: type => logged.push(type) }, console: { error: msg => errors.push(msg) }, TickProfiler: { enabled: false } };
     vm.runInNewContext(js, ctx);
     const s = new ctx.S();
     s.handlers.bad = () => { throw new Error("boom"); };
@@ -2185,6 +2185,21 @@ ${requestBlock}
     assert.equal(report[2], "fast: 0.200 / 0.30, 2, 0.100 / 0.300 / 0.300");
     P.toggle();
     assert.equal(P.toggle().length, 1, "a new run starts from zero (old rows are hidden, not summed)");
+
+    // frame(): frame interval per rAF, heap sampled once a second, a 1 MB+ drop counts as a GC
+    const MB = 1048576;
+    ctx.performance.memory = { usedJSHeapSize: 50 * MB };
+    ctx.clock = 0;
+    P.toggle();
+    P.frame(1000);                                          // first frame: no interval yet, heap sample 50 MB
+    P.frame(1016.5);                                        // interval 16.5 ms, no heap sample (<1 s)
+    ctx.performance.memory.usedJSHeapSize = 60 * MB; P.frame(2100);   // interval 1083.5 ms, peak 60 MB
+    ctx.performance.memory.usedJSHeapSize = 52 * MB; P.frame(3200);   // 8 MB drop = 1 GC
+    ctx.clock = 4000;
+    const frameReport = P.toggle();
+    assert.ok(frameReport.includes("frame interval: 733.333 / 1100.00, 3, 1083.500 / 1100.000 / 1100.000"), frameReport.join("\n"));
+    assert.ok(frameReport.includes("heap MB start / end / peak: 50.0 / 52.0 / 60.0, growth 2.0, GC drops seen 1"), frameReport.join("\n"));
+    delete ctx.performance.memory;
 
     const mm = fs.readFileSync(path.join(MOD_SRC, "core", "ModManager.ts"), "utf8");
     assert.ok(mm.includes("const t0 = TickProfiler.enabled ? performance.now() : 0;"), "safe() only reads the clock while profiling");

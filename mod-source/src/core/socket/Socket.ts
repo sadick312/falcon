@@ -7,6 +7,7 @@ import SocketListener from "@core/socket/SocketListener";
 import PacketBatcher from "@core/utils/PacketBatcher";
 import PacketManager from "@core/utils/PacketManager";
 import PacketTracker from "@core/utils/PacketTracker";
+import TickProfiler from "@core/utils/TickProfiler";
 import Menu from "@menu/Menu";
 import { Decoder, encode } from "@msgpack/msgpack";
 import PacketMap, { MOOMOO_CLIENT_TO_SERVER_MAP, MOOMOO_SERVER_TO_CLIENT_MAP } from "@root/utils/socket/PacketMap";
@@ -343,9 +344,11 @@ export default class Socket extends WebSocket {
         const callback = this.handlers[type];
         if (callback) {
             const typedData = data as MOOMOO_SERVER_TO_CLIENT_MAP[K];
+            const t0 = TickProfiler.enabled ? performance.now() : 0;
             // a throwing handler must not stop the packet pipeline; the packet is still recorded below for replay
             try {
                 callback(...typedData);
+                if (TickProfiler.enabled) TickProfiler.record(`packet ${String(type)}`, performance.now() - t0);
             } catch (error) {
                 const count = (this.handlerErrorCounts[type] ?? 0) + 1;
                 this.handlerErrorCounts[type] = count;

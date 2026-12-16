@@ -102,7 +102,11 @@ export default class RendererSystem {
         if (!Number.isFinite(delta) || delta < 0) delta = 0;
 
         this.lastUpdate = now;
-        const frameStart = TickProfiler.enabled ? performance.now() : 0;
+        let frameStart = 0;
+        if (TickProfiler.enabled) {
+            frameStart = performance.now();
+            TickProfiler.frame(now);
+        }
 
         try {
             if (isReplay)
