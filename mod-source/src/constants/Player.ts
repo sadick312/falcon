@@ -355,13 +355,20 @@ export default class Player implements Entity {
 
         this.upgradePoints = 0;
         this.upgrAge = 2;
-        this.shameCount = 0;
+        this.bullTick = 0;
+        this.hatHistory.fill(-1);
+        this.hatHead = 0;
+        this.skinIndex = this.lastSkinIndex = this.tailIndex = -1;
+        this.next_state.velX = this.next_state.velY = this.next_state.spikeDamages = 0;
+        this.next_state.slowMult = 1;
+        this.next_state.lockMove = false;
 
         this.weapons = [0];
         this.items = [0, 3, 6, 10];
         this.spikeId = LIST_ID_MAP.SPINNING_SPIKES;
 
         this.weaponIndex = 0;
+        this.weaponVariant = 0;
         this.buildIndex = -1;
 
         this.food = 100;
@@ -399,13 +406,11 @@ export default class Player implements Entity {
 
         this.weaponData.primary = 0;
         this.weaponData.primaryVariant = 0;
-        this.weaponData.primaryConfirmed = false;
         this.weaponData.lastPrimaryTickHit = 0;
         this.weaponData.lastPrimaryReload = 1;
 
         this.weaponData.secondary = 15;
         this.weaponData.secondaryVariant = 0;
-        this.weaponData.secondaryConfirmed = false;
         this.weaponData.lastSecondaryTickHit = 0;
         this.weaponData.lastSecondaryReload = 1;
 

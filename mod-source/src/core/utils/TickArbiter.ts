@@ -33,12 +33,14 @@ export default class TickArbiter {
     /** Claims are only counted while the profiler runs (`!prof`); off, observe() is a single branch on the hot path. */
     static enabled = false;
 
-    private static readonly slotPriority = new Uint8Array(SLOT_COUNT);
+    // All three per-tick tables reset together, including when profiling is off.
+    private static readonly tickState = new Uint8Array(3 * SLOT_COUNT);
+    private static readonly slotPriority = this.tickState.subarray(0, SLOT_COUNT);
     private static readonly slotOwner: string[] = ["", "", "", "", ""];
 
-    private static readonly decisionPriority = new Uint8Array(SLOT_COUNT);
+    private static readonly decisionPriority = this.tickState.subarray(SLOT_COUNT, 2 * SLOT_COUNT);
     private static readonly decisionOwner: string[] = ["", "", "", "", ""];
-    private static readonly decisionLocked = new Uint8Array(SLOT_COUNT);
+    private static readonly decisionLocked = this.tickState.subarray(2 * SLOT_COUNT);
 
     private static readonly claimCounts = new Uint32Array(SLOT_COUNT);
     private static readonly conflictCounts = new Uint32Array(SLOT_COUNT);
@@ -46,15 +48,11 @@ export default class TickArbiter {
     private static readonly conflictPairs = new Map<string, number>();
 
     static resetTick() {
-        this.slotPriority.fill(0);
-        this.decisionPriority.fill(0);
-        this.decisionLocked.fill(0);
+        this.tickState.fill(0);
     }
 
     static resetStats() {
-        this.slotPriority.fill(0);
-        this.decisionPriority.fill(0);
-        this.decisionLocked.fill(0);
+        this.resetTick();
         this.claimCounts.fill(0);
         this.conflictCounts.fill(0);
         this.inversionCounts.fill(0);

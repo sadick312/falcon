@@ -9,6 +9,7 @@ export default class PacketBatcher {
     private static buffer: IncomingServerPackets[] = [];
     private static bufferCount = 0;
     private static updateCount = 0;
+    private static lastUpdateIndex = 0;
     private static lastPacketCollected = performance.now();
     private static firstPacketCollected = 0;
     private static channel = new MessageChannel();
@@ -57,46 +58,29 @@ export default class PacketBatcher {
 
     private static flush() {
         const now = performance.now();
-        if (!this.socket) return;
+        const socket = this.socket;
+        if (!socket) return;
 
+        const buffer = this.buffer;
         const count = this.bufferCount;
         const updateType = PacketMap.SERVER_TO_CLIENT.UPDATE_PLAYERS;
         const updateCount = this.updateCount;
 
-        if (updateCount === 1 && updateCount < count) {
-            const buffer = this.buffer;
-            const split = count - updateCount;
-            let end = count;
+        // Leave the correctly ordered update suffix untouched.
+        if (updateCount === 1 && this.lastUpdateIndex !== count - 1) {
+            // Leave the correctly ordered ordinary-packet prefix untouched.
+            const first = this.lastUpdateIndex;
 
-            // Leave the correctly ordered update suffix untouched.
-            while (end > split && buffer[end - 1].type === updateType) {
-                end--;
-            }
-
-            if (end > split) {
-                let first = 0;
-
-                // Leave the correctly ordered ordinary-packet prefix untouched.
-                while (first < end && buffer[first].type !== updateType) {
-                    first++;
-                }
-
-                // updateCount === 1, so exactly one update sits outside the ordered suffix: move it to the end.
-                const update = buffer[first];
-
-                for (let i = first + 1; i < end; i++) {
-                    buffer[i - 1] = buffer[i];
-                }
-
-                buffer[end - 1] = update;
-            }
+            // updateCount === 1, so exactly one update sits outside the ordered suffix: move it to the end.
+            const update = buffer[first];
+            for (let i = first + 1; i < count; i++) buffer[i - 1] = buffer[i];
+            buffer[count - 1] = update;
         }
         this.realBatchWindow = now - this.lastPacketCollected;
 
-        const socket = this.socket;
         for (let i = 0; i < count; i++) {
             if (this.socket !== socket) return;
-            const packet = this.buffer[i];
+            const packet = buffer[i];
 
             try {
                 if (packet.type === updateType) {
@@ -117,13 +101,13 @@ export default class PacketBatcher {
         const remaining = this.bufferCount - count;
         if (remaining > 0) {
             for (let i = 0; i < remaining; i++) {
-                const dst = this.buffer[i];
-                const src = this.buffer[count + i];
-                this.buffer[i] = src;
-                this.buffer[count + i] = dst;
+                const dst = buffer[i];
+                buffer[i] = buffer[count + i];
+                buffer[count + i] = dst;
             }
             this.bufferCount = remaining;
             this.updateCount = Math.max(0, this.updateCount - updateCount);
+            if (this.updateCount) this.lastUpdateIndex -= count;
         } else {
             this.bufferCount = 0;
             this.updateCount = 0;
@@ -181,8 +165,11 @@ export default class PacketBatcher {
         const now = performance.now();
         if (this.bufferCount === 0) this.firstPacketCollected = now;
         this.lastPacketCollected = now;
-        if (type === PacketMap.SERVER_TO_CLIENT.UPDATE_PLAYERS) this.updateCount++;
         const idx = this.bufferCount++;
+        if (type === PacketMap.SERVER_TO_CLIENT.UPDATE_PLAYERS) {
+            this.updateCount++;
+            this.lastUpdateIndex = idx;
+        }
         let slot = this.buffer[idx] as any;
         if (!slot) {
             slot = { type, data };

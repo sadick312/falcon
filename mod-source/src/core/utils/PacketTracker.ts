@@ -31,6 +31,10 @@ export default class PacketTracker {
     private static head = 0;
     private static count = 0;
     private static BASELINE = 14;
+    // Per-tick reserve for future ticks: everything except FOOD. A full heal is
+    // reserved once (current tick); reserving it again per lookahead tick starved PLACE.
+    private static readonly FUTURE_BASELINE = PacketAllocationPool.ATTACK + PacketAllocationPool.AIM +
+        PacketAllocationPool.HAT_SWITCH + PacketAllocationPool.MOVE + PacketAllocationPool.WEAPON_SELECT;
     private static currentBaseline = 14;
     private static reservedPackets = 0;
     private static queuedPackets = 0;
@@ -125,6 +129,16 @@ export default class PacketTracker {
         this.currentBaseline -= totalCost;
     }
 
+    // Shrink this tick's FOOD reserve to `uses` heals (never grows it back).
+    static keepFood(uses: number) {
+        if (!this.isInitialized) return;
+        const keep = PacketAllocationPool.FOOD * Math.max(0, Math.floor(uses));
+        const extra = this.preallocationPool.FOOD - keep;
+        if (extra <= 0) return;
+        this.preallocationPool.FOOD = keep;
+        this.currentBaseline -= extra;
+    }
+
     static request(type: keyof typeof PacketAllocationPool, amount: number, paddingAmount: number = 0) {
         if (!this.isInitialized) return 0;
         if (!Number.isFinite(amount) || amount <= 0) return 0;
@@ -153,12 +167,13 @@ export default class PacketTracker {
             this.ticksAhead = isNaN(parsed) ? 2 : parsed;
         }
 
+        if (this.ticksAhead <= 0) return amount;
         // Same ping source (median) as HatSystem echo windows and preplace timing.
         const halfAvgPing = PingTracker.getSmoothedPing() / 2;
         const realNow = now - halfAvgPing;
         for (let i = 1; i <= this.ticksAhead; i++) {
             const futureTime = realNow + (ScriptConfig.SERVER_UPDATE_SPEED * i) - (halfAvgPing * i);
-            const futureHeadroom = capacity - this.countAt(futureTime, i) - reserved - i * this.BASELINE;
+            const futureHeadroom = capacity - this.countAt(futureTime, i) - reserved - i * this.FUTURE_BASELINE;
 
             if (futureHeadroom < unitCost + padding) return 0;
             amount = Math.min(amount, Math.floor(futureHeadroom / unitCost));
@@ -171,9 +186,10 @@ export default class PacketTracker {
         if (!this.isInitialized) return;
 
         const now = performance.now();
-        this.history[this.head] = now;
-        this.head = (this.head + 1) % this.history.length;
-        this.count = Math.min(this.count + 1, this.history.length);
+        const history = this.history;
+        history[this.head] = now;
+        if (++this.head === history.length) this.head = 0;
+        if (this.count < history.length) this.count++;
     }
 
     static getCurrent() {
@@ -187,23 +203,30 @@ export default class PacketTracker {
     // The history is chronological, even across wrap. Do not discard expired
     // entries here: a high-ping prediction may query an earlier instant.
     private static countAt(now: number, horizon = 0) {
-        if (!this.count) return 0;
+        const count = this.count;
+        if (!count) return 0;
+        const history = this.history;
+        const head = this.head;
+        let lo = 0, hi = count;
         // Validate both sides of the previous expiry boundary. This remains
         // exact across writes, ring wrap and a prediction moving backwards.
         if (horizon < this.recentCounts.length) {
             const hint = this.recentCounts[horizon];
-            const history = this.history;
-            let first = this.head - hint;
+            let first = head - hint;
             if (first < 0) first += history.length;
-            if (hint <= this.count && (!hint || now - history[first] <= 1000) &&
-                (hint === this.count || now - history[first ? first - 1 : history.length - 1] > 1000)) return hint;
+            if (hint && now - history[first] > 1000) {
+                hi = hint - 1;
+            } else if (hint === count || now - history[first ? first - 1 : history.length - 1] > 1000) {
+                return hint;
+            } else {
+                lo = hint + 1;
+            }
         }
 
-        let lo = 0, hi = this.count;
         while (lo < hi) {
             const mid = (lo + hi) >>> 1;
-            const index = this.head - 1 - mid;
-            const time = this.history[index < 0 ? index + this.history.length : index];
+            const index = head - 1 - mid;
+            const time = history[index < 0 ? index + history.length : index];
             if (now - time > 1000) hi = mid;
             else lo = mid + 1;
         }

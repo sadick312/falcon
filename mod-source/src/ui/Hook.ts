@@ -5,6 +5,7 @@ import TextManager from "@core/logic/TextManager";
 import AttackManager from "@core/mod/combat/core/AttackManager";
 import CombatController from "@core/mod/combat/core/CombatController";
 import MovementManager from "@core/mod/defense/defense-modules/MovementManager";
+import ModManager from "@core/ModManager";
 import PacketReplayer from "@core/PacketReplayer";
 import Menu from "@menu/Menu";
 import AutoGrinder from "@placing/modules/AutoGrinder";
@@ -150,24 +151,20 @@ document.addEventListener("keydown", (event) => {
             if (!event.repeat) sendMoveDir();
         } else {
             if (event.code === "KeyR") {
-                if (event.repeat) return;
+                if (event.repeat || !Client.alive) return;
                 AttackManager.autoInstaToggle = !AttackManager.autoInstaToggle;
             } else if (event.code === "Equal") {
                 resetScreenSize();
             } else if (event.code === "KeyE") {
-                if (event.repeat) return;
+                if (event.repeat || !Client.alive) return;
                 CombatController.manualAutoGather = !CombatController.manualAutoGather;
-                CombatController.attackState.status = !CombatController.attackState.status;
-                Client.socket?.sendMsg(
-                    PacketMap.CLIENT_TO_SERVER.AUTO_GATHER,
-                    1
-                );
+                ModManager.resolveAttackState();
             } else if (event.shiftKey && event.code === "KeyZ") {
                 if (event.repeat) return;
                 SpriteCache.reset();
                 SpriteCache.renderIcons();
             } else if (event.code === "KeyT" && Menu.getValue("dynamicOneTick")) {
-                if (event.repeat) return;
+                if (event.repeat || !Client.alive) return;
                 AttackManager.oneTicker.tapMode = !AttackManager.oneTicker.tapMode;
                 TextManager.add(
                     Client.player.render_position.x,
@@ -179,6 +176,8 @@ document.addEventListener("keydown", (event) => {
                 if (event.repeat) return;
                 AutoMiller.data.status = !AutoMiller.data.status;
             } else if (/Digit[0-9]/.test(event.code)) {
+                // Key auto-repeat would send ~30 item selects per second and drain the packet budget.
+                if (event.repeat) return;
                 const player = Client.player;
                 const id = parseInt(event.code.split("Digit")[1]) - 1;
 

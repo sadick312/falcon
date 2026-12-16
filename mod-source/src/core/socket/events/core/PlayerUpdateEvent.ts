@@ -42,20 +42,24 @@ export default class PlayerUpdateEvent extends MessageHandler<UpdatePlayerPacket
 
     private onTick(positions: any[], attributes: any[]) {
         const player = Client.player;
-        const replay = Client.mode === "replay" && PacketReplayer.slowTime !== 0;
+        const slow = PacketReplayer.slowTime !== 0;
+        const replay = Client.mode === "replay" && slow;
+        const snapCamera = slow || PacketReplayer.quickTime;
+        const visible = PlayerManager.players.visible;
         // The lag watchdog (PacketBatcher) replays an empty update; keep the last gold order so that tick's gold-index reads still work
         if (positions.length > 0) PlayerStateManager.placementMap.clear();
 
         let placement = 0;
         const positioned = this.positioned;
-        positioned.length = Math.floor(positions.length / 4);
+        const positionCount = Math.floor(positions.length / 4);
+        if (positioned.length > positionCount) positioned.length = positionCount;
 
         for (let i = 0; i + 3 < positions.length; i += 4) {
-            const player = positioned[i >> 2] = PlayerManager.get(positions[i]);
+            const sid = positions[i];
+            const player = positioned[i >> 2] = PlayerManager.get(sid);
             if (!player) continue;
 
-            PlayerStateManager.trackPlacement(positions[i], placement);
-            placement++;
+            PlayerStateManager.trackPlacement(sid, placement++);
 
             const lastX = player.last_position.x = player.real_position.x;
             const lastY = player.last_position.y = player.real_position.y;
@@ -63,19 +67,17 @@ export default class PlayerUpdateEvent extends MessageHandler<UpdatePlayerPacket
             player.last_render_position.x = player.render_position.x;
             player.last_render_position.y = player.render_position.y;
 
-            player.still = lastX === positions[i + 1] && lastY === positions[i + 2];
-            player.real_position.x = positions[i + 1];
-            player.real_position.y = positions[i + 2];
+            const realX = player.real_position.x = positions[i + 1];
+            const realY = player.real_position.y = positions[i + 2];
+            player.still = lastX === realX && lastY === realY;
 
-            if (player.sid === Client.mySID && (PacketReplayer.slowTime !== 0 || PacketReplayer.quickTime)) {
-                player.render_position.x = player.real_position.x;
-                player.render_position.y = player.real_position.y;
-                CameraManager.camX = player.real_position.x;
-                CameraManager.camY = player.real_position.y;
+            if (snapCamera && player.sid === Client.mySID) {
+                player.render_position.x = realX;
+                player.render_position.y = realY;
+                CameraManager.camX = realX;
+                CameraManager.camY = realY;
             }
 
-            const realX = player.real_position.x;
-            const realY = player.real_position.y;
             player.next_position.x = realX * 2 - lastX;
             player.next_position.y = realY * 2 - lastY;
 
@@ -83,16 +85,17 @@ export default class PlayerUpdateEvent extends MessageHandler<UpdatePlayerPacket
             player.d2 = positions[i + 3] / 100;
             player.deltaTime = 0;
 
-            PlayerManager.players.visible.add(player);
             player.forcePos = replay || !player.visible;
             player.stateUpdate.position = true;
+            visible.add(player);
             player.visible = true;
         }
 
         for (let i = 0; i + 9 < attributes.length; i += 10) {
             // Live packets pair these rows. Replays can send independent arrays.
             const row = positioned[i / 10];
-            const player = row?.sid === attributes[i] ? row : PlayerManager.get(attributes[i]);
+            const sid = attributes[i];
+            const player = row?.sid === sid ? row : PlayerManager.get(sid);
             if (!player) continue;
 
             player.buildIndex = attributes[i + 1];
@@ -115,31 +118,26 @@ export default class PlayerUpdateEvent extends MessageHandler<UpdatePlayerPacket
             player.next_state.y = player.real_position.y;
             player.stateUpdate.attribute = true;
             if (player !== row) {
-                PlayerManager.players.visible.add(player);
+                visible.add(player);
                 player.visible = true;
             }
 
-            if (!player.clowned && player.skinIndex === STORE_HAT_MAP.SHAME) player.startShameTimer();
-            player.clowned = player.skinIndex === STORE_HAT_MAP.SHAME;
+            const clowned = player.skinIndex === STORE_HAT_MAP.SHAME;
+            if (!player.clowned && clowned) player.startShameTimer();
+            player.clowned = clowned;
         }
 
-        if (player && player.team) {
-            const allianceBucket = Client.allianceMap.get(player.team);
-            const len = Client.alliancePlayers.length;
-            if (!allianceBucket) return;
-
-            if (len > 0) {
-                allianceBucket.clear();
-                allianceBucket.add(Client.mySID);
-
-                for (let i = 0; i < len; i += 2) {
-                    const sid = Client.alliancePlayers[i] as number;
-                    allianceBucket.add(sid);
-                }
-            }
-        } else {
-            Client.alliancePlayers.length = 0;
+        const members = Client.alliancePlayers;
+        if (!members.length) return;
+        if (!player?.team) {
+            members.length = 0;
+            return;
         }
+        const allianceBucket = Client.allianceMap.get(player.team);
+        if (!allianceBucket) return;
+        allianceBucket.clear();
+        allianceBucket.add(Client.mySID);
+        for (let i = 0; i < members.length; i += 2) allianceBucket.add(members[i] as number);
     }
 
     private postTick(hidden: number[]) {
@@ -148,14 +146,16 @@ export default class PlayerUpdateEvent extends MessageHandler<UpdatePlayerPacket
 
         const players = PlayerManager.players.handler.all;
         const stackedText = Menu.getValue("stackedText");
-        const allVisible = PlayerManager.players.visible.all;
+        const visible = PlayerManager.players.visible;
+        const allVisible = visible.all;
+        const enemies = ModManager.enemyData;
         const myPos = Client.player.real_position;
 
         for (let i = 0; i < hidden.length; i++) {
             const player = PlayerManager.get(hidden[i]);
             if (!player) continue;
 
-            PlayerManager.players.visible.remove(player.sid);
+            visible.remove(player.sid);
             player.visible = false;
         }
 
@@ -178,14 +178,14 @@ export default class PlayerUpdateEvent extends MessageHandler<UpdatePlayerPacket
             PlayerCombatManager.update(player, player.weaponIndex, player.weaponVariant);
 
             if (myPos && !Client.isFriendly(player.sid)) {
-                ModManager.enemyData.all.push(player);
+                enemies.all.push(player);
 
                 const pos = player.real_position;
                 const distanceSq = getDistSq(pos, myPos);
 
                 if (distanceSq < smallestDistance) {
                     smallestDistance = distanceSq;
-                    ModManager.enemyData.nearest = player;
+                    enemies.nearest = player;
                 }
 
                 if (inRange(distanceSq, 90_000, 136_900)) {
@@ -194,7 +194,7 @@ export default class PlayerUpdateEvent extends MessageHandler<UpdatePlayerPacket
                     const hasDiaPolearm = primaryId === WEAPON_ID_MAP.POLEARM && player.weaponData.primaryVariant >= WEAPON_VARIANT_MAP.DIAMOND;
                     const hasCorrectBow = secondaryId === WEAPON_ID_MAP.CROSSBOW || secondaryId === WEAPON_ID_MAP.REPEATER_CROSSBOW;
                     if (hasDiaPolearm && hasCorrectBow && player.getReload(0) === 1 && player.getReload(1) === 1 && player.getReload(2) === 1) {
-                        ModManager.enemyData.rangedInstaThreats++;
+                        enemies.rangedInstaThreats++;
                     }
                 } else if (inRange(distanceSq, 250_000, 562_500)) {
                     const primaryId = player.weaponData.primary;
@@ -208,13 +208,13 @@ export default class PlayerUpdateEvent extends MessageHandler<UpdatePlayerPacket
                     const hasNormalHammer = primaryId === WEAPON_ID_MAP.TOOL_HAMMER;
                     if (!hasNormalHammer && !isGreatHammer && !isShield && !isKatana && !isMcGrabby && !isMusket && !isHomoWeapon &&
                         DefenseUtils.isInLineOfSight(player, PlayerCombatManager.fetch(player, 1))) {
-                        ModManager.enemyData.rangedInstaThreats++;
+                        enemies.rangedInstaThreats++;
                     }
                 }
 
                 if (distanceSq <= 136_900) {
                     player.ticksNotNearby = 0;
-                    ModManager.enemyData.nearby.push(player);
+                    enemies.nearby.push(player);
                 } else {
                     player.ignoreDamageConsideration = false;
                     player.ticksNotNearby++;
@@ -244,8 +244,8 @@ export default class PlayerUpdateEvent extends MessageHandler<UpdatePlayerPacket
 
         }
 
-        const nearest = ModManager.enemyData.nearest;
-        ModManager.enemyData.angle = nearest ? getDir(nearest.real_position, myPos) : 0;
+        const nearest = enemies.nearest;
+        enemies.angle = nearest ? getDir(nearest.real_position, myPos) : 0;
     }
 
     run(positions: number[], attributes: any[], hidden: any[]) {

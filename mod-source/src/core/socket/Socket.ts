@@ -241,19 +241,9 @@ export default class Socket extends WebSocket {
         }, delay);
     }
 
-    private onMessage(ev: MessageEvent) {
-        let parsed: any[];
-        try {
-            parsed = this.decoder.decode(ev.data) as any[];
-        } catch (err) {
-            console.error("[Falcon] Failed to decode packet:", err);
-            return;
-        }
-        if (!Array.isArray(parsed) || typeof parsed[0] !== "string") return;
-
-        const type: any = parsed[0];
+    private handleHandshake(type: string): boolean {
         // v1.8.2 sends only [socketId]; nothing to set up
-        if (type === "io-init") return;
+        if (type === "io-init") return true;
 
         // moomodding auth handshake (their accountSystem.js): answer the challenge with the page's game ticket,
         // or the server kicks us with "Access denied: Please enter through moomodding.io"
@@ -271,11 +261,11 @@ export default class Socket extends WebSocket {
                     this.finishAuth();
                 }
             });
-            return;
+            return true;
         }
         if (type === "auth_success") {
             this.finishAuth();
-            return;
+            return true;
         }
         if (type === "auth_failed") {
             console.warn("[Falcon] moomodding auth failed");
@@ -292,8 +282,23 @@ export default class Socket extends WebSocket {
                 clearGameTicket();
                 this.finishAuth();
             }
+            return true;
+        }
+        return false;
+    }
+
+    private onMessage(ev: MessageEvent) {
+        let parsed: any[];
+        try {
+            parsed = this.decoder.decode(ev.data) as any[];
+        } catch (err) {
+            console.error("[Falcon] Failed to decode packet:", err);
             return;
         }
+        if (!Array.isArray(parsed) || typeof parsed[0] !== "string") return;
+
+        const type: any = parsed[0];
+        if (type.length !== 1 && this.handleHandshake(type)) return;
 
         let data: any[] | null;
         try {
@@ -320,9 +325,7 @@ export default class Socket extends WebSocket {
 
         if (type === PacketMap.SERVER_TO_CLIENT.UPDATE_PLAYERS) {
             PlayerUpdateEvent.lastReceive = performance.now();
-        }
-
-        if (type === PacketMap.SERVER_TO_CLIENT.GATHER_ANIMATION) {
+        } else if (type === PacketMap.SERVER_TO_CLIENT.GATHER_ANIMATION) {
             GameEventTracker.updateTracker(data[0], type);
         }
 
@@ -358,19 +361,20 @@ export default class Socket extends WebSocket {
         (this.handlers as any)[event] = callback;
     }
 
-    private DATA_BUFFER: any[] = [null, null, null];
+    // Keep each argument array at its wire length as packet types alternate.
+    private readonly sendBuffers: any[][] = [[], [null], [null, null], [null, null, null]];
 
     private populateBuffer(arg1?: any, arg2?: any, arg3?: any) {
         const len = arg3 !== undefined ? 3 : arg2 !== undefined ? 2 : arg1 !== undefined ? 1 : 0;
-        const buf = this.DATA_BUFFER;
-        if (buf.length !== len) buf.length = len;
+        const buf = this.sendBuffers[len];
         if (len > 0) buf[0] = arg1;
         if (len > 1) buf[1] = arg2;
         if (len > 2) buf[2] = arg3;
+        return buf;
     }
 
-    private sendActualMsg(type: any) {
-        this.send(CustomEncoder.encode(type, this.DATA_BUFFER));
+    private sendActualMsg(type: keyof MOOMOO_CLIENT_TO_SERVER_MAP, data: any[]) {
+        this.send(CustomEncoder.encode(type, data));
         PacketTracker.add();
     }
 
@@ -381,23 +385,19 @@ export default class Socket extends WebSocket {
         }
 
         if (this.readyState !== WebSocket.OPEN) return;
-        this.populateBuffer(arg1, arg2, arg3);
-        if (!this.manager.manage(type, this.DATA_BUFFER)) return;
+        const data = this.populateBuffer(arg1, arg2, arg3);
+        if (!this.manager.manage(type, data)) return;
 
         const delay = this.getDelay();
         if (!delay) {
-            this.sendActualMsg(type);
+            this.sendActualMsg(type, data);
             return;
         }
 
-        this.scheduleSend(type, delay);
+        this.scheduleSend(type, delay, arg1, arg2, arg3);
     }
 
-    private scheduleSend(type: keyof MOOMOO_CLIENT_TO_SERVER_MAP, delay: number) {
-        const buf = this.DATA_BUFFER;
-        const arg1 = buf[0];
-        const arg2 = buf[1];
-        const arg3 = buf[2];
+    private scheduleSend(type: keyof MOOMOO_CLIENT_TO_SERVER_MAP, delay: number, arg1: any, arg2: any, arg3: any) {
         const life = this.life;
 
         PacketTracker.queue();
@@ -406,8 +406,7 @@ export default class Socket extends WebSocket {
             PacketTracker.dequeue();
             if (life !== this.life && type !== PacketMap.CLIENT_TO_SERVER.PING_SOCKET) return;
             if (this.readyState !== WebSocket.OPEN) return;
-            this.populateBuffer(arg1, arg2, arg3);
-            this.sendActualMsg(type);
+            this.sendActualMsg(type, this.populateBuffer(arg1, arg2, arg3));
         }, delay, PacketTracker.dequeue);
     }
 

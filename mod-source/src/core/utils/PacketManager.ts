@@ -11,7 +11,8 @@ const AIM_DEADBAND_RAD = 0.015;
 const MOVE_DEADBAND_RAD = 0.025;
 
 function angleDiff(a: number, b: number): number {
-    let diff = Math.abs(a - b) % TWO_PI;
+    let diff = Math.abs(a - b);
+    if (diff >= TWO_PI) diff %= TWO_PI;
     if (diff > Math.PI) diff = TWO_PI - diff;
     return diff;
 }
@@ -51,10 +52,12 @@ export default class PacketManager {
             }
         } else if (type === PacketMap.CLIENT_TO_SERVER.MOVE) {
             const next = data[0];
-            if (next !== null && (typeof next !== "number" || !Number.isFinite(next))) return false;
-            if (this.moveDirection === next) return false;
-            if (typeof next === "number" && typeof this.moveDirection === "number" &&
-                angleDiff(next, this.moveDirection) < MOVE_DEADBAND_RAD) return false;
+            const previous = this.moveDirection;
+            if (previous === next) return false;
+            if (next !== null) {
+                if (!Number.isFinite(next)) return false;
+                if (typeof previous === "number" && angleDiff(next, previous) < MOVE_DEADBAND_RAD) return false;
+            }
             this.moveDirection = next;
         } else if (type === PacketMap.CLIENT_TO_SERVER.RESET_MOVEMENT_DIR) {
             this.moveDirection = undefined;

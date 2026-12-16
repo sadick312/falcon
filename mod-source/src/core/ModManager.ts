@@ -85,6 +85,16 @@ interface IEnemyData {
     rangedInstaThreats: number;
 }
 
+interface AttackProfile {
+    x: number;
+    y: number;
+    isMe: boolean;
+    primaryRange: number;
+    primaryDamage: number;
+    hammerDamage: number;
+    ready: boolean;
+}
+
 const activityListDisplay = getElem("activity-list-display");
 
 export default class ModManager {
@@ -250,22 +260,9 @@ export default class ModManager {
 
     // fetch() returns a rotating buffer. Keep only the scalars that are
     // invariant across this tick's object scan, indexed by visible player.
-    private static readonly attackProfiles: {
-        x: number;
-        y: number;
-        isMe: boolean;
-        primaryRange: number;
-        primaryDamage: number;
-        hammerRange: number;
-        hammerDamage: number;
-        ready: boolean;
-    }[] = [];
+    private static readonly attackProfiles: AttackProfile[] = [];
 
-    private static attackProfile(index: number, player: Player) {
-        const profile = this.attackProfiles[index] ??= {
-            x: 0, y: 0, isMe: false, primaryRange: 0, primaryDamage: 0, hammerRange: 0, hammerDamage: 0, ready: false
-        };
-        if (profile.ready) return profile;
+    private static fillAttackProfile(profile: AttackProfile, player: Player) {
         const primary = PlayerCombatManager.fetch(player, 0);
         const secondary = player !== Client.player || player.weapons[1] === WEAPON_ID_MAP.GREAT_HAMMER
             ? PlayerCombatManager.fetch(player, 1) : undefined;
@@ -273,11 +270,9 @@ export default class ModManager {
         profile.primaryRange = items.weapons[primary.id].range;
         profile.primaryDamage = primary.reload + interval / primary.reloadSpeed >= 1
             ? BreakerUtils.getObjectDamage(player, 0) : 0;
-        profile.hammerRange = items.weapons[WEAPON_ID_MAP.GREAT_HAMMER].range;
         profile.hammerDamage = secondary?.id === WEAPON_ID_MAP.GREAT_HAMMER &&
             secondary.reload + interval / secondary.reloadSpeed >= 1 ? BreakerUtils.getObjectDamage(player, 1) : 0;
         profile.ready = true;
-        return profile;
     }
 
     private static updateObjects() {
@@ -286,24 +281,27 @@ export default class ModManager {
         const players = PlayerManager.players.visible.all;
         const playerLen = players.length;
         this.willBreakObjects.length = 0;
+        const closeObjectsLength = closeObjects.length;
+        const totalLength = closeObjectsLength + onRenderObjects.length;
+        if (totalLength === 0) return;
 
+        const profiles = this.attackProfiles;
+        const hammerRange = items.weapons[WEAPON_ID_MAP.GREAT_HAMMER].range;
         let myMaxWeaponRange = -1;
         for (let j = 0; j < playerLen; j++) {
             const p = players[j];
-            const profile = this.attackProfiles[j] ??= {
-                x: 0, y: 0, isMe: false, primaryRange: 0, primaryDamage: 0, hammerRange: 0, hammerDamage: 0, ready: false
+            const profile = profiles[j] ??= {
+                x: 0, y: 0, isMe: false, primaryRange: 0, primaryDamage: 0, hammerDamage: 0, ready: false
             };
             profile.x = p.real_position.x;
             profile.y = p.real_position.y;
             profile.isMe = p.sid === Client.mySID;
             profile.ready = false;
             if (profile.isMe) {
-                const myProfile = this.attackProfile(j, p);
-                myMaxWeaponRange = Math.max(myProfile.primaryRange, myProfile.hammerRange);
+                this.fillAttackProfile(profile, p);
+                myMaxWeaponRange = Math.max(profile.primaryRange, hammerRange);
             }
         }
-        const closeObjectsLength = closeObjects.length;
-        const totalLength = closeObjectsLength + onRenderObjects.length;
         // Our aim and mouse direction can't change inside this loop: read them once, not once per object
         const aimDir = this.getAttackDir(true);
         const mouseDir = Input.getAttackDir();
@@ -316,30 +314,31 @@ export default class ModManager {
             gameObject.willBreak = false;
             gameObject.totalDamagePotential = 0;
             gameObject.isBreaking = false;
-            if (gameObject.isFakeObject && Client.isFriendly(gameObject.ownerSID ?? -1)) continue;
+            const isFakeObject = gameObject.isFakeObject;
+            const owner = isFakeObject ? gameObject.ownerSID ?? -1 : -1;
+            if (isFakeObject && Client.isFriendly(owner)) continue;
             const objX = gameObject.x;
             const objY = gameObject.y;
-            const nearbyRange = 250 + gameObject.scale;
+            const scale = gameObject.scale;
+            const nearbyRange = 250 + scale;
             const nearbyRangeSq = nearbyRange * nearbyRange;
-            const myRange = myMaxWeaponRange >= 0 ? myMaxWeaponRange + gameObject.scale : 0;
+            const myRange = myMaxWeaponRange >= 0 ? myMaxWeaponRange + scale : 0;
             const myRangeSq = myRange * myRange;
-            const isFakeObject = gameObject.isFakeObject;
+            const hammerReach = hammerRange + scale;
+            const hammerRangeSq = hammerReach * hammerReach;
 
             for (let j = 0; j < playerLen; j++) {
-                const pSlot = this.attackProfiles[j];
-                const isMe = pSlot.isMe;
+                const profile = profiles[j];
+                const isMe = profile.isMe;
 
-                if (isFakeObject) {
-                    if (isMe) continue;
-                    if (!Client.isTeam(players[j], gameObject.ownerSID ?? -1)) continue;
-                }
+                if (isFakeObject && (isMe || !Client.isTeam(players[j], owner))) continue;
 
-                const dx = pSlot.x - objX;
-                const dy = pSlot.y - objY;
+                const dx = profile.x - objX;
+                const dy = profile.y - objY;
                 const distanceSq = dx * dx + dy * dy;
                 if (isMe) {
                     if (distanceSq >= myRangeSq) continue;
-                    const tmpDir = Math.atan2(objY - pSlot.y, objX - pSlot.x);
+                    const tmpDir = Math.atan2(objY - profile.y, objX - profile.x);
 
                     const withinPrevIntentArc = typeof aimDir === "number" && getAngleDist(aimDir, tmpDir) <= ScriptConfig.GATHER_ANGLE;
                     if (!withinPrevIntentArc &&
@@ -348,11 +347,10 @@ export default class ModManager {
                     continue;
                 }
 
-                const profile = pSlot.ready ? pSlot : this.attackProfile(j, players[j]);
-                const primaryRange = profile.primaryRange + gameObject.scale;
-                const hammerRange = profile.hammerRange + gameObject.scale;
+                if (!profile.ready) this.fillAttackProfile(profile, players[j]);
+                const primaryRange = profile.primaryRange + scale;
                 const primaryInRange = distanceSq < primaryRange * primaryRange;
-                const hammerInRange = distanceSq < hammerRange * hammerRange;
+                const hammerInRange = distanceSq < hammerRangeSq;
                 const weaponDamage = Math.max(
                     primaryInRange ? profile.primaryDamage : 0,
                     hammerInRange ? profile.hammerDamage : 0
@@ -381,7 +379,7 @@ export default class ModManager {
 
         const player = Client.player;
         this.brainState = PacketRecorder.isRecording() ? this.createDefaultState() : this.resetBrainState();
-        this.brainState.damages.push(...player.damages);
+        if (player.damages.length) this.brainState.damages.push(...player.damages);
         this.brainState.pingTime = PingTracker.getCurrentPing();
         this.brainState.shameCount = player.shameCount;
         this.brainState.effectiveBatchWindow = PacketBatcher.effectiveBatchWindow;
@@ -415,22 +413,28 @@ export default class ModManager {
     static onDeath() {
         this.tickQueue.length = 0;
         this.enemyData.nearest = null;
+        this.enemyData.angle = 0;
+        this.enemyData.rangedInstaThreats = 0;
         this.enemyData.all.length = 0;
         this.enemyData.nearby.length = 0;
         this.willBreakObjects.length = 0;
         this.justAttacked.length = 0;
         this.activityList.length = 0;
         this.autoPlayMoveDir = null;
+        this.aimTick = -1;
         AttackManager.stopAttackAction();
+        AttackManager.beginTick();
+        AttackManager.autoInstaToggle = false;
         AttackManager.spikeTicker.consider = false;
         AttackManager.antiBuller.consider = false;
         AttackManager.oneTicker.tapMode = false;
         AttackManager.shameGrinder.reset();
-        AttackManager.resetModuleErrors();
+        this.resetSafeMode();
         PlacementSystem.reset();
         GameEventTracker.prepare();
         GameEventTracker.clean();
         AutoPusher.reset();
+        AutoGrinder.weaponIndex = AutoGrinder.aimDir = 0;
         CombatController.tankSpam = false;
         CombatController.reset();
         DefenseSystem.reset();
@@ -477,10 +481,7 @@ export default class ModManager {
             if (PlayerStateManager.updatesBefore(myPositionalSpot, PlayerStateManager.placementMap.get(otherPlayer.sid))) continue;
 
             const wpnGroup = wpnId < 9 ? 0 : 1;
-            const isReloaded = otherPlayer.getReload(wpnGroup) === 1;
-            const wasReloaded = otherPlayer.getLastReload(wpnGroup) === 1;
-
-            if (!isReloaded || wasReloaded) continue;
+            if (otherPlayer.getReload(wpnGroup) !== 1 || otherPlayer.getLastReload(wpnGroup) === 1) continue;
             this.applyKnockbackOnState(getDir(player.real_position, otherPlayer.real_position), wpn.knock ?? 0);
         }
 
@@ -593,17 +594,20 @@ export default class ModManager {
         if (Input.keys["ShiftLeft"])
             this.activityList.push("overrideOn");
 
-        Client.player.hadProjDamages = Client.player.projDamages.length !== 0;
-        Client.player.projDamages.length = 0;
-        Client.player.justAttacked = false;
+        const player = Client.player;
+        player.hadProjDamages = player.projDamages.length !== 0;
+        player.projDamages.length = 0;
+        player.justAttacked = false;
 
-        for (let i = 0, len = this.enemyData.all.length; i < len; i++) {
-            this.enemyData.all[i].projDamages.length = 0;
-            this.enemyData.all[i].justAttacked = false;
+        const enemies = this.enemyData.all;
+        for (let i = 0, len = enemies.length; i < len; i++) {
+            const enemy = enemies[i];
+            enemy.projDamages.length = 0;
+            enemy.justAttacked = false;
         }
 
         this.updateBrainUI();
-        this.brainState.activityList.push(...this.activityList);
+        if (this.activityList.length) this.brainState.activityList.push(...this.activityList);
         this.brainState.packets = PacketTracker.getCurrent();
         this.brainState.tick = this.tick;
 
@@ -633,16 +637,7 @@ export default class ModManager {
 
         if (!isNaN(followTo)) {
             if (followTo > 0) {
-                const visible = PlayerManager.players.visible.all;
-
-                for (let i = 0, len = visible.length; i < len; i++) {
-                    const candidate = visible[i];
-
-                    if (candidate.sid === followTo) {
-                        nearest = candidate;
-                        break;
-                    }
-                }
+                nearest = PlayerManager.players.visible.get(followTo);
             } else {
                 nearest = this.enemyData.nearest;
             }
@@ -652,7 +647,7 @@ export default class ModManager {
 
         if (nearest) {
             const enemyPos = nearest.real_position;
-            const enemyAngle = nearest === ModManager.enemyData.nearest ? this.enemyData.angle : getDir(nearest.real_position, playerPos);
+            const enemyAngle = nearest === this.enemyData.nearest ? this.enemyData.angle : getDir(enemyPos, playerPos);
 
             if (getDistSq(enemyPos, playerPos) <= 85 * 85) {
                 const targetAngle = enemyAngle + Math.PI / 2;
@@ -691,13 +686,13 @@ export default class ModManager {
     // isolates one tick step: a throw is logged and the rest of the tick (incl. cleanup) still runs.
     // fn + thisArg instead of a closure so no function objects are allocated every tick.
     private static safe(name: string, fn: (...args: any[]) => unknown, thisArg: unknown, arg?: unknown): boolean {
-        if (this.safeModeDisabled.has(name)) return false;
+        if (this.safeModeDisabled.size && this.safeModeDisabled.has(name)) return false;
 
         let succeeded = false;
         const t0 = TickProfiler.enabled ? performance.now() : 0;
         try {
             fn.call(thisArg, arg);
-            this.consecutiveStepErrors[name] = 0;
+            if (this.consecutiveStepErrors[name]) this.consecutiveStepErrors[name] = 0;
             succeeded = true;
         } catch (error) {
             const count = (this.stepErrorCounts[name] ?? 0) + 1;

@@ -26,8 +26,10 @@ export default class MooModdingTranslator {
 
     /** Returns the translated data array, or null to drop the packet. */
     static translate(type: string, data: any[]): any[] | null {
-        if (this.AUTH.has(type)) return null;
+        if (type === PacketMap.SERVER_TO_CLIENT.UPDATE_PLAYERS) return this.players(data[0]);
+        if (type === PacketMap.SERVER_TO_CLIENT.LOAD_AI) return this.ais(data[0]);
         if (!this.KNOWN.has(type)) {
+            if (this.AUTH.has(type)) return null;
             if (this.warned.size < 128 && !this.warned.has(type)) {
                 this.warned.add(type);
                 console.warn(`[Falcon] Unknown moomodding packet '${type}'`);
@@ -35,8 +37,6 @@ export default class MooModdingTranslator {
             return null;
         }
 
-        if (type === PacketMap.SERVER_TO_CLIENT.UPDATE_PLAYERS) return this.players(data[0]);
-        if (type === PacketMap.SERVER_TO_CLIENT.LOAD_AI) return this.ais(data[0]);
         return data;
     }
 
@@ -58,47 +58,25 @@ export default class MooModdingTranslator {
         const hidden: number[] = [];
         const previousCount = order.length;
 
-        if (previousCount <= count) {
-            let i = 0;
+        const shared = Math.min(previousCount, count);
+        let prefix = 0;
+        while (prefix < shared && order[prefix] === list[prefix * stride]) prefix++;
 
-            while (i < previousCount && order[i] === list[i * stride]) {
-                i++;
-            }
-
-            // Stable roster or an unchanged prefix followed by new entities.
-            if (i === previousCount) {
-                for (; i < count; i++) {
-                    order[i] = list[i * stride];
-                }
-
-                return hidden;
-            }
+        // Stable roster or an unchanged prefix followed by new entities.
+        if (prefix === previousCount) {
+            for (let i = prefix; i < count; i++) order[i] = list[i * stride];
+            return hidden;
         }
 
         if (previousCount === count + 1) {
-            let removed = 0;
-
-            while (
-                removed < count &&
-                order[removed] === list[removed * stride]
-            ) {
-                removed++;
-            }
-
-            let i = removed;
-
-            while (
-                i < count &&
-                order[i + 1] === list[i * stride]
-            ) {
-                i++;
-            }
+            let i = prefix;
+            while (i < count && order[i + 1] === list[i * stride]) i++;
 
             if (i === count) {
-                const sid = order[removed];
+                const sid = order[prefix];
 
-                if (removed < count) {
-                    order.copyWithin(removed, removed + 1);
+                if (prefix < count) {
+                    order.copyWithin(prefix, prefix + 1);
                 }
 
                 order.length = count;
@@ -113,7 +91,7 @@ export default class MooModdingTranslator {
         const current = this.current;
         current.clear();
         for (let i = 0; i < count; i++) current.add(list[i * stride]);
-        for (let i = 0; i < order.length; i++) {
+        for (let i = prefix; i < previousCount; i++) {
             const sid = order[i];
             if (!current.has(sid)) {
                 hidden.push(sid);
@@ -121,7 +99,7 @@ export default class MooModdingTranslator {
             }
         }
         order.length = count;
-        for (let i = 0; i < count; i++) order[i] = list[i * stride];
+        for (let i = prefix; i < count; i++) order[i] = list[i * stride];
         return hidden;
     }
 

@@ -13,7 +13,6 @@ import PlayerStateManager from "@core/logic/players/core/PlayerStateManager";
 import PotentialObjectManager from "@core/logic/PotentialObjectManager";
 import ProjectileManager from "@core/logic/ProjectileManager";
 import TextManager from "@core/logic/TextManager";
-import CombatController from "@core/mod/combat/core/CombatController";
 import PlacementSystem from "@core/mod/combat/core/PlacementSystem";
 import AutoBuyer from "@core/mod/utils/AutoBuyer";
 import MovementPhysicsSimulator from "@core/mod/simulation/MovementPhysicsSimulator";
@@ -105,29 +104,22 @@ export default class SocketListener {
         const oldTeam = player.team;
         const allianceMap = Client.allianceMap;
 
-        if (newTeam === oldTeam) {
-            if (!newTeam) return;
-            const members = allianceMap.get(newTeam);
-            if (members) {
-                if (!members.has(player.sid)) members.add(player.sid);
-            } else {
-                allianceMap.set(newTeam, new Set([player.sid]));
+        if (newTeam !== oldTeam) {
+            const oldMembers = allianceMap.get(oldTeam);
+            if (oldMembers) {
+                oldMembers.delete(player.sid);
+                if (oldMembers.size === 0) allianceMap.delete(oldTeam);
             }
-            return;
+            player.team = newTeam;
         }
 
-        const oldMembers = allianceMap.get(oldTeam);
-        if (oldMembers) {
-            oldMembers.delete(player.sid);
-            if (oldMembers.size === 0) allianceMap.delete(oldTeam);
+        if (!newTeam) return;
+        let members = allianceMap.get(newTeam);
+        if (!members) {
+            members = new Set();
+            allianceMap.set(newTeam, members);
         }
-        player.team = newTeam;
-
-        if (newTeam) {
-            const members = allianceMap.get(newTeam);
-            if (members) members.add(player.sid);
-            else allianceMap.set(newTeam, new Set([player.sid]));
-        }
+        members.add(player.sid);
     }
 
     static sendFplToDiscord(manual: boolean = false) {
@@ -199,10 +191,7 @@ export default class SocketListener {
         if (this.isInitialized) {
             AutoBuyer.reset();
             ModManager.onDeath();
-            ModManager.resetSafeMode();
             Client.alive = false;
-            CombatController.attackState.confirm = false;
-            CombatController.attackState.status = false;
             window.onbeforeunload = null;
         }
         if (this.pingIntervalId !== null) {
@@ -349,7 +338,8 @@ export default class SocketListener {
             }
             if (age === 1) Client.upgradesObtained.clear();
 
-            ageDisplay.textContent = `age ${player.age}`;
+            const label = `age ${player.age}`;
+            if (ageDisplay.textContent !== label) ageDisplay.textContent = label;
             const pct = player.maxXP > 0 ? (player.XP / player.maxXP) * 100 : 0;
             ageBar.style.width = `${Number.isFinite(pct) ? Math.max(0, Math.min(100, pct)) : 0}%`;
         });
@@ -405,13 +395,6 @@ export default class SocketListener {
             }
 
             tmpPlayer.spawn();
-            tmpPlayer.pendingHitWeapons.length = 0;
-            tmpPlayer.reloadSpeeds = {};
-            tmpPlayer.bullTick = 0;
-            tmpPlayer.ignoreDamageConsideration = false;
-            tmpPlayer.projDamages.length = 0;
-            tmpPlayer.hadProjDamages = false;
-            tmpPlayer.turretThreats = 0;
             ProjectileManager.resetShots(tmpPlayer);
             tmpPlayer.setData(data);
             tmpPlayer.visible = false;
@@ -499,12 +482,11 @@ export default class SocketListener {
         this.socket.on(PacketMap.SERVER_TO_CLIENT.LOAD_GAME_OBJECT, (data) => {
             if (!Array.isArray(data)) return;
             for (let i = 0; i + 7 < data.length; i += 8) {
-                if (!Number.isSafeInteger(data[i]) ||
-                    !Number.isFinite(data[i + 1]) ||
-                    !Number.isFinite(data[i + 2]) ||
-                    !Number.isFinite(data[i + 3]) ||
-                    !Number.isFinite(data[i + 4])) continue;
-                ObjectManager.add(data[i], data[i + 1], data[i + 2], data[i + 3], data[i + 4], data[i + 5], data[i + 6], true, data[i + 7]);
+                const sid = data[i], x = data[i + 1], y = data[i + 2];
+                const dir = data[i + 3], scale = data[i + 4];
+                if (!Number.isSafeInteger(sid) || !Number.isFinite(x) || !Number.isFinite(y) ||
+                    !Number.isFinite(dir) || !Number.isFinite(scale)) continue;
+                ObjectManager.add(sid, x, y, dir, scale, data[i + 5], data[i + 6], true, data[i + 7]);
             }
         });
 
@@ -527,7 +509,7 @@ export default class SocketListener {
                 }
                 const text = String(value);
                 for (let i = 0; i < elems.length; i++) {
-                    elems[i].textContent = text;
+                    if (elems[i].textContent !== text) elems[i].textContent = text;
                 }
             }
         });
@@ -612,9 +594,6 @@ export default class SocketListener {
             AutoBuyer.reset();
             ModManager.onDeath();
             Client.upgradesObtained.clear();
-            ModManager.resetSafeMode();
-            CombatController.attackState.confirm = false;
-            CombatController.attackState.status = false;
 
             if (Client.player) {
                 Client.lastDeath = {
