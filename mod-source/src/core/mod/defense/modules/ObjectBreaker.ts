@@ -1,5 +1,5 @@
 import GameObject from "@constants/GameObject";
-import items, { Weapon } from "@constants/items";
+import items from "@constants/items";
 import { STORE_HAT_MAP } from "@constants/store";
 import Client from "@core/Client";
 import ObjectManager from "@core/logic/ObjectManager";
@@ -68,7 +68,7 @@ export default class ObjectBreaker {
             : STORE_HAT_MAP.SOLDIER_HELMET;
     }
 
-    private static processPitSpikeModule(wpn: Weapon) {
+    private static processPitSpikeModule(closeObjects: readonly GameObject[], attackRange: number) {
         if (!Menu.getValue("objectBreaker:pit_spike")) return;
 
         this.isObjectBreaking = false;
@@ -79,37 +79,37 @@ export default class ObjectBreaker {
         const enemyTrap = nearestEnemy.trap;
         if (!enemyTrap) return;
 
-        const pool = ObjectManager.pool;
-        const allSpikes = pool.allSpikes;
+        const allSpikes = ObjectManager.pool.allSpikes;
         for (let i = 0, len = allSpikes.length; i < len; i++) {
             const gameObject = allSpikes[i];
 
-            if (Client.isTeam(nearestEnemy, gameObject.ownerSID ?? -1)) continue;
-            if (withinDist(enemyTrap, gameObject, AutoPusher.AUTO_PUSH_DISTANCE + gameObject.scale)) return;
+            if (withinDist(enemyTrap, gameObject, AutoPusher.AUTO_PUSH_DISTANCE + gameObject.scale) &&
+                !Client.isTeam(nearestEnemy, gameObject.ownerSID ?? -1)) return;
         }
 
         const playerPos = player.real_position;
         const nextPos = player.next_position;
-        const attackRange = wpn.range - 1;
-        const closeObjects = pool.placementCandidates(playerPos, wpn.range);
-        const canAttackTrap = BreakerUtils.getObjectAttackDistance(player, enemyTrap, attackRange);
-        const trapDir = canAttackTrap ? getDir(enemyTrap, playerPos) : 0;
+        const canAttackTrap = BreakerUtils.getObjectAttackDistance(playerPos, enemyTrap, attackRange);
+        let trapDir: number | undefined;
 
         for (let i = 0, len = closeObjects.length; i < len; i++) {
             const gameObject = closeObjects[i];
             if (gameObject === enemyTrap) continue;
             if (!gameObject.active || gameObject.isGhost) continue;
             if (!gameObject.hasHealth || !Number.isFinite(gameObject.health)) continue;
-            if (gameObject.dmg && !Client.isTeam(nearestEnemy, gameObject.ownerSID ?? -1)) continue;
             const scale = gameObject.scale;
             if (!withinDist(enemyTrap, gameObject, 75 + scale)) continue;
-            if (!BreakerUtils.getObjectAttackDistance(player, gameObject, attackRange)) continue;
+            if (!BreakerUtils.getObjectAttackDistance(playerPos, gameObject, attackRange)) continue;
 
             const exclusionRadius = 30 + scale;
             if (withinDist(gameObject, playerPos, exclusionRadius)) continue;
             if (withinDist(gameObject, nextPos, exclusionRadius)) continue;
 
-            if (canAttackTrap && getAngleDist(trapDir, getDir(gameObject, playerPos)) <= ScriptConfig.GATHER_ANGLE) continue;
+            if (gameObject.dmg && !Client.isTeam(nearestEnemy, gameObject.ownerSID ?? -1)) continue;
+            if (canAttackTrap) {
+                trapDir ??= getDir(enemyTrap, playerPos);
+                if (getAngleDist(trapDir, getDir(gameObject, playerPos)) <= ScriptConfig.GATHER_ANGLE) continue;
+            }
 
             this.gameObjectQueue.push(gameObject);
         }
@@ -135,8 +135,8 @@ export default class ObjectBreaker {
 
             const isSpike = gameObject.dmg;
             if (!isSpike && !gameObject.teleport && !gameObject.boostSpeed && !gameObject.trap) continue;
+            if (!BreakerUtils.getObjectAttackDistance(playerPos, gameObject, attackRange)) continue;
             if (Client.isFriendly(gameObject.ownerSID ?? -1)) continue;
-            if (!BreakerUtils.getObjectAttackDistance(player, gameObject, attackRange)) continue;
 
             if (isSpike) queue.push(gameObject);
             else others.push(gameObject);
@@ -148,14 +148,14 @@ export default class ObjectBreaker {
         others.length = 0;
         this.isObjectBreaking = true;
         if (
-            !this.gameObjectQueue.length &&
+            !queue.length &&
             (player.getReload(bestWpnGroup) === 1 || (bestWpnGroup !== 0 && player.getReload(0) === 1))
         ) {
-            this.processPitSpikeModule(wpn);
+            this.processPitSpikeModule(closeObjects, attackRange);
         }
-        if (!this.gameObjectQueue.length) return false;
+        if (!queue.length) return false;
 
-        const currentTarget = this.gameObjectQueue[0];
+        const currentTarget = queue[0];
         const toTarget = getDir(currentTarget, playerPos);
         this.aimAngle = toTarget;
 

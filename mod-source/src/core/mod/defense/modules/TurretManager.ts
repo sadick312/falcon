@@ -22,9 +22,11 @@ export default class TurretManager {
         const checkEnemies = ModManager.enemyData.nearby.length > 0;
         if (!inMyRange && !checkEnemies) return;
 
-        if (!checkEnemies && myDistSq <= this.CLOSER_MARGIN * this.CLOSER_MARGIN) {
+        // Inside the margin nobody can be strictly far enough ahead to divert our threat.
+        const certainThreat = inMyRange && myDistSq <= this.CLOSER_MARGIN * this.CLOSER_MARGIN;
+        if (certainThreat) {
             player.turretThreats++;
-            return;
+            if (!checkEnemies) return;
         }
 
         const visiblePlayers = PlayerManager.players.visible.all;
@@ -35,9 +37,11 @@ export default class TurretManager {
         // own EMP for defensive threat tracking to avoid alternating hats.
         let closest: Player | undefined;
         let closestSq = Infinity;
-        for (let i = 0; i < visiblePlayers.length; i++) {
+        // Our own distance cannot divert a shot from an enemy closer than that distance.
+        const skipSelf = !checkEnemies || myDistSq > this.ENEMY_HIT_RANGE_SQ;
+        for (let i = 0, len = visiblePlayers.length; i < len; i++) {
             const other = visiblePlayers[i];
-            if (!other || (other === player && !checkEnemies)) continue;
+            if (!other || (other === player && skipSelf)) continue;
             if (other.skinIndex === STORE_HAT_MAP.EMP_HELMET) continue;
             const distance = other === player ? myDistSq : getDistSq(other.real_position, turret);
             if (distance > relevantSq || distance >= closestSq || Client.isTeam(other, ownerSID)) continue;
@@ -46,7 +50,7 @@ export default class TurretManager {
             if (closestSq === 0) break;
         }
 
-        if (inMyRange) {
+        if (inMyRange && !certainThreat) {
             const margin = closestSq < myDistSq ? Math.sqrt(myDistSq) - this.CLOSER_MARGIN : 0;
             if (margin <= 0 || closestSq >= margin * margin) player.turretThreats++;
         }

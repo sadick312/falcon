@@ -124,8 +124,6 @@ export default class AutoBreaker {
         for (let i = 0, len = allSpikes.length; i < len; i++) {
             const gameObject = allSpikes[i];
             if (!gameObject.active || gameObject.isGhost || !gameObject.hasHealth) continue;
-            if (Client.isFriendly(gameObject.ownerSID ?? -1)) continue;
-
             const distSq = getDistSq(playerPos, gameObject);
             const bestReach = bestRange + gameObject.scale;
             const pushReach = gameObject.scale + AutoPusher.AUTO_PUSH_DISTANCE;
@@ -145,6 +143,7 @@ export default class AutoBreaker {
                 dists = katanaDists;
             }
 
+            if (Client.isFriendly(gameObject.ownerSID ?? -1)) continue;
             if (buffer.length < insertionLimit) {
                 this.insertSorted(buffer, dists, gameObject, distSq);
             } else {
@@ -200,8 +199,6 @@ export default class AutoBreaker {
         return false;
     }
 
-    private static katanaSpikesSpikePosBuffer = { x: 0, y: 0 };
-
     private static processKatanaSpikes(player: Player, trap: GameObject) {
         const nearestEnemy = ModManager.enemyData.nearest;
         if (!nearestEnemy) return;
@@ -233,7 +230,6 @@ export default class AutoBreaker {
         const hitFirst = PlayerStateManager.updatesBefore(enemyPositionalSpot, myPositionalSpot);
         const knockX = hitFirst ? Math.cos(enemyToPlayer) * enemyPrimary.totalKnock * dt : 0;
         const knockY = hitFirst ? Math.sin(enemyToPlayer) * enemyPrimary.totalKnock * dt : 0;
-        const spikePos = this.katanaSpikesSpikePosBuffer;
 
         // Each projected position is independent of the candidate spike.
         // Preserve the original buffer order by retaining the lowest matching index.
@@ -247,11 +243,8 @@ export default class AutoBreaker {
 
             for (let k = 0; k <= sampleSteps && bestIndex > 0; k++) {
                 const placeAngle = start + step * k;
-                spikePos.x = enemyPos.x + placementRadius * Math.cos(placeAngle);
-                spikePos.y = enemyPos.y + placementRadius * Math.sin(placeAngle);
-
-                const dx = playerPos.x - spikePos.x;
-                const dy = playerPos.y - spikePos.y;
+                const dx = playerPos.x - (enemyPos.x + placementRadius * Math.cos(placeAngle));
+                const dy = playerPos.y - (enemyPos.y + placementRadius * Math.sin(placeAngle));
                 const distSq = dx * dx + dy * dy;
                 let kbVelX = 1.5;
                 let kbVelY = 0;
@@ -294,8 +287,10 @@ export default class AutoBreaker {
     }
 
     private static processSpikes(player: Player, trap: GameObject, originalBestId: number) {
-        ModManager.brainState.breakerInternal.isConsidering = true;
-        const targetSpike = this.allSpikesBuffer[0];
+        const info = ModManager.brainState.breakerInternal;
+        info.isConsidering = true;
+        const spikes = this.allSpikesBuffer;
+        const targetSpike = spikes[0];
         if (!targetSpike) return;
 
         const playerPos = player.real_position;
@@ -303,7 +298,6 @@ export default class AutoBreaker {
         const trapHitsUntilBreak = BreakerUtils.hitsUntilBreak(player, originalBestId, trap.health);
 
         const trapBreakFaster = trapHitsUntilBreak < spikesHitsUntilBreak;
-        const info = ModManager.brainState.breakerInternal;
         info.trapBreakFaster = trapBreakFaster;
         info.replaceTrap = false;
         info.replaceSpike = false;
@@ -330,10 +324,10 @@ export default class AutoBreaker {
         }
 
         const midPoint = this.midPoint;
-        const toTarget = getDir(targetSpike, playerPos);
+        const toTarget = spikes.length > 1 ? getDir(targetSpike, playerPos) : 0;
 
-        for (let i = 1, len = this.allSpikesBuffer.length; i < len; i++) {
-            const otherTarget = this.allSpikesBuffer[i];
+        for (let i = 1, len = spikes.length; i < len; i++) {
+            const otherTarget = spikes[i];
 
             midPoint.x = (targetSpike.x + otherTarget.x) / 2;
             midPoint.y = (targetSpike.y + otherTarget.y) / 2;
@@ -422,7 +416,7 @@ export default class AutoBreaker {
 
     private static antiPreHitRejects = 0;
 
-    private static shouldUseTank(peek = false) {
+    private static shouldUseTank() {
         const nearby = ModManager.enemyData.nearby;
         const player = Client.player;
         const usePatternRec = !!Menu.getValue("usePatternRec");
@@ -430,26 +424,23 @@ export default class AutoBreaker {
         if (player.damages.length > 0) this.antiPreHitRejects = 0;
 
         let oneShotThreat = false;
-        let checkingForLatePre = false;
+        const checkLatePre = usePatternRec && this.shouldUseTankLate && player.shameCount < 4;
 
         for (let i = 0, len = nearby.length; i < len; i++) {
             const enemy = nearby[i];
             const primary = PlayerCombatManager.fetch(enemy, 0);
             if (primary.reload !== 1) continue;
             if (primary.dmg * 1.5 + 45 < 100) continue;
-            if (usePatternRec && enemy.profilingData.preHitAttacks === 0 && DefenseSystem.preHitChances > 1) continue;
-            if (usePatternRec && enemy.profilingData.preHitAttacks === 0 && enemy.profilingData.latePreHitAttacks > 1) continue;
+            const profile = enemy.profilingData;
+            if (usePatternRec && profile.preHitAttacks === 0 &&
+                (DefenseSystem.preHitChances > 1 || profile.latePreHitAttacks > 1)) continue;
 
             oneShotThreat = true;
-            if (usePatternRec && enemy.profilingData.checkLateHit && enemy.profilingData.latePreHitAttacks < 2 && player.shameCount < 4) {
-                checkingForLatePre = true;
-                break;
+            if (!checkLatePre) break;
+            if (profile.checkLateHit && profile.latePreHitAttacks < 2) {
+                this.shouldUseTankLate = false;
+                return false;
             }
-        }
-
-        if (checkingForLatePre && this.shouldUseTankLate) {
-            if (!peek) this.shouldUseTankLate = false;
-            return false;
         }
 
         if (ModManager.tick - this.lastRejectedTank < 2) return true;
@@ -457,10 +448,8 @@ export default class AutoBreaker {
         if (!usePatternRec && this.antiPreHitRejects >= 1) return true;
 
         if (this.hasAdjacentSpike()) {
-            if (!peek) {
-                this.lastRejectedTank = ModManager.tick;
-                this.antiPreHitRejects++;
-            }
+            this.lastRejectedTank = ModManager.tick;
+            this.antiPreHitRejects++;
             return false;
         }
 
@@ -512,11 +501,8 @@ export default class AutoBreaker {
 
     static preTick() {
         const player = Client.player;
-        const playerPos = Client.player.real_position;
-        this.allSpikesBuffer.length = 0;
-
         if (!player.trap) {
-            this.allKatanaSpikesBuffer.length = 0;
+            this.allSpikesBuffer.length = this.allKatanaSpikesBuffer.length = 0;
             this.holdOffTicks = 0;
             this.underPressure = false;
             this.shouldUseTankLate = false;
@@ -525,7 +511,7 @@ export default class AutoBreaker {
             return;
         }
         const originalBestId = CombatController.bestWeaponForBreak();
-        this.gatherAllSpikes(playerPos, originalBestId);
+        this.gatherAllSpikes(player.real_position, originalBestId);
 
         let bestWpnId = originalBestId;
         let bestWpnGroup: 0 | 1 = originalBestId < 9 ? 0 : 1;

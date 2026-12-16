@@ -52,13 +52,16 @@ export default class ObjectUtils {
             for (let j = 0; j < blockedCount && count > 0; j++) {
                 const bStart = computeBuf[j][0];
                 const bEnd = computeBuf[j][1];
-                if (count === 1 && (bEnd <= arcs[0][0] || bStart >= arcs[0][1])) continue;
+                // Subtraction keeps the remaining arcs in order, even after a split.
+                if (bEnd <= arcs[0][0] || bStart >= arcs[count - 1][1]) continue;
 
                 count = IntervalHelper.subtractInterval(count, bStart, bEnd, arcs);
                 if (count > arcs.length) count = arcs.length;
                 for (let k = 0; k < count; k++) {
-                    arcs[k][0] = intervalBuf[k][0];
-                    arcs[k][1] = intervalBuf[k][1];
+                    const arc = arcs[k];
+                    const interval = intervalBuf[k];
+                    arc[0] = interval[0];
+                    arc[1] = interval[1];
                 }
             }
         }

@@ -94,6 +94,7 @@ export default class DefenseUtils {
         const rayDy = (playerPos.y - enemyPos.y) * rayScale;
         const curEndX = enemyPos.x + rayDx;
         const curEndY = enemyPos.y + rayDy;
+        const sameRay = enemyNextPos.x === enemyPos.x && enemyNextPos.y === enemyPos.y;
         const predEndX = enemyNextPos.x + rayDx;
         const predEndY = enemyNextPos.y + rayDy;
 
@@ -104,27 +105,20 @@ export default class DefenseUtils {
 
         const candidates = pool.queryBox(rayMinX, rayMinY, rayMaxX, rayMaxY);
         let currentBlocked = false;
-        let predictedBlocked = false;
+        let predictedBlocked = sameRay;
 
         for (let i = 0, len = candidates.length; i < len; i++) {
             const gameObject = candidates[i];
             if (gameObject.ignoreCollision || projIndx > gameObject.layer) continue;
 
             const tmpScale = gameObject.getScale() - .05;
-            const ox = gameObject.x;
-            const oy = gameObject.y;
-            if (
-                ox + tmpScale < rayMinX || ox - tmpScale > rayMaxX ||
-                oy + tmpScale < rayMinY || oy - tmpScale > rayMaxY
-            ) continue;
-
-            const distSq = getDistSq(gameObject, enemyPos);
-            if (distSq >= playerDistSq) continue;
-
-            const minX = ox - tmpScale;
-            const minY = oy - tmpScale;
-            const maxX = ox + tmpScale;
-            const maxY = oy + tmpScale;
+            const minX = gameObject.x - tmpScale;
+            const maxX = gameObject.x + tmpScale;
+            if (maxX < rayMinX || minX > rayMaxX) continue;
+            const minY = gameObject.y - tmpScale;
+            const maxY = gameObject.y + tmpScale;
+            if (maxY < rayMinY || minY > rayMaxY) continue;
+            if (getDistSq(gameObject, enemyPos) >= playerDistSq) continue;
 
             if (!currentBlocked) {
                 currentBlocked = !!lineInRect(
@@ -152,14 +146,20 @@ export default class DefenseUtils {
         return true;
     }
 
+    private static fastestWeaponSpeed(player: Player) {
+        if (player.trap && player.wasTrapped) return 0;
+        const weapon = player.weaponData;
+        return Math.max(items.weapons[weapon.primary]?.spdMult ?? 1, items.weapons[weapon.secondary]?.spdMult ?? 0);
+    }
+
     static isInRange(player: Player, enemy: Player, weapon: WeaponFetchData) {
         const wpnData = items.weapons[weapon.id];
         const HITBOX_OFFSET = 63;
 
         if (typeof wpnData.projectile !== "undefined") return true;
-        const doesNotHaveProjectiles = !player.hadProjDamages && !player.projDamages.length;
-
-        if (enemy.weaponData.primary !== WEAPON_ID_MAP.POLEARM || enemy.weaponData.primaryVariant < WEAPON_VARIANT_MAP.DIAMOND || doesNotHaveProjectiles) {
+        const enemyWeapon = enemy.weaponData;
+        if (enemyWeapon.primary !== WEAPON_ID_MAP.POLEARM || enemyWeapon.primaryVariant < WEAPON_VARIANT_MAP.DIAMOND ||
+            (!player.hadProjDamages && !player.projDamages.length)) {
             const range = wpnData.range + HITBOX_OFFSET;
             const playerPos = player.real_position;
             const playerNext = player.next_position;
@@ -175,14 +175,8 @@ export default class DefenseUtils {
         const playerPos = player.real_position;
         const enemyPos = enemy.real_position;
 
-        const playerPrimarySpd = items.weapons[player.weaponData.primary]?.spdMult ?? 1;
-        const playerSecondarySpd = items.weapons[player.weaponData.secondary]?.spdMult ?? 0;
-
-        const enemyPrimarySpd = items.weapons[enemy.weaponData.primary]?.spdMult ?? 1;
-        const enemySecondarySpd = items.weapons[enemy.weaponData.secondary]?.spdMult ?? 0;
-
-        const fastestPlayerWeapon = !player.trap || !player.wasTrapped ? Math.max(playerPrimarySpd, playerSecondarySpd) : 0;
-        const fastestEnemyWeapon = !enemy.trap || !enemy.wasTrapped ? Math.max(enemyPrimarySpd, enemySecondarySpd) : 0;
+        const fastestPlayerWeapon = DefenseUtils.fastestWeaponSpeed(player);
+        const fastestEnemyWeapon = DefenseUtils.fastestWeaponSpeed(enemy);
         const distSqBetween = getDistSq(playerPos, enemyPos);
         const dtSq = ScriptConfig.SERVER_UPDATE_SPEED * ScriptConfig.SERVER_UPDATE_SPEED;
 

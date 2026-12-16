@@ -16,8 +16,7 @@ export default class BreakerUtils {
     ).fill(undefined);
 
     static getObjectDamage(player: Player, group: 0 | 1, dontUseTank?: boolean) {
-        const haveTankGear = player.sid === Client.mySID ? !!player.skins[STORE_HAT_MAP.TANK_GEAR] : true;
-        const useTank = !dontUseTank && haveTankGear;
+        const useTank = !dontUseTank && (player.sid !== Client.mySID || !!player.skins[STORE_HAT_MAP.TANK_GEAR]);
         const data = player.weaponData;
         const id = player === Client.player ? player.weapons[group] : (group === 0 ? data.primary : data.secondary);
         const variant = group === 0 ? data.primaryVariant : data.secondaryVariant;
@@ -69,7 +68,7 @@ export default class BreakerUtils {
     }
 
     static isDoubleHitPrimary(id: number, targetObjectId?: number) {
-        if (targetObjectId === LIST_ID_MAP.POISON_SPIKES && Client.player.shameCount >= 4 && id === WEAPON_ID_MAP.POLEARM) return true;
-        return id !== WEAPON_ID_MAP.POLEARM;
+        return id !== WEAPON_ID_MAP.POLEARM ||
+            (targetObjectId === LIST_ID_MAP.POISON_SPIKES && Client.player.shameCount >= 4);
     }
 }

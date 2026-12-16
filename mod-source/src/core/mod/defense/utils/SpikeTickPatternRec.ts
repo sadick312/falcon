@@ -40,12 +40,8 @@ export default class SpikeTickPatternRec {
         if (!enabled) return true;
 
         const data = this.data;
-        if (!reset && data.currentMax === 1 && Client.player.shameCount === 0) return true;
-
         if (reset) {
-            data.resetTicks++;
-
-            if (data.resetTicks >= 2) {
+            if (++data.resetTicks >= 2) {
                 data.amount = 0;
                 data.currentMax = data.max;
                 data.resolveOccurances = 0;
@@ -55,6 +51,8 @@ export default class SpikeTickPatternRec {
             }
             return true;
         }
+
+        if (data.currentMax === 1 && Client.player.shameCount === 0) return true;
 
         if (data.resolveOccurances > 0) {
             data.resolveOccurances--;

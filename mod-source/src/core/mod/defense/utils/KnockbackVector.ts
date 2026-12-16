@@ -46,8 +46,13 @@ export function projectKnockback(vec: KnockbackVector, pos: Point, next: Point, 
     const dir = getDirComp(pos, vec.pos);
     a.x = pos.x + dir.x * travel;
     a.y = pos.y + dir.y * travel;
-    const nextDir = getDirComp(next, vec.pos);
-    b.x = next.x + nextDir.x * travel;
-    b.y = next.y + nextDir.y * travel;
+    if (Object.is(next.x, pos.x) && Object.is(next.y, pos.y)) {
+        b.x = a.x;
+        b.y = a.y;
+    } else {
+        const nextDir = getDirComp(next, vec.pos);
+        b.x = next.x + nextDir.x * travel;
+        b.y = next.y + nextDir.y * travel;
+    }
     vec.prepared = true;
 }

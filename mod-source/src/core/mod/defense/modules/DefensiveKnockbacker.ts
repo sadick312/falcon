@@ -10,7 +10,6 @@ import AttackQueuePool, { AttackQueue } from "@core/mod/combat/core/AttackQueueP
 import DefenseModule from "@core/mod/defense/utils/DefenseModule";
 import ModManager from "@core/ModManager";
 import Menu from "@menu/Menu";
-import getDistSq from "@utils/geometry/getDistSq";
 import withinDist from "@utils/geometry/withinDist";
 
 export default class DefensiveKnockbacker extends DefenseModule {
@@ -21,13 +20,15 @@ export default class DefensiveKnockbacker extends DefenseModule {
         this.attackAction = AttackQueuePool.createAttackQueue();
 
         const attackAction = this.attackAction;
-        attackAction.grade = Infinity;
+        // N2: escaping a trap beats any non-kill plan but never a real kill (Infinity).
+        attackAction.grade = 1000;
         attackAction.cost = 2;
     }
 
     protected canExecute() {
         if (AttackManager.isAttacking()) return false;
-        if (!Client.player.trap || !ModManager.enemyData.nearest || ModManager.enemyData.nearest.trap) return false;
+        const nearest = ModManager.enemyData.nearest;
+        if (!Client.player.trap || !nearest || nearest.trap) return false;
         if (!Menu.getValue("defensiveKB")) return false;
         if (!Client.player.skins[STORE_HAT_MAP.TURRET_GEAR] && Menu.getValue("defKBRequireTurret")) return false;
         return true;
@@ -38,9 +39,14 @@ export default class DefensiveKnockbacker extends DefenseModule {
         const nearestEnemy = ModManager.enemyData.nearest;
         if (!nearestEnemy) return;
 
+        const allSpikes = ObjectManager.pool.allSpikes;
+        if (!allSpikes.length) return;
+
         const realPos = player.real_position;
         const nextPos = player.next_position;
-        if (getDistSq(nextPos, realPos) <= 3) return;
+        const dt_x = nextPos.x - realPos.x;
+        const dt_y = nextPos.y - realPos.y;
+        if (dt_x * dt_x + dt_y * dt_y <= 3) return;
 
         const primary = PlayerCombatManager.fetch(player, 0);
         if (primary.reload !== 1) return;
@@ -54,16 +60,11 @@ export default class DefensiveKnockbacker extends DefenseModule {
         const myPositionalSpot = PlayerStateManager.placementMap.get(player.sid);
         const enemyPositionalSpot = PlayerStateManager.placementMap.get(nearestEnemy.sid);
 
-        const dt_x = nextPos.x - realPos.x;
-        const dt_y = nextPos.y - realPos.y;
         const isHigher = PlayerStateManager.updatesBefore(myPositionalSpot, enemyPositionalSpot);
 
         const nextPosition = this.nextPosition;
         nextPosition.x = realPos.x + (isHigher ? dt_x : dt_x * 2);
         nextPosition.y = realPos.y + (isHigher ? dt_y : dt_y * 2);
-
-        const allSpikes = ObjectManager.pool.allSpikes;
-        let collisionPotential = false;
 
         for (let i = 0, len = allSpikes.length; i < len; i++) {
             const gameObject = allSpikes[i];
@@ -74,15 +75,12 @@ export default class DefensiveKnockbacker extends DefenseModule {
             if (withinDist(realPos, gameObject, 37 + scale)) continue;
             if (Client.isFriendly(gameObject.ownerSID ?? -1)) continue;
 
-            collisionPotential = true;
-            break;
+            const attackAction = this.attackAction;
+            AttackManager.prepareBullHitSequence(attackAction.sequence, "defKB");
+            attackAction.sequence[0].skinData[0] = (turretReload === 1 && player.skins[STORE_HAT_MAP.TURRET_GEAR]) ? STORE_HAT_MAP.TURRET_GEAR : STORE_HAT_MAP.SOLDIER_HELMET;
+            AttackManager.addAttackQueue(attackAction);
+            return;
         }
-
-        if (!collisionPotential) return;
-        const attackAction = this.attackAction;
-        AttackManager.prepareBullHitSequence(attackAction.sequence, "defKB");
-        attackAction.sequence[0].skinData[0] = (turretReload === 1 && player.skins[STORE_HAT_MAP.TURRET_GEAR]) ? STORE_HAT_MAP.TURRET_GEAR : STORE_HAT_MAP.SOLDIER_HELMET;
-        AttackManager.addAttackQueue(attackAction);
     }
 
     update() { }

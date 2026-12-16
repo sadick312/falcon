@@ -325,7 +325,7 @@ export default class DefenseSystem {
 
         const nearby = ModManager.enemyData.nearby;
         const state = this.state;
-        const sources = this.state.sources;
+        const sources = state.sources;
 
         const gameObjectSet = this.gameObjectSet;
         if (gameObjectSet.size) gameObjectSet.clear();
@@ -344,7 +344,7 @@ export default class DefenseSystem {
         }
         this.currentTrapSid = trapSid;
 
-        const myPositionalSpot = PlayerStateManager.placementMap.get(player.sid);
+        const myPositionalSpot = nearby.length ? PlayerStateManager.placementMap.get(player.sid) : undefined;
         const additionalKnockbackVectors = this.delayedKnockbackVectorBuffers[this.delayedKnockbackVectorHead];
         const considerAutoBreakHit = !!player.trap && !!Menu.getValue("autoBreak") && player.getReload(AutoBreaker.currentBestGroup) === 1;
         const isGoingToAutoBreakHit = !this.oldConsiderAutoBreakHit && considerAutoBreakHit;
@@ -385,7 +385,8 @@ export default class DefenseSystem {
                 hasEnemyUseHammer = true;
             }
 
-            if (!secondaryHit && tick - weapon.lastPrimaryTickHit > 2 && tick - weapon.lastTurretTickHit > 2) {
+            if (additionalKnockbackVectors.length && !secondaryHit &&
+                tick - weapon.lastPrimaryTickHit > 2 && tick - weapon.lastTurretTickHit > 2) {
                 this.canceledAttackers.add(enemy.sid);
             }
         }
@@ -415,14 +416,15 @@ export default class DefenseSystem {
         if (!isSecondaryHitRecently) this.secondaryRHitTicks = 0;
 
         let hasSpikeDamage = false;
-        const willStillBeInTrap = player.trap ? withinDist(nextPos, player.trap, 50) : false;
-        const simOptions = SimulationOptions.get().toggleGatherRawDamage();
-        const kbAction = this.simActions[0][0];
         const hasAnySpikes = allSpikes.length > 0;
-        const vectorCount = (willStillBeInTrap || !hasAnySpikes) ? 0 : knockbackVectors.length + additionalKnockbackVectors.length;
+        const simOptions = hasAnySpikes ? SimulationOptions.get().toggleGatherRawDamage() : undefined;
+        const kbAction = this.simActions[0][0];
+        const immediateCount = knockbackVectors.length;
+        const vectorCount = !hasAnySpikes || (player.trap && withinDist(nextPos, player.trap, 50))
+            ? 0 : immediateCount + additionalKnockbackVectors.length;
 
         for (let j = 0; j < vectorCount; j++) {
-            const vector = knockbackVectors[j] ?? additionalKnockbackVectors[j - knockbackVectors.length];
+            const vector = j < immediateCount ? knockbackVectors[j] : additionalKnockbackVectors[j - immediateCount];
             if (vector.canceled) continue;
 
             kbAction.pos = vector.pos;
@@ -467,11 +469,9 @@ export default class DefenseSystem {
         for (let i = 0, len = allSpikes.length; i < len; i++) {
             const gameObject = allSpikes[i];
 
-            const isDangerousSpike = !Client.isFriendly(gameObject.ownerSID ?? -1);
+            if (gameObjectSet.size && gameObjectSet.has(gameObject.sid)) continue;
             const isCactus = gameObject.type === 1 && gameObject.y >= cactusMinY;
-
-            if (!isDangerousSpike && !isCactus) continue;
-            if (gameObjectSet.has(gameObject.sid)) continue;
+            if (!isCactus && Client.isFriendly(gameObject.ownerSID ?? -1)) continue;
 
             const objectScale = gameObject.getScale();
             const objectDmg = isCactus ? 35 : gameObject.dmg;
@@ -503,7 +503,7 @@ export default class DefenseSystem {
             const radius = PLAYER_RADIUS + objectScale;
 
             for (let j = firstPendingVector; j < vectorCount; j++) {
-                const vector = knockbackVectors[j] ?? additionalKnockbackVectors[j - knockbackVectors.length];
+                const vector = j < immediateCount ? knockbackVectors[j] : additionalKnockbackVectors[j - immediateCount];
 
                 if (vector.canceled || vector.used) {
                     if (j === firstPendingVector) firstPendingVector++;
@@ -547,7 +547,7 @@ export default class DefenseSystem {
             }
         }
 
-        if (!player.trap && hasAnySpikes) {
+        if (!player.trap && simOptions) {
             simOptions.clearVelocity = true;
 
             const res = MovementPhysicsSimulator.simulate(
@@ -567,36 +567,40 @@ export default class DefenseSystem {
             }
         }
 
-        if (usePatternRec && (hasSpikeDamage || AutoBreaker.hasAdjacentSpike()) && player.trap) {
+        if (usePatternRec && player.trap && (hasSpikeDamage || AutoBreaker.hasAdjacentSpike())) {
+            const recording = PacketRecorder.isRecording();
+            const consecutiveBreak = this.oldConsiderAutoBreakHit && considerAutoBreakHit;
             let hasHit = false;
 
             for (let i = 0, len = nearby.length; i < len; i++) {
                 const enemy = nearby[i];
+                const profile = enemy.profilingData;
 
                 if (
                     GameEventTracker.confirm(enemy.sid, PacketMap.SERVER_TO_CLIENT.GATHER_ANIMATION) ||
                     GameEventTracker.confirm(enemy.sid, PacketMap.SERVER_TO_CLIENT.ADD_PROJECTILE)
                 ) {
-                    if (this.oldConsiderAutoBreakHit && considerAutoBreakHit) {
-                        enemy.profilingData.preHitAttacks++;
+                    if (consecutiveBreak) {
+                        profile.preHitAttacks++;
                     } else {
-                        enemy.profilingData.randomHitAttacks++;
+                        profile.randomHitAttacks++;
                     }
 
-                    if (enemy.profilingData.checkLateHit) {
-                        enemy.profilingData.preHitAttacks = 0;
+                    if (profile.checkLateHit) {
+                        profile.preHitAttacks = 0;
                     }
 
                     this.preHitChances = 0;
                     hasHit = true;
                 } else {
-                    if (enemy.profilingData.checkLateHit) {
-                        enemy.profilingData.latePreHitAttacks++;
-                        enemy.profilingData.checkLateHit = false;
+                    if (profile.checkLateHit) {
+                        profile.latePreHitAttacks++;
+                        profile.checkLateHit = false;
                     }
 
-                    if (this.ignoredEnemySids.has(enemy.sid) && ((enemy.profilingData.preHitAttacks < 2 && player.shameCount <= 3) || enemy.profilingData.preHitAttacks >= 2) && enemy.profilingData.latePreHitAttacks < 2 && this.oldConsiderAutoBreakHit && considerAutoBreakHit) {
-                        enemy.profilingData.checkLateHit = true;
+                    if (consecutiveBreak && this.ignoredEnemySids.has(enemy.sid) && profile.latePreHitAttacks < 2 &&
+                        ((profile.preHitAttacks < 2 && player.shameCount <= 3) || profile.preHitAttacks >= 2)) {
+                        profile.checkLateHit = true;
                         sources.push(`checkLateHit:${enemy.sid}`);
                         const res = this.processEnemy(enemy, isGoingToAutoBreakHit, myPositionalSpot, knockbackVectors, len > 1, highestSpikeDamage, usePatternRec);
 
@@ -608,9 +612,9 @@ export default class DefenseSystem {
                     }
                 }
 
-                if (PacketRecorder.isRecording()) {
-                    ModManager.brainState.preHitStates.push({ sid: enemy.sid, hits: enemy.profilingData.preHitAttacks });
-                    ModManager.brainState.latePreHitStates.push({ sid: enemy.sid, hits: enemy.profilingData.latePreHitAttacks });
+                if (recording) {
+                    ModManager.brainState.preHitStates.push({ sid: enemy.sid, hits: profile.preHitAttacks });
+                    ModManager.brainState.latePreHitStates.push({ sid: enemy.sid, hits: profile.latePreHitAttacks });
                 }
                 if (enemy.getReload(0) !== 1 && enemy.getReload(1) !== 1 && enemy.getReload(2) !== 1) continue;
                 GameEventTracker.track(enemy.sid, PacketMap.SERVER_TO_CLIENT.GATHER_ANIMATION);
@@ -620,7 +624,7 @@ export default class DefenseSystem {
             if (hasHit) {
                 this.trapHitState = 0;
             } else {
-                if (this.oldConsiderAutoBreakHit && considerAutoBreakHit) {
+                if (consecutiveBreak) {
                     this.preHitChances++;
                 }
 
@@ -631,10 +635,10 @@ export default class DefenseSystem {
             this.preHitChances = 0;
 
             for (let i = 0, len = nearby.length; i < len; i++) {
-                const enemy = nearby[i];
-                enemy.profilingData.randomHitAttacks = 0;
-                enemy.profilingData.latePreHitAttacks = 0;
-                enemy.profilingData.checkLateHit = false;
+                const profile = nearby[i].profilingData;
+                profile.randomHitAttacks = 0;
+                profile.latePreHitAttacks = 0;
+                profile.checkLateHit = false;
             }
         }
 
@@ -737,8 +741,10 @@ export default class DefenseSystem {
 
     static start() {
         this.skinIndex = STORE_HAT_MAP.IGNORE;
-        const food = Client.player.items[0];
-        if (HealerUtils.isFood(food)) PacketTracker.adjustFoodAllocation(food);
+        const player = Client.player;
+        const food = player.items[0];
+        const isFood = HealerUtils.isFood(food);
+        if (isFood) PacketTracker.adjustFoodAllocation(food);
 
         if (this.forceSoldierTicks > 0) {
             this.skinIndex = STORE_HAT_MAP.SOLDIER_HELMET;
@@ -750,6 +756,14 @@ export default class DefenseSystem {
 
         if (HatSystem.wornHat() === STORE_HAT_MAP.BULL_HELMET) {
             this.includeBullDamage();
+        }
+
+        // N13: reserve only the heals this tick can use (missing + expected damage), min 1.
+        const foodValue = isFood ? HealerUtils.getFoodValue(food) : 0;
+        if (foodValue > 0) {
+            const need = Math.max(0, player.maxHealth - player.health) + Math.max(0, this.state.totalDamage);
+            const uses = Number.isFinite(need) ? Math.ceil(need / foodValue) : PacketTracker.TOTAL_FOOD;
+            PacketTracker.keepFood(Math.min(PacketTracker.TOTAL_FOOD, Math.max(1, uses)));
         }
     }
 
@@ -780,12 +794,8 @@ export default class DefenseSystem {
     }
 
     private static releaseUnusedFood() {
-        if (!this.alreadyHealed) {
-            PacketTracker.free("FOOD", "ALL");
-            return;
-        }
-        const unused = PacketTracker.TOTAL_FOOD - ModManager.brainState.healingUsed;
-        if (unused > 0) PacketTracker.free("FOOD", unused);
+        // keepFood, not free(n): start() may already have shrunk the reserve below TOTAL_FOOD.
+        PacketTracker.keepFood(this.alreadyHealed ? ModManager.brainState.healingUsed : 0);
     }
 
     // HatSystem.main and MovementManager.main run just before this as their own tick steps (ModManager.main)

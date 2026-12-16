@@ -62,6 +62,7 @@ export default class AutoHealer {
         if (amount <= 0) return false;
 
         const foodCost = HealerUtils.getFoodCost(foodId);
+        if (foodCost > 0 && player.food < foodCost) return false;
         const maxAffordable = foodCost > 0 ? Math.floor(player.food / foodCost) : Infinity;
         const times = Math.min(Math.ceil(remainingHealth / amount), maxAffordable, PacketTracker.TOTAL_FOOD);
         if (times <= 0) return false;
@@ -93,7 +94,7 @@ export default class AutoHealer {
     static decideSurvivalHat(ctx: DefenseContext) {
         const player = Client.player;
         if (player.clowned || player.health <= 0 || ctx.totalDamage < player.health ||
-            DefenseSystem.skinIndex !== STORE_HAT_MAP.IGNORE || !Menu.getValue("defensiveHatSwitching")) return;
+            HatSystem.forcedDefenseHat() !== STORE_HAT_MAP.IGNORE || !Menu.getValue("defensiveHatSwitching")) return;
 
         if (ctx.canEMP && ctx.empDamage > 0 && player.health - ctx.totalDamage + ctx.empDamage > 0 &&
             player.skins[STORE_HAT_MAP.EMP_HELMET]) {
@@ -101,12 +102,13 @@ export default class AutoHealer {
         } else if (ctx.canSoldier && player.health > ctx.totalDamage * .75 && player.skins[STORE_HAT_MAP.SOLDIER_HELMET]) {
             DefenseSystem.skinIndex = STORE_HAT_MAP.SOLDIER_HELMET;
         }
-        this.requiredSurvivalHat = DefenseSystem.skinIndex;
+        this.requiredSurvivalHat = HatSystem.forcedDefenseHat();
     }
 
     static main(ctx: DefenseContext, allowDefensiveHats = !!Menu.getValue("defensiveHatSwitching")) {
         const player = Client.player;
-        const internal = ModManager.brainState.healingInternal;
+        const brain = ModManager.brainState;
+        const internal = brain.healingInternal;
         const health = player.health;
 
         internal.currentHealth = health;
@@ -116,7 +118,7 @@ export default class AutoHealer {
         const healthAfterDamage = health - totalDamage;
         const willDieIfDoNothing = healthAfterDamage <= 0;
         const planned = this.requiredSurvivalHat;
-        const alreadyForcedHat = planned === STORE_HAT_MAP.IGNORE && DefenseSystem.skinIndex !== STORE_HAT_MAP.IGNORE;
+        const alreadyForcedHat = planned === STORE_HAT_MAP.IGNORE && HatSystem.forcedDefenseHat() !== STORE_HAT_MAP.IGNORE;
         const healthAfterSoldier = health - totalDamage * .75;
 
         internal.healthAfterDamage = healthAfterDamage;
@@ -133,16 +135,16 @@ export default class AutoHealer {
 
             if (!forcedSoldier) {
                 this.heal();
-                ModManager.brainState.healingResponse = "instant random hat + heal";
+                brain.healingResponse = "instant random hat + heal";
                 return;
             }
 
-            if (healthAfterSoldier <= 0) {
+            if (!ctx.canSoldier || healthAfterSoldier <= 0) {
                 this.heal();
-                ModManager.brainState.healingResponse = "instant soldier + heal";
+                brain.healingResponse = "instant soldier + heal";
             } else {
                 this.requiredSurvivalHat = STORE_HAT_MAP.SOLDIER_HELMET;
-                ModManager.brainState.healingResponse = "instant soldier + no heal";
+                brain.healingResponse = "instant soldier + no heal";
             }
 
             return;
@@ -150,17 +152,17 @@ export default class AutoHealer {
 
         if (willDieIfDoNothing) {
             if (allowDefensiveHats && planned === STORE_HAT_MAP.EMP_HELMET && ctx.canEMP && healthAfterDamage + ctx.empDamage > 0) {
-                ModManager.brainState.healingResponse = "0shame emp anti";
+                brain.healingResponse = "0shame emp anti";
             } else if (allowDefensiveHats && planned === STORE_HAT_MAP.SOLDIER_HELMET && ctx.canSoldier && healthAfterSoldier > 0) {
-                ModManager.brainState.healingResponse = "0shame soldier anti";
+                brain.healingResponse = "0shame soldier anti";
             } else {
                 this.heal();
-                ModManager.brainState.healingResponse = "instant heal";
+                brain.healingResponse = "instant heal";
                 return;
             }
         }
 
-        if (player.health < player.maxHealth) {
+        if (health < player.maxHealth) {
             this.healIfNoShame();
         }
     }

@@ -37,7 +37,10 @@ export default class MovementManager {
         this.sentMovePacket = true;
     }
 
-    private static readonly decentGearBuf: [number, number, number] = [STORE_HAT_MAP.BOOSTER_HAT, 0, 0];
+    private static readonly decentGearBuf: [number, undefined, undefined] = [STORE_HAT_MAP.BOOSTER_HAT, undefined, undefined];
+    private static projectionDir = 0;
+    private static projectionCos = 1;
+    private static projectionSin = 0;
     private static readonly projectBuf: Point = { x: 0, y: 0 };
     private static readonly finalProjectBuf: Point = { x: 0, y: 0 };
 
@@ -69,8 +72,14 @@ export default class MovementManager {
         const momentumY = player.next_position.y - realPos.y;
 
         const accelDist = ScriptConfig.PLAYER_SPEED * spdMult * delta * delta;
-        const accelX = Math.cos(moveDir) * accelDist;
-        const accelY = Math.sin(moveDir) * accelDist;
+        // Held movement keys often give the same direction for many ticks.
+        if (!Object.is(moveDir, MovementManager.projectionDir)) {
+            MovementManager.projectionCos = Math.cos(moveDir);
+            MovementManager.projectionSin = Math.sin(moveDir);
+            MovementManager.projectionDir = moveDir;
+        }
+        const accelX = MovementManager.projectionCos * accelDist;
+        const accelY = MovementManager.projectionSin * accelDist;
 
         let travelX: number;
         let travelY: number;
@@ -142,19 +151,17 @@ export default class MovementManager {
         const player = Client.player;
 
         if (!pool.closeObjects.length) return false;
-        const decentGear = this.decentGearBuf;
-        decentGear[1] = HatSystem.wornTail();
-        decentGear[2] = player.weaponIndex;
 
         const realPos = player.real_position;
         const finalProjection = this.finalProjectBuf;
-        const project = this.project(player, moveDir, false, decentGear, this.projectBuf, finalProjection);
+        const project = this.project(player, moveDir, false, this.decentGearBuf, this.projectBuf, finalProjection);
         const minX = Math.min(realPos.x, project.x, finalProjection.x);
         const maxX = Math.max(realPos.x, project.x, finalProjection.x);
         const minY = Math.min(realPos.y, project.y, finalProjection.y);
         const maxY = Math.max(realPos.y, project.y, finalProjection.y);
         const reach = Math.max(maxX - minX, maxY - minY) + PLAYER_RADIUS;
         const closeObjects = pool.placementCandidates(realPos, reach, finalProjection);
+        if (!closeObjects.length) return false;
         const shouldIgnoreMyTeleports = Menu.getValue("safeWalkIgnoreMyTps");
         const safeWalkIgnoreAllyBoostPads = Menu.getValue("safeWalkIgnoreAllyBoostPads");
         const cactusMinY = ScriptConfig.MAP_SIZE - ScriptConfig.SNOW_BIOME_TOP;
