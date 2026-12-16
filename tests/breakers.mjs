@@ -259,9 +259,40 @@ const attackerCases = {
     "AutoAttacker active, Katana only": { weapons: [W.KATANA], enemy: ENEMY(), ...AUTO_ATTACKER },
     "Break Trap First on, Polearm only": { weapons: [W.POLEARM], enemy: ENEMY(), ...AUTO_ATTACKER, options: { ...AUTO_ATTACKER.options, trapBreakFirst: true } }
 };
-if (process.argv.includes("--report")) Object.assign(cases, attackerCases);
+const extraCases = {
+    "GH + Katana, defense forces Soldier": { weapons: [W.KATANA, W.GH], enemy: ENEMY(), threat: 110 },
+    "GH + Katana, enemy near, adjacent spike": { weapons: [W.KATANA, W.GH], enemy: ENEMY(), spikeAt: Math.PI / 2 },
+    "Polearm only, no enemy": { weapons: [W.POLEARM] },
+    "Katana only, no enemy": { weapons: [W.KATANA] }
+};
+Object.assign(cases, attackerCases, extraCases);
 
 const report = process.argv.includes("--report");
+if (process.argv.includes("--bench")) {
+    // Times the real ModManager.main tick only (the harness server step is excluded).
+    // Add node --trace-gc to count garbage collections over the same ticks.
+    const benches = {
+        "trapped, enemy near, spike, AutoAttacker": { weapons: [W.POLEARM, W.GH], enemy: ENEMY(), spikeAt: Math.PI / 2, ...AUTO_ATTACKER },
+        "trapped, no enemy": { weapons: [W.POLEARM, W.GH] }
+    };
+    for (const [name, setup] of Object.entries(benches)) {
+        const f = fixture(setup);
+        const main = f.mod.main.bind(f.mod), samples = [];
+        let timing = false;
+        f.mod.main = () => {
+            const t = performance.now();
+            main();
+            if (timing) samples.push(performance.now() - t);
+        };
+        for (let i = 0; i < 300; i++) f.tick();
+        timing = true;
+        for (let i = 0; i < 3000; i++) f.tick();
+        samples.sort((a, b) => a - b);
+        const q = p => (samples[Math.ceil(samples.length * p) - 1] * 1000).toFixed(1);
+        console.log(`tick bench (${name}), 3000 ticks, µs p50/p95/p99/max: ${q(.5)} / ${q(.95)} / ${q(.99)} / ${q(1)}`);
+    }
+    process.exit(0);
+}
 const results = {};
 for (const [name, setup] of Object.entries(cases)) {
     const r = play(setup);
@@ -273,5 +304,77 @@ for (const [name, setup] of Object.entries(cases)) {
     }
 }
 if (report) process.exit(0);
+
+const hitTicks = r => r.log.flatMap((t, i) => t.hit?.length ? [i] : []);
+const line = (name, r) => `${name}: wasted ${r.wasted}, swings ${r.swings}, broke at tick ${r.brokeAt}, longest ready gap ${r.maxGap}`;
+
+// Rule 1: no threat, so no ready tick may pass without a hit.
+for (const name of ["no enemy near (GH + Polearm)", "one-shot enemy near, defense lets Tank, no spike", "Tank Gear not owned",
+    "Great Hammer + Katana (double hit)", "Great Hammer + Polearm", "Polearm only, no enemy", "Katana only, no enemy"]) {
+    assert.equal(results[name].wasted, 0, `${name}: wasted ready ticks`);
+    console.log("PASS: " + line(name, results[name]));
+}
+
+// Rule 2: with a threat, at most 1 wasted ready tick per hit, and the breaker hits (trap, or the spike next to us)
+// by the third ready tick in a row.
+for (const name of ["one-shot enemy near, defense lets Tank, adjacent spike", "one-shot enemy near, defense forces Soldier (Tank unusable)",
+    "GH + Katana, defense forces Soldier", "GH + Katana, enemy near, adjacent spike",
+    "AutoAttacker active, GH + Polearm", "AutoAttacker active, GH + Katana", "Break Trap First on, Polearm only"]) {
+    const r = results[name];
+    assert.ok(r.swings > 0 && r.wasted <= r.swings, `${name}: wasted ${r.wasted} > hits ${r.swings}`);
+    assert.ok(r.maxGap <= 2, `${name}: ${r.maxGap} ready ticks in a row without a hit`);
+    console.log("PASS: " + line(name, r));
+}
+
+// Tank rule: Tank Gear when it saves a hit, Soldier for the finishing hit (500 HP: 247.5 + 247.5 + a 75 Soldier hit).
+{
+    const r = results["no enemy near (GH + Polearm)"];
+    const hats = hitTicks(r).map(i => r.log[i].hat);
+    assert.deepEqual(hitTicks(r), [0, 5, 10], "GH hits every 5 ticks from the first ready tick");
+    assert.deepEqual(hats, [40, 40, 6], "Tank Gear on the hits it saves, Soldier on the last one");
+    assert.equal(r.brokeAt, 10);
+    assert.ok(!results["Tank Gear not owned"].log.some(t => t.hat === 40), "never Tank Gear when it is not owned");
+    console.log("PASS: Tank Gear only on hits it saves, never when not owned");
+}
+
+// Double hit: the Katana chip right after a Great Hammer hit breaks the trap one cycle early.
+{
+    const r = results["Great Hammer + Katana (double hit)"];
+    assert.ok(r.brokeAt !== -1 && r.brokeAt <= 6, `GH + Katana broke at tick ${r.brokeAt}`);
+    assert.ok(r.log.some(t => t.hit?.length && t.weapon === W.KATANA), "Katana chip hit the trap");
+    console.log("PASS: GH + Katana double hit breaks the trap by tick 6");
+}
+
+// Hold-off (user report 2026-12-10): with the threat kept up, wait at most MAX_HOLD_OFF_TICKS (2) for Tank once,
+// then hit with Soldier on every ready tick (underPressure).
+{
+    const r = results["one-shot enemy near, defense forces Soldier (Tank unusable)"];
+    assert.deepEqual(hitTicks(r), [2, 7, 12, 17], "one 2-tick hold-off, then a hit on every ready tick");
+    assert.ok(r.log.every(t => t.hat !== 40), "Soldier stays on while defense needs it");
+    console.log("PASS: forced Soldier holds off once (2 ticks), then hits on every ready tick");
+}
+
+// Anti pre-hit with a spike next to us: at most one held tick before each hit.
+{
+    const r = results["one-shot enemy near, defense lets Tank, adjacent spike"];
+    const held = r.log.filter(t => t.activity.includes("antiPreHit")).length;
+    assert.ok(held <= r.swings, `antiPreHit held ${held} ticks for ${r.swings} hits`);
+    console.log(`PASS: anti pre-hit holds ${held} ticks for ${r.swings} hits`);
+}
+
+// Packets: weapon (z) and hat (c) reach the server before the aim (D) and the hit toggle (K) of the same tick.
+for (const [name, r] of Object.entries(results)) {
+    for (const t of r.log) {
+        const order = t.packets.replace(/[^zcDK]/g, "");
+        assert.match(order, /^z*c*D*K?$/, `${name}: packet order ${t.packets}`);
+    }
+}
+console.log("PASS: z and c before D and K on every tick");
+
+// Suspect 1, not fixed (needs a decision): a kill module takes the hit before AutoBreaker.main
+// (CombatController.main), and yieldsToBreaker only yields with a spike next to us or Break Trap First on.
+// With a primary-only loadout the breaker is starved for as long as the module keeps attacking.
+for (const name of ["AutoAttacker active, Polearm only", "AutoAttacker active, Katana only"])
+    console.log("KNOWN (suspect 1, not fixed): " + line(name, results[name]));
 
 console.log("PASS: breaker harness");
