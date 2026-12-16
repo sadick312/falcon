@@ -2321,3 +2321,33 @@ ${requestBlock}
     assert.ok(/static yieldsToBreaker\(\) \{\s*if \(!Client\.player\.trap\) return false;\s*return this\.allSpikesBuffer\.length > 0 \|\|/.test(ab), "yieldsToBreaker keeps the trapped-next-to-a-spike rule");
     console.log("PASS: feature arbitration (AutoGrinder, AutoMiller, AutoPlacer, AutoPlay, AutoBreaker, weapon reselect)");
 }
+
+// Render loop isolation: a throwing overlay loses only itself; the next frame is scheduled before anything else in finally
+{
+    const { transformSync } = await import("esbuild");
+    const rs = fs.readFileSync(path.join(MOD_SRC, "rendering", "RendererSystem.ts"), "utf8");
+    const overlay = rs.match(/    private static overlay\([\s\S]*?\n    \}/)?.[0];
+    const recover = rs.match(/    private static recoverRender\([\s\S]*?\n    \}/)?.[0];
+    assert.ok(overlay && recover, "RendererSystem.overlay / recoverRender not found");
+    const js = transformSync(`class R {\n    static renderErrorCount = 0;\n${overlay}\n${recover}\n}\nthis.R = R;`, { loader: "ts" }).code;
+    const calls = [], errors = [];
+    const ctx = {
+        console: { error: msg => errors.push(msg) },
+        WindowResizer: { screenTransform: "T" },
+        mainContext: { restore() { calls.push("restore"); }, setTransform(t) { calls.push("set " + t); }, globalAlpha: 0.5 }
+    };
+    vm.runInNewContext(js, ctx);
+    const drawn = [];
+    for (let frame = 0; frame < 3; frame++) {
+        ctx.R.overlay(() => { throw new Error("broken overlay"); });
+        ctx.R.overlay((a, b) => drawn.push(a + b), 2, 3);
+    }
+    assert.deepEqual(drawn, [5, 5, 5], "the overlay after a broken one still draws every frame, with its arguments");
+    assert.equal(ctx.R.renderErrorCount, 3);
+    assert.equal(errors.length, 1, "errors are throttled (first, then every 120th)");
+    assert.equal(ctx.mainContext.globalAlpha, 1, "context state is reset after a throw");
+    assert.ok(calls.includes("set T"), "screen transform is restored after a throw");
+    assert.ok(/\} finally \{\s*\/\/[^\n]*\n\s*requestAnimationFrame\(this\.boundRenderGame\);/.test(rs), "the next frame is requested first in finally");
+    assert.equal(rs.match(/requestAnimationFrame\(this\.boundRenderGame\)/g).length, 1, "only one frame request per frame");
+    console.log("PASS: a throwing overlay renderer loses only itself; the frame loop is rescheduled before anything can throw");
+}

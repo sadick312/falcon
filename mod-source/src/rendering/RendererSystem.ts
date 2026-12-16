@@ -159,22 +159,23 @@ export default class RendererSystem {
             drawObjectLayer(delta, 2, renderOwnership, buildingOverlay);
             drawObjectLayer(delta, 3, renderOwnership, buildingOverlay);
 
-            renderBuildingHealth();
-            renderPlacements(delta);
+            // Overlays run one by one: a throwing overlay only loses itself for that frame, not every later layer.
+            this.overlay(renderBuildingHealth);
+            this.overlay(renderPlacements, delta);
             renderMapBorders(mainContext);
 
             mainContext.globalAlpha = 1;
             mainContext.fillStyle = Menu.getValue("nightMode") ? this.NIGHT_OVERLAY_DARK : this.NIGHT_OVERLAY_LIGHT;
             mainContext.fillRect(0, 0, RenderingConfig.maxScreenWidth, RenderingConfig.maxScreenHeight);
 
-            renderAutoPlayMovementLine();
-            renderAutoPushVisuals();
-            renderPathfindPath();
+            this.overlay(renderAutoPlayMovementLine);
+            this.overlay(renderAutoPushVisuals);
+            this.overlay(renderPathfindPath);
 
-            renderNames();
-            renderPlayerChats(delta);
-            renderText(delta);
-            renderOneTickLine(xOffset, yOffset);
+            this.overlay(renderNames);
+            this.overlay(renderPlayerChats, delta);
+            this.overlay(renderText, delta);
+            this.overlay(renderOneTickLine, xOffset, yOffset);
 
             const replayPlayer = Client.mode === "replay" && Client.player;
             if (replayPlayer) {
@@ -188,19 +189,13 @@ export default class RendererSystem {
                 );
             }
 
-            renderMinimap();
+            this.overlay(renderMinimap);
         } catch (err) {
-            this.renderErrorCount++;
-            if (this.renderErrorCount === 1 || this.renderErrorCount % 120 === 0) {
-                console.error(`[Falcon] renderGame error (x${this.renderErrorCount}):`, err);
-            }
-            // A throw can skip restore(): unwind leaked save()s (restore on an empty stack is a no-op) and put the
-            // screen transform back; identity here left the whole game mis-scaled until the window was resized
-            for (let i = 0; i < 32; i++) mainContext.restore();
-            if (WindowResizer.screenTransform) mainContext.setTransform(WindowResizer.screenTransform);
-            else mainContext.setTransform(1, 0, 0, 1, 0, 0);
-            mainContext.globalAlpha = 1;
+            this.recoverRender(err);
         } finally {
+            // First, so a throw below can never stop the frame loop.
+            requestAnimationFrame(this.boundRenderGame);
+
             if (TickProfiler.enabled) TickProfiler.record("render frame", performance.now() - frameStart);
 
             if (isReplay && PacketReplayer.slowTime !== 0)
@@ -213,9 +208,29 @@ export default class RendererSystem {
                 const pauseMaterialIcon = pauseIcon.querySelector(".material-symbols-outlined");
                 if (pauseMaterialIcon) pauseMaterialIcon.innerHTML = "play_arrow";
             }
-
-            requestAnimationFrame(this.boundRenderGame);
         }
+    }
+
+    // Function reference plus numbers: no closure is allocated per frame.
+    private static overlay(draw: (a: number, b: number) => void, a = 0, b = 0) {
+        try {
+            draw(a, b);
+        } catch (err) {
+            this.recoverRender(err);
+        }
+    }
+
+    private static recoverRender(err: unknown) {
+        this.renderErrorCount++;
+        if (this.renderErrorCount === 1 || this.renderErrorCount % 120 === 0) {
+            console.error(`[Falcon] renderGame error (x${this.renderErrorCount}):`, err);
+        }
+        // A throw can skip restore(): unwind leaked save()s (restore on an empty stack is a no-op) and put the
+        // screen transform back; identity here left the whole game mis-scaled until the window was resized
+        for (let i = 0; i < 32; i++) mainContext.restore();
+        if (WindowResizer.screenTransform) mainContext.setTransform(WindowResizer.screenTransform);
+        else mainContext.setTransform(1, 0, 0, 1, 0, 0);
+        mainContext.globalAlpha = 1;
     }
 
     private static renderErrorCount = 0;
