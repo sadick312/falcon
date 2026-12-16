@@ -2,24 +2,30 @@
 
 Date: 2026-12-09. Branch read: `chore/moomodding-only` (PR #36 stack). Static analysis only: nothing here was run in the game.
 
+**Update 2026-12-16** (static, against `mod-source/src/core/menu/menuContent.ts` at commit `2bb9fe6`):
+- 12 new settings added (marked *new*): 6 Combat, 3 Utility, 2 Visual, 1 Configs. Total is now 94.
+- New modules: `MultiTrapRingPlacer` (placing) and `ShameGrinder` (combat).
+- Fixed findings: F2 (Shame Grind now wired), F4 (all 7 toggles now have a default), F7 (per-module error isolation).
+- Not rechecked: the line numbers of the older rows, the file counts in "How this was built", and sections 3 and 4.
+
 **Status legend**
 - **wired**: the setting or module is read or called from live code (evidence given). This does not prove it works in game (NEEDS MANUAL TEST).
 - **dead**: nothing reads or calls it.
 - **suspect**: wired, but the code shows a concrete problem. See "Findings" below.
 
 How this was built:
-- 82 settings were parsed from `menuContent` in `mod-source/src/core/menu/Menu.ts:295-1096`. Each id was searched across `src/`.
+- 82 settings were parsed from `menuContent` in `mod-source/src/core/menu/Menu.ts:295-1096`. Each id was searched across `src/`. (`menuContent` now lives in `core/menu/menuContent.ts`.)
 - Imports were followed from `src/index.ts`, using the tsconfig path aliases: all 179 `.ts`/`.js` files are reachable. The 5 that are not are `.d.ts` type files. **No dead source files.**
 
 ---
 
-## 1. Settings and toggles (82)
+## 1. Settings and toggles (94)
 
 Columns:
 - **read in**: the first code locations that read the setting (`+n` = more).
 - **default**: the menu's `status` value. `undefined` = no default, so the setting starts off.
 
-### Combat (35)
+### Combat (41)
 | id | label | type | default | read in | status |
 |---|---|---|---|---|---|
 | `velocityHits` | Velocity Hits | toggle | true | VelocityAttacker.ts:33 | wired |
@@ -36,14 +42,15 @@ Columns:
 | `projectileSync` | Projectile Sync | toggle | true | ProjectileSyncer.ts:29 | wired |
 | `turretGearKB` | Turret Gear Knockback | toggle | true | TurretGearKnockbacker.ts:56 | wired |
 | `barbKnockback` | Barbarian Knockback | toggle | true | BarbarianKnockbacker.ts:52 | wired |
-| `shameGrind` | Shame Grind | toggle | false | — | **dead** (F2) |
+| `shameGrind` | Shame Grind | toggle | false | ShameGrinder.ts:60, AutoPlacer.ts:46, Placer.ts:35, Angle.ts:67 +5 | wired (F2 fixed) |
 | `appleInsta` | Apple Insta | toggle | true | AppleInstakiller.ts:30 | wired |
 | `appleInstaWhileTrapped` | Allow While Trapped | toggle | true | AppleInstakiller.ts:51 | wired |
 | `appleAllowsLowDamagePri` | Allow Low Damage Primaries | toggle | true | AppleInstakiller.ts:78, SpikeTicker.ts:53 | wired |
 | `spikeTick` | Spike Tick | toggle | true | SpikeTicker.ts:43 | wired |
-| `autoPlacing` | Auto Place | toggle | **undefined** | ObjectManager.ts:193, PlacementSystem.ts:212, AppleInstakiller.ts:48 +2 | **suspect** (F4) |
+| `autoPlacing` | Auto Place | toggle | false | ObjectManager.ts:193, PlacementSystem.ts:212, AppleInstakiller.ts:48 +2 | wired (F4 fixed) |
 | `autoPlaceRange` | Range | slider 100..1200 | 400 | ObjectManager.ts:194, PlacementSystem.ts:213, AutoPlacer.ts:126 | wired |
 | `angleFinderLevel` | Angle Finder Level | slider 1..10 | 7 | AngleFinder.ts:545 | wired |
+| `prioritizeCombatPlacements` | Prioritize Combat Placements *(new)* | toggle | false | PlacementSystem.ts:398, AutoPlacer.ts:280, Placer.ts:65 | wired |
 | `twoTickPlacements` | Two Tick Placements | toggle | false | AutoPlacer.ts:149 | wired |
 | `preplacer` | Preplacements | toggle | true | AutoPlacer.ts:141 | wired |
 | `replacer` | Replacements | toggle | true | ObjectManager.ts:193, AppleInstakiller.ts:49, SpikeTicker.ts:42 | wired |
@@ -54,25 +61,33 @@ Columns:
 | `autoPush` | Auto Push | toggle | true | AutoPusher.ts:64 | wired |
 | `autoPushRange` | Range | slider 100..300 | 250 | AutoPusher.ts:70 | wired |
 | `renderAutoPushingPathfindingLine` | Render Pathfinding Line | toggle | true | renderPathfindPath.ts:10 | wired |
+| `multiTrapRingPush` | Multi-Trap Ring Push *(new)* | toggle | false | AutoPusher.ts:102, MultiTrapRingPlacer.ts:103, renderPathfindPath.ts:14 +2 | wired |
+| `multiTrapRingCount` | Ring Trap Count *(new)* | slider 2..6 | 4 | MultiTrapRingPlacer.ts:125 | wired |
+| `multiTrapRingHold` | Ring Hold & Seal *(new)* | toggle | true | AutoPusher.ts:589, :605 | wired |
+| `multiTrapRingChain` | Chain-Trap on Break *(new)* | toggle | true | AutoPusher.ts:554, :578 | wired |
+| `multiTrapRingMultiTarget` | Multi-Target Fallback *(new)* | toggle | true | AutoPusher.ts:102 | wired |
 | `speedNearEnemy` | Speed Near Enemy | toggle | true | HatSystem.ts:363 | wired |
 | `antiBull` | Anti Bull | toggle | false | AntiBuller.ts:71, HatSystem.ts:347 | wired |
 | `forceAntiBull` | Force Spike Gear | toggle | true | AntiBuller.ts:108 | wired |
 
-### Utility (15)
+### Utility (18)
 | id | label | type | default | read in | status |
 |---|---|---|---|---|---|
-| `autoGrind` | Auto Grinding | toggle | **undefined** | CombatController.ts:207, AutoGrinder.ts:25 +2 | **suspect** (F4) |
+| `autoGrind` | Auto Grinding | toggle | false | CombatController.ts:207, AutoGrinder.ts:25 +2 | wired (F4 fixed) |
 | `grindPrimaryLimit` | Primary Limit | slider 0..3 | 2 | AutoGrinder.ts:34 | wired |
 | `grindSecondaryLimit` | Secondary Limit | slider 0..3 | 1 | AutoGrinder.ts:35 | wired |
+| `manualGatherAim` | Manual Gather Mouse Aim *(new)* | toggle | false | ModManager.ts:250 | wired |
 | `autoBuy` | Auto Buy | toggle | true | AutoBuyer.ts:58 | wired |
 | `autoUpgrade` | Auto Upgrade | toggle | true | updateUpgrades.ts:50 | wired |
 | `7thSlot` | 7th Slot | select | 38 (38 Teleport, 33 Turret, 35 Healing Pad, 37 Blocker, 34 Platform) | updateUpgrades.ts:55 | wired |
+| `allLateWeapons` | All Age 8/9 Items *(new)* | toggle | true | upgradeChoices.ts:16 | wired |
 | `packetBudgetStrictness` | Packet Budget Strictness | slider 2..4 | 2 | PacketTracker.ts:124 | wired |
 | `packetBudgetLimit` | Packet Budget Limit | slider 40..110 | 80 | PacketTracker.ts:38 | wired |
 | `artificialPing` | Artificial Ping | toggle | false | Socket.ts:82, Socket.ts:172 | wired |
 | `artificialPingAmt` | Artificial Amount | slider 10..80 | 35 | Socket.ts:87 | wired |
 | `autoBreak` | Auto Break | toggle | true | CombatController.ts:183, AutoBreaker.ts:363 | wired |
-| `autoRespawn` | Auto Respawn | toggle | **undefined** | SocketListener.ts:521 | **suspect** (F4) |
+| `trapBreakFirst` | Break Trap First *(new)* | toggle | false | AutoBreaker.ts:393 | wired |
+| `autoRespawn` | Auto Respawn | toggle | false | SocketListener.ts:521 | wired (F4 fixed) |
 | `killChat` | Kill Chat | toggle | false | SocketListener.ts:399 | wired |
 | `autoPlay` | Auto Play | toggle | false | MovementManager.ts:159, ModManager.ts:419 | wired |
 | `followTo` | Follow | number -1..500 | -1 | ModManager.ts:421 | wired |
@@ -92,11 +107,11 @@ Columns:
 | `defensiveKB` | Defensive Knockbacks | toggle | true | DefensiveKnockbacker.ts:32 | wired |
 | `defKBRequireTurret` | Require Turret Bullet | toggle | true | DefensiveKnockbacker.ts:33 | wired |
 
-### Visual (17)
+### Visual (19)
 | id | label | type | default | read in | status |
 |---|---|---|---|---|---|
 | `buildingHealthBar` | Building Health Bars | toggle | true | renderBuildingHealth.ts:13 | wired |
-| `buildingHealthAlwaysShow` | Always Show | toggle | **undefined** | renderBuildingHealth.ts:21 | suspect (F4) |
+| `buildingHealthAlwaysShow` | Always Show | toggle | false | renderBuildingHealth.ts:21 | wired (F4 fixed) |
 | `buildingOverlay` | Draw Building Overlay | toggle | true | SpriteCache.ts:49 | wired |
 | `renderPlacements` | Render Placement | toggle | true | renderPlacements.ts:15 | wired |
 | `renderPacketCounter` | Render Packet Count | toggle | true | renderNames.ts:22 | wired |
@@ -107,17 +122,20 @@ Columns:
 | `renderGrid` | Render Grid | toggle | true | renderGrid.ts:7 | wired |
 | `staticGrid` | Static Grid | toggle | false | renderGrid.ts:16 | wired |
 | `nightMode` | Night Mode | toggle | false | RendererSystem.ts:153 | wired |
+| `clampRemoteMotion` | Clamp Remote Motion *(new)* | toggle | false | CameraManager.ts:30 | wired |
+| `performanceMode` | Performance Mode *(new)* | toggle | false | WindowResizer.ts:17, RendererSystem.ts:115 | wired |
 | `reloadBars` | Reload Bars | toggle | true | renderNames.ts:19 | wired |
-| `renderTurretReload` | Render Turret Gear Reload | toggle | **undefined** | renderNames.ts:21 | suspect (F4) |
+| `renderTurretReload` | Render Turret Gear Reload | toggle | false | renderNames.ts:21 | wired (F4 fixed) |
 | `renderShameCounter` | Shame Counter | toggle | true | renderNames.ts:20 | wired |
-| `stackedText` | Stacked Text | toggle | **undefined** | PlayerUpdateEvent.ts:138, SocketListener.ts:277 | suspect (F4) |
+| `stackedText` | Stacked Text | toggle | false | PlayerUpdateEvent.ts:138, SocketListener.ts:277 | wired (F4 fixed) |
 | `renderNames` | Render Names | toggle | true | renderNames.ts:24 | wired |
 
-### Configs (3) and Experimentals (1)
+### Configs (4) and Experimentals (1)
 | id | label | type | default | read in | status |
 |---|---|---|---|---|---|
 | `improvementLogging` | Development Analytics | toggle | true | SocketListener.ts:138 | wired, but sends nothing (F8) |
-| `improvementLoggingLCopy` | Download Local Copy | toggle | **undefined** | SocketListener.ts:123 | suspect (F4) |
+| `improvementLoggingLCopy` | Download Local Copy | toggle | false | SocketListener.ts:123 | wired (F4 fixed) |
+| `recordLocalReplay` | Local Replay *(new)* | toggle | true | PacketRecorder.ts:38 | wired; applies on reconnect |
 | `autoSaveSettings` | Auto Save Configs | toggle | true | Menu.ts:1247, Menu.ts:1386 | suspect (F5) |
 | `prenorounding` | preplacer dont round | toggle | false | AutoPlacer.ts:103 | wired |
 
@@ -138,13 +156,14 @@ Order: `preTick`, `resolveQueuedActions`, `updateStates`, `GameEventTracker.prep
 | AutoReplacer | placing/modules/AutoReplacer.ts (85) | re-places on a destroyed building's spot | ObjectManager.ts:202 | replacer (read in ObjectManager.ts:193) | wired |
 | AutoMiller | placing/modules/AutoMiller.ts (54) | places windmills | PlacementSystem.ts:209 | — | wired |
 | AutoGrinder | placing/modules/AutoGrinder.ts (122) | grinds (damages own buildings for gold/XP) | CombatController.ts:205 | autoGrind, grindPrimaryLimit, grindSecondaryLimit | wired |
+| MultiTrapRingPlacer *(new)* | placing/modules/MultiTrapRingPlacer.ts (327) | rings a trapped enemy with pit traps for Auto Push | PlacementSystem.ts:404 | multiTrapRingPush, multiTrapRingCount | wired |
 | AngleFinder | placing/AngleFinder.ts (654) | searches free placement angles | Placer, AutoPlacer (8 importers) | angleFinderLevel | wired |
 | AngleGrader + Grader | placing/AngleGrader.ts (23), grader-modules/Grader.ts (240) | scores candidate angles | AngleFinder | — | wired |
 | SpikeGrader / TrapGrader | grader-modules (261 / 47) | spike and trap scoring | Grader | — | wired; uses gold index (SpikeGrader.ts:85) |
 | Placer / PlacerUtils | placing/utils (137 / 99) | sends place packets | placing modules | — | wired |
 
 ### Combat core and modules (priorities 4-5)
-All 14 combat modules are in `AttackManager.modules` (`AttackManager.ts:39-54`). Each tick every module runs `init()` and `update()`, then `run()`. Each can add a graded attack queue. **The highest grade wins, and module order breaks ties** (`AttackManager.ts:173-197`). The modules run in this order (the number is their slot in that list, which is the tie-break order):
+All 15 combat modules are in `AttackManager.modules` (`AttackManager.ts:51-68`). Each tick every module runs `init()` and `update()`, then `run()`. Each can add a graded attack queue. **The highest grade wins, and module order breaks ties** (`AttackManager.ts:173-197`). The modules run in this order (the number is their slot in that list, which is the tie-break order):
 
 | # | module | file (lines) | toggles | status |
 |---|---|---|---|---|
@@ -159,14 +178,14 @@ All 14 combat modules are in `AttackManager.modules` (`AttackManager.ts:39-54`).
 | 9 | AutoMeleeSyncer | AutoMeleeSyncer.ts (86) | meleeSync, meleeSyncTarget | wired; gold index :51 |
 | 10 | TurretGearKnockbacker | TurretGearKnockbacker.ts (87) | turretGearKB | wired |
 | 11 | BarbarianKnockbacker | BarbarianKnockbacker.ts (87) | barbKnockback | wired |
-| 12 | AppleInstakiller | AppleInstakiller.ts (108) | appleInsta, appleInstaWhileTrapped, appleAllowsLowDamagePri | wired |
-| 13 | SpikeTicker | SpikeTicker.ts (73) | spikeTick | wired |
-| 14 | OneTicker | OneTicker.ts (299) | dynamicOneTick, oneTickIgnoreHats | wired; gold index :272 |
-| — | ShameGrinder | **file missing** | shameGrind | **dead** (F2) |
+| 12 | ShameGrinder *(new)* | ShameGrinder.ts (137) | shameGrind | wired (F2 fixed); Apple Insta waits while it grinds |
+| 13 | AppleInstakiller | AppleInstakiller.ts (108) | appleInsta, appleInstaWhileTrapped, appleAllowsLowDamagePri | wired |
+| 14 | SpikeTicker | SpikeTicker.ts (73) | spikeTick | wired |
+| 15 | OneTicker | OneTicker.ts (299) | dynamicOneTick, oneTickIgnoreHats | wired; gold index :272 |
 
 | core | file (lines) | what it does | called from | status |
 |---|---|---|---|---|
-| AttackManager | combat/core/AttackManager.ts (212) | runs combat modules and picks the attack sequence | ModManager.ts:536 | **suspect** (F7: one module's error stops all 14) |
+| AttackManager | combat/core/AttackManager.ts (373) | runs combat modules and picks the attack sequence | ModManager.ts:536 | wired (F7 fixed: per-module try/catch) |
 | AttackQueuePool | combat/core/AttackQueuePool.ts (66) | pooled attack queues (no per-tick allocation) | AttackManager + modules | wired |
 | CombatController | combat/core/CombatController.ts (248) | picks mode: autobreak / tankspam / bullspam / autogrind / object breaking / none; best weapon | ModManager.ts:537, :551 | wired |
 | AutoPusher | combat/core/AutoPusher.ts (335) | pushes enemies into spikes, pathfinding line | ModManager.ts:535 | wired |
@@ -203,7 +222,7 @@ All 14 combat modules are in `AttackManager.modules` (`AttackManager.ts:39-54`).
 | PacketRecorder | services/packet-recorder (254) | records sessions | wired |
 | Pathfinder (+ worker) | services/pathfinding (199 + 145) | Auto Play / Auto Push paths | wired |
 | WebhookSender | services/webhook-sender (44) | Discord-style upload; `WEBHOOK_URL = ""` | wired but inert (F8) |
-| Menu | core/menu/Menu.ts (1572) | 82 settings, save/load | wired |
+| Menu | core/menu/Menu.ts (1572) | 94 settings (defined in menuContent.ts), save/load | wired |
 | ServerBrowser / Loader / Hook / DisclaimerDisplay | ui/ | server list, start UI, input | wired |
 | RendererSystem + 26 render utils | rendering/ | all visual toggles | wired |
 
@@ -242,15 +261,12 @@ All 14 combat modules are in `AttackManager.modules` (`AttackManager.ts:39-54`).
   - `MovementPhysicsSimulator.ts:406-410` and `:437` loop `players.visible.all` starting at `placementMap.get(sid) + 1`, meaning "players updated after this one".
   - `visible.all` is not rebuilt each tick. `EntityHandler.add` skips players already present (`utils/constants/EntityHandler.ts:9-10`), and `remove` swaps in the last entry (`:30-46`). So the list is in first-seen order, not gold order (`PlayerUpdateEvent.ts:77`, `:107`, `:146`).
   - Effect: when more than one other player is near, knockback and position predictions can push against the wrong players. Needs manual or replay confirmation.
-- **F2 — `shameGrind` is dead.** The toggle (`Menu.ts:445`) has no reader, and `ShameGrinder.ts` does not exist in `src/`. FALCON_STATE notes a version (`fe8cbb7`) on remote branches.
+- **F2 — fixed (2026-12-16).** `ShameGrinder.ts` now exists and is slot 12 in `AttackManager.modules`. `shameGrind` is read there and in AutoPlacer, Placer and Angle. Was: the toggle had no reader and the file was missing.
 - **F3 — Gold index reads assume presence.** 13 sites use `placementMap.get(...)!`; see section 4. No crash, but a silent skip when a player is missing.
-- **F4 — 7 toggles have no default (`status` missing), so they start as `undefined` (off):**
-  - `autoPlacing` (Menu.ts:481): Auto Place, the top placing feature. It has been like this since the first commit, `ca93095`.
-  - `autoGrind` (:612), `autoRespawn` (:741), `buildingHealthAlwaysShow` (:908), `renderTurretReload` (:1010), `stackedText` (:1026), `improvementLoggingLCopy` (:1051).
-  - Saved settings still load. Only fresh installs and resets are affected.
+- **F4 — fixed (2026-12-16).** All 7 toggles now have `status: false` in `menuContent.ts`: `autoPlacing`, `autoGrind`, `autoRespawn`, `buildingHealthAlwaysShow`, `renderTurretReload`, `stackedText`, `improvementLoggingLCopy`. Was: no default, so they started as `undefined`.
 - **F5 — Turning off "Auto Save Configs" deletes `falcon-settings`** (`Menu.ts:1246-1250`). The next reload uses defaults. This may be on purpose; confirm.
 - **F6 — The recent-server key is `key:region:name` split on `:`** (`Client.ts:115`, `ui/Loader.ts:84`, `:103`). A server name containing `:` gets cut. Minor.
-- **F7 — Combat error isolation is per tick step, not per module.** `AttackManager.main` calls all 14 modules with no try/catch (`AttackManager.ts:180-187`). The whole call is one `safe()` step (`ModManager.ts:536`). One module throwing for 50 ticks in a row turns off all combat until reload (`ModManager.ts:487-505`).
+- **F7 — fixed (2026-12-16).** Each module's `update()` and `run()` now has its own try/catch (`AttackManager.ts:300-325`). A module that throws 50 ticks in a row turns off only itself, until respawn, with a chat log message (`AttackManager.ts:262-275`). A module whose `update()` threw skips `run()` that tick. Was: one module's error could turn off all combat.
 - **F8 — Development Analytics is on by default but sends nothing.**
   - `improvementLogging` defaults to `true` (`SocketListener.ts:138`) and calls `WebhookSender.send` (`:139`). `WEBHOOK_URL` is `""`, so `send` returns at once (`WebhookSender.ts:4`, `:27`).
   - No URL or token is committed, and there is no rate limit.
