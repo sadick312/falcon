@@ -319,7 +319,7 @@ for (const name of ["no enemy near (GH + Polearm)", "one-shot enemy near, defens
 // by the third ready tick in a row.
 for (const name of ["one-shot enemy near, defense lets Tank, adjacent spike", "one-shot enemy near, defense forces Soldier (Tank unusable)",
     "GH + Katana, defense forces Soldier", "GH + Katana, enemy near, adjacent spike",
-    "AutoAttacker active, GH + Polearm", "AutoAttacker active, GH + Katana", "Break Trap First on, Polearm only"]) {
+    "AutoAttacker active, GH + Polearm", "AutoAttacker active, GH + Katana", "Break Trap First on, Polearm only", "AutoAttacker active, Katana only"]) {
     const r = results[name];
     assert.ok(r.swings > 0 && r.wasted <= r.swings, `${name}: wasted ${r.wasted} > hits ${r.swings}`);
     assert.ok(r.maxGap <= 2, `${name}: ${r.maxGap} ready ticks in a row without a hit`);
@@ -374,7 +374,7 @@ console.log("PASS: z and c before D and K on every tick");
 // Suspect 1, not fixed (needs a decision): a kill module takes the hit before AutoBreaker.main
 // (CombatController.main), and yieldsToBreaker only yields with a spike next to us or Break Trap First on.
 // With a primary-only loadout the breaker is starved for as long as the module keeps attacking.
-for (const name of ["AutoAttacker active, Polearm only", "AutoAttacker active, Katana only"])
-    console.log("KNOWN (suspect 1, not fixed): " + line(name, results[name]));
+// Katana only now yields to the breaker (user choice); Polearm only keeps the old behavior on purpose.
+console.log("KNOWN (suspect 1, Polearm kept as is): " + line("AutoAttacker active, Polearm only", results["AutoAttacker active, Polearm only"]));
 
 console.log("PASS: breaker harness");

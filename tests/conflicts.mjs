@@ -321,7 +321,7 @@ const PlacementSystem = loadTs("core/mod/combat/core/PlacementSystem", {
     class GO { constructor() { this.x = 0; this.y = 0; this.id = 0; this.scale = 0; this.health = 0; this.dmg = 0; } }
     const AB = loadTs("core/mod/defense/modules/AutoBreaker", {
         "@constants/GameObject": { __esModule: true, default: GO },
-        "@constants/items": { __esModule: true, default: { list: {}, weapons: {} }, LIST_ID_MAP: { PIT_TRAP: 15 }, WEAPON_ID_MAP: {} },
+        "@constants/items": { __esModule: true, default: { list: {}, weapons: {} }, LIST_ID_MAP: { PIT_TRAP: 15 }, WEAPON_ID_MAP: { KATANA: 3 } },
         "@core/Client": { __esModule: true, default: Client },
         "@core/logic/ObjectManager": { __esModule: true, default: { pool } },
         "@menu/Menu": { __esModule: true, default: { getValue: k => menuValues[k] } },
