@@ -16,15 +16,17 @@ export default class SpriteCache {
     }
 
     static getResSprite(obj: GameObject) {
-        const biomeID = (obj.y >= ScriptConfig.MAP_SIZE - ScriptConfig.SNOW_BIOME_TOP) ? 2 : ((obj.y <= ScriptConfig.SNOW_BIOME_TOP) ? 1 : 0);
-        const key = ((obj.type & 0xff) << 14) | (((obj.scale | 0) & 0xfff) << 2) | biomeID;
+        const { type, scale, y } = obj;
+        const snowTop = ScriptConfig.SNOW_BIOME_TOP;
+        const biomeID = y >= ScriptConfig.MAP_SIZE - snowTop ? 2 : y <= snowTop ? 1 : 0;
+        const key = ((type & 0xff) << 14) | ((scale & 0xfff) << 2) | biomeID;
 
         const cached = this.gameResSprites.get(key);
         if (cached)
             return cached;
 
         const canvas = document.createElement("canvas");
-        canvas.width = canvas.height = (obj.scale * 2.1) + RendererUtils.outlineWidth;
+        canvas.width = canvas.height = (scale * 2.1) + RendererUtils.outlineWidth;
 
         const tmpContext = canvas.getContext("2d");
         if (!tmpContext) return canvas;
@@ -35,7 +37,7 @@ export default class SpriteCache {
         tmpContext.strokeStyle = RendererUtils.outlineColor;
         tmpContext.lineWidth = RendererUtils.outlineWidth;
 
-        const renderer = resRenderers[obj.type];
+        const renderer = resRenderers[type];
         if (renderer) renderer(obj, tmpContext, biomeID);
 
         this.gameResSprites.set(key, canvas);
@@ -47,14 +49,9 @@ export default class SpriteCache {
 
     static getItemSprite(obj: GameObject | ListItem, asIcon?: boolean, buildingOverlay?: boolean) {
         const id = obj.id;
-        const isRedOverlay = Boolean(
-            obj.isGameObject &&
-            (obj.dmg || obj.trap) &&
-            (buildingOverlay !== undefined
-                ? buildingOverlay
-                : Menu.getValue("buildingOverlay")) &&
-            !Client.isFriendly(obj.ownerSID ?? -1)
-        );
+        const isRedOverlay = obj.isGameObject && (obj.dmg || obj.trap) &&
+            (buildingOverlay !== undefined ? buildingOverlay : Menu.getValue("buildingOverlay")) &&
+            !Client.isFriendly(obj.ownerSID ?? -1);
 
         const bucket = isRedOverlay ? this.itemSpritesRed : this.itemSpritesNormal;
         if (!asIcon) {
@@ -101,8 +98,14 @@ export default class SpriteCache {
     static renderIcons() {
         for (const icon of this.icons) {
             const img = document.createElement("img");
-            if (icon === "oneTickCrosshair" || icon === "crosshair") img.crossOrigin = "anonymous";
-            img.src = icon === "oneTickCrosshair" ? "https://i.imgur.com/0bpFKDO.png" : icon === "crosshair" ? "https://upload.wikimedia.org/wikipedia/commons/9/95/Crosshairs_Red.svg" : `../../img/icons/${icon}.png`;
+            if (icon === "oneTickCrosshair" || icon === "crosshair") {
+                img.crossOrigin = "anonymous";
+                img.src = icon === "oneTickCrosshair"
+                    ? "https://i.imgur.com/0bpFKDO.png"
+                    : "https://upload.wikimedia.org/wikipedia/commons/9/95/Crosshairs_Red.svg";
+            } else {
+                img.src = `../../img/icons/${icon}.png`;
+            }
 
             img.onload = () => {
                 img.isLoaded = true;

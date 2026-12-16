@@ -17,6 +17,24 @@ export function isOnScreen(x: number, y: number, s: number) {
 
 const RED_OVERLAY_HEX = "#890e0e";
 
+function loadSprite(src: string) {
+    const image = new Image();
+    image.crossOrigin = "anonymous";
+    image.onload = () => {
+        image.isLoaded = true;
+    };
+    image.src = src;
+    return image;
+}
+
+function drawTree(scale: number, ctx: CanvasRenderingContext2D, snow: boolean) {
+    ctx.fillStyle = snow ? "#e3f1f4" : "#9ebf57";
+    RendererUtils.drawStar(ctx, 7, 0, 0, scale * .7, scale);
+    const half = scale * .5;
+    ctx.fillStyle = snow ? "#fff" : "#b4db62";
+    RendererUtils.drawStar(ctx, 7, 0, 0, half * .7, half, false, true);
+}
+
 export const itemRenderers: Record<string, (obj: GameObject | ListItem, ctx: CanvasRenderingContext2D, objId: string) => void> = {
     apple: (obj, ctx) => {
         const leafDir = -(Math.PI / 2);
@@ -45,9 +63,9 @@ export const itemRenderers: Record<string, (obj: GameObject | ListItem, ctx: Can
     "poison spikes": (obj, ctx, objId) => renderSpike(obj, ctx, "#a5974c", objId.includes("red-overlay") ? RED_OVERLAY_HEX : "#c9b758", "#7b935d", 6),
     "spinning spikes": (obj, ctx, objId) => renderSpike(obj, ctx, "#a5974c", objId.includes("red-overlay") ? RED_OVERLAY_HEX : "#c9b758", "#939393", 6),
 
-    windmill: (obj, ctx) => renderWindmill(obj, ctx),
-    "faster windmill": (obj, ctx) => renderWindmill(obj, ctx),
-    "power mill": (obj, ctx) => renderWindmill(obj, ctx),
+    windmill: renderWindmill,
+    "faster windmill": renderWindmill,
+    "power mill": renderWindmill,
 
     mine: (obj, ctx) => {
         ctx.fillStyle = "#939393";
@@ -56,14 +74,7 @@ export const itemRenderers: Record<string, (obj: GameObject | ListItem, ctx: Can
         ctx.fillStyle = "#bcbcbc";
         RendererUtils.drawStar(ctx, 3, 0, 0, obj.scale * .55, obj.scale * .65, false, true);
     },
-    sapling: (obj, ctx) => {
-        for (let i = 0; i < 2; i++) {
-            const tmpScale = obj.scale * (!i ? 1 : .5);
-
-            ctx.fillStyle = !i ? "#9ebf57" : "#b4db62";
-            RendererUtils.drawStar(ctx, 7, 0, 0, tmpScale * .7, tmpScale, false, !!i);
-        }
-    },
+    sapling: (obj, ctx) => drawTree(obj.scale, ctx, false),
 
     "pit trap": (obj, ctx, objId) => {
         ctx.fillStyle = "#a5974c";
@@ -103,8 +114,8 @@ export const itemRenderers: Record<string, (obj: GameObject | ListItem, ctx: Can
         let tmpX = -(obj.scale / 2);
 
         for (let i = 0; i < tmpCount; ++i) {
-            RendererUtils.drawRect(ctx, tmpX - (tmpW / 2), 0, tmpW, obj.scale * 2);
-            tmpX += tmpS / tmpCount;
+            RendererUtils.drawRect(ctx, tmpX - (tmpW / 2), 0, tmpW, tmpS);
+            tmpX += tmpW;
         }
     },
 
@@ -147,14 +158,7 @@ export const itemRenderers: Record<string, (obj: GameObject | ListItem, ctx: Can
 };
 
 export const resRenderers: Record<number, (obj: GameObject, ctx: CanvasRenderingContext2D, biomeID: number) => void> = {
-    0: (obj, ctx, biomeID) => {
-        for (let i = 0; i < 2; i++) {
-            const tmpScale = obj.scale * (!i ? 1 : .5);
-
-            ctx.fillStyle = !biomeID ? (!i ? "#9ebf57" : "#b4db62") : (!i ? "#e3f1f4" : "#fff");
-            RendererUtils.drawStar(ctx, 7, 0, 0, tmpScale * .7, tmpScale, false, !!i);
-        }
-    },
+    0: (obj, ctx, biomeID) => drawTree(obj.scale, ctx, !!biomeID),
 
     1: (obj, ctx, biomeID) => {
         if (biomeID == 2) {
@@ -204,7 +208,6 @@ export default class RendererUtils {
 
     static healthBarWidth = 50;
     static healthBarPad = 4.5;
-
 
     static nameY = 34;
 
@@ -259,27 +262,18 @@ export default class RendererUtils {
         const factor = 1 - Math.min(Math.max(percent, 0), 1);
         if (factor === 0) return "#000000";
 
-        let cleanHex = hex.replace(/^#/, "");
+        const cleanHex = hex.startsWith("#") ? hex.slice(1) : hex;
         if (!/^(?:[0-9a-f]{3}|[0-9a-f]{6})$/i.test(cleanHex)) {
             return hex.startsWith("#") ? hex : `#${hex}`;
         }
-        if (cleanHex.length === 3) {
-            cleanHex = cleanHex
-                .split("")
-                .map((char) => char + char)
-                .join("");
-        }
-
-        const r = parseInt(cleanHex.slice(0, 2), 16);
-        const g = parseInt(cleanHex.slice(2, 4), 16);
-        const b = parseInt(cleanHex.slice(4, 6), 16);
-
-        const darkR = Math.round(r * factor);
-        const darkG = Math.round(g * factor);
-        const darkB = Math.round(b * factor);
-
-        const toHex = (val: number): string => val.toString(16).padStart(2, "0");
-        return `#${toHex(darkR)}${toHex(darkG)}${toHex(darkB)}`;
+        const rgb = parseInt(cleanHex, 16);
+        // A shorthand digit expands to two identical digits (0xf * 17 = 0xff).
+        const short = cleanHex.length === 3;
+        const r = short ? (rgb >> 8) * 17 : rgb >> 16;
+        const g = short ? ((rgb >> 4) & 15) * 17 : (rgb >> 8) & 255;
+        const b = short ? (rgb & 15) * 17 : rgb & 255;
+        const darker = (Math.round(r * factor) << 16) | (Math.round(g * factor) << 8) | Math.round(b * factor);
+        return `#${darker.toString(16).padStart(6, "0")}`;
     }
 
     static accessSprites: Record<number, HTMLImageElement> = {};
@@ -289,26 +283,12 @@ export default class RendererUtils {
         let tmpObj = this.accessPointers[id];
 
         if (!tmpObj) {
-            const accessory = store.accessories.find(e => e.id == id);
+            const accessory = store.accessoryMap.get(+id);
             if (!accessory) return;
             tmpObj = this.accessPointers[id] = accessory;
         }
 
-        let tmpAccessory = this.accessSprites[id];
-
-        if (!tmpAccessory) {
-            const tmpImage = new Image();
-            tmpImage.crossOrigin = "anonymous";
-
-            tmpImage.onload = () => {
-                tmpImage.isLoaded = true;
-            };
-
-            tmpImage.src = `../../img/accessories/access_${id}.png`;
-            this.accessSprites[id] = tmpImage;
-            tmpAccessory = tmpImage;
-        }
-
+        const tmpAccessory = this.accessSprites[id] ??= loadSprite(`../../img/accessories/access_${id}.png`);
         if (tmpAccessory.isLoaded) {
             const halfScale = tmpObj.scale / 2;
             mainContext.drawImage(tmpAccessory, -20 - (tmpObj.xOff ?? 0) - halfScale, -halfScale, tmpObj.scale, tmpObj.scale);
@@ -328,23 +308,11 @@ export default class RendererUtils {
         }
 
         const cache = isTopSprite ? this.skinTopSprites : this.skinSprites;
-        let tmpSkin = cache[id];
-
-        if (!tmpSkin) {
-            const tmpImage = new Image();
-            tmpImage.crossOrigin = "anonymous";
-
-            tmpImage.onload = () => {
-                tmpImage.isLoaded = true;
-            };
-
-            tmpImage.src = isTopSprite ? `../../img/hats/hat_${id}_top.png` : `../../img/hats/hat_${id}.png`;
-            cache[id] = tmpImage;
-            tmpSkin = tmpImage;
-        }
-
+        const tmpSkin = cache[id] ??= loadSprite(`../../img/hats/hat_${id}${isTopSprite ? "_top" : ""}.png`);
         if (tmpSkin.isLoaded) {
-            mainContext.drawImage(tmpSkin, -tmpObj.scale / 2, -tmpObj.scale / 2, tmpObj.scale, tmpObj.scale);
+            const scale = tmpObj.scale;
+            const offset = -scale / 2;
+            mainContext.drawImage(tmpSkin, offset, offset, scale, scale);
         }
 
         if (!parent && tmpObj.topSprite) {
@@ -361,15 +329,13 @@ export default class RendererUtils {
         const midY = (y + endY) / 2;
         const perpAngle = rotation + Math.PI / 2;
 
-        const controlX1 = midX + width * Math.cos(perpAngle);
-        const controlY1 = midY + width * Math.sin(perpAngle);
-        const controlX2 = midX - width * Math.cos(perpAngle);
-        const controlY2 = midY - width * Math.sin(perpAngle);
+        const dx = width * Math.cos(perpAngle);
+        const dy = width * Math.sin(perpAngle);
 
         ctx.beginPath();
         ctx.moveTo(x, y);
-        ctx.quadraticCurveTo(controlX1, controlY1, endX, endY);
-        ctx.quadraticCurveTo(controlX2, controlY2, x, y);
+        ctx.quadraticCurveTo(midX + dx, midY + dy, endX, endY);
+        ctx.quadraticCurveTo(midX - dx, midY - dy, x, y);
         ctx.closePath();
         ctx.fill();
         ctx.stroke();
@@ -384,8 +350,9 @@ export default class RendererUtils {
 
         ctx.beginPath();
         for (let i = 0; i < sides; i++) {
-            const x = centerX + radius * Math.cos(i * angleStep - Math.PI / 2);
-            const y = centerY + radius * Math.sin(i * angleStep - Math.PI / 2);
+            const angle = i * angleStep - Math.PI / 2;
+            const x = centerX + radius * Math.cos(angle);
+            const y = centerY + radius * Math.sin(angle);
 
             if (i == 0) {
                 ctx.moveTo(x, y);
@@ -465,20 +432,7 @@ export default class RendererUtils {
 
     static renderTool(obj: Weapon, variant: WeaponVariant, x: number, y: number, ctx: CanvasRenderingContext2D) {
         const key = (obj.id << 4) | variant.id;
-        let tmpSprite = this.toolSprites[key];
-
-        if (!tmpSprite) {
-            tmpSprite = new Image();
-            tmpSprite.crossOrigin = "anonymous";
-
-            tmpSprite.onload = () => {
-                tmpSprite.isLoaded = true;
-            };
-
-            tmpSprite.src = `../../img/weapons/${obj.src}${variant.src}.png`;
-            this.toolSprites[key] = tmpSprite;
-        }
-
+        const tmpSprite = this.toolSprites[key] ??= loadSprite(`../../img/weapons/${obj.src}${variant.src}.png`);
         if (tmpSprite.isLoaded) {
             ctx.drawImage(
                 tmpSprite,

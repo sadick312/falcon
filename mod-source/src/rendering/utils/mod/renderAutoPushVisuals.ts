@@ -5,10 +5,7 @@ import { mainContext } from "@rendering/RendererSystem";
 import RendererUtils from "@rendering/RendererUtils";
 
 export default function renderAutoPushVisuals() {
-    const player = Client.player;
-
-    if (!player) return;
-    if (!AutoPusher.autoPushing) return;
+    if (!AutoPusher.autoPushing || !Client.player) return;
 
     const target = AutoPusher.visuals.target;
     if (!target || !Number.isFinite(target.x) || !Number.isFinite(target.y)) return;

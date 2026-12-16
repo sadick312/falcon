@@ -30,9 +30,10 @@ export default function renderText(delta: number) {
         const screenY = text.y - yOffset;
         if (!isOnScreen(screenX, screenY, 120)) continue;
 
-        if (text.alpha !== activeAlpha) {
-            activeAlpha = text.alpha;
-            mainContext.globalAlpha = activeAlpha;
+        const alpha = text.alpha;
+        if (alpha !== activeAlpha) {
+            activeAlpha = alpha;
+            mainContext.globalAlpha = alpha;
         }
 
         const font = text.getFont();

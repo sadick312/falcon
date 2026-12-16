@@ -16,26 +16,19 @@ export function renderProjectile(x: number, y: number, obj: Projectile | IProjec
         let tmpSprite = projectileSprites[tmpSrc];
 
         if (!tmpSprite) {
-            tmpSprite = new Image();
-            tmpSprite.crossOrigin = "anonymous";
-
-            tmpSprite.onload = () => {
-                tmpSprite.isLoaded = true;
-            }
-
-            tmpSprite.src = `../../img/weapons/${tmpSrc}.png`;
-            projectileSprites[tmpSrc] = tmpSprite;
+            const image = new Image();
+            image.crossOrigin = "anonymous";
+            image.onload = () => {
+                image.isLoaded = true;
+            };
+            image.src = `../../img/weapons/${tmpSrc}.png`;
+            tmpSprite = projectileSprites[tmpSrc] = image;
         }
 
-        if (tmpSprite.isLoaded) {
-            ctx.drawImage(
-                tmpSprite,
-                x - (obj.scale / 2),
-                y - (obj.scale / 2),
-                obj.scale,
-                obj.scale
-            );
-        }
+        if (!tmpSprite.isLoaded) return;
+        const scale = obj.scale;
+        const half = scale / 2;
+        ctx.drawImage(tmpSprite, x - half, y - half, scale, scale);
     } else if (obj.indx == 1) {
         ctx.fillStyle = "#939393";
         RendererUtils.drawCircle(x, y, ctx, obj.scale);
@@ -53,31 +46,25 @@ export default function renderProjectiles(delta: number, layer: number) {
     const xOffset = buf[0];
     const yOffset = buf[1];
 
-    let drewAny = false;
     for (let i = 0; i < len; i++) {
         const proj = projectiles[i];
+        if (!proj?.active || proj.layer != layer) continue;
+        proj.update(delta);
+        if (!proj.active) continue;
 
-        if (proj && proj.active && proj.layer == layer) {
-            proj.update(delta);
-            if (!proj.active) continue;
+        const tmpX = proj.x - xOffset;
+        const tmpY = proj.y - yOffset;
+        if (!isOnScreen(tmpX, tmpY, proj.scale)) continue;
 
-            const tmpX = proj.x - xOffset;
-            const tmpY = proj.y - yOffset;
-
-            if (isOnScreen(tmpX, tmpY, proj.scale)) {
-                if (drewAny) WindowResizer.resetTransform(mainContext);
-                drewAny = true;
-                mainContext.translate(tmpX, tmpY);
-                mainContext.rotate(proj.dir);
-
-                renderProjectile(0, 0, proj, mainContext);
-            }
-        }
+        mainContext.translate(tmpX, tmpY);
+        mainContext.rotate(proj.dir);
+        renderProjectile(0, 0, proj, mainContext);
+        WindowResizer.resetTransform(mainContext);
     }
-    if (drewAny) WindowResizer.resetTransform(mainContext);
 
+    if (layer !== 1) return;
     const tick = ModManager.tick;
-    if (layer === 1 && tick !== lastCleanupTick && tick % 90 === 0) {
+    if (tick !== lastCleanupTick && tick % 90 === 0) {
         lastCleanupTick = tick;
         for (let i = 0; i < len; i++) {
             const proj = projectiles[i];

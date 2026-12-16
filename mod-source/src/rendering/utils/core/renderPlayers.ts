@@ -12,73 +12,71 @@ import items from "@constants/items";
 const failedRenders = new Map<number, string>();
 let lastSessionSid = -1;
 
-function canRender(player: { weaponIndex: number, buildIndex: number, skinIndex: number, tailIndex: number }) {
+type VisiblePlayer = (typeof PlayerManager.players.visible.all)[number];
+
+function renderKey(player: VisiblePlayer) {
+    return `${player.weaponIndex},${player.buildIndex},${player.skinIndex},${player.tailIndex}`;
+}
+
+function canRender(player: VisiblePlayer) {
     // unknown hats/accessories are skipped inside RendererUtils, so only the held item can break render
     return player.buildIndex >= 0 ? !!items.list[player.buildIndex] : !!items.weapons[player.weaponIndex];
 }
 
 export default function renderPlayers(delta: number, layer: number) {
     const players = PlayerManager.players.visible.all;
+    const mySID = Client.mySID;
+    if (mySID !== lastSessionSid) {
+        lastSessionSid = mySID;
+        if (failedRenders.size > 0) failedRenders.clear();
+    }
+    mainContext.globalAlpha = 1;
+    if (!players.length) return;
+
     const buf = CameraManager.getOffset();
     const xOffset = buf[0];
     const yOffset = buf[1];
-
-    const renderRealDir = Menu.getValue("renderRealDir");
-    const useInputDir = Client.mode === "normal" && !renderRealDir;
-    if (Client.mySID !== lastSessionSid) {
-        lastSessionSid = Client.mySID;
-        if (failedRenders.size > 0) failedRenders.clear();
-    }
+    const useInputDir = Client.mode === "normal" && !Menu.getValue("renderRealDir");
+    const skinStep = .002 * delta;
     const hasFailedRenders = failedRenders.size > 0;
 
-    mainContext.globalAlpha = 1;
     for (let i = 0, len = players.length; i < len; i++) {
         const player = players[i];
-        if (player.zIndex == layer) {
-            player.animate(delta);
-            player.skinRot = (player.skinRot + .002 * delta) % (Math.PI * 2);
+        if (player.zIndex != layer) continue;
+        player.animate(delta);
+        player.skinRot = (player.skinRot + skinStep) % (Math.PI * 2);
 
-            const screenX = player.render_position.x - xOffset;
-            const screenY = player.render_position.y - yOffset;
-            if (!isOnScreen(screenX, screenY, player.scale + 160)) continue;
+        const screenX = player.render_position.x - xOffset;
+        const screenY = player.render_position.y - yOffset;
+        if (!isOnScreen(screenX, screenY, player.scale + 160)) continue;
 
-            let renderKey = "";
-            let hadPriorFailure = false;
-            if (hasFailedRenders) {
-                const previousFailure = failedRenders.get(player.sid);
+        const previousFailure = hasFailedRenders ? failedRenders.get(player.sid) : undefined;
+        const key = previousFailure === undefined ? undefined : renderKey(player);
+        if (key !== undefined && key === previousFailure) continue;
 
-                if (previousFailure !== undefined) {
-                    renderKey = `${player.weaponIndex},${player.buildIndex},${player.skinIndex},${player.tailIndex}`;
-                    if (previousFailure === renderKey) continue;
-                    hadPriorFailure = true;
-                }
-            }
+        if (!canRender(player)) {
+            failedRenders.set(player.sid, key ?? renderKey(player));
+            console.error(`[Falcon] skipped drawing player ${player.sid}: unknown id (weapon ${player.weaponIndex}, build ${player.buildIndex}, skin ${player.skinIndex}, tail ${player.tailIndex})`);
+            continue;
+        }
+        if (previousFailure !== undefined) failedRenders.delete(player.sid);
 
-            if (!canRender(player)) {
-                renderKey = renderKey || `${player.weaponIndex},${player.buildIndex},${player.skinIndex},${player.tailIndex}`;
-                failedRenders.set(player.sid, renderKey);
-                console.error(`[Falcon] skipped drawing player ${player.sid}: unknown id (weapon ${player.weaponIndex}, build ${player.buildIndex}, skin ${player.skinIndex}, tail ${player.tailIndex})`);
-                continue;
-            }
-            if (hadPriorFailure) failedRenders.delete(player.sid);
+        mainContext.translate(screenX, screenY);
 
-            mainContext.translate(screenX, screenY);
+        const dir = useInputDir && mySID === player.sid
+            ? Input.getAttackDir()
+            : player.dir;
+        mainContext.rotate(dir + player.dirPlus);
 
-            const dir = useInputDir && Client.mySID === player.sid
-                ? Input.getAttackDir()
-                : player.dir;
-            mainContext.rotate(dir + player.dirPlus);
-
-            try {
-                player.render(mainContext);
-            } catch (error) {
-                renderKey = renderKey || `${player.weaponIndex},${player.buildIndex},${player.skinIndex},${player.tailIndex}`;
-                failedRenders.set(player.sid, renderKey);
-                console.error(`[Falcon] failed to render player ${player.sid} (${renderKey}):`, error);
-                mainContext.globalAlpha = 1;
-            } finally {
-                WindowResizer.resetTransform(mainContext);
-            }
+        try {
+            player.render(mainContext);
+        } catch (error) {
+            const failedKey = key ?? renderKey(player);
+            failedRenders.set(player.sid, failedKey);
+            console.error(`[Falcon] failed to render player ${player.sid} (${failedKey}):`, error);
+            mainContext.globalAlpha = 1;
+        } finally {
+            WindowResizer.resetTransform(mainContext);
         }
     }
 }

@@ -23,23 +23,19 @@ export default function renderBuildingHealth() {
 
     mainContext.globalAlpha = 1;
 
-    const buf = CameraManager.getOffset();
-    const xOffset = buf[0];
-    const yOffset = buf[1];
-
     const player = Client.player;
     if (!player) {
         if (renderableGameObjects.length > 0) renderableGameObjects.length = 0;
         return;
     }
 
+    const buf = CameraManager.getOffset();
+    const xOffset = buf[0];
+    const yOffset = buf[1];
     const alwaysShow = Menu.getValue("buildingHealthAlwaysShow");
     const healthBarWidth = RendererUtils.healthBarWidth * 1.25;
     const halfWidth = healthBarWidth / 2;
     const pad = RendererUtils.healthBarPad;
-    const outerWidth = healthBarWidth + pad * 2;
-    const innerHeight = 17 - pad * 2;
-    const outlineColor = RendererUtils.darkOutlineColor;
     const position = player.render_position;
     const px = position.x;
     const py = position.y;
@@ -95,7 +91,8 @@ export default function renderBuildingHealth() {
     if (count === 0) return;
 
     // Pass 1: all outer dark frames batched into a single beginPath + fill.
-    mainContext.fillStyle = outlineColor;
+    const outerWidth = healthBarWidth + pad * 2;
+    mainContext.fillStyle = RendererUtils.darkOutlineColor;
     mainContext.beginPath();
     for (let i = 0; i < count; i++) {
         mainContext.roundRect(barX[i] - pad, barY[i] - pad, outerWidth, 17, 8);
@@ -103,6 +100,8 @@ export default function renderBuildingHealth() {
     mainContext.fill();
 
     // Pass 2: inner health fills batched into at most 3 fill() calls (one per active color).
+    if (!colorMask) return;
+    const innerHeight = 17 - pad * 2;
     for (let c = 1; c <= 3; c++) {
         if (!(colorMask & (1 << c))) continue;
         mainContext.fillStyle = BAR_COLORS[c];

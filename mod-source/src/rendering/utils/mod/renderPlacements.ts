@@ -17,8 +17,9 @@ export default function renderPlacements(dt: number) {
     const yOffset = buf[1];
 
     const shouldDraw = !!Menu.getValue("renderPlacements");
-    let drewAny = false;
-    let savedStyle = false;
+    let currentAlpha = -1;
+    let lastType: number | undefined;
+    let lastTrap = false;
 
     for (let i = 0, len = markers.length; i < len; i++) {
         const marker = markers[i];
@@ -39,43 +40,44 @@ export default function renderPlacements(dt: number) {
         const screenY = marker.y - yOffset;
         if (!isOnScreen(screenX, screenY, item.scale)) continue;
 
-        if (!savedStyle) {
-            savedStyle = true;
-            mainContext.save();
-        } else if (drewAny) {
-            WindowResizer.resetTransform(mainContext);
-        }
-        drewAny = true;
+        if (currentAlpha < 0) mainContext.save();
+        else WindowResizer.resetTransform(mainContext);
 
         mainContext.translate(screenX, screenY);
         mainContext.rotate(marker.dir);
-        mainContext.globalAlpha = marker.type !== PlacementTypes.NORMAL ? 1 : marker.id === 15 ? .45 : .65;
+        const type = marker.type;
+        const alpha = type !== PlacementTypes.NORMAL ? 1 : marker.id === 15 ? .45 : .65;
+        if (alpha !== currentAlpha) {
+            mainContext.globalAlpha = alpha;
+            currentAlpha = alpha;
+        }
 
-        if (marker.type !== PlacementTypes.NORMAL) {
-            if (marker.type === PlacementTypes.PREDICTIVE) {
-                mainContext.strokeStyle = marker.id == 15 ? "rgba(251, 0, 255, .75)" : "rgba(255, 149, 0, 0.75)";
-                mainContext.fillStyle = marker.id == 15 ? "rgba(251, 0, 255, .45)" : "rgba(255, 149, 0, .45)";
-            } else if (marker.type === PlacementTypes.PREPLACE) {
-                mainContext.strokeStyle = marker.id == 15 ? "rgba(0, 255, 255, .75)" : "rgba(255, 0, 0, .75)";
-                mainContext.fillStyle = marker.id == 15 ? "rgba(0, 255, 255, .45)" : "rgba(255, 0, 0, .45)";
-            } else if (marker.type === PlacementTypes.REPLACE) {
-                mainContext.strokeStyle = marker.id == 15 ? "rgba(128, 255, 0, 0.75)" : "rgba(251, 255, 0, 0.75)";
-                mainContext.fillStyle = marker.id == 15 ? "rgba(128, 255, 0, .45)" : "rgba(251, 255, 0, .45)";
-            } else if (marker.type === PlacementTypes.RESERVED) {
+        if (type === PlacementTypes.NORMAL) {
+            const sprite = SpriteCache.getItemSprite(item);
+            mainContext.drawImage(sprite, -sprite.width / 2, -sprite.height / 2);
+            continue;
+        }
+
+        const trap = marker.id == 15;
+        if (type !== lastType || trap !== lastTrap) {
+            lastType = type;
+            lastTrap = trap;
+            if (type === PlacementTypes.PREDICTIVE) {
+                mainContext.strokeStyle = trap ? "rgba(251, 0, 255, .75)" : "rgba(255, 149, 0, 0.75)";
+                mainContext.fillStyle = trap ? "rgba(251, 0, 255, .45)" : "rgba(255, 149, 0, .45)";
+            } else if (type === PlacementTypes.PREPLACE) {
+                mainContext.strokeStyle = trap ? "rgba(0, 255, 255, .75)" : "rgba(255, 0, 0, .75)";
+                mainContext.fillStyle = trap ? "rgba(0, 255, 255, .45)" : "rgba(255, 0, 0, .45)";
+            } else if (type === PlacementTypes.REPLACE) {
+                mainContext.strokeStyle = trap ? "rgba(128, 255, 0, 0.75)" : "rgba(251, 255, 0, 0.75)";
+                mainContext.fillStyle = trap ? "rgba(128, 255, 0, .45)" : "rgba(251, 255, 0, .45)";
+            } else if (type === PlacementTypes.RESERVED) {
                 mainContext.strokeStyle = "rgba(251, 255, 0, 0.75)";
                 mainContext.fillStyle = "rgba(128, 255, 0, .45)";
             }
-
-            RendererUtils.drawCircle(0, 0, mainContext, item.scale);
-        } else {
-            const sprite = SpriteCache.getItemSprite(item);
-            mainContext.drawImage(
-                sprite,
-                -sprite.width / 2,
-                -sprite.height / 2
-            );
         }
+        RendererUtils.drawCircle(0, 0, mainContext, item.scale);
     }
 
-    if (savedStyle) mainContext.restore();
+    if (currentAlpha >= 0) mainContext.restore();
 }

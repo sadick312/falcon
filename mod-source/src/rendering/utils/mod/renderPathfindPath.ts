@@ -10,7 +10,8 @@ export default function renderPathfindPath() {
     if (!Menu.getValue("renderAutoPushingPathfindingLine")) return;
 
     const path = AutoPusher.currentPath;
-    const showRing = !!Menu.getValue("multiTrapRingPush") && AutoPusher.autoPushing && !!AutoPusher.targetEnemy;
+    const enemy = AutoPusher.autoPushing && AutoPusher.targetEnemy;
+    const showRing = enemy && !!Menu.getValue("multiTrapRingPush");
     if (path.length < 2 && !showRing) return;
 
     const buf = CameraManager.getOffset();
@@ -36,11 +37,10 @@ export default function renderPathfindPath() {
     if (showRing) {
         const ringTraps = AutoPusher.ringTraps;
         const chainTrap = AutoPusher.ringChainTrap;
-        const enemyPos = AutoPusher.targetEnemy!.real_position;
+        const enemyPos = enemy.real_position;
         const target = AutoPusher.visuals.target;
 
         mainContext.lineWidth = 2.5;
-        mainContext.strokeStyle = "#22d3ee";
         mainContext.beginPath();
         let hasCyan = false;
         let chainX = 0;
@@ -66,7 +66,10 @@ export default function renderPathfindPath() {
                 hasCyan = true;
             }
         }
-        if (hasCyan) mainContext.stroke();
+        if (hasCyan) {
+            mainContext.strokeStyle = "#22d3ee";
+            mainContext.stroke();
+        }
 
         if (hasChain) {
             mainContext.strokeStyle = "#f59e0b";
@@ -75,7 +78,9 @@ export default function renderPathfindPath() {
             mainContext.stroke();
         }
 
-        mainContext.strokeStyle = chainTrap ? "#f59e0b" : AutoPusher.ringHoldActive ? "#a855f7" : "#22d3ee";
+        if (!hasChain) {
+            mainContext.strokeStyle = chainTrap ? "#f59e0b" : AutoPusher.ringHoldActive ? "#a855f7" : "#22d3ee";
+        }
         mainContext.lineWidth = 2;
         mainContext.beginPath();
         mainContext.moveTo(enemyPos.x - xOffset, enemyPos.y - yOffset);

@@ -6,28 +6,31 @@ export default class WindowResizer {
     static zoomDirty = false;
 
     static resize() {
-        Menu.menuElement.style.left = "calc(50% - 450px)";
-        Menu.menuElement.style.top = "calc(50% - 300px)";
+        const menuStyle = Menu.menuElement.style;
+        menuStyle.left = "calc(50% - 450px)";
+        menuStyle.top = "calc(50% - 300px)";
 
         const screenWidth = window.innerWidth;
         const screenHeight = window.innerHeight;
 
         // Performance Mode: draw at 1 canvas pixel per CSS pixel (fewer pixels on high-DPI screens, softer image)
-        RendererSystem.pixelDensity = Menu.getValue("performanceMode") ? 1 : RendererSystem.nativePixelDensity;
-        const width = Math.floor(screenWidth * RendererSystem.pixelDensity);
-        const height = Math.floor(screenHeight * RendererSystem.pixelDensity);
+        const density = Menu.getValue("performanceMode") ? 1 : RendererSystem.nativePixelDensity;
+        RendererSystem.pixelDensity = density;
+        const width = Math.floor(screenWidth * density);
+        const height = Math.floor(screenHeight * density);
         if (gameCanvas.width !== width) gameCanvas.width = width;
         if (gameCanvas.height !== height) gameCanvas.height = height;
         gameCanvas.style.width = `${screenWidth}px`;
         gameCanvas.style.height = `${screenHeight}px`;
 
+        const { maxScreenWidth, maxScreenHeight } = RenderingConfig;
         const scaleFillNative = Math.max(
-            screenWidth / RenderingConfig.maxScreenWidth,
-            screenHeight / RenderingConfig.maxScreenHeight
-        ) * RendererSystem.pixelDensity;
+            screenWidth / maxScreenWidth,
+            screenHeight / maxScreenHeight
+        ) * density;
 
-        const transformX = (gameCanvas.width - (RenderingConfig.maxScreenWidth * scaleFillNative)) / 2;
-        const transformY = (gameCanvas.height - (RenderingConfig.maxScreenHeight * scaleFillNative)) / 2;
+        const transformX = (gameCanvas.width - (maxScreenWidth * scaleFillNative)) / 2;
+        const transformY = (gameCanvas.height - (maxScreenHeight * scaleFillNative)) / 2;
 
         mainContext.setTransform(
             scaleFillNative, 0,

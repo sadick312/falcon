@@ -4,12 +4,13 @@ import { mainContext } from "@rendering/RendererSystem";
 import { isOnScreen } from "@rendering/RendererUtils";
 
 export default function renderPlayerChats(delta: number) {
+    const players = PlayerManager.players.visible.all;
+    if (!players.length) return;
+
     const buf = CameraManager.getOffset();
     const xOffset = buf[0];
     const yOffset = buf[1];
 
-    const baseY = -115;
-    const players = PlayerManager.players.visible.all;
     let configured = false;
 
     for (let i = 0, len = players.length; i < len; i++) {
@@ -20,6 +21,7 @@ export default function renderPlayerChats(delta: number) {
         const screenX = player.render_position.x - xOffset;
         const screenY = player.render_position.y - yOffset;
         const visible = isOnScreen(screenX, screenY, 220);
+        const baseY = screenY - 115;
 
         if (visible && !configured) {
             configured = true;
@@ -35,13 +37,13 @@ export default function renderPlayerChats(delta: number) {
 
             if (chatMessage) {
                 chatMessage.update(delta, write);
-                if (visible) chatMessage.render(screenX, screenY + baseY, mainContext);
+                if (visible) chatMessage.render(screenX, baseY, mainContext);
                 if (chatMessage.life <= 0) continue;
             }
 
             if (write !== read) msgs[write] = chatMessage;
             write++;
         }
-        msgs.length = write;
+        if (write !== msgs.length) msgs.length = write;
     }
 }

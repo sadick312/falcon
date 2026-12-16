@@ -14,13 +14,10 @@ export default class CameraManager {
     private static offsetBuf = [0, 0];
 
     static getOffset() {
-        const xOffset = this.camX - RenderingConfig.maxScreenWidth / 2;
-        const yOffset = this.camY - RenderingConfig.maxScreenHeight / 2;
-
-        this.offsetBuf[0] = xOffset;
-        this.offsetBuf[1] = yOffset;
-
-        return this.offsetBuf;
+        const buf = this.offsetBuf;
+        buf[0] = this.camX - RenderingConfig.maxScreenWidth / 2;
+        buf[1] = this.camY - RenderingConfig.maxScreenHeight / 2;
+        return buf;
     }
 
     static lerpEntities(delta: number) {
@@ -29,7 +26,8 @@ export default class CameraManager {
         const animals = ais.all;
         const playersLen = players.length;
         const totalLen = playersLen + animals.length;
-        const clampRemote = Menu.getValue("clampRemoteMotion");
+        const player = Client.player;
+        const clampRemote = playersLen > 0 && Menu.getValue("clampRemoteMotion");
 
         for (let i = 0; i < totalLen; i++) {
             const entity = i < playersLen
@@ -43,7 +41,7 @@ export default class CameraManager {
             } else {
                 entity.deltaTime += delta;
                 let t = Math.min(entity.still ? 1 : 1.7, entity.deltaTime / 170);
-                if (clampRemote && i < playersLen && entity !== Client.player && t > 1) t = 1;
+                if (clampRemote && i < playersLen && entity !== player && t > 1) t = 1;
 
                 entity.render_position.x = lerp(entity.last_render_position.x, entity.real_position.x, t);
                 entity.render_position.y = lerp(entity.last_render_position.y, entity.real_position.y, t);
@@ -51,21 +49,19 @@ export default class CameraManager {
             }
         }
 
-        const player = Client.player;
+        if (!player) return;
+        const { x, y } = player.render_position;
+        if (!Number.isFinite(x) || !Number.isFinite(y)) return;
+        const dx = x - this.camX;
+        const dy = y - this.camY;
 
-        if (player) {
-            if (!Number.isFinite(player.render_position.x) || !Number.isFinite(player.render_position.y)) return;
-            const dx = player.render_position.x - this.camX;
-            const dy = player.render_position.y - this.camY;
-
-            if (dx * dx + dy * dy > 0.0025) {
-                const step = Math.min(0.01 * delta, 1);
-                this.camX += dx * step;
-                this.camY += dy * step;
-            } else {
-                this.camX = player.render_position.x;
-                this.camY = player.render_position.y;
-            }
+        if (dx * dx + dy * dy > 0.0025) {
+            const step = Math.min(0.01 * delta, 1);
+            this.camX += dx * step;
+            this.camY += dy * step;
+        } else {
+            this.camX = x;
+            this.camY = y;
         }
     }
 }

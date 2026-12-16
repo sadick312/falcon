@@ -92,13 +92,12 @@ export default class RendererSystem {
     static renderGame() {
         const now = performance.now();
         const isReplay = Client.mode === "replay";
-        let delta = isReplay && PacketReplayer.isPaused ? 0 : now - this.lastUpdate;
-
-        if (isReplay && !PacketReplayer.runForOneTick)
-            delta *= PacketReplayer.speeds[PacketReplayer.currentSpeedIndex];
-
-        if (isReplay && delta > 0 && PacketReplayer.slowTime !== 0) {
-            delta = PacketReplayer.slowTime;
+        let delta = now - this.lastUpdate;
+        if (isReplay) {
+            if (PacketReplayer.isPaused) delta = 0;
+            if (!PacketReplayer.runForOneTick)
+                delta *= PacketReplayer.speeds[PacketReplayer.currentSpeedIndex];
+            if (delta > 0 && PacketReplayer.slowTime !== 0) delta = PacketReplayer.slowTime;
         }
         if (!Number.isFinite(delta) || delta < 0) delta = 0;
 
@@ -113,7 +112,7 @@ export default class RendererSystem {
 
             // Performance Mode toggled (menu click or config load) or wheel zoom: resize picks the new pixel density / transform
             if (WindowResizer.zoomDirty) WindowResizer.resize();
-            if ((Menu.getValue("performanceMode") ? 1 : this.nativePixelDensity) !== this.pixelDensity) WindowResizer.resize();
+            else if ((Menu.getValue("performanceMode") ? 1 : this.nativePixelDensity) !== this.pixelDensity) WindowResizer.resize();
 
             CameraManager.lerpEntities(delta);
             const buf = CameraManager.getOffset();
@@ -173,11 +172,12 @@ export default class RendererSystem {
             renderText(delta);
             renderOneTickLine(xOffset, yOffset);
 
-            if (Client.mode === "replay" && Client.player) {
+            const replayPlayer = Client.mode === "replay" && Client.player;
+            if (replayPlayer) {
                 mainContext.fillStyle = "rgba(251, 0, 255, 0.15)";
                 RendererUtils.drawCircle(
-                    Client.player.real_position.x - xOffset,
-                    Client.player.real_position.y - yOffset,
+                    replayPlayer.real_position.x - xOffset,
+                    replayPlayer.real_position.y - yOffset,
                     mainContext,
                     35,
                     true

@@ -20,11 +20,10 @@ let lastPy = Number.NaN;
 let lastDeathX = Number.NaN;
 let lastDeathY = Number.NaN;
 let lastHasTeam = false;
-let lastMinimapLen = -1;
 const lastMinimapData: number[] = [];
 
 function sameMinimap(data: number[], length: number): boolean {
-    if (length !== lastMinimapLen) return false;
+    if (length !== lastMinimapData.length) return false;
     for (let i = 0; i < length; i++) {
         if (!Object.is(data[i], lastMinimapData[i])) return false;
     }
@@ -35,8 +34,9 @@ export default function renderMinimap() {
     const player = Client.player;
     if (!player) return;
 
-    const px = Math.round(player.render_position.x * MAP_SCALE * 4) * 0.25;
-    const py = Math.round(player.render_position.y * MAP_SCALE * 4) * 0.25;
+    const { x, y } = player.render_position;
+    const px = Math.round(x * MAP_SCALE * 4) * 0.25;
+    const py = Math.round(y * MAP_SCALE * 4) * 0.25;
     const lastDeath = Client.lastDeath;
     const deathX = lastDeath ? lastDeath.x : Number.NaN;
     const deathY = lastDeath ? lastDeath.y : Number.NaN;
@@ -48,9 +48,9 @@ export default function renderMinimap() {
         px === lastPx &&
         py === lastPy &&
         hasTeam === lastHasTeam &&
-        sameMinimap(minimapData, mmLen) &&
         (deathX === lastDeathX || (Number.isNaN(deathX) && Number.isNaN(lastDeathX))) &&
-        (deathY === lastDeathY || (Number.isNaN(deathY) && Number.isNaN(lastDeathY)))
+        (deathY === lastDeathY || (Number.isNaN(deathY) && Number.isNaN(lastDeathY))) &&
+        sameMinimap(minimapData, mmLen)
     ) {
         return;
     }
@@ -60,11 +60,7 @@ export default function renderMinimap() {
     lastDeathX = deathX;
     lastDeathY = deathY;
     lastHasTeam = hasTeam;
-    lastMinimapLen = mmLen;
-    lastMinimapData.length = mmLen;
-    for (let i = 0; i < mmLen; i++) {
-        lastMinimapData[i] = minimapData[i];
-    }
+    if (lastMinimapData.length !== mmLen) lastMinimapData.length = mmLen;
 
     mapContext.clearRect(0, 0, mapDisplay.width, mapDisplay.height);
 
@@ -85,11 +81,16 @@ export default function renderMinimap() {
         mapContext.fillStyle = "rgba(255, 255, 255, 0.35)";
         mapContext.beginPath();
         for (let i = 0; i + 1 < mmLen; i += 2) {
-            const ax = minimapData[i] * MAP_SCALE;
-            const ay = minimapData[i + 1] * MAP_SCALE;
+            const teamX = minimapData[i];
+            const teamY = minimapData[i + 1];
+            lastMinimapData[i] = teamX;
+            lastMinimapData[i + 1] = teamY;
+            const ax = teamX * MAP_SCALE;
+            const ay = teamY * MAP_SCALE;
             mapContext.moveTo(ax + 7, ay);
             mapContext.arc(ax, ay, 7, 0, TWO_PI);
         }
+        if (mmLen % 2) lastMinimapData[mmLen - 1] = minimapData[mmLen - 1];
         mapContext.fill();
     }
 }

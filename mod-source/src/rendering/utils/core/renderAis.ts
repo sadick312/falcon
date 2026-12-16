@@ -15,26 +15,21 @@ export default function renderAis(dt: number) {
     const buf = CameraManager.getOffset();
     const xOffset = buf[0];
     const yOffset = buf[1];
-    let drewAny = false;
 
     for (let i = 0; i < len; i++) {
         const ai = entities[i];
 
-        if (ai && ai.active && ai.visible) {
-            ai.animate(dt);
+        if (!ai?.active || !ai.visible) continue;
+        ai.animate(dt);
 
-            const screenX = ai.render_position.x - xOffset;
-            const screenY = ai.render_position.y - yOffset;
-            if (!isOnScreen(screenX, screenY, ai.scale * 2)) continue;
+        const screenX = ai.render_position.x - xOffset;
+        const screenY = ai.render_position.y - yOffset;
+        if (!isOnScreen(screenX, screenY, ai.scale * 2)) continue;
 
-            if (drewAny) WindowResizer.resetTransform(mainContext);
-            drewAny = true;
-            mainContext.translate(screenX, screenY);
-            mainContext.rotate(ai.dir + ai.dirPlus - (Math.PI / 2));
+        mainContext.translate(screenX, screenY);
+        mainContext.rotate(ai.dir + ai.dirPlus - (Math.PI / 2));
 
-            renderAI(ai, mainContext);
-        }
+        renderAI(ai, mainContext);
+        WindowResizer.resetTransform(mainContext);
     }
-
-    if (drewAny) WindowResizer.resetTransform(mainContext);
 }

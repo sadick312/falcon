@@ -60,5 +60,5 @@ export default function renderWillBreakVisuals(gameObject: GameObject, mainConte
 
     mainContext.globalAlpha = gameObject.hideFromEnemy ? .6 : 1;
     mainContext.strokeStyle = RendererUtils.outlineColor;
-    mainContext.lineWidth = RendererUtils.outlineWidth;
+    if (RendererUtils.outlineWidth !== 5.5) mainContext.lineWidth = RendererUtils.outlineWidth;
 }

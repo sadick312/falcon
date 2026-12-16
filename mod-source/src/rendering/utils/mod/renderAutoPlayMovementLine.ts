@@ -19,13 +19,14 @@ export default function renderAutoPlayMovementLine() {
     const xOffset = buf[0];
     const yOffset = buf[1];
 
+    const { x, y } = player.render_position;
     mainContext.save();
     mainContext.strokeStyle = "cyan";
     mainContext.beginPath();
-    mainContext.moveTo(player.render_position.x - xOffset, player.render_position.y - yOffset);
+    mainContext.moveTo(x - xOffset, y - yOffset);
     mainContext.lineTo(
-        player.render_position.x + Math.cos(moveDir) * 70 - xOffset,
-        player.render_position.y + Math.sin(moveDir) * 70 - yOffset
+        x + Math.cos(moveDir) * 70 - xOffset,
+        y + Math.sin(moveDir) * 70 - yOffset
     );
     mainContext.stroke();
     mainContext.restore();

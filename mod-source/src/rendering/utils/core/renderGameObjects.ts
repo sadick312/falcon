@@ -75,15 +75,18 @@ export function drawVolcanoImages() {
     volcanoPixelDensity = RendererSystem.pixelDensity;
 }
 
+const TREE_SHADOW = "rgba(0, 0, 0, .6)";
 const MAX_OBJECT_MARGIN = 400; // magic number!
 const renderableGameObjects: GameObject[] = [];
 const layerBuckets: GameObject[][] = [
     [], [], [], [], []
 ];
 
+// Overwrite the previous frame in place, trimming only layers that shrink.
+const layerCounts = new Uint32Array(layerBuckets.length);
+
 export function prepareGameObjects(delta: number) {
-    for (let i = 0, len = layerBuckets.length; i < len; i++)
-        layerBuckets[i].length = 0;
+    layerCounts.fill(0);
 
     const halfWidth = RenderingConfig.maxScreenWidth / 2;
     const halfHeight = RenderingConfig.maxScreenHeight / 2;
@@ -92,9 +95,9 @@ export function prepareGameObjects(delta: number) {
     const xOffset = buf[0];
     const yOffset = buf[1];
 
-    const minX = CameraManager.camX - halfWidth - MAX_OBJECT_MARGIN;
+    const minX = xOffset - MAX_OBJECT_MARGIN;
     const maxX = CameraManager.camX + halfWidth + MAX_OBJECT_MARGIN;
-    const minY = CameraManager.camY - halfHeight - MAX_OBJECT_MARGIN;
+    const minY = yOffset - MAX_OBJECT_MARGIN;
     const maxY = CameraManager.camY + halfHeight + MAX_OBJECT_MARGIN;
 
     ObjectManager.refreshRenderCandidates(
@@ -115,22 +118,30 @@ export function prepareGameObjects(delta: number) {
         const tmpX = gameObject.x + gameObject.xWiggle - xOffset;
         const tmpY = gameObject.y + gameObject.yWiggle - yOffset;
 
-        if (isOnScreen(tmpX, tmpY, gameObject.scale + gameObject.blocker)) {
-            const targetLayer = gameObject.layer + 1;
-            if (!Number.isInteger(targetLayer) || targetLayer < 0 || targetLayer >= layerBuckets.length) continue;
+        if (!isOnScreen(tmpX, tmpY, gameObject.scale + gameObject.blocker)) continue;
+        const targetLayer = gameObject.layer + 1;
+        if (!Number.isInteger(targetLayer) || targetLayer < 0 || targetLayer >= layerBuckets.length) continue;
+        layerBuckets[targetLayer][layerCounts[targetLayer]++] = gameObject;
+    }
 
-            layerBuckets[targetLayer].push(gameObject);
-        }
+    for (let i = 0; i < layerBuckets.length; i++) {
+        const bucket = layerBuckets[i];
+        if (bucket.length > layerCounts[i]) bucket.length = layerCounts[i];
     }
 
     volcanoCanvas.animationTime += delta;
     volcanoCanvas.animationTime %= config.volcanoAnimationDuration;
 }
 
-function resolveAllyColor(gameObject: GameObject): string {
-    return Client.mySID === gameObject.ownerSID
-        ? "#8ecc51"
-        : Client.isFriendly(gameObject.ownerSID ?? -1) ? "#ffff00" : "#cc5151";
+function drawVolcano(x: number, y: number) {
+    if (volcanoPixelDensity !== RendererSystem.pixelDensity) drawVolcanoImages();
+    const halfDuration = config.volcanoAnimationDuration / 2;
+    const scaleFactor = 1.7 + 0.3 * (Math.abs(halfDuration - volcanoCanvas.animationTime) / halfDuration);
+    const inner = config.innerVolcanoScale * scaleFactor;
+    const outer = config.volcanoScale;
+
+    mainContext.drawImage(volcanoCanvas.body!, x - outer, y - outer, outer * 2, outer * 2);
+    mainContext.drawImage(volcanoCanvas.inner!, x - inner, y - inner, inner * 2, inner * 2);
 }
 
 export function drawObjectLayer(
@@ -148,7 +159,11 @@ export function drawObjectLayer(
     const yOffset = buf[1];
     let lastOwnerSID: number | undefined;
     let lastOwnerText = "";
+    let lastColorSID: number | undefined;
+    let allyColor = "";
+    let currentFill = "";
     let currentAlpha = -1;
+    const fadeStep = delta * 0.0025;
     let dirtyTransform = false;
     let ownershipFontReady = false;
 
@@ -157,7 +172,8 @@ export function drawObjectLayer(
         const tmpX = gameObject.x + gameObject.xWiggle - xOffset;
         const tmpY = gameObject.y + gameObject.yWiggle - yOffset;
 
-        const alpha = gameObject.hideFromEnemy ? .6 : 1;
+        const volcano = !gameObject.isItem && gameObject.type == 4;
+        const alpha = gameObject.hideFromEnemy && !volcano ? .6 : 1;
 
         if (alpha !== currentAlpha) {
             mainContext.globalAlpha = alpha;
@@ -165,7 +181,6 @@ export function drawObjectLayer(
         }
 
         if (gameObject.isItem) {
-            let allyColor: string | undefined;
             const tmpSprite = SpriteCache.getItemSprite(gameObject, false, buildingOverlay);
 
             if (dirtyTransform) WindowResizer.resetTransform(mainContext);
@@ -186,8 +201,16 @@ export function drawObjectLayer(
                 mainContext.lineWidth = RendererUtils.outlineWidth;
             }
 
-            if (gameObject.id === LIST_ID_MAP.TURRET) {
-                allyColor = resolveAllyColor(gameObject);
+            const ownerSID = gameObject.ownerSID;
+            const showOwner = renderOwnership && typeof ownerSID === "number" && ownerSID !== 6967;
+            const turret = gameObject.id === LIST_ID_MAP.TURRET;
+            if ((turret || gameObject.willBreak || showOwner) && (!allyColor || ownerSID !== lastColorSID)) {
+                lastColorSID = ownerSID;
+                allyColor = Client.mySID === ownerSID
+                    ? "#8ecc51" : Client.isFriendly(ownerSID ?? -1) ? "#ffff00" : "#cc5151";
+            }
+
+            if (turret) {
                 mainContext.strokeStyle = allyColor;
                 mainContext.beginPath();
                 mainContext.arc(0, 0, gameObject.scale, 0, Math.PI * 2 * (gameObject.reload / 20));
@@ -195,14 +218,13 @@ export function drawObjectLayer(
                 mainContext.strokeStyle = RendererUtils.outlineColor;
             }
 
-            if (player) renderObjectBreakerVisuals(gameObject, mainContext);
+            if (player && gameObject.isBreaking) renderObjectBreakerVisuals(gameObject, mainContext);
 
             if (gameObject.willBreak) {
-                allyColor ??= resolveAllyColor(gameObject);
                 renderWillBreakVisuals(gameObject, mainContext, allyColor);
             }
 
-            if (renderOwnership && typeof gameObject.ownerSID === "number" && gameObject.ownerSID !== 6967) {
+            if (showOwner) {
                 if (!ownershipFontReady) {
                     mainContext.font = "16px Hammersmith One";
                     mainContext.textBaseline = "middle";
@@ -211,10 +233,12 @@ export function drawObjectLayer(
                     ownershipFontReady = true;
                 }
                 mainContext.rotate(-gameObject.dir);
-                mainContext.fillStyle = allyColor ?? resolveAllyColor(gameObject);
+                if (currentFill !== allyColor) {
+                    mainContext.fillStyle = allyColor;
+                    currentFill = allyColor;
+                }
                 mainContext.lineWidth = 8;
 
-                const ownerSID = gameObject.ownerSID;
                 if (ownerSID !== lastOwnerSID) {
                     lastOwnerSID = ownerSID;
                     lastOwnerText = ownerSID.toString();
@@ -229,62 +253,41 @@ export function drawObjectLayer(
                 WindowResizer.resetTransform(mainContext);
                 dirtyTransform = false;
             }
-            if (gameObject.type == 4) {
-                if (volcanoPixelDensity !== RendererSystem.pixelDensity) drawVolcanoImages();
-                if (currentAlpha !== 1) {
-                    mainContext.globalAlpha = 1;
-                    currentAlpha = 1;
+            if (volcano) {
+                drawVolcano(tmpX, tmpY);
+                continue;
+            }
+            const tmpSprite = SpriteCache.getResSprite(gameObject);
+            let treeAlphaChanged = false;
+
+            if (player && gameObject.type === 0) {
+                if (currentFill !== TREE_SHADOW) {
+                    mainContext.fillStyle = TREE_SHADOW;
+                    currentFill = TREE_SHADOW;
                 }
+                RendererUtils.drawCircle(tmpX, tmpY, mainContext, gameObject.scale * .6, true, false);
 
-                const halfAnimationDuration = config.volcanoAnimationDuration / 2;
-                const scaleFactor = 1.7 + 0.3 * (Math.abs(halfAnimationDuration - volcanoCanvas.animationTime) / halfAnimationDuration);
-                const innerVolcanoScale = config.innerVolcanoScale * scaleFactor;
+                const distSq = getDistSq(gameObject, player.real_position);
+                const totalRadius = gameObject.scale + player.scale * 3;
 
-                mainContext.drawImage(
-                    volcanoCanvas.body!,
-                    tmpX - config.volcanoScale,
-                    tmpY - config.volcanoScale,
-                    config.volcanoScale * 2,
-                    config.volcanoScale * 2
-                );
-
-                mainContext.drawImage(
-                    volcanoCanvas.inner!,
-                    tmpX - innerVolcanoScale,
-                    tmpY - innerVolcanoScale,
-                    innerVolcanoScale * 2,
-                    innerVolcanoScale * 2
-                );
-            } else {
-                const tmpSprite = SpriteCache.getResSprite(gameObject);
-                let treeAlphaChanged = false;
-
-                if (player && gameObject.type === 0) {
-                    mainContext.fillStyle = "rgba(0, 0, 0, .6)";
-                    RendererUtils.drawCircle(tmpX, tmpY, mainContext, gameObject.scale * .6, true, false);
-
-                    const distSq = getDistSq(gameObject, player.real_position);
-                    const totalRadius = gameObject.scale + player.scale * 3;
-
-                    if (distSq <= totalRadius * totalRadius) {
-                        gameObject.globalAlphaDelta = Math.max(gameObject.globalAlphaDelta - (delta * 0.0025), 0.3);
+                if (distSq <= totalRadius * totalRadius) {
+                    gameObject.globalAlphaDelta = Math.max(gameObject.globalAlphaDelta - fadeStep, 0.3);
+                    mainContext.globalAlpha = gameObject.globalAlphaDelta;
+                    treeAlphaChanged = true;
+                } else if (gameObject.globalAlphaDelta < 1) {
+                    gameObject.globalAlphaDelta = Math.min(gameObject.globalAlphaDelta + fadeStep, 1);
+                    if (gameObject.globalAlphaDelta < 1) {
                         mainContext.globalAlpha = gameObject.globalAlphaDelta;
                         treeAlphaChanged = true;
-                    } else if (gameObject.globalAlphaDelta < 1) {
-                        gameObject.globalAlphaDelta = Math.min(gameObject.globalAlphaDelta + (delta * 0.0025), 1);
-                        if (gameObject.globalAlphaDelta < 1) {
-                            mainContext.globalAlpha = gameObject.globalAlphaDelta;
-                            treeAlphaChanged = true;
-                        }
                     }
                 }
+            }
 
-                mainContext.drawImage(tmpSprite, tmpX - (tmpSprite.width / 2), tmpY - (tmpSprite.height / 2));
+            mainContext.drawImage(tmpSprite, tmpX - (tmpSprite.width / 2), tmpY - (tmpSprite.height / 2));
 
-                if (treeAlphaChanged) {
-                    mainContext.globalAlpha = 1;
-                    currentAlpha = 1;
-                }
+            if (treeAlphaChanged) {
+                mainContext.globalAlpha = 1;
+                currentAlpha = 1;
             }
         }
     }

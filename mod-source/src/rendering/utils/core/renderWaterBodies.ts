@@ -6,8 +6,7 @@ export default function renderWaterBodies(yOffset: number, ctx: CanvasRenderingC
     const riverWidth = RendererUtils.riverWidth + padding;
     const riverY = (ScriptConfig.MAP_SIZE / 2) - yOffset - (riverWidth / 2);
 
-    const isOnScreen = riverY < RenderingConfig.maxScreenHeight && riverY + riverWidth > 0;
-    if (!isOnScreen) return;
-
-    ctx.fillRect(0, riverY, RenderingConfig.maxScreenWidth, riverWidth);
+    if (riverY < RenderingConfig.maxScreenHeight && riverY + riverWidth > 0) {
+        ctx.fillRect(0, riverY, RenderingConfig.maxScreenWidth, riverWidth);
+    }
 }
