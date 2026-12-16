@@ -129,8 +129,12 @@ window.addEventListener("blur", () => {
     resetMovementDir();
 });
 
+// Form fields that take typed keys: while one is focused, keys belong to it, not to the game.
+const TYPING_TAGS = new Set(["INPUT", "SELECT", "TEXTAREA"]);
+
 function isKeyboardActive() {
-    return chatInput.style.display !== "block" && allianceHolder.style.display !== "flex" && document.activeElement?.tagName !== "INPUT" && !document.activeElement?.classList.contains("menuConfigUIInput");
+    const active = document.activeElement;
+    return chatInput.style.display !== "block" && allianceHolder.style.display !== "flex" && !TYPING_TAGS.has(active?.tagName ?? "") && !active?.classList.contains("menuConfigUIInput");
 }
 
 const pauseIcon = getElem("paused-icon");
