@@ -19,12 +19,6 @@ import ScriptConfig from "@utils/config/ScriptConfig";
 import getDistSq from "@utils/geometry/getDistSq";
 import inRange from "@utils/math/inRange";
 
-interface OneTickStep {
-    moveIndex: number;
-    state: PlayerSimulationState;
-    weaponIndex: number;
-}
-
 type OneTickerSimActions = [
     [KnockbackSimAction]
 ];
@@ -57,18 +51,14 @@ export default class OneTicker extends CombatModule {
 
         attackAction.grade = Infinity;
         attackAction.cost = 3;
+        attackAction.onSelect = () => { this.tapMode = false; };
     }
 
     readonly minDist = 204;
     tapMode = false;
 
     protected canExecute() {
-        if (!Menu.getValue("dynamicOneTick")) {
-            this.tapMode = false;
-            return false;
-        }
-
-        if (!ModManager.enemyData.nearest) {
+        if (!Menu.getValue("dynamicOneTick") || !ModManager.enemyData.nearest) {
             this.tapMode = false;
             return false;
         }
@@ -77,28 +67,26 @@ export default class OneTicker extends CombatModule {
         if (!HatSystem.canUseHat(STORE_HAT_MAP.TURRET_GEAR)) return false;
         if (Client.player.trap || AutoBreaker.allSpikesBuffer.length) return false;
         // the sequence equips turret gear then bull helmet; without them the kill math is wrong
-        if (Client.player.clowned || !Client.player.skins[STORE_HAT_MAP.TURRET_GEAR] || !Client.player.skins[STORE_HAT_MAP.BULL_HELMET]) return false;
-        return true;
+        const player = Client.player;
+        return !player.clowned && !!player.skins[STORE_HAT_MAP.TURRET_GEAR] && !!player.skins[STORE_HAT_MAP.BULL_HELMET];
     }
 
-    private possibleMovements = [0, null, Math.PI];
+    private static readonly possibleMovements = [0, null, Math.PI] as const;
 
     private getTickMode(moveIndex: number) {
         return moveIndex === 0 ? "to" : moveIndex === 1 ? "stop" : "away";
     }
 
-    private commit(firstStep: OneTickStep, secondStep: OneTickStep) {
-        this.tapMode = false;
-
+    private commit(firstMove: number, firstWeapon: number, secondMove: number, secondWeapon: number) {
         const attackAction = this.attackAction;
         const firstAction = attackAction.sequence[0];
         const secondAction = attackAction.sequence[1];
 
-        firstAction.wpnId = firstStep.weaponIndex;
-        firstAction.tickMode = this.getTickMode(firstStep.moveIndex);
+        firstAction.wpnId = firstWeapon;
+        firstAction.tickMode = this.getTickMode(firstMove);
 
-        secondAction.wpnId = secondStep.weaponIndex;
-        secondAction.tickMode = this.getTickMode(secondStep.moveIndex);
+        secondAction.wpnId = secondWeapon;
+        secondAction.tickMode = this.getTickMode(secondMove);
         AttackManager.addAttackQueue(attackAction);
     }
 
@@ -182,20 +170,18 @@ export default class OneTicker extends CombatModule {
 
     static canOneTick() {
         const player = Client.player;
+        if (!Menu.getValue("dynamicOneTick") || player.trap) return false;
         const nearestEnemy = ModManager.enemyData.nearest;
         if (!nearestEnemy || player.clowned || !player.skins[STORE_HAT_MAP.TURRET_GEAR] || !player.skins[STORE_HAT_MAP.BULL_HELMET]) return false;
 
         const primary = PlayerCombatManager.fetch(player, 0);
-        if (primary.reload !== 1 || primary.dmg * 1.5 + 25 < 100) return false;
+        if (primary.reload !== 1 || primary.dmg * 1.5 + 25 < nearestEnemy.health) return false;
 
         const turretReloadPerTick = ScriptConfig.SERVER_UPDATE_SPEED / ScriptConfig.TURRET_GEAR_RELOAD;
         if (player.getReload(2) + turretReloadPerTick < 1) return false;
 
         return CombatUtils.canTurretHit(nearestEnemy);
     }
-
-    private firstStepBuf: OneTickStep = { moveIndex: 0, state: null as any, weaponIndex: 0 };
-    private secondStepBuf: OneTickStep = { moveIndex: 0, state: null as any, weaponIndex: 0 };
 
     protected execute() {
         const player = Client.player;
@@ -223,56 +209,56 @@ export default class OneTicker extends CombatModule {
         if (!CombatUtils.canTurretHit(nearestEnemy)) return;
 
         const playerState = player.getSimulationState();
-        const possibleMovements = this.possibleMovements;
+        const possibleMovements = OneTicker.possibleMovements;
         const ignoreHats = Menu.getValue("oneTickIgnoreHats");
 
         const enemyMoveDir = getDistSq(nearestEnemy.real_position, nearestEnemy.next_position) <= 3 ?
             null : getDir(nearestEnemy.next_position, nearestEnemy.real_position);
 
         let enemyState = MovementPhysicsSimulator.simTick(nearestEnemy.getSimulationState(), enemyMoveDir);
-        let firstStep: OneTickStep | null = null;
+        let firstStepState: PlayerSimulationState | undefined;
+        let firstMove = 0;
         playerState.skinIndex = STORE_HAT_MAP.TURRET_GEAR;
 
         for (let i = 0, len = possibleMovements.length; i < len; i++) {
             const moveModifier = possibleMovements[i];
             const moveDir = typeof moveModifier !== "number" ? null : enemyAngle + moveModifier;
             const state = MovementPhysicsSimulator.simTick(playerState, moveDir);
-            const isTooClose = getDistSq(state, enemyState) <= minDistSq;
+            if (getDistSq(state, enemyState) <= minDistSq) continue;
 
-            if (isTooClose) continue;
-            this.firstStepBuf.moveIndex = i;
-            this.firstStepBuf.state = state;
-            this.firstStepBuf.weaponIndex = state.weaponIndex;
-            firstStep = this.firstStepBuf;
+            firstMove = i;
+            firstStepState = state;
             break;
         }
 
-        if (!firstStep) return;
+        if (!firstStepState) return;
 
-        const firstStepState = firstStep.state;
+        const firstWeapon = firstStepState.weaponIndex;
         const primaryRange = items.weapons[primary.id].range - 2;
         firstStepState.skinIndex = STORE_HAT_MAP.BULL_HELMET;
 
-        let secondStep: OneTickStep | null = null;
+        let secondStepState: PlayerSimulationState | undefined;
+        let secondMove = 0;
+        let secondWeapon = 0;
         enemyState = MovementPhysicsSimulator.simTick(enemyState, enemyMoveDir);
         const stepTwoEnemyAngle = getDir(enemyState, firstStepState);
+        firstStepState.weaponIndex = primary.id;
 
         for (let i = 0, len = possibleMovements.length; i < len; i++) {
             const moveModifier = possibleMovements[i];
             const moveDir = typeof moveModifier !== "number" ? null : stepTwoEnemyAngle + moveModifier;
 
-            firstStepState.weaponIndex = primary.id;
             const state = MovementPhysicsSimulator.simTick(firstStepState, moveDir);
 
             if (!CombatUtils.getCombatDistance(state, enemyState, primaryRange)) continue;
-            this.secondStepBuf.moveIndex = i;
-            this.secondStepBuf.state = state;
-            this.secondStepBuf.weaponIndex = state.weaponIndex;
-            secondStep = this.secondStepBuf;
+            secondMove = i;
+            secondStepState = state;
+            // Read now: sim states come from a shared ring buffer.
+            secondWeapon = state.weaponIndex;
             break;
         }
 
-        if (!secondStep) return;
+        if (!secondStepState) return;
 
         let totalDmg = 25 + primary.dmg * 1.5;
         const bTickOffset = ModManager.serverTick - nearestEnemy.bullTick;
@@ -280,13 +266,12 @@ export default class OneTicker extends CombatModule {
         if (bTickOffset % 9 === 8) totalDmg += 5;
 
         if (!nearestEnemy.trap || nearestEnemy.damages.length) {
-            const myPositionalSpot = PlayerStateManager.placementMap.get(player.sid);
-            const enemyPositionalSpot = PlayerStateManager.placementMap.get(nearestEnemy.sid);
-            const isFasterExecution = PlayerStateManager.updatesBefore(myPositionalSpot, enemyPositionalSpot);
+            const order = PlayerStateManager.placementMap;
+            const isFasterExecution = PlayerStateManager.updatesBefore(order.get(player.sid), order.get(nearestEnemy.sid));
 
             const knockbackAction = this.simActions[0][0];
-            knockbackAction.pos.x = secondStep.state.x;
-            knockbackAction.pos.y = secondStep.state.y;
+            knockbackAction.pos.x = secondStepState.x;
+            knockbackAction.pos.y = secondStepState.y;
             knockbackAction.knockPower = primary.totalKnock;
             knockbackAction.dontUse = !isFasterExecution;
 
@@ -294,13 +279,18 @@ export default class OneTicker extends CombatModule {
             totalDmg += simResult.totalDamage;
         }
 
-        const isTankAfterSoldier = nearestEnemy.lastSkinIndex === STORE_HAT_MAP.SOLDIER_HELMET && nearestEnemy.skinIndex === STORE_HAT_MAP.TANK_GEAR;
-        const isTankOrSoldier = (nearestEnemy.clowned && nearestEnemy.lastSkinIndex === STORE_HAT_MAP.SOLDIER_HELMET) || isTankAfterSoldier || nearestEnemy.skinIndex === STORE_HAT_MAP.SOLDIER_HELMET;
-        if (isTankOrSoldier && !ignoreHats && this.willStayInSoldier(nearestEnemy)) totalDmg *= .75;
-        if (nearestEnemy.skinIndex === STORE_HAT_MAP.EMP_HELMET && !ignoreHats) totalDmg -= 25;
-        if (totalDmg < 100) return;
+        if (!ignoreHats) {
+            const skin = nearestEnemy.skinIndex;
+            const wasSoldier = nearestEnemy.lastSkinIndex === STORE_HAT_MAP.SOLDIER_HELMET;
+            const soldier = skin === STORE_HAT_MAP.SOLDIER_HELMET ||
+                (wasSoldier && (nearestEnemy.clowned || skin === STORE_HAT_MAP.TANK_GEAR));
+            if (soldier && this.willStayInSoldier(nearestEnemy)) totalDmg *= .75;
+            if (skin === STORE_HAT_MAP.EMP_HELMET) totalDmg -= 25;
+        }
+        // totalDmg already has the enemy's Soldier/EMP applied above; compare with real health.
+        if (!(nearestEnemy.health > 0) || totalDmg < nearestEnemy.health) return;
 
-        this.commit(firstStep, secondStep);
+        this.commit(firstMove, firstWeapon, secondMove, secondWeapon);
     }
 
     update() { }

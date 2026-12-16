@@ -149,14 +149,19 @@ export default class MovementPhysicsSimulator {
         this.createEmptyResult()
     ];
 
-    private static getEmptyResult() {
+    private static acquireResult() {
         const head = this.resultBufferHead;
-        this.resultBufferHead = (this.resultBufferHead + 1) % this.resultBuffer.length;
+        this.resultBufferHead = (head + 1) % this.resultBuffer.length;
 
         const res = this.resultBuffer[head];
-        res.spikesHit = 0;
         res.trap = undefined;
         if (res.gameObjectsHit.size !== 0) res.gameObjectsHit.clear();
+        return res;
+    }
+
+    private static getEmptyResult() {
+        const res = this.acquireResult();
+        res.spikesHit = 0;
         res.oneTicked = false;
         res.pos.x = res.pos.y = 0;
         res.trapped = false;
@@ -243,9 +248,10 @@ export default class MovementPhysicsSimulator {
         // Preserve the original travel margin and spike padding.
         const pad = REFILTER_DIST + victim.scale + 2;
         const pool = ObjectManager.pool;
+        const isPool = objects === pool.simObjects;
 
         if (
-            objects === pool.simObjects &&
+            isPool &&
             this.lastFilterObjects === objects &&
             this.lastFilterVersion === pool.simVersion &&
             this.boxCx === cx &&
@@ -258,10 +264,7 @@ export default class MovementPhysicsSimulator {
         this.boxCx = cx;
         this.boxCy = cy;
 
-        if (
-            objects === pool.simObjects &&
-            pool.filterSimulation(cx, cy, pad, nearby)
-        ) {
+        if (isPool && pool.filterSimulation(cx, cy, pad, nearby)) {
             this.lastFilterObjects = objects;
             this.lastFilterVersion = pool.simVersion;
             this.lastFilterPad = pad;
@@ -287,7 +290,7 @@ export default class MovementPhysicsSimulator {
             }
         }
 
-        nearby.length = count;
+        if (nearby.length !== count) nearby.length = count;
     }
 
     private static outsideBox(victim: PlayerSimulationState) {
@@ -307,11 +310,12 @@ export default class MovementPhysicsSimulator {
             // for each object because earlier collisions can move the victim.
             const dx = victim.x - obj.x;
             const dy = victim.y - obj.y;
-            const maxScale = victimScale + obj.scale + 1;
+            const totalScale = victimScale + obj.scale;
+            const maxScale = totalScale + 1;
             const distSq = dx * dx + dy * dy;
             if (distSq > maxScale * maxScale) continue;
 
-            if (this.handleCollision(victim, obj, tMlt, result, options, dx, dy, distSq) && isNearby && this.outsideBox(victim)) {
+            if (this.handleCollision(victim, obj, tMlt, result, options, dx, dy, distSq, totalScale) && isNearby && this.outsideBox(victim)) {
                 // A push can leave the box mid-scan. Resume in the full list
                 // immediately after this object, without replaying earlier SIDs.
                 objects = this.getGameObjects();
@@ -334,7 +338,8 @@ export default class MovementPhysicsSimulator {
         options: SimulationOptions,
         dx: number,
         dy: number,
-        distSq: number
+        distSq: number,
+        totalScale: number
     ): boolean {
         const needsTeamCheck = gameObject.dmg || (gameObject.ignoreCollision && gameObject.trap);
         const isEnemy = !!needsTeamCheck && !Client.isTeam(victim, gameObject.ownerSID ?? -1);
@@ -345,7 +350,6 @@ export default class MovementPhysicsSimulator {
         const isMeAndEnemySpike = isMe && isDangerous;
 
         const scalePadding = isMeAndEnemySpike ? 1 : !isMe && (gameObject.trap || isDangerous) ? .5 : 0;
-        const totalScale = victim.scale + gameObject.scale;
         const totalEffectiveScale = totalScale + scalePadding;
 
         if (distSq > totalEffectiveScale * totalEffectiveScale) return false;
@@ -369,11 +373,12 @@ export default class MovementPhysicsSimulator {
 
             if (isDangerous && !this.hasAlreadyCollided(gameObject.sid)) {
                 const tmpSpd = 1.5;
+                const damage = gameObject.dmg || 35;
 
-                this.damageVictim(victim, gameObject.dmg || 35, result, options);
+                this.damageVictim(victim, damage, result, options);
                 victim.velX += tmpSpd * dirX;
                 victim.velY += tmpSpd * dirY;
-                victim.spikeDamages += gameObject.dmg || 35;
+                victim.spikeDamages += damage;
                 result.spikesHit++;
                 result.gameObjectsHit.add(gameObject.sid);
             }
@@ -391,6 +396,20 @@ export default class MovementPhysicsSimulator {
 
         this.markCollision(gameObject.sid);
         return moved;
+    }
+
+    private static movementDepth(victim: PlayerSimulationState, dt: number) {
+        const vx = victim.velX * dt;
+        const vy = victim.velY * dt;
+        const distanceSq = vx * vx + vy * vy;
+        if (distanceSq <= 40 * 40) return 1;
+        return Math.min(4, Math.round(Math.sqrt(distanceSq) / 40));
+    }
+
+    private static moveSpeedMultiplier(victim: PlayerSimulationState, skinSpeed: number) {
+        const wpn = items.weapons[victim.weaponIndex];
+        const tail = accessoryMap.get(victim.tailIndex);
+        return (victim.buildIndex >= 0 ? .5 : 1) * (wpn?.spdMult || 1) * skinSpeed * (tail?.spdMult ?? 1);
     }
 
     private static handleMovement(victim: PlayerSimulationState, moveDir: number | null, dt: number, currentSpikeHits: number, result: SimulationResult) {
@@ -424,9 +443,7 @@ export default class MovementPhysicsSimulator {
 
         if (typeof moveDir !== "number") return;
 
-        const wpn = items.weapons[victim.weaponIndex];
-        const tail = accessoryMap.get(victim.tailIndex)!;
-        let spdMult = (victim.buildIndex >= 0 ? .5 : 1) * (wpn?.spdMult || 1) * (skin?.spdMult ?? 1) * (tail?.spdMult ?? 1) * victim.slowMult;
+        let spdMult = this.moveSpeedMultiplier(victim, skin?.spdMult ?? 1) * victim.slowMult;
 
         if (isOnRiver) spdMult *= waterImmune ? 0.75 : 0.33;
 
@@ -452,7 +469,7 @@ export default class MovementPhysicsSimulator {
         const victimPlace = placementMap.get(sid);
 
         if (victimPlace === undefined) {
-            out.length = 0;
+            if (out.length) out.length = 0;
             return out;
         }
 
@@ -461,6 +478,7 @@ export default class MovementPhysicsSimulator {
 
         for (let i = 0, len = players.length; i < len; i++) {
             const player = players[i];
+            if (player.sid === sid) continue;
             const place = placementMap.get(player.sid);
 
             if (place !== undefined && place > victimPlace) {
@@ -468,7 +486,7 @@ export default class MovementPhysicsSimulator {
             }
         }
 
-        out.length = count;
+        if (out.length !== count) out.length = count;
         return out;
     }
 
@@ -477,8 +495,9 @@ export default class MovementPhysicsSimulator {
     }
 
     private static checkPlayerCollision(victim: PlayerSimulationState, other: Player) {
-        const dx = victim.x - other.real_position.x;
-        const dy = victim.y - other.real_position.y;
+        const pos = other.real_position;
+        const dx = victim.x - pos.x;
+        const dy = victim.y - pos.y;
         const tmpLen = 70;
 
         if (Math.abs(dx) > tmpLen || Math.abs(dy) > tmpLen) return;
@@ -507,9 +526,9 @@ export default class MovementPhysicsSimulator {
             if (syncSimWorldToWasm(pool.simObjects, pool.simVersion)) {
                 // Same speed factors as handleMovement(); slowMult is applied in Rust after its update.
                 const skin = hatMap.get(oldState.skinIndex);
-                const wpn = items.weapons[oldState.weaponIndex];
-                const tail = accessoryMap.get(oldState.tailIndex);
-                const moveSpdMult = (oldState.buildIndex >= 0 ? .5 : 1) * (wpn?.spdMult || 1) * (skin?.spdMult ?? 1) * (tail?.spdMult ?? 1);
+                const moveSpdMult = moveDir === null || oldState.lockMove
+                    ? 1
+                    : this.moveSpeedMultiplier(oldState, skin?.spdMult ?? 1);
                 const isMe = oldState.sid === Client.mySID;
                 const teamSids = this.getTeamSidsFor(oldState);
                 const later = isMe ? this.laterPlayers : this.collectLaterPlayers(oldState.sid);
@@ -555,11 +574,7 @@ export default class MovementPhysicsSimulator {
 
         this.handleMovement(newState, moveDir, dt, 0, result);
 
-        const vx = newState.velX * dt;
-        const vy = newState.velY * dt;
-        const depth = (vx === 0 && vy === 0)
-            ? 1
-            : Math.min(4, Math.max(1, Math.round(Math.sqrt(vx * vx + vy * vy) / 40)));
+        const depth = this.movementDepth(newState, dt);
         const tMlt = 1 / depth;
         newState.lockMove = false;
         this.clearCollisionMap();
@@ -604,18 +619,23 @@ export default class MovementPhysicsSimulator {
      */
     static getTeamSidsFor(victim: Readonly<PlayerSimulationState>): readonly number[] {
         const out = this.teamSidScratch;
-        out.length = 0;
         const team = victim.team;
-        if (!team) return out;
+        if (!team) {
+            if (out.length) out.length = 0;
+            return out;
+        }
+
+        let count = 0;
 
         const alliance = Client.allianceMap.get(team);
-        if (alliance) for (const sid of alliance) out.push(sid);
+        if (alliance) for (const sid of alliance) out[count++] = sid;
 
         const all = PlayerManager.players.handler.all;
         for (let i = 0, len = all.length; i < len; i++) {
             const p = all[i];
-            if (p.team === team && (!alliance || !alliance.has(p.sid))) out.push(p.sid);
+            if (p.team === team && !alliance?.has(p.sid)) out[count++] = p.sid;
         }
+        if (out.length !== count) out.length = count;
         return out;
     }
 
@@ -758,7 +778,7 @@ export default class MovementPhysicsSimulator {
         );
         if (!out) return null;
 
-        const result = this.getEmptyResult();
+        const result = this.acquireResult();
         const f = out.f64;
         const n = out.i32;
         result.pos.x = f[0];
@@ -771,7 +791,7 @@ export default class MovementPhysicsSimulator {
         result.oneTicked = n[4] !== 0;
 
         const trapSid = n[5];
-        if (n[1] !== 0 && trapSid !== -1) {
+        if (result.trapped && trapSid !== -1) {
             if (trapSid >= 0) {
                 result.trap = this.findSimObjectBySid(trapSid);
             } else {
@@ -800,8 +820,8 @@ export default class MovementPhysicsSimulator {
         }
 
         // Mirror the TS path's in-place victim mutation for callers that reuse the state.
-        victim.x = f[0];
-        victim.y = f[1];
+        victim.x = result.pos.x;
+        victim.y = result.pos.y;
         victim.velX = f[3];
         victim.velY = f[4];
         victim.health = f[5];
@@ -840,7 +860,7 @@ export default class MovementPhysicsSimulator {
         const gameObjects = this.getGameObjects();
         const filter = gameObjects.length > 32;
         const candidates = filter ? this.nearbySimObjects : gameObjects;
-        internalTmpObjects.length = 0;
+        if (internalTmpObjects.length) internalTmpObjects.length = 0;
 
         victim = (victim instanceof Player ? victim.getSimulationState() : victim) as PlayerSimulationState;
         let currentSpikeHits = 0;
@@ -866,11 +886,7 @@ export default class MovementPhysicsSimulator {
 
             this.handleMovement(victim, null, dt, currentSpikeHits, result);
 
-            const vx = victim.velX * dt;
-            const vy = victim.velY * dt;
-            const depth = (vx === 0 && vy === 0)
-                ? 1
-                : Math.min(4, Math.max(1, Math.round(Math.sqrt(vx * vx + vy * vy) / 40)));
+            const depth = this.movementDepth(victim, dt);
             const tMlt = 1 / depth;
 
             victim.lockMove = false;

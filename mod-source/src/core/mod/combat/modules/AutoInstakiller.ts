@@ -54,12 +54,13 @@ export default class AutoInstakiller extends CombatModule {
     protected canExecute() {
         if (AttackManager.isAttacking()) return false;
         if (!ModManager.enemyData.nearest) return false;
+        const player = Client.player;
         // both sequences need turret gear (25 dmg) and bull helmet; without them the insta cannot kill
-        if (Client.player.clowned || !Client.player.skins[STORE_HAT_MAP.TURRET_GEAR] || !Client.player.skins[STORE_HAT_MAP.BULL_HELMET]) return false;
+        if (player.clowned || !player.skins[STORE_HAT_MAP.TURRET_GEAR] || !player.skins[STORE_HAT_MAP.BULL_HELMET]) return false;
         if (AttackManager.autoInstaToggle) return true;
         if (AttackManager.placeIntent.retrap) return false;
         if (!Menu.getValue("attackFactoringKB:insta")) return false;
-        if (Client.player.trap && (!Menu.getValue("attackFactoringKB:insta:allowInTrap") || AutoBreaker.allSpikesBuffer.length))
+        if (player.trap && (!Menu.getValue("attackFactoringKB:insta:allowInTrap") || AutoBreaker.allSpikesBuffer.length))
             return false;
 
         return true;
@@ -115,130 +116,90 @@ export default class AutoInstakiller extends CombatModule {
         }]
     ];
 
-    private resetAllActions() {
-        const actions = this.simulationActions;
-        const first = actions[0];
-        const second = actions[1];
-        const third = actions[2];
+    private modifySimulationActions(player: Player, nearestEnemy: Player, reverse: boolean, hasProjectile: boolean, primary: WeaponFetchData, secondary: WeaponFetchData) {
+        const order = PlayerStateManager.placementMap;
+        const sameTick = PlayerStateManager.updatesBefore(order.get(player.sid), order.get(nearestEnemy.sid));
+        const first = this.simulationActions[0];
+        const second = this.simulationActions[1];
+        const third = this.simulationActions[2];
 
         // The first damage action in steps one and two is always enabled.
-        first[1].dontUse = true;
-        first[2].dontUse = true;
+        first[1].dontUse = !reverse;
+        second[1].dontUse = reverse;
 
-        second[1].dontUse = true;
-        second[2].dontUse = true;
-        second[3].dontUse = true;
-        second[4].dontUse = true;
+        const firstKnockNow = sameTick && !(reverse && hasProjectile);
+        first[2].dontUse = !firstKnockNow;
+        second[2].dontUse = firstKnockNow;
+        const firstKnock = firstKnockNow ? first[2] : second[2];
 
-        third[0].dontUse = true;
-        third[1].dontUse = true;
-    }
-
-    private modifySimulationActions(player: Player, nearestEnemy: Player, shouldReverseInsta: boolean, hasProjectile: boolean, primary: WeaponFetchData, secondary: WeaponFetchData) {
-        this.resetAllActions();
-
-        const myPositionalSpot = PlayerStateManager.placementMap.get(player.sid);
-        const enemyPositionalSpot = PlayerStateManager.placementMap.get(nearestEnemy.sid);
-        const isFasterExecution = PlayerStateManager.updatesBefore(myPositionalSpot, enemyPositionalSpot);
-
-        const actions = this.simulationActions;
-        const firstStep = actions[0];
-        const secondStep = actions[1];
-        const thirdStep = actions[2];
-
-        const sourceOneKB_1 = firstStep[2];
-
-        const sourceOneKB_2 = secondStep[2];
-        const sourceTwoKB_2 = secondStep[3];
-        const sourceThreeKB_2 = secondStep[4];
-
-        const sourceOneKB_3 = thirdStep[0];
-        const sourceTwoKB_3 = thirdStep[1];
-
-        if (shouldReverseInsta) {
+        if (reverse) {
             // first tick
-            const turretDmgAction = firstStep[0];
-            const hammerDamageAction = firstStep[1];
-
-            const hammerKbAction = !hasProjectile && isFasterExecution ? sourceOneKB_1 : sourceOneKB_2;
-            const turretKbAction = sourceTwoKB_2;
-
-            turretDmgAction.damage = 25;
-            hammerDamageAction.damage = secondary.dmg;
-            hammerDamageAction.dontUse = false;
-
-            turretKbAction.dontUse = false;
-            hammerKbAction.dontUse = false;
-
-            turretKbAction.pos = player.real_position;
-            hammerKbAction.pos = hasProjectile ? player.next_position : player.real_position;
-            turretKbAction.knockPower = .3;
-            hammerKbAction.knockPower = secondary.totalKnock;
+            first[0].damage = 25;
+            first[1].damage = secondary.dmg;
+            firstKnock.pos = hasProjectile ? player.next_position : player.real_position;
+            firstKnock.knockPower = secondary.totalKnock;
+            const turret = second[3];
+            turret.dontUse = false;
+            turret.pos = player.real_position;
+            turret.knockPower = .3;
 
             // second tick
-            const primaryDmgAction = secondStep[0];
-            const primaryKbAction = isFasterExecution ? sourceThreeKB_2 : sourceOneKB_3;
-            primaryDmgAction.damage = primary.dmg * 1.5;
-            primaryKbAction.dontUse = false;
-
-            primaryKbAction.pos = player.next_position;
-            primaryKbAction.knockPower = primary.totalKnock;
+            second[0].damage = primary.dmg * 1.5;
+            second[4].dontUse = !sameTick;
+            third[0].dontUse = sameTick;
+            third[1].dontUse = true;
+            const primaryKnock = sameTick ? second[4] : third[0];
+            primaryKnock.pos = player.next_position;
+            primaryKnock.knockPower = primary.totalKnock;
         } else {
             // first tick
-            const primaryDmgAction = firstStep[0];
-            const primaryKbAction = isFasterExecution ? sourceOneKB_1 : sourceOneKB_2;
-            primaryDmgAction.damage = primary.dmg * 1.5;
-            primaryKbAction.dontUse = false;
-
-            primaryKbAction.pos = player.real_position;
-            primaryKbAction.knockPower = primary.totalKnock;
+            first[0].damage = primary.dmg * 1.5;
+            firstKnock.pos = player.real_position;
+            firstKnock.knockPower = primary.totalKnock;
 
             // second tick
-            const turretDmgAction = secondStep[0];
-            const secondaryDamageAction = secondStep[1];
-            const turretKbAction = sourceOneKB_3;
-            const secondaryKbAction = isFasterExecution ? sourceTwoKB_2 : sourceTwoKB_3;
-
-            turretDmgAction.damage = 25;
-            secondaryDamageAction.damage = secondary.dmg;
-            secondaryDamageAction.dontUse = false;
-
-            turretKbAction.dontUse = false;
-            secondaryKbAction.dontUse = false;
-
-            turretKbAction.pos = secondaryKbAction.pos = player.next_position;
-            turretKbAction.knockPower = .3;
-            secondaryKbAction.knockPower = secondary.totalKnock;
+            second[0].damage = 25;
+            second[1].damage = secondary.dmg;
+            second[3].dontUse = !sameTick;
+            second[4].dontUse = true;
+            third[1].dontUse = sameTick;
+            const turret = third[0];
+            turret.dontUse = false;
+            turret.pos = player.next_position;
+            turret.knockPower = .3;
+            const secondaryKnock = sameTick ? second[3] : third[1];
+            secondaryKnock.pos = player.next_position;
+            secondaryKnock.knockPower = secondary.totalKnock;
         }
+
+        return third[0].dontUse && third[1].dontUse ? 2 : 3;
     }
 
     private isTrapPush(player: Player, nearestEnemy: Player, simResult: Readonly<SimulationResult>) {
-        if (!simResult.trap) return false;
-        if (player.trap) return false;
+        const simTrap = simResult.trap;
+        if (!simTrap || player.trap) return false;
 
         if (!nearestEnemy.wasTrapped && (player.weapons[0] === WEAPON_ID_MAP.STICK || player.weapons[0] === WEAPON_ID_MAP.DAGGERS)) {
             return false;
         }
 
-        if (!Client.isFriendly(simResult.trap.ownerSID ?? -1)) return false;
+        if (!Client.isFriendly(simTrap.ownerSID ?? -1)) return false;
 
-        const closeObjects = ObjectManager.pool.closeObjects;
         const playerPos = player.real_position;
-        const simTrap = simResult.trap;
         const maxRange = 200;
         const goldHammerDamage = 272.25;
-        let isPushable = false;
-
         if (!withinDist(playerPos, simTrap, maxRange) || simTrap.health <= goldHammerDamage) return false;
 
+        const closeObjects = ObjectManager.pool.closeObjects;
+        const desertTop = ScriptConfig.MAP_SIZE - ScriptConfig.SNOW_BIOME_TOP;
+        let isPushable = false;
         for (let i = 0, len = closeObjects.length; i < len; i++) {
             const gameObject = closeObjects[i];
 
             if (!gameObject.active || gameObject.isGhost || gameObject.health <= goldHammerDamage) continue;
 
             if (!isPushable && (gameObject.type === 1 || gameObject.dmg)) {
-                const isCactus = gameObject.type === 1 &&
-                    gameObject.y >= ScriptConfig.MAP_SIZE - ScriptConfig.SNOW_BIOME_TOP;
+                const isCactus = gameObject.type === 1 && gameObject.y >= desertTop;
 
                 if ((isCactus || gameObject.dmg) &&
                     withinDist(simTrap, gameObject, gameObject.scale + 65) &&
@@ -297,12 +258,10 @@ export default class AutoInstakiller extends CombatModule {
         const hasSpikeGear = nearestEnemy.skinIndex === STORE_HAT_MAP.SPIKE_GEAR;
         const shouldReverseInsta = hasGreatHammer || hasSpikeGear;
 
-        this.modifySimulationActions(player, nearestEnemy, shouldReverseInsta, hasProjectile, primary, secondary);
+        const ticks = this.modifySimulationActions(player, nearestEnemy, shouldReverseInsta, hasProjectile, primary, secondary);
 
-        const simActions = AttackManager.autoInstaToggle ? SimulationOptions.get().toggleGatherRawDamage() : undefined;
-        const third = this.simulationActions[2];
-        const ticks = third[0].dontUse && third[1].dontUse ? 2 : 3;
-        const simResult = MovementPhysicsSimulator.simulate(nearestEnemy.getSimulationState(), this.simulationActions, ticks, simActions);
+        const options = AttackManager.autoInstaToggle ? SimulationOptions.get().toggleGatherRawDamage() : undefined;
+        const simResult = MovementPhysicsSimulator.simulate(nearestEnemy.getSimulationState(), this.simulationActions, ticks, options);
         const requiredSpikeHits = primary.dmg <= 25 ? 1 : 0;
         const isATOSOn = simResult.totalDamage > 100 && AttackManager.autoInstaToggle;
         const normalInsta = isATOSOn || simResult.spikesHit > requiredSpikeHits || simResult.oneTicked || simResult.pitTrapped;
@@ -314,9 +273,10 @@ export default class AutoInstakiller extends CombatModule {
             ? "ATOS"
             : validPushInsta ? "pushInstaKill" : "autoInstaKill";
 
-        attackAction.sequence[0].reason = attackAction.sequence[1].reason = reason;
-        attackAction.sequence[0].wpnId = shouldReverseInsta ? secondary.id : primary.id;
-        attackAction.sequence[1].wpnId = shouldReverseInsta ? primary.id : secondary.id;
+        const sequence = attackAction.sequence;
+        sequence[0].reason = sequence[1].reason = reason;
+        sequence[0].wpnId = shouldReverseInsta ? secondary.id : primary.id;
+        sequence[1].wpnId = shouldReverseInsta ? primary.id : secondary.id;
         attackAction.grade = 0;
 
         AttackManager.gradeAttackQueue(attackAction, simResult);

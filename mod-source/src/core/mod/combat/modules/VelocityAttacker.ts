@@ -27,18 +27,15 @@ export default class VelocityAttacker extends CombatModule {
 
     protected canExecute() {
         if (AttackManager.isAttacking()) return false;
-        if (!HatSystem.canUseHat(AttackManager.getBullHitHat(Client.player.weapons[0]))) return false;
-        if (!ModManager.enemyData.nearest) return false;
-        if (!Menu.getValue("velocityHits")) return false;
-        if (DefenseSystem.canPlaceOnMe) return false;
-        if (AutoBreaker.yieldsToBreaker()) return false;
-        return true;
+        if (!ModManager.enemyData.nearest || !Menu.getValue("velocityHits")) return false;
+        if (DefenseSystem.canPlaceOnMe || AutoBreaker.yieldsToBreaker()) return false;
+        return HatSystem.canUseHat(AttackManager.getBullHitHat(Client.player.weapons[0]));
     }
 
     protected execute() {
         const player = Client.player;
         const enemy = ModManager.enemyData.nearest;
-        if (!player || !enemy || enemy.trap) return;
+        if (!player || !enemy || enemy.trap || !(enemy.health > 0)) return;
 
         const placementMap = PlayerStateManager.placementMap;
         const enemyPosition = placementMap.get(enemy.sid);
@@ -67,7 +64,7 @@ export default class VelocityAttacker extends CombatModule {
             break;
         }
 
-        if (damage < 100) return;
+        if (!CombatUtils.isLethal(enemy, damage)) return;
         const attackAction = this.attackAction;
         AttackManager.prepareBullHitSequence(attackAction.sequence, "velBullHit");
         AttackManager.addAttackQueue(attackAction);

@@ -47,13 +47,12 @@ export default class BarbarianKnockbacker extends CombatModule {
 
     protected canExecute() {
         if (AttackManager.isAttacking()) return false;
+        if (!ModManager.enemyData.nearest || !Menu.getValue("barbKnockback")) return false;
         if (!HatSystem.canUseHat(STORE_HAT_MAP.BARBARIAN_ARMOR)) return false;
-        if (!ModManager.enemyData.nearest) return false;
-        if (!Menu.getValue("barbKnockback")) return false;
         if (DefenseSystem.canPlaceOnMe) return false;
         if (AutoBreaker.yieldsToBreaker()) return false;
-        if (Client.player.clowned || !Client.player.skins[STORE_HAT_MAP.BARBARIAN_ARMOR]) return false;
-        return true;
+        const player = Client.player;
+        return !player.clowned && !!player.skins[STORE_HAT_MAP.BARBARIAN_ARMOR];
     }
 
     protected execute() {
@@ -70,13 +69,13 @@ export default class BarbarianKnockbacker extends CombatModule {
         if (nearestEnemy.reloads[weaponIndex] !== 1) return;
         if (!CombatUtils.getCombatDistance(player, nearestEnemy, wpnData.range - 1)) return;
 
-        const kbAction = this.simActions[1][0];
-        kbAction.pos.x = player.next_position.x;
-        kbAction.pos.y = player.next_position.y;
+        const pos = this.simActions[1][0].pos;
+        const next = player.next_position;
+        pos.x = next.x;
+        pos.y = next.y;
 
         const res = MovementPhysicsSimulator.simulate(nearestEnemy.getSimulationState(), this.simActions, 2);
-        const shouldCommit = res.oneTicked || res.spikesHit >= 3 || res.pitTrapped;
-        if (!shouldCommit) return;
+        if (!(res.oneTicked || res.spikesHit >= 3 || res.pitTrapped)) return;
 
         const attackAction = this.attackAction;
         attackAction.sequence[0].wpnId = Client.weaponIndex;

@@ -26,34 +26,35 @@ export default class AutoMeleeSyncer extends CombatModule {
     protected canExecute() {
         if (!ModManager.enemyData.all.length) return false;
         if (AttackManager.isAttacking()) return false;
-        if (!HatSystem.canUseHat(AttackManager.getBullHitHat(Client.player.weapons[0]))) return false;
         if (!Menu.getValue("meleeSync")) return false;
-        return true;
+        return HatSystem.canUseHat(AttackManager.getBullHitHat(Client.player.weapons[0]));
     }
 
     protected execute() {
-        const player = Client.player;
-
         const meleeSyncTarget = parseInt(Menu.getValue("meleeSyncTarget"));
         if (isNaN(meleeSyncTarget) || meleeSyncTarget === -1 || meleeSyncTarget === Client.mySID) return;
 
         const partner = PlayerManager.get(meleeSyncTarget);
-        if (!partner || !partner.visible) return;
+        if (!partner?.visible) return;
+
+        const player = Client.player;
 
         const ourPrimary = PlayerCombatManager.fetch(player, 0);
         if (ourPrimary.reload !== 1) return;
 
         const partnerPrimary = PlayerCombatManager.fetch(partner, 0);
         if (partnerPrimary.reload !== 1) return;
-        if (AttackManager.getBullHitDamage(ourPrimary.dmg) + partnerPrimary.dmg * 1.5 < 100) return;
+        const syncDamage = AttackManager.getBullHitDamage(ourPrimary.dmg) + partnerPrimary.dmg * 1.5;
 
         const partnerWeapon = items.weapons[partnerPrimary.id];
         const ourWeapon = items.weapons[ourPrimary.id];
         if (!partnerWeapon || !ourWeapon) return;
 
         const allEnemies = ModManager.enemyData.all;
-        const myPositionalSpot = PlayerStateManager.placementMap.get(player.sid);
-        const partnerPositionalSpot = PlayerStateManager.placementMap.get(partner.sid);
+        const order = PlayerStateManager.placementMap;
+        const myPositionalSpot = order.get(player.sid);
+        const partnerPositionalSpot = order.get(partner.sid);
+        const playerPosition = player.next_position;
 
         const partnerRange = partnerWeapon.range - 1;
         const ourRange = ourWeapon.range - 1;
@@ -61,21 +62,21 @@ export default class AutoMeleeSyncer extends CombatModule {
         let angleY = 0;
         let commit = false;
 
-        for (let i = 0; i < allEnemies.length; i++) {
+        for (let i = 0, len = allEnemies.length; i < len; i++) {
             const enemy = allEnemies[i];
-            if (enemy.sid === meleeSyncTarget) continue;
+            if (enemy.sid === meleeSyncTarget || !CombatUtils.isLethal(enemy, syncDamage)) continue;
 
-            const enemyPositionalSpot = PlayerStateManager.placementMap.get(enemy.sid);
+            const enemyPositionalSpot = order.get(enemy.sid);
             if (!CombatUtils.getCombatDistance(partner, enemy, partnerRange,
                 PlayerStateManager.updatesBefore(partnerPositionalSpot, enemyPositionalSpot))) continue;
 
-            if (CombatUtils.getCombatDistance(player, enemy, ourRange,
-                PlayerStateManager.updatesBefore(myPositionalSpot, enemyPositionalSpot))) {
-                const angleTo = getDir(enemy.next_position, player.next_position);
-                angleX += Math.cos(angleTo);
-                angleY += Math.sin(angleTo);
-                commit = true;
-            }
+            if (!CombatUtils.getCombatDistance(player, enemy, ourRange,
+                PlayerStateManager.updatesBefore(myPositionalSpot, enemyPositionalSpot))) continue;
+
+            const angleTo = getDir(enemy.next_position, playerPosition);
+            angleX += Math.cos(angleTo);
+            angleY += Math.sin(angleTo);
+            commit = true;
         }
 
         if (!commit) return;

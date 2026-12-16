@@ -64,14 +64,15 @@ export default class ShameGrinder extends CombatModule {
     /** Whether Apple Insta should wait this tick because the enemy is still being ground down. */
     holdsAppleInsta() {
         const enemy = ModManager.enemyData.nearest;
-        if (!enemy || !enemy.trap || enemy.sid !== this.targetSid || this.finished) return false;
+        if (this.finished || !enemy?.trap || enemy.sid !== this.targetSid) return false;
         return ShameGrinder.isOn();
     }
 
     update() {
         const enemy = ModManager.enemyData.nearest;
 
-        if (!enemy || !enemy.trap || enemy.trap.active === false || enemy.trap.isGhost) {
+        const trap = enemy?.trap;
+        if (!trap || trap.active === false || trap.isGhost) {
             if (this.targetSid !== -1) this.forget(-1);
             return;
         }
@@ -104,11 +105,10 @@ export default class ShameGrinder extends CombatModule {
     }
 
     protected canExecute() {
-        if (AttackManager.isAttacking()) return false;
+        if (AttackManager.isAttacking() || !this.holdsAppleInsta()) return false;
         if (!HatSystem.canUseHat(AttackManager.getBullHitHat(Client.player.weapons[0]))) return false;
         if (AutoBreaker.yieldsToBreaker()) return false;
-        if (AttackManager.checkForAutoPushingStatus()) return false;
-        return this.holdsAppleInsta();
+        return !AttackManager.checkForAutoPushingStatus();
     }
 
     protected execute() {
@@ -124,8 +124,9 @@ export default class ShameGrinder extends CombatModule {
         if (primary.reload !== 1) return;
         if (!CombatUtils.canAttack(enemy, player, primary.id)) return;
 
-        AttackManager.prepareBullHitSequence(this.attackAction.sequence, "shameGrind");
-        AttackManager.addAttackQueue(this.attackAction);
+        const attackAction = this.attackAction;
+        AttackManager.prepareBullHitSequence(attackAction.sequence, "shameGrind");
+        AttackManager.addAttackQueue(attackAction);
 
         this.fakes++;
         this.lastFakeTick = ModManager.tick;

@@ -13,8 +13,6 @@ import CombatUtils from "@core/mod/combat/utils/CombatUtils";
 import ModManager from "@core/ModManager";
 import Menu from "@menu/Menu";
 
-type AutoPushStrikeTypes = "7shame" | "bullspam" | "predictive" | "disabled";
-
 export default class AutoPusherStriker extends CombatModule {
     protected initialize() {
         this.bullspamMethod.initialize();
@@ -23,21 +21,30 @@ export default class AutoPusherStriker extends CombatModule {
     }
 
     protected canExecute() {
-        if (!AutoPusher.theSpike?.active || AutoPusher.theSpike.isGhost) return false;
+        const spike = AutoPusher.theSpike;
+        if (!spike?.active || spike.isGhost) return false;
         if (!(AutoPusher.targetEnemy ?? ModManager.enemyData.nearest)) return false;
         if (AttackManager.isAttacking()) return false;
         if (AutoBreaker.yieldsToBreaker()) return false;
         return true;
     }
 
-    private static readonly DAGGER_METHODS: readonly AutoPushStrikeTypes[] = ["7shame", "bullspam", "disabled"];
-    private static readonly HIGH_DMG_METHODS: readonly AutoPushStrikeTypes[] = ["predictive", "bullspam", "disabled"];
-    private static readonly GENERIC_METHODS: readonly AutoPushStrikeTypes[] = ["bullspam", "disabled"];
-
     private bullspamMethod = new BullspamMethod();
     private sevenShameMethod = new ShameStrikeMethod();
     private predictiveMethod = new PredictiveMethod();
     private ctx: Partial<PushStrikeContext> = {};
+
+    private getMethod(primaryId: number) {
+        if (primaryId === WEAPON_ID_MAP.DAGGERS) {
+            const index = parseInt(Menu.getValue("attackInPush:dagger_method"));
+            return index === 0 ? this.sevenShameMethod : index === 1 ? this.bullspamMethod : undefined;
+        }
+        if (primaryId === WEAPON_ID_MAP.POLEARM || primaryId === WEAPON_ID_MAP.KATANA) {
+            const index = parseInt(Menu.getValue("attackInPush:polearm_katana_method"));
+            return index === 0 ? this.predictiveMethod : index === 1 ? this.bullspamMethod : undefined;
+        }
+        return parseInt(Menu.getValue("attackInPush:generic_method")) === 0 ? this.bullspamMethod : undefined;
+    }
 
     protected execute() {
         const player = Client.player;
@@ -51,44 +58,18 @@ export default class AutoPusherStriker extends CombatModule {
         const spike = AutoPusher.theSpike;
         if (!nearestEnemy || !spike?.active || spike.isGhost) return;
 
-        let attackMethod: AutoPushStrikeTypes;
+        const method = this.getMethod(primaryId);
+        if (!method || !CombatUtils.getCombatDistance(nearestEnemy, player, weapon.range)) return;
 
-        if (primaryId === WEAPON_ID_MAP.DAGGERS) {
-            const method = parseInt(Menu.getValue("attackInPush:dagger_method"));
-            attackMethod = AutoPusherStriker.DAGGER_METHODS[method] ?? "disabled";
-        } else if (primaryId === WEAPON_ID_MAP.POLEARM || primaryId === WEAPON_ID_MAP.KATANA) {
-            const method = parseInt(Menu.getValue("attackInPush:polearm_katana_method"));
-            attackMethod = AutoPusherStriker.HIGH_DMG_METHODS[method] ?? "disabled";
-        } else {
-            const method = parseInt(Menu.getValue("attackInPush:generic_method"));
-            attackMethod = AutoPusherStriker.GENERIC_METHODS[method] ?? "disabled";
-        }
-
-        if (attackMethod === "disabled") return;
-        if (!CombatUtils.getCombatDistance(nearestEnemy, player, weapon.range)) return;
-
-        const primary = PlayerCombatManager.fetch(player, 0);
-        const tick = ModManager.tick;
         const ctx = this.ctx;
-
-        ctx.primary = primary;
-        ctx.tick = tick;
+        ctx.primary = PlayerCombatManager.fetch(player, 0);
+        ctx.tick = ModManager.tick;
         ctx.player = player;
         ctx.nearestEnemy = nearestEnemy;
         ctx.spike = spike;
         ctx.scale = spike.scale + 35.8;
 
-        switch (attackMethod) {
-            case "7shame":
-                this.sevenShameMethod.execute(ctx as PushStrikeContext);
-                break;
-            case "bullspam":
-                this.bullspamMethod.execute(ctx as PushStrikeContext);
-                break;
-            case "predictive":
-                this.predictiveMethod.execute(ctx as PushStrikeContext);
-                break;
-        }
+        method.execute(ctx as PushStrikeContext);
     }
 
     update() {

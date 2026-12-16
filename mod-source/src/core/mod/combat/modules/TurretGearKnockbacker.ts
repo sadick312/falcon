@@ -50,13 +50,12 @@ export default class TurretGearKnockbacker extends CombatModule {
 
     protected canExecute() {
         if (AttackManager.isAttacking()) return false;
+        if (!ModManager.enemyData.nearest || !Menu.getValue("turretGearKB")) return false;
         if (!HatSystem.canUseHat(STORE_HAT_MAP.TURRET_GEAR)) return false;
-        if (!ModManager.enemyData.nearest) return false;
         if (AutoBreaker.yieldsToBreaker() || DefenseSystem.canPlaceOnMe) return false;
 
         const player = Client.player;
-        if (!player || player.clowned || !player.skins[STORE_HAT_MAP.TURRET_GEAR]) return false;
-        return !!Menu.getValue("turretGearKB");
+        return !!player && !player.clowned && !!player.skins[STORE_HAT_MAP.TURRET_GEAR];
     }
 
     protected execute() {
@@ -69,13 +68,13 @@ export default class TurretGearKnockbacker extends CombatModule {
         if (!withinDist(nearestEnemy.real_position, player.real_position, 700)) return;
         if (!CombatUtils.canTurretHit(nearestEnemy)) return;
 
-        const kbAction = this.simActions[1][0];
-        kbAction.pos.x = player.next_position.x;
-        kbAction.pos.y = player.next_position.y;
+        const pos = this.simActions[1][0].pos;
+        const next = player.next_position;
+        pos.x = next.x;
+        pos.y = next.y;
 
         const res = MovementPhysicsSimulator.simulate(nearestEnemy.getSimulationState(), this.simActions, 2);
-        const shouldCommit = res.oneTicked || res.spikesHit >= 3 || res.pitTrapped;
-        if (!shouldCommit) return;
+        if (!(res.oneTicked || res.spikesHit >= 3 || res.pitTrapped)) return;
 
         const attackAction = this.attackAction;
         attackAction.sequence[0].wpnId = Client.weaponIndex;

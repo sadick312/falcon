@@ -36,11 +36,10 @@ export default class TurretAPAssister extends CombatModule {
     protected canExecute() {
         if (!ModManager.enemyData.nearest) return false;
         if (!Menu.getValue("attackInPush") || !Menu.getValue("turretBulletAssistOnAP")) return false;
-        if (!HatSystem.canUseHat(STORE_HAT_MAP.TURRET_GEAR)) return false;
-        if (AttackManager.isAttacking()) return false;
-        if (AttackManager.oneTicker.tapMode) return false;
-        if (Client.player.clowned || !Client.player.skins[STORE_HAT_MAP.TURRET_GEAR]) return false;
-        return true;
+        if (AttackManager.isAttacking() || AttackManager.oneTicker.tapMode) return false;
+        const player = Client.player;
+        if (player.clowned || !player.skins[STORE_HAT_MAP.TURRET_GEAR]) return false;
+        return HatSystem.canUseHat(STORE_HAT_MAP.TURRET_GEAR);
     }
 
     private static readonly MAX_RANGE_SQ = 300 * 300;
@@ -54,13 +53,13 @@ export default class TurretAPAssister extends CombatModule {
         if (enemy.damages.length === 0) return;
         if (enemy.skinIndex === STORE_HAT_MAP.EMP_HELMET) return;
         if (AutoPusher.autoPushing && !player.trap) return;
+        if (player.getReload(2) !== 1) return;
 
         const enemyPosition = enemy.real_position;
         if (getDistSq(enemyPosition, enemy.next_position) >= 25) return;
 
         const distSq = getDistSq(enemyPosition, player.real_position);
         if (distSq > TurretAPAssister.MAX_RANGE_SQ) return;
-        if (player.getReload(2) !== 1) return;
 
         if (inRange(distSq, TurretAPAssister.ONE_TICK_MIN_SQ, TurretAPAssister.ONE_TICK_MAX_SQ) && OneTicker.canOneTick()) return;
         if (!CombatUtils.canTurretHit(enemy)) return;

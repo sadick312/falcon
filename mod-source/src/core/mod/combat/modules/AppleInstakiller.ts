@@ -48,11 +48,12 @@ export default class AppleInstakiller extends CombatModule {
         if (!enemy) return false;
         if (AttackManager.isAttacking()) return false;
         if (!HatSystem.canUseHat(STORE_HAT_MAP.TANK_GEAR)) return false;
-        if (Client.player.clowned || !Client.player.skins[STORE_HAT_MAP.TANK_GEAR] || !Client.player.skins[STORE_HAT_MAP.BULL_HELMET]) return false;
+        const player = Client.player;
+        if (player.clowned || !player.skins[STORE_HAT_MAP.TANK_GEAR] || !player.skins[STORE_HAT_MAP.BULL_HELMET]) return false;
         if (!Menu.getValue("autoPlacing")) return false;
         if (!Menu.getValue("replacer")) return false;
         if (!Menu.getValue("appleInsta")) return false;
-        if (Client.player.trap && (!Menu.getValue("appleInstaWhileTrapped") || AutoBreaker.allSpikesBuffer.length)) return false;
+        if (player.trap && (!Menu.getValue("appleInstaWhileTrapped") || AutoBreaker.allSpikesBuffer.length)) return false;
 
         if (AttackManager.checkForAutoPushingStatus())
             return false;
@@ -66,19 +67,17 @@ export default class AppleInstakiller extends CombatModule {
     private static readonly GREAT_HAMMER_RANGE = items.weapons[WEAPON_ID_MAP.GREAT_HAMMER].range - 1;
 
     process(angle: Angle, enemy: Player, allowLowDamage = Menu.getValue("appleAllowsLowDamagePri")) {
-        const player = Client.player;
-        const secondaryId = player.weapons[1];
-
-        if (enemy !== ModManager.enemyData.nearest || !enemy.trap) return;
-        if (secondaryId !== WEAPON_ID_MAP.GREAT_HAMMER) return;
-
+        if (enemy !== ModManager.enemyData.nearest) return;
         const enemyTrap = enemy.trap;
+        if (!enemyTrap) return;
+
+        const player = Client.player;
+        if (player.weapons[1] !== WEAPON_ID_MAP.GREAT_HAMMER) return;
         const primary = PlayerCombatManager.fetch(player, 0);
         if (primary.reload !== 1) return;
         if (!allowLowDamage && !CombatUtils.isAttackPrimary(primary.id)) return;
 
-        const secondary = PlayerCombatManager.fetch(player, 1);
-        if (secondary.reload !== 1) return;
+        if (player.getReload(1) !== 1) return;
         if (!CombatUtils.canAttack(enemy, player, primary.id)) return;
         if (!BreakerUtils.getObjectAttackDistance(player.next_state, enemyTrap, AppleInstakiller.GREAT_HAMMER_RANGE)) return;
 
@@ -94,11 +93,12 @@ export default class AppleInstakiller extends CombatModule {
         const player = Client.player;
         const enemyTrap = ModManager.enemyData.nearest?.trap;
         if (!enemyTrap?.active || enemyTrap.isGhost || !AttackManager.placeIntent.appleInstaIntent) return;
-        if (player.weapons[1] !== WEAPON_ID_MAP.GREAT_HAMMER || player.getReload(0) !== 1 || player.getReload(1) !== 1) return;
+        const weapons = player.weapons;
+        if (weapons[1] !== WEAPON_ID_MAP.GREAT_HAMMER || player.getReload(0) !== 1 || player.getReload(1) !== 1) return;
 
         const attackAction = this.attackAction;
-        attackAction.sequence[0].wpnId = player.weapons[1];
-        attackAction.sequence[1].wpnId = player.weapons[0];
+        attackAction.sequence[0].wpnId = weapons[1];
+        attackAction.sequence[1].wpnId = weapons[0];
         AttackManager.addAttackQueue(attackAction);
     }
 

@@ -1,5 +1,6 @@
 import CombatUtils from "@combat-utils/CombatUtils";
 import items from "@constants/items";
+import type Player from "@constants/Player";
 import { accessories, CORRUPT_X_WINGS_INDEX, hats, SPIKE_GEAR_INDEX, STORE_ACCESSORY_MAP, STORE_HAT_MAP } from "@constants/store";
 import Client from "@core/Client";
 import HatSystem from "@core/mod/defense/defense-modules/HatSystem";
@@ -36,60 +37,39 @@ export default class AntiBuller extends CombatModule {
         AttackManager.addAttackQueue(attackAction);
     }
 
-    private hasPredictedBullHit(primary: WeaponFetchData) {
-        const player = Client.player;
+    private hasPredictedBullHit(player: Player, nearestEnemy: Player, primary: WeaponFetchData) {
         if (AttackManager.isAttacking() || !player.skins[STORE_HAT_MAP.BULL_HELMET]) return false;
-
-        const nearestEnemy = ModManager.enemyData.nearest!;
 
         if (!nearestEnemy.damages.length) return false;
 
         if (HatSystem.wornHat() !== STORE_HAT_MAP.SPIKE_GEAR || HatSystem.wornTail() !== STORE_ACCESSORY_MAP.CORRUPT_X_WINGS) return false;
 
         if (!CombatUtils.getCombatDistance(player, nearestEnemy, items.weapons[primary.id].range)) return false;
-        const enemyPrimary = PlayerCombatManager.fetch(nearestEnemy, 0);
+        const damage = PlayerCombatManager.fetch(nearestEnemy, 0).dmg;
         const sgReflection = hats[SPIKE_GEAR_INDEX].dmg!;
         const cxReflection = accessories[CORRUPT_X_WINGS_INDEX].dmg!;
 
-        const lowestTotalDamage = enemyPrimary.dmg * sgReflection + enemyPrimary.dmg * cxReflection;
-
-        this.consider = false;
-        if (AttackManager.getBullHitDamage(primary.dmg) + lowestTotalDamage >= 100 && player.health + enemyPrimary.dmg <= 100) {
-            this.commit();
-            return true;
-        }
-
-        return false;
+        const lowestTotalDamage = damage * sgReflection + damage * cxReflection;
+        return CombatUtils.isLethal(nearestEnemy, AttackManager.getBullHitDamage(primary.dmg) + lowestTotalDamage) &&
+            player.health + damage <= 100;
     }
 
     protected execute() {
+        this.consider = false;
         const player = Client.player;
+        if (player.shameCount >= 4 || !Menu.getValue("antiBull")) return;
 
-        if (player.shameCount >= 4) {
-            this.consider = false;
-            return;
-        }
-        if (!Menu.getValue("antiBull")) {
-            this.consider = false;
-            return;
-        }
-
-        const nearby = ModManager.enemyData.nearby;
-        const nearestEnemy = ModManager.enemyData.nearest;
-
-        if (!CombatUtils.isAttackPrimary(player.weapons[0])) {
-            this.consider = false;
-            return;
-        }
-        if (!nearestEnemy) {
-            this.consider = false;
-            return;
-        }
+        const enemyData = ModManager.enemyData;
+        const nearestEnemy = enemyData.nearest;
+        if (!nearestEnemy || !CombatUtils.isAttackPrimary(player.weapons[0])) return;
 
         const ourPrimary = PlayerCombatManager.fetch(player, 0);
-        if (ourPrimary.reload === 1 && this.hasPredictedBullHit(ourPrimary)) return;
-        this.consider = false;
+        if (ourPrimary.reload === 1 && this.hasPredictedBullHit(player, nearestEnemy, ourPrimary)) {
+            this.commit();
+            return;
+        }
 
+        const nearby = enemyData.nearby;
         let totalDamage = 0;
         let consider = false;
         let needsForceCheck = false;

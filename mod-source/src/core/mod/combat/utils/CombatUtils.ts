@@ -1,5 +1,6 @@
 import items, { WEAPON_ID_MAP } from "@constants/items";
 import Player from "@constants/Player";
+import { STORE_HAT_MAP } from "@constants/store";
 import Client from "@core/Client";
 import ModManager from "@core/ModManager";
 import ObjectManager from "@core/logic/ObjectManager";
@@ -13,6 +14,13 @@ export default class CombatUtils {
 
     static isAntiBullablePrimary(id: number) {
         return WEAPON_ID_MAP.KATANA === id || WEAPON_ID_MAP.POLEARM === id;
+    }
+
+    /** True when raw damage kills the victim now: real health, and Soldier's x0.75 like the simulator applies. */
+    static isLethal(victim: Player, rawDamage: number) {
+        const health = victim.health;
+        if (!(health > 0)) return false;
+        return rawDamage * (victim.skinIndex === STORE_HAT_MAP.SOLDIER_HELMET ? .75 : 1) >= health;
     }
 
     private static sightTick = -1;

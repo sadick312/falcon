@@ -29,9 +29,8 @@ export default class AutoAttacker extends CombatModule {
 
     canExecute() {
         if (AttackManager.isAttacking()) return false;
+        if (!ModManager.enemyData.nearest || !Menu.getValue("attackFactoringKB:hits")) return false;
         if (!HatSystem.canUseHat(AttackManager.getBullHitHat(Client.player.weapons[0]))) return false;
-        if (!ModManager.enemyData.nearest) return false;
-        if (!Menu.getValue("attackFactoringKB:hits")) return false;
         if (AutoBreaker.yieldsToBreaker()) return false;
         return true;
     }
@@ -55,24 +54,20 @@ export default class AutoAttacker extends CombatModule {
     ];
 
     private modifyActions(player: Player, nearestEnemy: Player, primary: WeaponFetchData) {
-        const myPositionalSpot = PlayerStateManager.placementMap.get(player.sid);
-        const enemyPositionalSpot = PlayerStateManager.placementMap.get(nearestEnemy.sid);
-        const actions = this.simulationActions;
-
-        const firstActions = actions[0];
-        const secondActions = actions[1];
-
-        const damageAction = firstActions[0];
-        const sameTickKbAction = firstActions[1];
-        const nextTickKbAction = secondActions[0];
+        const order = PlayerStateManager.placementMap;
+        const sameTick = PlayerStateManager.updatesBefore(order.get(player.sid), order.get(nearestEnemy.sid));
+        const first = this.simulationActions[0];
+        const damageAction = first[0];
+        const sameTickKbAction = first[1];
+        const nextTickKbAction = this.simulationActions[1][0];
 
         damageAction.damage = AttackManager.getBullHitDamage(primary.dmg);
         sameTickKbAction.knockPower = nextTickKbAction.knockPower = primary.totalKnock;
         sameTickKbAction.pos = nextTickKbAction.pos = player.real_position;
 
-        const sameTick = PlayerStateManager.updatesBefore(myPositionalSpot, enemyPositionalSpot);
         sameTickKbAction.dontUse = !sameTick;
         nextTickKbAction.dontUse = sameTick;
+        return sameTick ? 1 : 2;
     }
 
     execute() {
@@ -85,9 +80,7 @@ export default class AutoAttacker extends CombatModule {
 
         if (!CombatUtils.canAttack(nearestEnemy, player, primary.id)) return;
 
-        this.modifyActions(player, nearestEnemy, primary);
-
-        const ticks = this.simulationActions[1][0].dontUse ? 1 : 2;
+        const ticks = this.modifyActions(player, nearestEnemy, primary);
         const simResult = MovementPhysicsSimulator.simulate(nearestEnemy.getSimulationState(), this.simulationActions, ticks);
         if (!(simResult.spikesHit >= 3 || simResult.pitTrapped || simResult.oneTicked)) return;
 

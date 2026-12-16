@@ -37,15 +37,12 @@ export default class SpikeTicker extends CombatModule {
     protected canExecute() {
         if (!this.consider) return false;
         if (AttackManager.isAttacking()) return false;
-        if (!HatSystem.canUseHat(AttackManager.getBullHitHat(Client.player.weapons[0]))) return false;
         const target = ModManager.enemyData.nearest;
+        if (!target || !Menu.getValue("autoPlacing") || !Menu.getValue("replacer") || !Menu.getValue("spikeTick")) return false;
         const player = Client.player;
-        if (!target || player.getReload(0) !== 1 || !CombatUtils.canAttack(target, player, player.weapons[0])) return false;
-        if (Client.player.clowned || !Client.player.skins[STORE_HAT_MAP.BULL_HELMET]) return false;
-        if (!Menu.getValue("autoPlacing")) return false;
-        if (!Menu.getValue("replacer")) return false;
-        if (!Menu.getValue("spikeTick")) return false;
-        return true;
+        if (player.clowned || !player.skins[STORE_HAT_MAP.BULL_HELMET] || player.getReload(0) !== 1) return false;
+        const primaryId = player.weapons[0];
+        return HatSystem.canUseHat(AttackManager.getBullHitHat(primaryId)) && CombatUtils.canAttack(target, player, primaryId);
     }
 
     process(angle: Angle, enemy: Player, allowLowDamage = Menu.getValue("appleAllowsLowDamagePri")) {
@@ -63,14 +60,10 @@ export default class SpikeTicker extends CombatModule {
         angle.grade -= .5;
     }
 
-    private commit() {
+    protected execute() {
         const attackAction = this.attackAction;
         AttackManager.prepareBullHitSequence(attackAction.sequence, "spikeTick");
         AttackManager.addAttackQueue(attackAction);
-    }
-
-    protected execute() {
-        this.commit();
     }
 
     update() { }

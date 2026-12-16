@@ -21,16 +21,14 @@ export default class ProjectileSyncer extends CombatModule {
 
     protected canExecute() {
         if (AttackManager.isAttacking()) return false;
-        if (!HatSystem.canUseHat(AttackManager.getBullHitHat(Client.player.weapons[0]))) return false;
-        if (!ModManager.enemyData.nearest) return false;
-        if (!Menu.getValue("projectileSync")) return false;
-        return true;
+        if (!ModManager.enemyData.nearest || !Menu.getValue("projectileSync")) return false;
+        return HatSystem.canUseHat(AttackManager.getBullHitHat(Client.player.weapons[0]));
     }
 
     protected execute() {
         const myPlayer = Client.player;
         const nearestEnemy = ModManager.enemyData.nearest;
-        if (!myPlayer || !nearestEnemy) return;
+        if (!myPlayer || !nearestEnemy || !(nearestEnemy.health > 0)) return;
 
         const turretThreats = nearestEnemy.turretThreats;
         const damages = nearestEnemy.projDamages;
@@ -46,7 +44,7 @@ export default class ProjectileSyncer extends CombatModule {
             totalDamage += damages[i];
         }
 
-        if (AttackManager.getBullHitDamage(primary.dmg) + totalDamage < 100) return;
+        if (!CombatUtils.isLethal(nearestEnemy, AttackManager.getBullHitDamage(primary.dmg) + totalDamage)) return;
 
         const attackAction = this.attackAction;
         AttackManager.prepareBullHitSequence(attackAction.sequence, "projSync");
