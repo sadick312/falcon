@@ -140,6 +140,9 @@ let trapBlock = { x: -111000, y: -111000, scale: 0, untilTick: -1 };
 
 const PlacementSystemMock = {
     totalPlacements: 0,
+    recentPlacements: [],
+    inFlightTicks: () => 2,
+    overlapsRecentPlacement: () => false,
     getTrapPlacementBlock: () => trapBlock,
     hasRoom: () => hasRoomFlag,
     canAfford: () => canAffordFlag,

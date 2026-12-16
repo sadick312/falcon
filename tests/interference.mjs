@@ -47,7 +47,7 @@ function fixture(baseline) {
     provide("ObjectBreaker", {gameObjectQueue:[], main:noop});
     provide("PlacementSystem", {AutoPlacer:{preStart:noop,releasePlan:noop}, main:noop, flushWeaponReselect:noop});
     provide("PingTracker", {getCurrentPing:()=>55, getSmoothedPing:()=>55});
-    const budget = provide("PacketTracker", {request:()=>1, free:noop, allocate:noop, adjustFoodAllocation:noop});
+    const budget = provide("PacketTracker", {request:()=>1, free:noop, keepFood:noop, allocate:noop, adjustFoodAllocation:noop});
     for (const key of ["AutoBuyer","ModManager","CombatController","HatSystem","AttackManager","AutoHealer","DefenseSystem"])
         provide(key, null);
     load("core/utils/TickArbiter");
@@ -190,7 +190,7 @@ const placing = "core/mod/combat/placing/";
 for (const path of ["geometry/getDistSq","geometry/withinDist","geometry/placeDistance","angle/getDir","angle/getAngleDist"])
     load("utils/utils/"+path);
 Object.assign(options,{autoPlacing:true,autoPlaceRange:"300",multiTrapRingPush:true,multiTrapRingCount:3,
-    autoPush:true,packetBudgetLimit:"48",packetBudgetStrictness:"2"});
+    autoPush:true,packetBudgetLimit:"30",packetBudgetStrictness:"2"});
 Object.assign(client,{getItemLimit:()=>Infinity, unlimitedBuilds:true, markers:[], placementTime:[], placementTimeHead:0, isTeam:()=>false});
 Object.assign(player,{items:[0,3,6,10,15],itemCounts:[],next_position:player.real_position});
 const trap = {sid:20,x:100,y:5000,active:true,ownerSID:9};
@@ -300,6 +300,7 @@ assert.deepEqual(sent,[]);
 options.manualGatherAim = true;
 mod.updateDirection();
 assert.deepEqual(sent,[["D",.75]]);
+options.manualGatherAim = false;
 combat.reset();
 console.log("PASS: A9 manual gather mouse aim opt-in");
 
@@ -494,3 +495,41 @@ assert.equal(sent.filter(p=>p[0]==="c" && p[1]).length,1);
 tick();
 assert.ok(!sent.some(p=>p[0]==="c" && p[1]));
 console.log("PASS: A11 coalesced purchases on real ticks only");
+
+{
+    // N1-N3: damage kills grade as kills, defensive knockback stays below kills, equal grades pick the cheaper plan.
+    const f = fixture(false);
+    damage = 0;
+    f.player.tailIndex = 11;
+    f.player.skinIndex = 6;
+    f.mod.enemyData.nearest = { sid:2, real_position:{x:100,y:5000}, weaponData:{primary:3}, health: 60 };
+    const graded = { grade: 0 };
+    f.attacks.gradeAttackQueue(graded, { spikesHit: 0, pitTrapped: false, oneTicked: false, totalDamage: 60 });
+    assert.equal(graded.grade, Infinity, "damage >= enemy health is a kill");
+    const weak = { grade: 0 };
+    f.attacks.gradeAttackQueue(weak, { spikesHit: 1, pitTrapped: false, oneTicked: false, totalDamage: 59 });
+    assert.equal(weak.grade, 1, "non-lethal damage keeps the spike grade");
+
+    const make = (reason, grade, cost) => {
+        const queue = f.load("core/mod/combat/core/AttackQueuePool").createAttackQueue();
+        f.attacks.prepareBullHitSequence(queue.sequence, "insta");
+        queue.sequence[0].reason = reason;
+        queue.grade = grade;
+        queue.cost = cost;
+        queue.onSelect = () => { picked = reason; };
+        return { init: noop, update: noop, run: () => f.attacks.addAttackQueue(queue) };
+    };
+    let picked;
+    const pick = (...mods) => {
+        picked = undefined;
+        f.attacks.stopAttackAction?.();
+        f.attacks.moduleList = mods;
+        f.mod.tick++;
+        f.attacks.main();
+        return picked;
+    };
+    assert.equal(pick(make("escape", 1000, 2), make("oneTick", Infinity, 3)), "oneTick", "a kill beats defensive knockback");
+    assert.equal(pick(make("expensiveKill", Infinity, 3), make("cheapKill", Infinity, 1)), "cheapKill", "equal grades: lower cost wins");
+    assert.equal(pick(make("first", 2, 1), make("second", 2, 1)), "first", "equal grade and cost keep module order");
+    console.log("PASS: N1-N3 kill grading, defensive knockback below kills, cost tie-break");
+}

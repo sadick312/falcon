@@ -84,7 +84,7 @@ function scenario(script = experiment) {
         return sent.filter(packet => packet[3]).map(packet => packet[2]);
     }
     return { tick, sent, client, player, enemy, options, attack, combat, defense, hats, skins, ping,
-        simulation: module.exports.simulation, monkey, shadow, blood, cx };
+        simulation: module.exports.simulation, weapons, monkey, shadow, blood, cx };
 }
 
 {
@@ -93,6 +93,30 @@ function scenario(script = experiment) {
     assert.deepEqual(s.tick(2), []);
     s.options.speedNearEnemy = false;
     assert.deepEqual(s.tick(3), [s.shadow]);
+}
+{
+    // Speed Near Enemy: bullspam keeps Monkey Tail while reloading near an enemy, Shadow only on the swing tick
+    const s = scenario(classic);
+    s.player.tailIndex = s.monkey;
+    s.combat.currentMode = "bullspam";
+    assert.deepEqual(s.tick(1), [], "bullspam reload near enemy keeps Monkey Tail");
+    s.attack.currentAttackAction = { skinData: [s.skins.BULL_HELMET, false] };
+    assert.deepEqual(s.tick(2), [s.shadow], "bull swing tick leaves Monkey for Shadow");
+    s.attack.currentAttackAction = undefined;
+    s.player.tailIndex = s.shadow; // echo of the swing equip
+    assert.deepEqual(s.tick(3), [s.monkey], "back to Monkey Tail while reloading");
+}
+for (const [name, setup] of [
+    ["far enemy", s => { s.enemy.real_position.x = 351; }],
+    ["toggle off", s => { s.options.speedNearEnemy = false; }],
+    ["daggers", s => { s.player.weapons = [s.weapons.DAGGERS]; }]
+]) {
+    // Old rule kept: bullspam reload wears the combat wing
+    const s = scenario(classic);
+    s.player.tailIndex = s.monkey;
+    s.combat.currentMode = "bullspam";
+    setup(s);
+    assert.deepEqual(s.tick(1), [s.shadow], `bullspam reload, ${name}: Shadow Wings`);
 }
 {
     const s = scenario();
@@ -120,7 +144,7 @@ for (const key of ["monkey", "shadow", undefined]) {
 {
     const s = scenario();
     s.player.tailIndex = s.monkey;
-    s.options.packetBudgetLimit = "40"; // below the forecast including required actions
+    s.options.packetBudgetLimit = "22"; // below the forecast including required actions (14 now + 2x5 ahead)
     assert.deepEqual(s.tick(1), [], "no optional switch without capacity");
     s.player.skins[s.skins.SOLDIER_HELMET] = true;
     s.defense.skinIndex = s.skins.SOLDIER_HELMET;

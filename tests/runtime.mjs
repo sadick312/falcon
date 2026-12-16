@@ -33,7 +33,7 @@ for(let i=0;i<6000;i++) {
     assert.equal(tracker.getCurrent(),count(now));
     let allowed = Math.min(6, Math.floor((110-count(now)-14)/3));
     for(let j=1;j<=2;j++) {
-        const left = 110-count(now+111*j-ping*(j+1)/2)-14*(j+1);
+        const left = 110-count(now+111*j-ping*(j+1)/2)-14-5*j; // future ticks reserve all but FOOD (5)
         allowed = left < 5 ? 0 : Math.min(allowed,Math.floor(left/3));
     }
     assert.equal(tracker.request("PLACE",6,2),Math.max(0,allowed));
@@ -97,11 +97,11 @@ console.log("PASS: ordered overdue tasks, stable ties, nested timers and session
 
 tracker.init();
 now+=2000;
-assert.equal(tracker.request("PLACE",30),22);
+assert.equal(tracker.request("PLACE",30),28);
 tracker.queue();tracker.queue();tracker.queue();
-assert.equal(tracker.request("PLACE",30),21);
+assert.equal(tracker.request("PLACE",30),27);
 tracker.dequeue();tracker.dequeue();tracker.dequeue();
-assert.equal(tracker.request("PLACE",30),22);
+assert.equal(tracker.request("PLACE",30),28);
 const P=load("core/mod/utils/PingTracker");
 P.update(300);P.reset();
 assert.equal(P.getSmoothedPing(),50);
@@ -281,9 +281,18 @@ console.log("PASS: v1.8.2 table indexing, store IDs and movement values");
     pt.init();
     assert.equal(pt.generation, gen0 + 1, "PacketTracker.init increments generation");
     pt.adjustFoodAllocation(0); // 20 HP -> 5 food (15 packets)
-    const capBefore = pt.request("PLACE", 20);
+    const capBefore = pt.request("PLACE", 100);
     pt.adjustFoodAllocation(1); // 40 HP -> 3 food (9 packets) -> +6 packets freed immediately
-    const capAfter = pt.request("PLACE", 20);
+    const capAfter = pt.request("PLACE", 100);
     assert.ok(capAfter > capBefore, "live FOOD allocation adjusts immediately on food upgrade");
+    // keepFood shrinks the FOOD reserve (3 food -> 1 frees 6 packets = 2 PLACE) and never grows it back
+    pt.allocate();
+    const full = pt.request("PLACE", 100);
+    pt.keepFood(1);
+    assert.equal(pt.request("PLACE", 100), full + 2, "keepFood(1) frees 2 of 3 heals");
+    pt.keepFood(3);
+    assert.equal(pt.request("PLACE", 100), full + 2, "keepFood never grows the reserve");
+    pt.keepFood(0);
+    assert.equal(pt.request("PLACE", 100), full + 3, "keepFood(0) frees the rest");
     console.log("PASS: TaskScheduler onCancel cleanup & PacketTracker generation/live food allocation");
 }

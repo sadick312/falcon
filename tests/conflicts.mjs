@@ -346,6 +346,7 @@ const PlacementSystem = loadTs("core/mod/combat/core/PlacementSystem", {
     menuValues.autoBreak = false;
     assert.ok(!AB.yieldsToBreaker(), "Auto Break off: never yields (nobody would hit)");
     menuValues.autoBreak = true;
+    menuValues.trapBreakFirst = false;
 
     const trapA = { x: 40, y: 0, health: 300, active: true, isGhost: false, ownerSID: 2 };
     const trapB = { x: 30, y: 30, health: 500, active: true, isGhost: false, ownerSID: 2 };
@@ -364,4 +365,15 @@ const PlacementSystem = loadTs("core/mod/combat/core/PlacementSystem", {
     assert.deepEqual([t.x, t.y], [40, 0], "destroyed trap is ignored");
 }
 
-console.log("PASS: conflicts (in-flight placements, macro heal, ring re-place, AutoPlacer late overlap, AutoMiller blocked spot, item-in-hand weapon select, kill-action select dedup, trap gate, two-trap aim)");
+// Kill checks use the enemy's real health and Soldier's x0.75, not a flat 100.
+{
+    const SOLDIER = 6;
+    const { default: CU } = loadTs("core/mod/combat/utils/CombatUtils", { "@constants/store": { STORE_HAT_MAP: { SOLDIER_HELMET: SOLDIER } } });
+    assert.ok(CU.isLethal({ health: 60, skinIndex: 0 }, 67.5), "damaged enemy: one bull hit kills below 100 dmg");
+    assert.ok(!CU.isLethal({ health: 100, skinIndex: 0 }, 92.5), "full health: 92.5 is not a kill");
+    assert.ok(!CU.isLethal({ health: 100, skinIndex: SOLDIER }, 120), "Soldier: 120 x .75 = 90 < 100");
+    assert.ok(CU.isLethal({ health: 90, skinIndex: SOLDIER }, 120), "Soldier: 90 >= 90 kills");
+    assert.ok(!CU.isLethal({ health: 0, skinIndex: 0 }, 500), "dead / unknown health: never a kill");
+}
+
+console.log("PASS: conflicts (in-flight placements, macro heal, ring re-place, AutoPlacer late overlap, AutoMiller blocked spot, item-in-hand weapon select, kill-action select dedup, trap gate, two-trap aim, lethal check)");

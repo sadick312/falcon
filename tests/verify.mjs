@@ -628,7 +628,7 @@ function bench(label, fn) {
     assert.ok(hatSysSrc.includes("if (isBullMelee) return this.bestCombatWing(player, hasShadowWings);"), "Bull melee must pick Shadow -> Blood -> none");
     assert.ok(!hatSysSrc.includes("ANGEL_WINGS"), "Angel Wings combos were removed (old Falcon order)");
     assert.ok(!hatSysSrc.includes("isBreaking && enemyDistSq > this.CLOSE_DISTANCE_SQ"), "Breaker Monkey Tail must not depend on enemy distance");
-    assert.ok(hatSysSrc.includes('const isAttacking = hasHitAction || (mode !== "none" && !isBreaking);'), "Shadow Wings only for attacking, not breaking");
+    assert.ok(hatSysSrc.includes('const isAttacking = hasHitAction || (mode !== "none" && !isBreaking && !isBullReloadNearEnemy);'), "Shadow Wings only for attacking, not breaking or a bullspam reload near an enemy");
     assert.ok(hatSysSrc.includes("if (isBreaking && hasMonkeyTail && !hasShadowWings && !hasBloodWings) {"), "trapped/breaking wears the combat wing; Monkey Tail only without one");
     const buyerSrc = fs.readFileSync(path.join(MOD_SRC, "core", "mod", "utils", "AutoBuyer.ts"), "utf8");
     assert.ok(!buyerSrc.includes("ANGEL_WINGS"), "AutoBuyer must not buy Angel Wings nobody wears");
