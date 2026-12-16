@@ -26,8 +26,9 @@ export default class Angle {
         public angle: number,
         public id: number
     ) {
-        this.isTrap = this.id === PIT_TRAP_ID;
-        this.isSpike = !this.isTrap;
+        const isTrap = id === PIT_TRAP_ID;
+        this.isTrap = isTrap;
+        this.isSpike = !isTrap;
     }
 
     redefine(
@@ -45,8 +46,9 @@ export default class Angle {
         this.angle = angle;
         this.id = id;
 
-        this.isTrap = id === PIT_TRAP_ID;
-        this.isSpike = !this.isTrap;
+        const isTrap = id === PIT_TRAP_ID;
+        this.isTrap = isTrap;
+        this.isSpike = !isTrap;
         this.grade = 0;
 
         this.priority = false;

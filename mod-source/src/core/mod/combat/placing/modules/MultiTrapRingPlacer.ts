@@ -22,7 +22,6 @@ interface RingCandidate {
     x: number;
     y: number;
     placeAngle: number;
-    enemyAngle: number;
     enemyDistSq: number;
     score: number;
 }
@@ -42,7 +41,6 @@ export default class MultiTrapRingPlacer {
         x: 0,
         y: 0,
         placeAngle: 0,
-        enemyAngle: 0,
         enemyDistSq: 0,
         score: 0
     }));
@@ -97,9 +95,7 @@ export default class MultiTrapRingPlacer {
         cand.x = cx;
         cand.y = cy;
         cand.placeAngle = placeAngle;
-        cand.enemyAngle = Math.atan2(edy, edx);
         cand.enemyDistSq = enemyDistSq;
-        cand.score = 0;
         return count + 1;
     }
 
@@ -114,8 +110,13 @@ export default class MultiTrapRingPlacer {
 
         const playerPos = player.real_position;
         const enemyPos = enemy.real_position;
-        const pushRange = Number(Menu.getValue("autoPushRange")) || 250;
-        if (!AutoPusher.autoPushing && !withinDist(enemyPos, playerPos, pushRange)) return 0;
+        if (!AutoPusher.autoPushing) {
+            const pushRange = Number(Menu.getValue("autoPushRange")) || 250;
+            if (!withinDist(enemyPos, playerPos, pushRange)) return 0;
+        }
+
+        const remainingTickBudget = 4 - PlacementSystem.totalPlacements;
+        if (remainingTickBudget <= 0) return 0;
 
         const trapItem = items.list[PIT_TRAP_ID];
         if (!trapItem) return 0;
@@ -131,16 +132,13 @@ export default class MultiTrapRingPlacer {
 
         for (let i = 0, len = allTraps.length; i < len; i++) {
             const trap = allTraps[i];
-            if (!trap.active || trap.isGhost) continue;
-            if (Client.isTeam(enemy, trap.ownerSID ?? -1)) continue;
+            if (!trap.active || trap.isGhost || trap.willBreak) continue;
             if (getDistSq(enemyPos, trap) > ringScanRadiusSq) continue;
+            if (Client.isTeam(enemy, trap.ownerSID ?? -1)) continue;
 
-            const isBreaking = !!trap.willBreak;
-            if (!isBreaking) {
-                intactCount++;
-                if (trap !== enemyTrap && existingAngleCount < this.existingAngles.length) {
-                    this.existingAngles[existingAngleCount++] = getDir(trap, enemyPos);
-                }
+            if (++intactCount >= targetCount) return 0;
+            if (trap !== enemyTrap && existingAngleCount < this.existingAngles.length) {
+                this.existingAngles[existingAngleCount++] = getDir(trap, enemyPos);
             }
         }
 
@@ -152,12 +150,9 @@ export default class MultiTrapRingPlacer {
             const r = recent[i];
             if (r.id !== PIT_TRAP_ID || r.tick < minTick) continue;
             if (getDistSq(enemyPos, r) > ringScanRadiusSq) continue;
-            if (ObjectManager.checkItem(r.x, r.y, 1, PIT_TRAP_ID)) intactCount++;
+            if (ObjectManager.checkItem(r.x, r.y, 1, PIT_TRAP_ID) && ++intactCount >= targetCount) return 0;
         }
 
-        if (intactCount >= targetCount) return 0;
-
-        const remainingTickBudget = 4 - PlacementSystem.totalPlacements;
         const desiredPlaces = Math.min(MAX_RING_PLACES_PER_TICK, targetCount - intactCount, remainingTickBudget);
         if (desiredPlaces <= 0) return 0;
 
@@ -223,8 +218,7 @@ export default class MultiTrapRingPlacer {
         for (let s = 0, sLen = allSpikes.length; s < sLen; s++) {
             const spike = allSpikes[s];
             if (!spike.active || spike.isGhost) continue;
-            if (Client.isTeam(enemy, spike.ownerSID ?? -1)) continue;
-            if (getDistSq(enemyPos, spike) <= spikePrefilterRadiusSq) {
+            if (getDistSq(enemyPos, spike) <= spikePrefilterRadiusSq && !Client.isTeam(enemy, spike.ownerSID ?? -1)) {
                 nearbySpikes[nearbySpikeCount++] = spike;
             }
         }
@@ -238,9 +232,10 @@ export default class MultiTrapRingPlacer {
             if (existingAngleCount === 0) {
                 score += 2.0;
             } else {
+                const enemyAngle = Math.atan2(cand.y - enemyPos.y, cand.x - enemyPos.x);
                 let minAngDist = Math.PI;
                 for (let j = 0; j < existingAngleCount; j++) {
-                    const angDist = getAngleDist(cand.enemyAngle, this.existingAngles[j]);
+                    const angDist = getAngleDist(enemyAngle, this.existingAngles[j]);
                     if (angDist < minAngDist) minAngDist = angDist;
                 }
                 score += (minAngDist / Math.PI) * 3.0;

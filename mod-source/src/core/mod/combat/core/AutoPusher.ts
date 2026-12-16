@@ -58,11 +58,8 @@ export default class AutoPusher {
     }
 
     private static resetState() {
-        if (!this.autoPushing && !this.findingPath) {
-            this.currentPath.length = 0;
-        }
-
         if (!this.autoPushing) {
+            if (!this.findingPath && this.currentPath.length) this.currentPath.length = 0;
             this.stopTicks = 0;
         }
 
@@ -81,9 +78,8 @@ export default class AutoPusher {
         for (let i = 0, len = allSpikes.length; i < len; i++) {
             const spike = allSpikes[i];
             if (!spike.active || spike.isGhost) continue;
-            if (Client.isTeam(enemy, spike.ownerSID ?? -1)) continue;
             const radius = this.AUTO_PUSH_DISTANCE + spike.getScale();
-            if (getDistSq(enemyTrap, spike) <= radius * radius) return true;
+            if (getDistSq(enemyTrap, spike) <= radius * radius && !Client.isTeam(enemy, spike.ownerSID ?? -1)) return true;
         }
         return false;
     }
@@ -138,17 +134,17 @@ export default class AutoPusher {
 
     private static collectRingTraps(enemyPos: Point, enemy: Player) {
         const ringTraps = this.ringTraps;
-        ringTraps.length = 0;
+        let count = 0;
 
         const allTraps = ObjectManager.pool.allTraps;
         for (let i = 0, len = allTraps.length; i < len; i++) {
             const trap = allTraps[i];
             if (!trap.active || trap.isGhost) continue;
-            if (Client.isTeam(enemy, trap.ownerSID ?? -1)) continue;
-            if (getDistSq(enemyPos, trap) <= this.RING_SCAN_RADIUS_SQ) {
-                ringTraps.push(trap);
+            if (getDistSq(enemyPos, trap) <= this.RING_SCAN_RADIUS_SQ && !Client.isTeam(enemy, trap.ownerSID ?? -1)) {
+                ringTraps[count++] = trap;
             }
         }
+        if (ringTraps.length > count) ringTraps.length = count;
     }
 
     private static findChainTrap(enemyPos: Point, enemyTrap: GameObject): GameObject | undefined {
@@ -240,30 +236,25 @@ export default class AutoPusher {
         for (let i = 0, len = allSpikes.length; i < len; i++) {
             const gameObject = allSpikes[i];
             if (!gameObject.active || gameObject.isGhost) continue;
-            if (Client.isTeam(nearestEnemy, gameObject.ownerSID ?? -1)) continue;
             const distanceSq = getDistSq(enemyPos, gameObject);
-            let isLocal = false;
+            const isLocal = distanceSq <= localRadiusSq;
+            if (!isLocal && distanceSq >= closestDistance) continue;
+            if (Client.isTeam(nearestEnemy, gameObject.ownerSID ?? -1)) continue;
 
-            if (distanceSq <= localRadiusSq) {
-                localSpikes[localCount++] = gameObject;
-                isLocal = true;
-            }
+            if (isLocal) localSpikes[localCount++] = gameObject;
             if (distanceSq < closestDistance) {
                 closestDistance = distanceSq;
                 target = gameObject;
                 targetLocal = isLocal ? localCount - 1 : -1;
             }
         }
-        localSpikes.length = localCount;
+        if (localSpikes.length > localCount) localSpikes.length = localCount;
 
         if (!target) return null;
 
         const directDir = getDir(enemyPos, playerPos);
         const pushVector = this.pushVectorBuf;
         pushVector.copy(Math.cos(directDir), Math.sin(directDir));
-
-        const enemyToCenterVector = this.enemyToCenterBuf;
-        enemyToCenterVector.copy(enemyTrap.x - enemyPos.x, enemyTrap.y - enemyPos.y);
 
         if (this.useWasm && localCount >= this.WASM_MIN_SPIKES) {
             const out = computePushVectorWasm(
@@ -281,6 +272,8 @@ export default class AutoPusher {
             }
         }
 
+        const enemyToCenterVector = this.enemyToCenterBuf;
+        enemyToCenterVector.copy(enemyTrap.x - enemyPos.x, enemyTrap.y - enemyPos.y);
         const spikeDirVec = this.spikeDirBuf;
         let maxWeight = -Infinity;
         let closestSpike: GameObject | undefined;
@@ -465,13 +458,16 @@ export default class AutoPusher {
     private static pathRequestPending = false; // true while a worker request is in flight
     private static generation = 0;
 
-    static reset() {
+    private static resetPath() {
         this.generation++;
         this.pathRequestPending = false;
-        this.currentPath.length = 0;
-        this.moveDir = null;
+        if (this.currentPath.length) this.currentPath.length = 0;
         this.stopTicks = 0;
         this.pathTrap = undefined;
+    }
+
+    static reset() {
+        this.resetPath();
         this.resetState();
     }
 
@@ -536,11 +532,11 @@ export default class AutoPusher {
 
         const targetEnemy = this.shouldExecute(previousEnemy);
         if (!targetEnemy?.trap) {
-            this.reset();
+            this.resetPath();
             return;
         }
         if (targetEnemy !== previousEnemy || targetEnemy.trap !== this.pathTrap) {
-            this.reset();
+            this.resetPath();
         }
         this.pathTrap = targetEnemy.trap;
         const activityList = ModManager.activityList;

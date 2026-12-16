@@ -44,12 +44,12 @@ export default class PlacementSystem {
     }
 
     private static macro(limit: number) {
-        const player = Client.player;
         const keys = Input.keys;
-        const before = this.totalPlacements;
         if (!keys.KeyK && !keys.KeyH && !keys.KeyQ && !keys.KeyF && !keys.KeyV) return;
-        const angle = Input.getAttackDir();
+        const before = this.totalPlacements;
 
+        const player = Client.player;
+        const angle = keys.KeyK || keys.KeyH || keys.KeyF || keys.KeyV ? Input.getAttackDir() : 0;
         const activityList = ModManager.activityList;
 
         if (keys["KeyK"] && player.items.includes(20)) {
@@ -88,7 +88,7 @@ export default class PlacementSystem {
         let remaining = PacketTracker.request("PLACE", Math.min(requested, limit - (this.totalPlacements - before)));
         if (remaining <= 0) return;
 
-        if (useH && remaining > 0 && this.checkPlace(sevenSlotId, angle)) {
+        if (useH && this.checkPlace(sevenSlotId, angle)) {
             this.totalPlacements++;
             remaining--;
             activityList.push("macroKeyH");
@@ -130,10 +130,13 @@ export default class PlacementSystem {
         if (Client.unlimitedBuilds) return true;
 
         const req = item.req;
-        const player = Client.player as unknown as Record<string, number>;
+        const player = Client.player;
+        if (!player) return false;
         for (let i = 0; i < req.length; i += 2) {
-            const key = req[i] as string;
-            if (!(player[key] >= (req[i + 1] as number) + (this.spent[key] ?? 0))) return false;
+            const key = req[i];
+            const cost = req[i + 1];
+            if ((key !== "food" && key !== "wood" && key !== "stone") || typeof cost !== "number") return false;
+            if (!(player[key] >= cost + (this.spent[key] ?? 0))) return false;
         }
         return true;
     }
@@ -141,7 +144,7 @@ export default class PlacementSystem {
     static checkPlace(id: number, angle: number = Input.getAttackDir()): boolean {
         const player = Client.player;
 
-        if (!player.items.includes(id)) return false;
+        if (!player || !player.items.includes(id)) return false;
         if (!this.canAfford(id)) return false;
 
         const item = items.list[id];
@@ -152,6 +155,8 @@ export default class PlacementSystem {
         const tmpX = realPos.x + Math.cos(angle) * tmpScale;
         const tmpY = realPos.y + Math.sin(angle) * tmpScale;
 
+        // A higher-priority placer may already have sent this spot in the same burst.
+        if (this.overlapsRecentPlacement(tmpX, tmpY, item.scale, this.batchStartSeq)) return false;
         if (!ObjectManager.checkItem(tmpX, tmpY, item.scale, id)) return false;
         this.bufferAngle.redefine(tmpX, tmpY, item.scale, angle, id);
 
@@ -173,26 +178,24 @@ export default class PlacementSystem {
     }
 
     static place(id: number, angle: number = Input.getAttackDir(), itemCount?: number) {
-        const player = Client.player;
         this.sentPlacement = false;
-        if (!Number.isFinite(angle) || !items.list[id] || !player.items.includes(id)) return 0;
-
+        if (!Number.isFinite(angle)) return 0;
+        const player = Client.player;
         const item = items.list[id];
-        let count = 0;
+        if (!item || !player.items.includes(id)) return 0;
 
+        const groupId = item.group.id;
         const limit = Client.getItemLimit(item.group);
+        let count = 0;
         if (limit !== Infinity) {
-            count = Math.max(itemCount ?? 0, (player.itemCounts[item.group.id] ?? 0) + (this.pendingCounts[item.group.id] ?? 0));
-            const isFull = count + 1 > limit;
-
-            if (isFull) return limit;
+            count = Math.max(itemCount ?? 0, (player.itemCounts[groupId] ?? 0) + (this.pendingCounts[groupId] ?? 0));
+            if (count + 1 > limit) return limit;
         }
 
         // can't pay for it: don't spend 3 packets on a place the server ignores (count stays as it was)
         if (!this.canAfford(id)) return count;
         if (limit !== Infinity) count++;
 
-        const groupId = item.group.id;
         if (groupId === 0) {
             TickArbiter.observe(ArbiterSlot.HELD_ITEM, ArbiterPriority.SURVIVE, "heal");
         } else if (groupId === 2 || groupId === 4) {
@@ -203,7 +206,8 @@ export default class PlacementSystem {
 
         // Selecting the item still held after a failed use puts it away (the hit would swing the weapon): re-select the weapon first
         const firstInBatch = !this.weaponReselectPending;
-        if (this.weaponReselectPending && this.lastPlacedId === id) this.flushWeaponReselect();
+        if (firstInBatch && player.buildIndex === id) CombatController.selectWeapon(Client.weaponIndex, true);
+        else if (this.weaponReselectPending && this.lastPlacedId === id) this.flushWeaponReselect();
 
         Client.socket.sendMsg(PacketMap.CLIENT_TO_SERVER.SELECT_TO_BUILD, id, false);
         Client.socket.sendMsg(PacketMap.CLIENT_TO_SERVER.SEND_HIT, 1, angle);
@@ -212,13 +216,15 @@ export default class PlacementSystem {
 
         this.sentPlacement = true;
         if (!Client.unlimitedBuilds) {
-            const group = item.group.id;
-            this.pendingCounts[group] = (this.pendingCounts[group] ?? 0) + 1;
-            for (let i = 0; i < item.req.length; i += 2) {
-                const key = item.req[i] as string;
-                const cost = item.req[i + 1] as number;
-                if (!(this.spent[key] > 0)) this.spentKeys.push(key);
-                this.spent[key] = (this.spent[key] ?? 0) + cost;
+            this.pendingCounts[groupId] = (this.pendingCounts[groupId] ?? 0) + 1;
+            const req = item.req;
+            const spent = this.spent;
+            for (let i = 0; i < req.length; i += 2) {
+                const key = req[i] as string;
+                const cost = req[i + 1] as number;
+                const previous = spent[key] ?? 0;
+                if (!(previous > 0)) this.spentKeys.push(key);
+                spent[key] = previous + cost;
             }
         }
         this.weaponReselectPending = true;
@@ -238,10 +244,12 @@ export default class PlacementSystem {
     static aimDirty = false;
 
     // Only reserve within this synchronous burst. Server inventory stays authoritative.
+    private static batchStartSeq = 0;
     private static readonly pendingCounts: number[] = [];
     private static readonly spent: Record<string, number> = Object.create(null);
     private static readonly spentKeys: string[] = [];
     private static clearBatch() {
+        PlacementSystem.batchStartSeq = PlacementSystem.placementSeq;
         PlacementSystem.pendingCounts.fill(0);
         const spent = PlacementSystem.spent;
         const keys = PlacementSystem.spentKeys;
@@ -338,11 +346,17 @@ export default class PlacementSystem {
      * (a placer may overlap its own picks on purpose, as a fallback if the first one is rejected).
      */
     static overlapsRecentPlacement(x: number, y: number, scale: number, sinceSeq = 0, untilSeq = Infinity) {
+        if (sinceSeq >= untilSeq || sinceSeq >= this.placementSeq) return false;
+
         const minTick = ModManager.tick - this.inFlightTicks();
         const recent = this.recentPlacements;
+        // Newest first. Reset expires ticks but preserves sequence order and the write head.
+        let index = this.recentHead;
         for (let i = 0; i < recent.length; i++) {
-            const r = recent[i];
-            if (r.seq <= sinceSeq || r.seq > untilSeq || r.tick < minTick) continue;
+            if (--index < 0) index = recent.length - 1;
+            const r = recent[index];
+            if (r.seq <= sinceSeq) break;
+            if (r.seq > untilSeq || r.tick < minTick) continue;
             const dx = r.x - x;
             const dy = r.y - y;
             const reach = r.scale + scale;

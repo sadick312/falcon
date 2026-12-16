@@ -9,7 +9,6 @@ import ModManager from "@core/ModManager";
 import getAngleDist from "@utils/angle/getAngleDist";
 import getDir from "@utils/angle/getDir";
 import ScriptConfig from "@utils/config/ScriptConfig";
-import getDistSq from "@utils/geometry/getDistSq";
 
 const TWO_PI = Math.PI * 2;
 const DECAY_TICKS = 18;
@@ -54,18 +53,19 @@ export default abstract class Grader {
         return true;
     }
 
-    private factorAlignment(obj: GameObject, item: Angle, distanceSq = getDistSq(obj, item)) {
+    private factorAlignment(obj: GameObject, item: Angle, distanceSq?: number) {
         const totalScale = obj.scale + item.scale;
-        const dir = getDir(obj, item);
+        const dx = obj.x - item.x;
+        const dy = obj.y - item.y;
+        const dir = Math.atan2(dy, dx);
 
         item.grade += 1.5 * (1 - (getAngleDist(dir, item.angle) / Math.PI));
         if (totalScale > 0) {
-            item.grade += 1.5 * (1 - (Math.sqrt(distanceSq) / totalScale));
+            item.grade += 1.5 * (1 - (Math.sqrt(distanceSq ?? dx * dx + dy * dy) / totalScale));
         }
     }
 
     private factorPreplaceAlignment(item: Angle) {
-        let total = 0;
         let distanceSq = 0;
         let obj: GameObject | undefined;
         const willBreakObjects = ModManager.willBreakObjects;
@@ -83,15 +83,13 @@ export default abstract class Grader {
             const d2 = dx * dx + dy * dy;
             if (d2 >= radius * radius) continue;
 
-            distanceSq = d2;
-            obj = gameObj;
-            total++;
-
-            if (total >= 2) {
+            if (obj) {
                 item.overlap = true;
                 item.dontUse = true;
-                break;
+                return;
             }
+            distanceSq = d2;
+            obj = gameObj;
         }
 
         if (!obj || item.overlap) return;
@@ -185,7 +183,7 @@ export default abstract class Grader {
             item.grade -= predictBoost;
         }
 
-        if (item.replace && replaceObj) {
+        if (replaceObj) {
             this.factorAlignment(replaceObj, item);
         }
 
@@ -234,8 +232,12 @@ export default abstract class Grader {
     protected countNearby(enemy: Player) {
         let spikes = 0;
         let traps = 0;
-        const nearObjects = this.nearObjects;
         const count = this.nearCount;
+        if (count === 0) {
+            this.spikesNear = this.trapsNear = 0;
+            return;
+        }
+        const nearObjects = this.nearObjects;
         const desertTop = Grader.DESERT_TOP;
 
         for (let i = 0; i < count; i++) {

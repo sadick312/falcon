@@ -485,13 +485,20 @@ export default class AngleFinder {
 
         const startIdx = currentIdx;
         const batchSpikes = shouldGrade && itemId !== PIT_TRAP_ID && limit >= 4;
+        const gradeIndividually = shouldGrade && !batchSpikes;
 
         for (let i = 0; i < limit; i++) {
             const ang = samples[i];
             if (ang !== lastAngle[currentIdx]) {
                 lastAngle[currentIdx] = ang;
-                cosine[currentIdx] = Math.cos(ang);
-                sine[currentIdx] = Math.sin(ang);
+                // Trap and spike sweeps often share the same samples.
+                if (i < startIdx && Object.is(ang, lastAngle[i])) {
+                    cosine[currentIdx] = cosine[i];
+                    sine[currentIdx] = sine[i];
+                } else {
+                    cosine[currentIdx] = Math.cos(ang);
+                    sine[currentIdx] = Math.sin(ang);
+                }
             }
 
             const angleData = angleBuffer[currentIdx];
@@ -504,7 +511,7 @@ export default class AngleFinder {
                 isPreplacement
             );
 
-            if (shouldGrade && !batchSpikes) AngleGrader.grade(angleData, options);
+            if (gradeIndividually) AngleGrader.grade(angleData, options);
             currentIdx++;
         }
 
@@ -582,6 +589,11 @@ export default class AngleFinder {
         }
     }
 
+    // Copy before grading can grow WASM memory and detach the packed view.
+    private static copySamples(dest: Float32Array, packed: Float32Array, offset: number, count: number) {
+        for (let i = 0; i < count; i++) dest[i] = packed[offset + i];
+    }
+
     private static isItemAtCap(player: Player, item: ListItem): boolean {
         return (player.itemCounts[item.group.id] ?? 0) >= Client.getItemLimit(item.group);
     }
@@ -610,7 +622,6 @@ export default class AngleFinder {
         const normalOrigin = options.replace ? playerNextPos : playerPos;
 
         const ctx = this.data;
-        this.resetCtx(ctx);
 
         const activeSpikeItem = spikeItem ?? items.list[FALLBACK_SPIKE_ID];
         const hasSpike = !skipSpike;
@@ -677,11 +688,13 @@ export default class AngleFinder {
             ctx.samples.trapPreplaceSamplesIndex = trapPreplaceSamplesIndex;
             ctx.samples.spikePreplaceSamplesIndex = spikePreplaceSamplesIndex;
 
-            if (trapSamplesIndex > 0) ctx.samples.trapSamples.set(packed.subarray(0, trapSamplesIndex));
-            if (spikeSamplesIndex > 0) ctx.samples.spikeSamples.set(packed.subarray(70, 70 + spikeSamplesIndex));
-            if (trapPreplaceSamplesIndex > 0) ctx.samples.trapPreplaceSamples.set(packed.subarray(140, 140 + trapPreplaceSamplesIndex));
-            if (spikePreplaceSamplesIndex > 0) ctx.samples.spikePreplaceSamples.set(packed.subarray(210, 210 + spikePreplaceSamplesIndex));
+            const samples = ctx.samples;
+            this.copySamples(samples.trapSamples, packed, 0, trapSamplesIndex);
+            this.copySamples(samples.spikeSamples, packed, 70, spikeSamplesIndex);
+            this.copySamples(samples.trapPreplaceSamples, packed, 140, trapPreplaceSamplesIndex);
+            this.copySamples(samples.spikePreplaceSamples, packed, 210, spikePreplaceSamplesIndex);
         } else {
+            this.resetCtx(ctx);
             const maxBufLen = AngleFinder.MAX_INTERVAL_LEN;
 
             for (let i = 0, len = blockableObjects.length; i < len; i++) {
@@ -719,10 +732,8 @@ export default class AngleFinder {
                 }
             }
 
-            if (hasSpike) this.resolveIntervals(ctx.spike);
-            if (hasTrap) this.resolveIntervals(ctx.trap);
-
             if (hasSpike) {
+                this.resolveIntervals(spikeCtx);
                 this.getSamples(
                     ctx.samples.spikeSamples,
                     ctx.spike.valid,
@@ -737,6 +748,7 @@ export default class AngleFinder {
             }
 
             if (hasTrap) {
+                this.resolveIntervals(trapCtx);
                 this.getSamples(
                     ctx.samples.trapSamples,
                     ctx.trap.valid,

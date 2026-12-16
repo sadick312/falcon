@@ -39,8 +39,10 @@ export default class AttackQueuePool {
             const fromAction = fromSeq[i];
             const toAction = toSeq[i];
 
-            toAction.skinData[0] = fromAction.skinData[0];
-            toAction.skinData[1] = fromAction.skinData[1];
+            const fromSkin = fromAction.skinData;
+            const toSkin = toAction.skinData;
+            toSkin[0] = fromSkin[0];
+            toSkin[1] = fromSkin[1];
 
             toAction.wpnId = fromAction.wpnId;
             toAction.aimType = fromAction.aimType;
@@ -53,9 +55,7 @@ export default class AttackQueuePool {
     }
 
     static createAttackSequence(): AttackAction[] {
-        const actionOne = this.createAttackAction();
-        const actionTwo = this.createAttackAction();
-        return [actionOne, actionTwo];
+        return [this.createAttackAction(), this.createAttackAction()];
     }
 
     static createAttackQueue(): AttackQueue {

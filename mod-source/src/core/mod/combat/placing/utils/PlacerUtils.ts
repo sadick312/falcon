@@ -5,6 +5,10 @@ import { Replacement } from "@placing/modules/AutoReplacer";
 import getAngleDist from "@utils/angle/getAngleDist";
 import withinDist from "@utils/geometry/withinDist";
 
+function isImportant(angle: Angle): boolean {
+    return angle.kill.size > 0 || angle.pitSpike.size > 0 || angle.spikePush.size > 0;
+}
+
 export default class PlacerUtils {
     private static sevenSlotIds = new Set([17, 18, 19, 21, 22]);
 
@@ -22,15 +26,13 @@ export default class PlacerUtils {
         const len = bestAngles.length;
         if (len === 0) return false;
 
-        const isNewImportant = currentAngle.kill.size > 0 ||
-            currentAngle.pitSpike.size > 0 || currentAngle.spikePush.size > 0;
+        const isNewImportant = isImportant(currentAngle);
         const scale = currentAngle.scale;
 
         for (let i = 0; i < len; i++) {
             const item = bestAngles[i];
 
-            if (isNewImportant &&
-                (item.kill.size > 0 || item.pitSpike.size > 0 || item.spikePush.size > 0)) return true;
+            if (isNewImportant && isImportant(item)) return true;
 
             if (withinDist(item, currentAngle, item.scale + scale)) return true;
         }
@@ -57,14 +59,13 @@ export default class PlacerUtils {
     }
 
     static filterWithOverlap(bestAngles: Angle[], currentAngle: Angle) {
-        const isNewImportant = currentAngle.kill.size > 0 || currentAngle.pitSpike.size > 0 || currentAngle.spikePush.size > 0;
+        const isNewImportant = isImportant(currentAngle);
 
         for (let i = 0, len = bestAngles.length; i < len; i++) {
             const item = bestAngles[i];
 
-            const isImportant = item.kill.size > 0 || item.pitSpike.size > 0 || item.spikePush.size > 0;
-            if (isImportant && (isNewImportant || withinDist(item, currentAngle, item.scale + currentAngle.scale))) return true;
             if (getAngleDist(item.angle, currentAngle.angle) < 0.3) return true;
+            if (isImportant(item) && (isNewImportant || withinDist(item, currentAngle, item.scale + currentAngle.scale))) return true;
         }
 
         return false;
@@ -75,8 +76,7 @@ export default class PlacerUtils {
             const item = bestAngles[i];
             if (!item.preplace && !item.predict) continue;
 
-            const isOverlapping = withinDist(item, currentAngle, item.scale + currentAngle.scale);
-            if (isOverlapping) return true;
+            if (withinDist(item, currentAngle, item.scale + currentAngle.scale)) return true;
         }
 
         return false;

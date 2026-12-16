@@ -83,7 +83,7 @@ export default class CombatController {
     }
 
     static selectWeapon(id: number = Client.weaponIndex, requiredSwitchCheck?: boolean) {
-        if (this.needsWeaponSwitch(id) && requiredSwitchCheck) return;
+        if (requiredSwitchCheck && this.needsWeaponSwitch(id)) return;
         const prio = this.currentMode === "autobreak" || this.currentMode === "autobreakspike"
             ? ArbiterPriority.ESCAPE
             : AttackManager.currentAttackAction
@@ -123,20 +123,20 @@ export default class CombatController {
 
     private static manageHitAction(currentKillAction: Readonly<AttackAction | undefined>) {
         if (!currentKillAction) return false;
-        const nearestEnemy = ModManager.enemyData.nearest;
-
-        const hatIncompatible = !currentKillAction.skinData[1] && !HatSystem.canUseHat(currentKillAction.skinData[0]);
+        const skin = currentKillAction.skinData;
+        const hatIncompatible = !skin[1] && !HatSystem.canUseHat(skin[0]);
 
         if (!this.hasWeapon(Client.player.weapons, currentKillAction.wpnId) || hatIncompatible) {
             AttackManager.stopAttackAction();
             return false;
         }
 
-        if (nearestEnemy && currentKillAction.reason === "oneTick") {
+        const nearestEnemy = currentKillAction.reason === "oneTick" && ModManager.enemyData.nearest;
+        if (nearestEnemy) {
             const damages = nearestEnemy.damages;
 
             for (let i = 0; i < damages.length; i++) {
-                const dmg = nearestEnemy.damages[i];
+                const dmg = damages[i];
                 const dmgAfterSoldier = dmg / .75;
 
                 if (Math.abs(dmgAfterSoldier - 25) <= .001 || dmg === 25) {
@@ -180,11 +180,19 @@ export default class CombatController {
 
     static verifyEquipment() {
         const action = AttackManager.currentAttackAction;
-        if (!action || !this.attackState.confirm) return;
+        if (!this.attackState.confirm) return;
+        if (!action) {
+            // Plain mode hit: only Monkey Tail is checked; there is no required hat.
+            if (!HatSystem.monkeyBlocksHit) return;
+            this.suppressAttack();
+            ModManager.activityList.push("waitForEquipment");
+            return;
+        }
         const required = action.skinData[0];
-        const ready = action.skinData[1] ? HatSystem.wornTail() === required :
+        const tail = HatSystem.wornTail();
+        const ready = action.skinData[1] ? tail === required :
             required === STORE_HAT_MAP.IGNORE || (!Client.player.clowned && HatSystem.wornHat() === required);
-        if (ready && HatSystem.wornTail() !== STORE_ACCESSORY_MAP.MONKEY_TAIL) return;
+        if (ready && tail !== STORE_ACCESSORY_MAP.MONKEY_TAIL) return;
 
         this.suppressAttack();
         AttackManager.deferCurrentHit();
@@ -263,7 +271,7 @@ export default class CombatController {
         if (res.hasAny) return res;
 
         const nearestEnemy = ModManager.enemyData.nearest;
-        if (nearestEnemy && withinDist(player.real_position, nearestEnemy.real_position, range + nearestEnemy.scale)) {
+        if (nearestEnemy && withinDist(playerPos, nearestEnemy.real_position, range + nearestEnemy.scale)) {
             res.hasAny = true;
             return res;
         }
@@ -271,7 +279,7 @@ export default class CombatController {
         const aiList = ais.all;
         for (let i = 0, len = aiList.length; i < len; i++) {
             const ai = aiList[i];
-            if (ai.visible && withinDist(player.real_position, ai.real_position, range + ai.scale)) {
+            if (ai.visible && withinDist(playerPos, ai.real_position, range + ai.scale)) {
                 res.hasAny = true;
                 return res;
             }
@@ -324,7 +332,7 @@ export default class CombatController {
             if (Input.keys["Space"]) {
                 this.currentMode = "bullspam";
                 activityList.push("bullSpam");
-                const id = player.weapons[0];
+                const id = weapons[0];
                 const hat = AttackManager.getBullHitHat(id);
                 if (!HatSystem.canUseHat(hat)) return;
                 if (player.getReload(0) === 1) {

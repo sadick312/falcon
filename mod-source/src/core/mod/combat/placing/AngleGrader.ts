@@ -19,7 +19,10 @@ export default class AngleGrader {
         grader.prepare(angleData, nearby, !!options.preplace, options.obj);
         if (angleData.dontUse) return;
 
-        for (let i = 0, len = nearby.length; i < len; i++) {
+        const len = nearby.length;
+        if (len === 1) return grader.grade(angleData, nearby[0]);
+
+        for (let i = 0; i < len; i++) {
             grader.grade(angleData, nearby[i]);
             if (angleData.dontUse) return;
         }

@@ -32,6 +32,7 @@ export default class AttackManager {
     private static _currentAttackAction: AttackAction | undefined;
     private static currentAttackActionHead = 3;
     private static followUpSid?: number;
+    private static followUpTrapSid?: number;
     private static followUpTick = -1;
     private static deferredIndex = -1;
 
@@ -45,7 +46,7 @@ export default class AttackManager {
     static antiBuller = new AntiBuller();
     static oneTicker = new OneTicker();
 
-    // name -> module, in run order (order is the grade tie-breaker). Names are written out because the
+    // name -> module, in run order (ties: lower cost, then order). Names are written out because the
     // build minifies class names, and error logs / safe mode need readable ones.
     static modules: Record<string, ModModule> = {
         AntiBuller: this.antiBuller,
@@ -93,7 +94,10 @@ export default class AttackManager {
     static gradeAttackQueue(queue: AttackQueue, simResult: SimulationResult) {
         queue.grade += simResult.spikesHit;
         if (simResult.pitTrapped) queue.grade += 4;
-        if (simResult.oneTicked) queue.grade = Infinity;
+        // N1: a kill by damage alone (e.g. ATOS insta with no spike) is still a kill, not grade 0.
+        const enemyHealth = ModManager.enemyData.nearest?.health;
+        if (simResult.oneTicked || (enemyHealth !== undefined && enemyHealth > 0 && simResult.totalDamage >= enemyHealth))
+            queue.grade = Infinity;
     }
 
     static addAttackQueue(queue: AttackQueue) {
@@ -158,6 +162,9 @@ export default class AttackManager {
 
     static beginTick() {
         this._currentAttackAction = undefined;
+        this.antiBuller.consider = false;
+        if (this.oneTicker.tapMode && (!Menu.getValue("dynamicOneTick") || !ModManager.enemyData.nearest))
+            this.oneTicker.tapMode = false;
         this.placeIntent.retrap = false;
         this.placeIntent.appleInstaIntent = false;
     }
@@ -180,6 +187,7 @@ export default class AttackManager {
         this.deferredIndex = -1;
         this._currentAttackAction = undefined;
         this.followUpSid = undefined;
+        this.followUpTrapSid = undefined;
         this.followUpTick = -1;
     }
 
@@ -189,14 +197,13 @@ export default class AttackManager {
     };
 
     private static probePlacements() {
-        const nearestEnemy = ModManager.enemyData.nearest;
-        this.placeIntent.retrap = false;
-        this.placeIntent.appleInstaIntent = false;
-
-        if (!nearestEnemy) return;
-        if (!nearestEnemy.trap?.active || nearestEnemy.trap.isGhost) return;
-
         const intent = this.placeIntent;
+        intent.retrap = false;
+        intent.appleInstaIntent = false;
+
+        const nearestEnemy = ModManager.enemyData.nearest;
+        const trap = nearestEnemy?.trap;
+        if (!nearestEnemy || !trap?.active || trap.isGhost) return;
         const preplacement = PlacementSystem.AutoPlacer.potentialPreplacements;
 
         if (preplacement.tick === ModManager.tick) {
@@ -225,7 +232,7 @@ export default class AttackManager {
 
         if ((intent.retrap && intent.appleInstaIntent) || !Menu.getValue("autoPlacing") || !Menu.getValue("replacer")) return;
 
-        const replacements = PlacementSystem.AutoReplacer.execute(Client.player, nearestEnemy.trap, true);
+        const replacements = PlacementSystem.AutoReplacer.execute(Client.player, trap, true);
         if (replacements === undefined) return;
 
         for (let i = 0, len = replacements.length; i < len; i++) {
@@ -276,24 +283,29 @@ export default class AttackManager {
         attackQueue.length = 0;
 
         // Follow-ups and deferred hits belong to the same enemy on the next tick only.
-        if (this.currentAttackActionHead < 2 && this.hasPendingAttack()) {
+        let preserveFollowUp = this.currentAttackActionHead < 2 && this.hasPendingAttack();
+        if (preserveFollowUp) {
             const target = ModManager.enemyData.nearest;
             const next = this._currentAttackActions[this.currentAttackActionHead];
             const player = Client.player;
             if (player.clowned || !target || target.sid !== this.followUpSid || tick !== this.followUpTick ||
-                !player.weapons.includes(next.wpnId) || (!next.noAttack && player.reloads[next.wpnId] !== 1))
+                (!next.skinData[1] && !HatSystem.canUseHat(next.skinData[0])) ||
+                (next.reason === "oneTick" && (player.trap || !Menu.getValue("dynamicOneTick"))) ||
+                (next.aimType === "enemy-trap" && (!target.trap?.active || target.trap.isGhost || target.trap.sid !== this.followUpTrapSid)) ||
+                !player.weapons.includes(next.wpnId) || (!next.noAttack && player.reloads[next.wpnId] !== 1)) {
                 this.stopAttackAction();
+                preserveFollowUp = false;
+            }
         }
-
-        const preserveFollowUp = this.currentAttackActionHead < 2 && this.hasPendingAttack();
 
         this.probePlacements();
         for (let i = 0; i < modulesLength; i++) {
             if (disabled[i]) continue;
             this.activeModule = i;
             try {
-                modules[i].init();
-                modules[i].update();
+                const module = modules[i];
+                module.init();
+                module.update();
             } catch (error) {
                 this.onModuleError(i, "update", error);
             }
@@ -312,36 +324,37 @@ export default class AttackManager {
         }
         this.activeModule = -1;
 
+        let bestQueue: Readonly<AttackQueue> | undefined;
         if (!preserveFollowUp && attackQueue.length) {
             // Drop queues submitted by any module that threw during this tick.
+            const owners = this.queueOwners;
             let write = 0;
-            for (let i = 0; i < attackQueue.length; i++) {
-                const owner = this.queueOwners[i];
+            for (let i = 0, len = attackQueue.length; i < len; i++) {
+                const owner = owners[i];
                 if (owner >= 0 && this.moduleFailedTick[owner] === tick) continue;
-                attackQueue[write] = attackQueue[i];
-                this.queueOwners[write] = owner;
-                write++;
-            }
-            attackQueue.length = write;
-        }
-
-        if (!preserveFollowUp && attackQueue.length) {
-            // Strict > preserves module order for equal grades.
-            let bestQueue = attackQueue[0];
-            let bestGrade = bestQueue.grade;
-
-            for (let i = 1, len = attackQueue.length; i < len && bestGrade !== Infinity; i++) {
                 const queue = attackQueue[i];
-                if (queue.grade > bestGrade) {
+                if (write !== i) {
+                    attackQueue[write] = queue;
+                    owners[write] = owner;
+                }
+                write++;
+
+                // N3: equal grades (e.g. two kills) go to the cheaper plan; equal cost keeps module order.
+                if (!bestQueue || queue.grade > bestQueue.grade ||
+                    (queue.grade === bestQueue.grade && queue.cost < bestQueue.cost)) {
                     bestQueue = queue;
-                    bestGrade = queue.grade;
                 }
             }
+            if (write !== attackQueue.length) attackQueue.length = write;
+        }
 
-            AttackQueuePool.copySequenceOver(bestQueue.sequence, this._currentAttackActions)
+        if (bestQueue) {
+            AttackQueuePool.copySequenceOver(bestQueue.sequence, this._currentAttackActions);
             this.currentAttackActionHead = 0;
             this.deferredIndex = -1;
-            this.followUpSid = ModManager.enemyData.nearest?.sid;
+            const target = ModManager.enemyData.nearest;
+            this.followUpSid = target?.sid;
+            this.followUpTrapSid = target?.trap?.sid;
             this.followUpTick = tick + 1;
             bestQueue.onSelect?.();
         }

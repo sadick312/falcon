@@ -54,17 +54,14 @@ export default class SpikeGrader extends Grader {
         this.simulationActions[0][0].placementData.ownerSID = Client.mySID;
     }
 
-    private factorBlockedMovement(spike: Angle, isEnemyInTrap: boolean) {
+    private blocksMovement(spike: Angle) {
         if (!this.projectionReady) {
             const dir = MovementManager.getMoveDir(true);
             this.hasProjection = typeof dir === "number";
             if (typeof dir === "number") MovementManager.project(Client.player, dir, false, undefined, this.projectionBuf);
             this.projectionReady = true;
         }
-        if (!this.hasProjection) return;
-        if (!withinDist(this.projectionBuf, spike, spike.scale + PLAYER_RADIUS)) return;
-
-        spike.grade -= this.spikesNear > 0 && isEnemyInTrap ? 4 : 2.5;
+        return this.hasProjection && withinDist(this.projectionBuf, spike, spike.scale + PLAYER_RADIUS);
     }
 
     private readonly simulationActions: GraderSimActions = [
@@ -191,8 +188,7 @@ export default class SpikeGrader extends Grader {
             }
         }
 
-        const isImportant = spike.kill.size > 0 || spike.pitSpike.size > 0;
-        if (!isAttackPrimary && !isImportant) {
+        if (!isAttackPrimary && !spike.kill.size && !spike.pitSpike.size) {
             spike.spikeTick = false;
             spike.appleInsta = false;
         }
@@ -279,6 +275,7 @@ export default class SpikeGrader extends Grader {
                 for (let i = 0; i < count; i++) {
                     const fi = i * WASM_BATCH_F64_STRIDE;
                     const ii = i * WASM_BATCH_I32_STRIDE;
+                    const trapped = i32[ii + 1] !== 0;
                     const trapSid = i32[ii + 5];
                     this.applyBounceOutcome(
                         group[i],
@@ -287,12 +284,12 @@ export default class SpikeGrader extends Grader {
                         isEnemyInTrap,
                         isAttackPrimary,
                         i32[ii],
-                        i32[ii + 1] !== 0,
+                        trapped,
                         i32[ii + 2] !== 0,
                         i32[ii + 3] !== 0,
                         i32[ii + 4] !== 0,
                         f64[fi],
-                        trapSid >= 0 ? this.findTrapBySid(trapSid) : undefined
+                        trapped && !isEnemyInTrap && trapSid >= 0 ? this.findTrapBySid(trapSid) : undefined
                     );
                 }
                 return;
@@ -367,7 +364,20 @@ export default class SpikeGrader extends Grader {
         );
     }
 
-    private factorSpikeHit(spike: Angle, enemy: Player, isEnemyInTrap: boolean) {
+    // Return whether this hit needs a bounce simulation, immediate or batched.
+    private scoreHit(spike: Angle, enemy: Player, isEnemyInTrap: boolean, blocked: boolean): boolean {
+        this.countNearby(enemy);
+        if (blocked) spike.grade -= this.spikesNear > 0 && isEnemyInTrap ? 4 : 2.5;
+
+        const trapsNear = this.trapsNear;
+        if (trapsNear) spike.grade += .5;
+        spike.grade += trapsNear;
+
+        if (!spike.preplace) {
+            spike.grade += this.directionScore(spike, enemy);
+            this.factorNearTrap(spike, enemy.sid, enemy.trap ?? enemy.potentialTrap);
+        }
+
         const distanceSq = getDistSq(enemy.real_position, spike);
 
         if (this.canAbuse) {
@@ -382,7 +392,7 @@ export default class SpikeGrader extends Grader {
         }
 
         const hitScale = spike.scale + SpikeGrader.HIT_SCALE_OFFSET;
-        if (distanceSq >= hitScale * hitScale) return;
+        if (distanceSq >= hitScale * hitScale) return false;
         if (enemy.clowned) spike.grade += .25;
 
         if (isEnemyInTrap) {
@@ -390,7 +400,7 @@ export default class SpikeGrader extends Grader {
             spike.grade += 2;
             spike.appleInsta = false;
             spike.spikeTick = false;
-            return;
+            return false;
         }
 
         if ((spike.replace || spike.preplace) && enemy.trap) {
@@ -399,11 +409,11 @@ export default class SpikeGrader extends Grader {
             AttackManager.appleInstakiller.process(spike, enemy, this.allowLowDamage);
         }
 
-        this.factorSpikeBounce(spike, Client.player, enemy, isEnemyInTrap);
+        return true;
     }
 
     private factorNearTrap(spike: Angle, enemySid: number, trap: GameObject | undefined) {
-        if (!trap?.active || trap.isGhost || spike.preplace) return;
+        if (!trap?.active || trap.isGhost) return;
 
         const distanceSq = getDistSq(trap, spike);
         const radius = 85 + spike.scale;
@@ -420,19 +430,10 @@ export default class SpikeGrader extends Grader {
     }
 
     grade(spike: Angle, enemy: Player) {
-        this.countNearby(enemy);
         const isEnemyInTrap = this.isEnemyInTrap(enemy, spike.preplace);
-        this.factorBlockedMovement(spike, isEnemyInTrap);
-
-        const trapsNear = this.trapsNear;
-        if (trapsNear) spike.grade += .5;
-        spike.grade += trapsNear;
-
-        if (!spike.preplace) spike.grade += this.directionScore(spike, enemy);
-
-        this.factorNearTrap(spike, enemy.sid, enemy.trap);
-        if (!enemy.trap) this.factorNearTrap(spike, enemy.sid, enemy.potentialTrap);
-        this.factorSpikeHit(spike, enemy, isEnemyInTrap);
+        if (this.scoreHit(spike, enemy, isEnemyInTrap, this.blocksMovement(spike))) {
+            this.factorSpikeBounce(spike, Client.player, enemy, isEnemyInTrap);
+        }
     }
 
     private readonly normalBatchesByEnemy: Angle[][] = [];
@@ -475,49 +476,9 @@ export default class SpikeGrader extends Grader {
             this.prepare(spike, nearby, preplace, obj);
             if (spike.dontUse) continue;
 
+            const blocked = this.blocksMovement(spike);
             for (let e = 0; e < enemyLen; e++) {
-                const enemy = nearby[e];
-                this.countNearby(enemy);
-                const isEnemyInTrap = this.enemyInTrapFlags[e];
-                const trapsNear = this.trapsNear;
-
-                this.factorBlockedMovement(spike, isEnemyInTrap);
-                if (trapsNear) spike.grade += .5;
-                spike.grade += trapsNear;
-
-                if (!spike.preplace) spike.grade += this.directionScore(spike, enemy);
-
-                this.factorNearTrap(spike, enemy.sid, enemy.trap);
-                if (!enemy.trap) this.factorNearTrap(spike, enemy.sid, enemy.potentialTrap);
-
-                const distanceSq = getDistSq(enemy.real_position, spike);
-                if (this.canAbuse) {
-                    const placeReach = enemy.placePotential.range + spike.scale;
-                    if (distanceSq <= placeReach * placeReach) {
-                        spike.grade++;
-                    }
-                }
-                if (isEnemyInTrap && distanceSq <= SpikeGrader.CLOSE_DIST_SQ) {
-                    spike.grade += .5;
-                }
-
-                const hitScale = spike.scale + SpikeGrader.HIT_SCALE_OFFSET;
-                if (distanceSq >= hitScale * hitScale) continue;
-                if (enemy.clowned) spike.grade += .25;
-
-                if (isEnemyInTrap) {
-                    spike.pitSpike.add(enemy.sid);
-                    spike.grade += 2;
-                    spike.appleInsta = false;
-                    spike.spikeTick = false;
-                    continue;
-                }
-
-                if ((spike.replace || spike.preplace) && enemy.trap) {
-                    this.allowLowDamage ??= !!Menu.getValue("appleAllowsLowDamagePri");
-                    AttackManager.spikeTicker.process(spike, enemy, this.allowLowDamage);
-                    AttackManager.appleInstakiller.process(spike, enemy, this.allowLowDamage);
-                }
+                if (!this.scoreHit(spike, nearby[e], this.enemyInTrapFlags[e], blocked)) continue;
 
                 if (spike.spikeTick) {
                     const batch = this.tickBatchesByEnemy[e];

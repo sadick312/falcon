@@ -21,20 +21,20 @@ export default class AutoGrinder {
     static aimDir = 0;
 
     static main(): boolean {
-        const player = Client.player;
         if (!Menu.getValue("autoGrind")) {
             this.weaponIndex = Client.weaponIndex;
             return false;
         }
 
+        const player = Client.player;
         const tpId = PlacerUtils.placeSevenSlot(player);
         if (typeof tpId !== "number") return false;
-        const offset = Math.PI * .45;
 
         const primaryId = player.weapons[0];
         const secondaryId = player.weapons[1];
 
-        if (!items.weapons[primaryId]) return false;
+        const primary = items.weapons[primaryId];
+        if (!primary) return false;
 
         const primaryLimit = parseInt(Menu.getValue("grindPrimaryLimit"));
         const hasPrimaryReached = player.weaponData.primaryVariant >= primaryLimit;
@@ -57,29 +57,23 @@ export default class AutoGrinder {
             this.weaponIndex = targetId = secondaryId;
         }
 
-        if (this.weaponIndex < 9) {
-            if (hasPrimaryReached && !hasSecondaryReached) {
-                this.weaponIndex = secondaryId;
-                targetId = secondaryId;
-            }
-        } else {
-            if (hasSecondaryReached && !hasPrimaryReached) {
-                this.weaponIndex = primaryId;
-                targetId = primaryId;
-            }
+        if (targetId < 9) {
+            if (hasPrimaryReached) this.weaponIndex = targetId = secondaryId;
+        } else if (hasSecondaryReached) {
+            this.weaponIndex = targetId = primaryId;
         }
 
         const rawAimDir = Input.getAttackDir();
         const aimDir = Math.round(rawAimDir / HALF_PI) * HALF_PI;
-        const shouldUseSecondaryAssist = tpId === LIST_ID_MAP.TURRET && CombatUtils.isAttackPrimary(primaryId) && targetId === primaryId && secondaryId === WEAPON_ID_MAP.GREAT_HAMMER;
         this.aimDir = aimDir;
 
-        if (shouldUseSecondaryAssist) targetId = secondaryId;
-        let hasTurrets = false;
-
         if (tpId === LIST_ID_MAP.TURRET) {
+            const shouldUseSecondaryAssist = targetId === primaryId && secondaryId === WEAPON_ID_MAP.GREAT_HAMMER &&
+                CombatUtils.isAttackPrimary(primaryId);
+            if (shouldUseSecondaryAssist) targetId = secondaryId;
+            let hasTurrets = false;
             const closeObjects = ObjectManager.pool.closeObjects;
-            const wpnRange = items.weapons[primaryId].range - 1;
+            const wpnRange = primary.range - 1;
             let secondaryHitDamage: number | undefined = haveSecondary ? undefined : 0;
 
             for (let i = 0, len = closeObjects.length; i < len; i++) {
@@ -98,10 +92,9 @@ export default class AutoGrinder {
                 hasTurrets = true;
                 break;
             }
-        }
 
-        if (tpId === LIST_ID_MAP.TURRET) {
             if (!hasTurrets) {
+                const offset = Math.PI * .45;
                 const allowed = PacketTracker.request("PLACE", 3);
                 if (allowed >= 1) PlacementSystem.checkPlace(tpId, aimDir);
                 if (allowed >= 2) PlacementSystem.checkPlace(tpId, aimDir + offset);

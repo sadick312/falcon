@@ -139,12 +139,13 @@ export default class AutoPlacer extends Placer {
         preplacement.tick = ModManager.tick;
     }
 
-    private executePreplaceBatch(arr: Preplacement[], count: number, planSeq: number, recovered = false) {
+    private executePreplaceBatch(arr: Preplacement[], count: number, planSeq: number, timing: "immediate" | "delayed" | "recovered") {
         const player = Client.player;
         if (!Client.alive || !player || player.health <= 0) return;
 
         // A replacement (socket handler) or another placer may have taken the spot while this batch waited
         const batchSeq = PlacementSystem.placementSeq;
+        const recovered = timing === "recovered";
         let placedAny = false;
         try {
             for (let i = 0; i < count; i++) {
@@ -158,8 +159,11 @@ export default class AutoPlacer extends Placer {
                 }
             }
         } finally {
-            PlacementSystem.flushWeaponReselect();
-            if (placedAny && !recovered) ModManager.updateDirection();
+            // In-tick batches share the final weapon and aim restore with later placements.
+            if (timing === "delayed" && placedAny) {
+                PlacementSystem.flushWeaponReselect();
+                ModManager.updateDirection();
+            }
             if (recovered && !placedAny) ModManager.brainState.preplaceDrops++;
         }
     }
@@ -177,16 +181,17 @@ export default class AutoPlacer extends Placer {
         waitMs -= performance.now() - PlayerUpdateEvent.lastReceive;
 
         if (waitMs <= 0) {
-            this.executePreplaceBatch(arr, count, planSeq);
+            this.executePreplaceBatch(arr, count, planSeq, "immediate");
             return;
         }
 
         this.cancelReservation();
         this.scheduled = preplacement;
-        this.scheduledPlayer = Client.player;
+        const player = Client.player;
+        this.scheduledPlayer = player;
         this.scheduledTarget = ModManager.enemyData.nearest?.sid;
-        this.originX = Client.player.real_position.x;
-        this.originY = Client.player.real_position.y;
+        this.originX = player.real_position.x;
+        this.originY = player.real_position.y;
         this.deadline = performance.now() + waitMs;
         this.reservedCount = count;
         this.reservationTrackerGeneration = PacketTracker.generation;
@@ -221,7 +226,7 @@ export default class AutoPlacer extends Placer {
             ModManager.brainState.preplaceDrops++;
             return;
         }
-        this.executePreplaceBatch(batch.placements, batch.count, batch.planSeq ?? 0, recover);
+        this.executePreplaceBatch(batch.placements, batch.count, batch.planSeq ?? 0, recover ? "recovered" : "delayed");
     }
 
     preStart(player: Player) {
@@ -253,14 +258,13 @@ export default class AutoPlacer extends Placer {
 
         const bestAngles = this.start(player, 4, this.finderOptions);
         const preplacement = this.potentialPreplacements;
-        this.cachedBestAnglesCount = bestAngles.length;
-        preplacement.count = 0;
+        const count = bestAngles.length;
+        this.cachedBestAnglesCount = count;
 
         const shouldTick = ModManager.tick % 2 === 0 || !Menu.getValue("twoTickPlacements");
-        let offset = 0;
         let requirePadding = 0;
 
-        for (let i = 0; i < bestAngles.length; i++) {
+        for (let i = 0; i < count; i++) {
             const item = bestAngles[i];
             const cached = this.cachedBestAngles[i];
             cached.redefine(item.x, item.y, item.scale, item.angle, item.id, item.preplace, item.predict);
@@ -268,11 +272,10 @@ export default class AutoPlacer extends Placer {
             cached.appleInsta = item.appleInsta;
             cached.shameGrind = item.shameGrind;
             if (item.preplace || item.predict) requirePadding++;
-            else if (!shouldTick) offset++;
         }
 
         this.shouldTick = shouldTick;
-        this.requested = bestAngles.length - offset;
+        this.requested = shouldTick ? count : requirePadding;
         this.padding = requirePadding;
         const prioritize = Menu.getValue("prioritizeCombatPlacements");
         const totalActions = requirePadding || prioritize ? PacketTracker.request("PLACE", this.requested, requirePadding) : 0;
@@ -282,7 +285,7 @@ export default class AutoPlacer extends Placer {
             PacketTracker.use("PLACE", totalActions);
         }
         let counted = 0;
-        for (let i = 0; i < bestAngles.length && counted < totalActions; i++) {
+        for (let i = 0; i < count && counted < totalActions; i++) {
             const item = bestAngles[i];
             if (!item.preplace && !item.predict && !shouldTick) continue;
             counted++;
@@ -308,8 +311,9 @@ export default class AutoPlacer extends Placer {
         let hasPreplacements = false;
 
         const currentIndex = this.preplacementsBufferHead;
-        this.preplacements[currentIndex].count = 0;
-        this.preplacements[currentIndex].planSeq = this.planSeq;
+        const batch = this.preplacements[currentIndex];
+        batch.count = 0;
+        batch.planSeq = this.planSeq;
         // Placed between planning (preStart) and now: macros, MultiTrapRingPlacer, replacements.
         const executeSeq = PlacementSystem.placementSeq;
         this.preplacementsBufferHead = (currentIndex + 1) % this.preplacements.length;
@@ -320,10 +324,12 @@ export default class AutoPlacer extends Placer {
         for (let i = 0; i < bestAnglesCount; i++) {
             if (executedCount >= totalActions) break;
             const item = bestAngles[i];
+            const delayed = item.preplace || item.predict;
+            if (!delayed && !this.shouldTick) continue;
             if (this.shouldSkip(item)) continue;
             if (PlacementSystem.overlapsRecentPlacement(item.x, item.y, item.scale, this.planSeq, executeSeq)) continue;
 
-            if (item.preplace || item.predict) {
+            if (delayed) {
                 if (!PlacementSystem.hasRoom(item.id) || !PlacementSystem.canAfford(item.id)) continue;
                 hasPreplacements = true;
                 this.updatePreplacement(currentIndex, item);
@@ -331,7 +337,7 @@ export default class AutoPlacer extends Placer {
                 continue;
             }
 
-            if (this.shouldTick && this.place(item)) executedCount++;
+            if (this.place(item)) executedCount++;
         }
 
         if (hasPreplacements) {

@@ -40,11 +40,13 @@ export default class AutoMiller {
         ) return;
 
         const playerPos = player.real_position;
+        const data = this.data;
 
-        if (getDistSq(this.data, playerPos) > this.DISTANCE_TO_MAINTAIN) {
-            const moveDir = MovementManager.getMoveDir(true);
-            const belowCap = (player.itemCounts[item.group.id] ?? 0) < Client.getItemLimit(item.group);
-            if (typeof moveDir === "number" && this.data.status && belowCap) {
+        if (getDistSq(data, playerPos) > this.DISTANCE_TO_MAINTAIN) {
+            const group = item.group;
+            const belowCap = (player.itemCounts[group.id] ?? 0) < Client.getItemLimit(group);
+            const moveDir = data.status && belowCap ? MovementManager.getMoveDir(true) : null;
+            if (typeof moveDir === "number") {
                 const allowed = PacketTracker.request("PLACE", 3);
                 if (allowed <= 0) return;
 
@@ -59,11 +61,11 @@ export default class AutoMiller {
                 if (!placed) return;
                 ModManager.activityList.push("autoMills");
             } else if (!belowCap) {
-                this.data.status = false;
+                data.status = false;
             }
 
-            this.data.x = player.real_position.x;
-            this.data.y = player.real_position.y;
+            data.x = playerPos.x;
+            data.y = playerPos.y;
         }
     }
 }

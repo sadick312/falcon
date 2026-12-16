@@ -62,13 +62,17 @@ export default class AutoReplacer extends Placer {
             this.execute(player, obj, false, allowed);
             return;
         }
-        if (this.pendingTick !== ModManager.tick || this.pendingGeneration !== PacketTracker.generation)
-            this.pending.length = 0;
-        this.pendingGeneration = PacketTracker.generation;
-        this.pendingTick = ModManager.tick;
-        if (this.pending.length >= 4) return;
-        this.pendingSid[this.pending.length] = obj.sid;
-        this.pending.push(obj);
+        const tick = ModManager.tick;
+        const generation = PacketTracker.generation;
+        const pending = this.pending;
+        if (this.pendingTick !== tick || this.pendingGeneration !== generation) {
+            pending.length = 0;
+            this.pendingGeneration = generation;
+            this.pendingTick = tick;
+        }
+        if (pending.length >= this.pendingSid.length) return;
+        this.pendingSid[pending.length] = obj.sid;
+        pending.push(obj);
     }
 
     clearPending() {
@@ -79,9 +83,9 @@ export default class AutoReplacer extends Placer {
         const count = this.pending.length;
         if (!count) return;
         try {
+            if (this.pendingGeneration !== PacketTracker.generation || this.pendingTick + 1 !== ModManager.tick) return;
             const enemy = ModManager.enemyData.nearest;
-            if (this.pendingGeneration !== PacketTracker.generation || this.pendingTick + 1 !== ModManager.tick ||
-                !enemy || !Menu.getValue("autoPlacing") || !Menu.getValue("replacer") ||
+            if (!enemy || !Menu.getValue("autoPlacing") || !Menu.getValue("replacer") ||
                 player.items[4] !== LIST_ID_MAP.PIT_TRAP ||
                 !withinDist(enemy.real_position, player.real_position, Number(Menu.getValue("autoPlaceRange")))) return;
             for (let i = 0; i < count; i++) {
@@ -98,21 +102,21 @@ export default class AutoReplacer extends Placer {
         if (!player || player.health <= 0) return;
         const totalActions = PacketTracker.request("PLACE", limit);
         if (!totalActions) return;
-        this.replacementFinderOptions.obj = killedObject;
+        const options = this.replacementFinderOptions;
+        options.obj = killedObject;
 
         const now = peek ? 0 : performance.now();
-        const bestAngles = this.start(player, totalActions, this.replacementFinderOptions, peek);
+        const bestAngles = this.start(player, totalActions, options, peek);
         const len = bestAngles.length;
         if (!len) return;
 
         if (peek) {
             const peekAngles = this.peekAngles;
-            peekAngles.length = len;
-
             for (let i = 0; i < len; i++) {
                 peekAngles[i] = bestAngles[i];
             }
 
+            if (peekAngles.length > len) peekAngles.length = len;
             return peekAngles;
         }
 

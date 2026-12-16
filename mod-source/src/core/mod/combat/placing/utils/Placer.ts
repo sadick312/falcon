@@ -50,21 +50,15 @@ export default abstract class Placer {
     }
 
     protected process(buffer: Angle[], count: number, totalAngles: number, options: FinderOptions, dontPlace?: boolean) {
-        const player = Client.player;
-
-        PlacementSystem.bestAngles.length = 0;
-        PlacementSystem.bestAnglesSet.clear();
-        PlacementSystem.angleCandidates.length = 0;
-
-        const playerPos = player.real_position;
-        const playerNext = player.next_position;
-        const speedMag = getDistSq(playerPos, playerNext);
-
-        const limit = Math.min(totalAngles, 4 - PlacementSystem.totalPlacements);
-        if (limit <= 0) return PlacementSystem.bestAngles;
         const candidates = PlacementSystem.angleCandidates;
         const bestAngles = PlacementSystem.bestAngles;
         const bestAnglesSet = PlacementSystem.bestAnglesSet;
+        bestAngles.length = 0;
+        if (bestAnglesSet.size) bestAnglesSet.clear();
+        candidates.length = 0;
+
+        const limit = Math.min(totalAngles, 4 - PlacementSystem.totalPlacements);
+        if (limit <= 0) return bestAngles;
         const preplacements = PlacementSystem.AutoPlacer.preplacements;
         const replacements = PlacementSystem.AutoReplacer.replacements;
 
@@ -75,21 +69,17 @@ export default abstract class Placer {
             const angle = buffer[i];
             if (!angle || angle.dontUse || Number.isNaN(angle.grade) || this.shouldSkip(angle)) continue;
 
-            if (!needsSort) {
-                const len = candidates.length;
-                if (Number.isNaN(angle.grade) ||
-                    (len > 0 && compare(candidates[len - 1], angle) > 0)) {
-                    needsSort = true;
-                }
-            }
-
+            const len = candidates.length;
+            if (!needsSort && len && compare(candidates[len - 1], angle) > 0) needsSort = true;
             candidates.push(angle);
         }
 
-        if (needsSort && candidates.length > 1) candidates.sort(compare);
+        if (needsSort) candidates.sort(compare);
 
-        const oldUsedAnglesCount = PlacementSystem.usedAnglesCount;
-        if (speedMag >= 25) PlacementSystem.usedAnglesCount = 0;
+        if (!dontPlace && PlacementSystem.usedAnglesCount) {
+            const player = Client.player;
+            if (getDistSq(player.real_position, player.next_position) >= 25) PlacementSystem.usedAnglesCount = 0;
+        }
         const currentTick = ModManager.tick;
 
         const retryIndices = this.overlapRetryIndices;
@@ -105,7 +95,7 @@ export default abstract class Placer {
             if (PlacerUtils.filterOverlapWithReplacements(replacements, angle, currentTick)) continue;
 
             if (PlacerUtils.filterWithoutOverlap(bestAngles, angle)) {
-                if (canRetry && !(angle.grade <= 0)) {
+                if (canRetry && angle.grade > 0) {
                     retryIndices[retryCount++] = i;
                 }
                 continue;
@@ -126,7 +116,6 @@ export default abstract class Placer {
             bestAnglesSet.add(angle);
         }
 
-        if (dontPlace) PlacementSystem.usedAnglesCount = oldUsedAnglesCount;
         return bestAngles;
     }
 
@@ -135,9 +124,11 @@ export default abstract class Placer {
         if (!PlacementSystem.canAfford(item.id)) return false;
         if (!PlacementSystem.tryPlace(item.id, item.angle)) return false;
 
-        PlacementSystem.usedAngles[PlacementSystem.usedAnglesHead].redefine(item.angle, ModManager.tick);
-        PlacementSystem.usedAnglesHead = (PlacementSystem.usedAnglesHead + 1) % PlacementSystem.usedAngles.length;
-        PlacementSystem.usedAnglesCount = Math.min(PlacementSystem.usedAnglesCount + 1, PlacementSystem.usedAngles.length);
+        const usedAngles = PlacementSystem.usedAngles;
+        const head = PlacementSystem.usedAnglesHead;
+        usedAngles[head].redefine(item.angle, ModManager.tick);
+        PlacementSystem.usedAnglesHead = (head + 1) % usedAngles.length;
+        PlacementSystem.usedAnglesCount = Math.min(PlacementSystem.usedAnglesCount + 1, usedAngles.length);
         if (placementType !== PlacementTypes.PREPLACE && placementType !== PlacementTypes.PREDICTIVE) {
             PlacementSystem.totalPlacements++;
         }
@@ -165,12 +156,8 @@ export default abstract class Placer {
         finder.spike = options.spike || !canTrap;
         finder.trap = options.trap || !canSpike;
         const count = AngleFinder.compute(player, finder);
-        const buffer = AngleFinder.angleBuffer;
-
         if (count === 0) return this.emptyBestAngles;
-
-        const bestAngles = this.process(buffer, count, totalAngles, options, dontPlace);
-        return bestAngles;
+        return this.process(AngleFinder.angleBuffer, count, totalAngles, options, dontPlace);
     }
 
     protected update(took: string) {
