@@ -88,7 +88,8 @@ const common = {
 // AttackManager's other modules are inert; one slot submits the combo under test on its run().
 let inject = null;
 let injectTries = 0;
-let injectTick = -1;
+let runTick = -1;
+let schedule = null;
 class FakeModule {
     tapMode = false;
     consider = false;
@@ -96,8 +97,10 @@ class FakeModule {
     update() { }
     // Re-runs each tick until the combo submits its queue, like a module whose conditions still hold.
     run() {
-        if (!inject || injectTick === ModManager.tick) return;
-        injectTick = ModManager.tick;
+        if (runTick === ModManager.tick) return;
+        runTick = ModManager.tick;
+        schedule?.get(ModManager.tick)?.();
+        if (!inject) return;
         const queue = refs.AttackManager.attackQueue;
         const before = queue.length;
         inject();
@@ -317,7 +320,7 @@ function runCombo(name, ping, budget, startHat = HAT.SOLDIER_HELMET, startTail =
     const start = t;
     inject = combos[name];
     injectTries = 0;
-    injectTick = -1;
+    runTick = -1;
     let lastBusy = start;
     for (let i = 0; i < 14; i++) {
         if (clientTick(t)) lastBusy = t;
@@ -386,3 +389,81 @@ for (const r of rows) {
 // OneTicker: the Bull tick needs only its hat (the wing went on with the Turret tick or before).
 for (const r of rows.filter(r => r.name === "oneTick")) assert.equal(r.defer, 0, `oneTick@${r.ping}/b${r.budget}: Bull hit not deferred`);
 console.log("PASS combo sequences harness (" + rows.length + " runs)");
+
+// ---------- pre-wing scenarios (A: insta pre-wing, B: one-tick wing grace) ----------
+// Each scenario is a schedule: offset -> what the combat modules decide that tick. The insta / one-tick
+// condition first holds at offset 1 (A) or 0 (B); hitAt is the client tick of the first combo hit.
+const once = f => { let done = false; return () => { if (done) return; const q = AttackManager.attackQueue.length; f(); done = AttackManager.attackQueue.length > q; }; };
+// A: an insta pre-wing (only with no spare packet) was measured here and not shipped: a miss costs 2 wing packets.
+const pre = () => { if (PacketTracker.request() < 1) HatSystem.preHitWing(); };
+function runSchedule(steps, ping, budget, grace, len = 12) {
+    PingTracker.ping = ping;
+    PacketTracker.budget = budget;
+    const defaultGrace = HatSystem.PREP_WING_GRACE;
+    HatSystem.PREP_WING_GRACE = grace;
+    resetWorld(HAT.SOLDIER_HELMET, ACC.MONKEY_TAIL);
+    runTick = -1;
+    let t = 1000;
+    for (let i = 0; i < 4; i++) clientTick(t++);
+    sent.length = 0;
+    hitIntents.length = 0;
+    drops.length = 0;
+    const start = t;
+    schedule = new Map(Object.entries(steps).map(([k, f]) => [start + Number(k), f]));
+    let offMonkeyIdle = 0;
+    for (let i = 0; i < len; i++) {
+        const busy = clientTick(t);
+        if (!busy && server.tail !== ACC.MONKEY_TAIL && !hitIntents.some(h => h.tick === t)) offMonkeyIdle++;
+        t++;
+    }
+    schedule = null;
+    HatSystem.PREP_WING_GRACE = defaultGrace;
+    const hits = hitIntents.filter(h => h.reason !== "plain");
+    return {
+        hitAt: hits.length ? hits[0].tick - start : "-",
+        hits: hits.length,
+        hatSent: hits.filter(h => h.hatSentBefore).length,
+        monkeyAtHit: hitLog.filter(h => hits.includes(h) && h.serverTail === ACC.MONKEY_TAIL).length,
+        hat: sent.filter(p => p.args[0] === STORE && p.args[3] === false).length,
+        acc: sent.filter(p => p.args[0] === STORE && p.args[3] === true).length,
+        drops: drops.length,
+        offMonkeyIdle
+    };
+}
+const instaNow = () => combos.autoInstaKill();
+const oneNow = () => oneTicker.commit(0, W.POLEARM, 0, W.POLEARM);
+const scenarios = [
+    ["A insta, no pre-wing", 0, () => ({ 1: once(instaNow), 2: once(instaNow) })],
+    ["A insta, pre-wing t-1", 0, () => ({ 0: pre, 1: once(instaNow), 2: once(instaNow) })],
+    ["A pre-wing, insta stalls 1", 0, () => ({ 0: pre, 1: pre, 2: once(instaNow), 3: once(instaNow) })],
+    ["A pre-wing, no insta", 0, () => ({ 0: pre })],
+    ["A pre-wing x3, no insta", 0, () => ({ 0: pre, 1: pre, 2: pre })],
+    ["A pre-wing, no insta", 2, () => ({ 0: pre })],
+    ["A pre-wing x3, no insta", 2, () => ({ 0: pre, 1: pre, 2: pre })],
+    ["A insta, pre-wing t-1", 2, () => ({ 0: pre, 1: once(instaNow), 2: once(instaNow) })]
+];
+for (const grace of [0, 2, 3]) {
+    const one = () => once(oneNow);
+    scenarios.push(
+        ["B one-tick holds", grace, () => { const f = one(); return { 0: f, 1: f, 2: f }; }],
+        ["B one-tick lost 1 tick", grace, () => { const f = one(); return { 0: f, 2: f, 3: f }; }],
+        ["B one-tick lost 2 ticks", grace, () => { const f = one(); return { 0: f, 3: f, 4: f }; }],
+        ["B one-tick gone", grace, () => { const f = one(); return { 0: f }; }]
+    );
+}
+const preRows = [];
+for (const budget of [1, 0])
+    for (const ping of [30, 110, 220])
+        for (const [name, grace, steps] of scenarios) preRows.push({ name, grace, budget, ping, ...runSchedule(steps(), ping, budget, grace) });
+console.log("\nPre-wing scenarios (hitAt: client tick offset of the first combo hit; offMonkeyIdle: ticks off Monkey Tail while not attacking):");
+const pcols = [["scenario", r => r.name], ["grace", r => r.grace], ["budget", r => r.budget], ["ping", r => r.ping], ["hitAt", r => r.hitAt], ["hits", r => r.hits],
+    ["hat", r => r.hat], ["acc", r => r.acc], ["drops", r => r.drops], ["offMonkeyIdle", r => r.offMonkeyIdle]];
+const ptable = [pcols.map(c => c[0]), ...preRows.map(r => pcols.map(c => String(c[1](r))))];
+const pw = pcols.map((_, i) => Math.max(...ptable.map(row => row[i].length)));
+for (const row of ptable) console.log("  " + row.map((v, i) => v.padEnd(pw[i])).join("  "));
+for (const r of preRows) {
+    const id = `${r.name}/g${r.grace}@${r.ping}/b${r.budget}`;
+    assert.equal(r.hatSent, r.hits, `${id}: every hit went out after its hat was sent`);
+    assert.equal(r.monkeyAtHit, 0, `${id}: no hit on Monkey Tail`);
+}
+console.log("PASS combo pre-wing scenarios (" + preRows.length + " runs)");

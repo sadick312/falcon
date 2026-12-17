@@ -30,6 +30,9 @@ export default class HatSystem {
     static monkeyBlocksHit = false;
     /** OneTicker: put the hit wing on this tick (Turret tick or the tick before), so the Bull tick needs only its hat. */
     static prepWing = false;
+    /** Ticks the hit wing is held after a pre-wing while the enemy stays close (no Monkey Tail thrash). */
+    static PREP_WING_GRACE = 2;
+    private static prepWingUntil = -1;
     private static bullTickPlanned = false;
     private static bullTickCommitted = -1;
     private static bullCreditTick = -1;
@@ -50,7 +53,9 @@ export default class HatSystem {
         }
         this.sentHatPacket = false;
         this.monkeyBlocksHit = false;
-        this.prepWing = false;
+        const enemy = ModManager.enemyData.nearest;
+        this.prepWing = !!player && !!enemy && ModManager.tick <= this.prepWingUntil &&
+            getDistSq(player.real_position, enemy.real_position) <= this.CLOSE_DISTANCE_SQ;
         this.bullTickPlanned = false;
         if (player && player.shameCount <= 0) {
             this.resetBullCredit();
@@ -61,6 +66,7 @@ export default class HatSystem {
     static reset() {
         this.sentHatPacket = false;
         this.prepWing = false;
+        this.prepWingUntil = -1;
         this.resetBullCredit();
         this.bullTickPlanned = false;
         this.bullTickCommitted = -1;
@@ -514,11 +520,17 @@ export default class HatSystem {
      * equip packet): the wing goes on alone now and the combo should start next tick.
      */
     static prepareHitWing() {
-        const tails = Client.player.tails;
-        if (this.wornTail() !== STORE_ACCESSORY_MAP.MONKEY_TAIL) return true;
-        if (!tails[STORE_ACCESSORY_MAP.SHADOW_WINGS] && !tails[STORE_ACCESSORY_MAP.BLOOD_WINGS]) return true;
-        this.prepWing = true;
+        if (!this.preHitWing()) return true;
         return PacketTracker.request("HAT_SWITCH", 1) >= 1;
+    }
+
+    /** Hit wing on this tick, held PREP_WING_GRACE more ticks. False when no packet is needed (wing already on). */
+    static preHitWing() {
+        const tails = Client.player.tails;
+        if (!tails[STORE_ACCESSORY_MAP.SHADOW_WINGS] && !tails[STORE_ACCESSORY_MAP.BLOOD_WINGS]) return false;
+        this.prepWing = true;
+        this.prepWingUntil = ModManager.tick + this.PREP_WING_GRACE;
+        return this.wornTail() === STORE_ACCESSORY_MAP.MONKEY_TAIL;
     }
 
     static storeBuy(id: number, isAccessory: boolean) {
