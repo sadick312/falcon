@@ -71,7 +71,8 @@ export function probePing(url: string, count = 3, timeoutMs = 3e3): Promise<numb
             return;
         }
 
-        const pingPayload = cachedPingPacket ??= CustomEncoder.encode(PacketMap.CLIENT_TO_SERVER.PING_SOCKET, []);
+        // slice(): encode() returns a view of its shared buffer, which every later game packet overwrites
+const pingPayload = cachedPingPacket ??= CustomEncoder.encode(PacketMap.CLIENT_TO_SERVER.PING_SOCKET, []).slice();
         const ping = () => {
             sentAt = performance.now();
             ws.send(pingPayload);
