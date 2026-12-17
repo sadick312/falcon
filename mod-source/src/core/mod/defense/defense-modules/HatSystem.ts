@@ -28,6 +28,8 @@ export default class HatSystem {
     static sentHatPacket = false;
     /** This tick's player hit wants a combat wing, but Monkey Tail (hits at 20%) is still worn. */
     static monkeyBlocksHit = false;
+    /** OneTicker: put the hit wing on this tick (Turret tick or the tick before), so the Bull tick needs only its hat. */
+    static prepWing = false;
     private static bullTickPlanned = false;
     private static bullTickCommitted = -1;
     private static bullCreditTick = -1;
@@ -48,6 +50,7 @@ export default class HatSystem {
         }
         this.sentHatPacket = false;
         this.monkeyBlocksHit = false;
+        this.prepWing = false;
         this.bullTickPlanned = false;
         if (player && player.shameCount <= 0) {
             this.resetBullCredit();
@@ -57,6 +60,7 @@ export default class HatSystem {
     /** Death: forget bull-tick timing and unconfirmed equips from the old life. */
     static reset() {
         this.sentHatPacket = false;
+        this.prepWing = false;
         this.resetBullCredit();
         this.bullTickPlanned = false;
         this.bullTickCommitted = -1;
@@ -504,6 +508,19 @@ export default class HatSystem {
         else ModManager.brainState.hatUsed = id;
     }
 
+    /**
+     * A two-step combo whose second step hits (OneTicker): asks for the hit wing this tick, so the hit tick
+     * needs only its hat. False when leaving Monkey Tail cannot ride along with this tick's hat (no spare
+     * equip packet): the wing goes on alone now and the combo should start next tick.
+     */
+    static prepareHitWing() {
+        const tails = Client.player.tails;
+        if (this.wornTail() !== STORE_ACCESSORY_MAP.MONKEY_TAIL) return true;
+        if (!tails[STORE_ACCESSORY_MAP.SHADOW_WINGS] && !tails[STORE_ACCESSORY_MAP.BLOOD_WINGS]) return true;
+        this.prepWing = true;
+        return PacketTracker.request("HAT_SWITCH", 1) >= 1;
+    }
+
     static storeBuy(id: number, isAccessory: boolean) {
         Client.socket.sendMsg(PacketMap.CLIENT_TO_SERVER.STORE, true, id, isAccessory);
     }
@@ -532,7 +549,12 @@ export default class HatSystem {
         const isBreakingMode = (mode === "autobreak" || mode === "autobreakspike" || mode === "object breaking" || mode === "pit object breaking" || mode === "tankspam");
         const allowDefensiveHats = !!Menu.getValue("defensiveHatSwitching");
         const choice = this.fetchBestAccessory(enemyDistSq, isBreakingMode);
-        const accId = choice === "alternate" ? STORE_ACCESSORY_MAP.IGNORE : choice;
+        let accId = choice === "alternate" ? STORE_ACCESSORY_MAP.IGNORE : choice;
+        // Only replaces "no wing" or Monkey Tail; a defense/anti-bull wing choice stays.
+        if (this.prepWing && (accId === STORE_ACCESSORY_MAP.IGNORE || accId === STORE_ACCESSORY_MAP.MONKEY_TAIL)) {
+            const wing = this.bestCombatWing(player, !!player.tails[STORE_ACCESSORY_MAP.SHADOW_WINGS]);
+            if (wing !== STORE_ACCESSORY_MAP.NO_ACCESSORY) accId = wing;
+        }
         const isPlayerHit = (!!currentAction && !currentAction.noAttack) ||
             (CombatController.attackState.confirm && !isBreakingMode && !player.trap);
         const forcedHat = this.forcedDefenseHat();
@@ -563,7 +585,7 @@ export default class HatSystem {
         this.commitBullTick();
 
         if (leaveMonkey) return;
-        if (ADAPTIVE_ACCESSORIES && choice === "alternate") {
+        if (ADAPTIVE_ACCESSORIES && choice === "alternate" && !this.prepWing) {
             const desired = (ModManager.tick & 1) === 0 ? STORE_ACCESSORY_MAP.MONKEY_TAIL : STORE_ACCESSORY_MAP.SHADOW_WINGS;
             // Even with the reserved equip unused, insist on spare capacity for optional traffic.
             // storeEquip checks the same budget itself if a required hat already used the slot.
@@ -574,6 +596,7 @@ export default class HatSystem {
         }
         const urgentWingSwap =
             isPlayerHit ||
+            this.prepWing ||
             accId === STORE_ACCESSORY_MAP.BLOOD_WINGS ||
             accId === STORE_ACCESSORY_MAP.CORRUPT_X_WINGS ||
             (!!Client.player.trap?.willBreak && accId === STORE_ACCESSORY_MAP.MONKEY_TAIL);

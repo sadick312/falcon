@@ -87,12 +87,22 @@ const common = {
 
 // AttackManager's other modules are inert; one slot submits the combo under test on its run().
 let inject = null;
+let injectTries = 0;
+let injectTick = -1;
 class FakeModule {
     tapMode = false;
     consider = false;
     init() { }
     update() { }
-    run() { if (inject) { const f = inject; inject = null; f(); } }
+    // Re-runs each tick until the combo submits its queue, like a module whose conditions still hold.
+    run() {
+        if (!inject || injectTick === ModManager.tick) return;
+        injectTick = ModManager.tick;
+        const queue = refs.AttackManager.attackQueue;
+        const before = queue.length;
+        inject();
+        if (queue.length > before || ++injectTries >= 4) inject = null;
+    }
     getMoveHat() { return HAT.IGNORE; }
 }
 const fakeModules = {};
@@ -306,6 +316,8 @@ function runCombo(name, ping, budget, startHat = HAT.SOLDIER_HELMET, startTail =
     Telemetry.enabled = true;
     const start = t;
     inject = combos[name];
+    injectTries = 0;
+    injectTick = -1;
     let lastBusy = start;
     for (let i = 0; i < 14; i++) {
         if (clientTick(t)) lastBusy = t;
@@ -362,9 +374,15 @@ console.log("Combo sequences baseline (fake server, start: Soldier + Monkey Tail
 for (const row of table) console.log("  " + row.map((v, i) => v.padEnd(widths[i])).join("  "));
 for (const r of rows) if (r.dropDetail) console.log(`  drops ${r.name}@${r.ping}/b${r.budget}: ${r.dropDetail}`);
 
-// ---------- sanity only (baseline: numbers are reported, not judged) ----------
+// ---------- checks ----------
 for (const r of rows) {
-    assert.ok(r.stepsRun >= 1, `${r.name}@${r.ping}/b${r.budget}: combo executed at least one step`);
-    assert.ok(r.hits >= 1 || r.cancel, `${r.name}@${r.ping}/b${r.budget}: combo hit or was cancelled`);
+    const id = `${r.name}@${r.ping}/b${r.budget}`;
+    assert.ok(r.stepsRun >= 1, `${id}: combo executed at least one step`);
+    assert.ok(r.hits >= 1 && !r.cancel, `${id}: combo hit and was not cancelled (got ${r.cancel || "no hit"})`);
+    assert.equal(r.hatSent, r.hits, `${id}: every hit went out after its hat was sent`);
+    assert.equal(r.serverHat, r.hits, `${id}: the server wore the required hat at every hit`);
+    assert.equal(r.monkeyAtHit, 0, `${id}: no hit on Monkey Tail`);
 }
+// OneTicker: the Bull tick needs only its hat (the wing went on with the Turret tick or before).
+for (const r of rows.filter(r => r.name === "oneTick")) assert.equal(r.defer, 0, `oneTick@${r.ping}/b${r.budget}: Bull hit not deferred`);
 console.log("PASS combo sequences harness (" + rows.length + " runs)");

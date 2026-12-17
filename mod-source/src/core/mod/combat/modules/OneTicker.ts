@@ -78,6 +78,8 @@ export default class OneTicker extends CombatModule {
     }
 
     private commit(firstMove: number, firstWeapon: number, secondMove: number, secondWeapon: number) {
+        // The Bull tick must need only its hat: the hit wing goes on with the Turret tick, or one tick earlier.
+        if (!HatSystem.prepareHitWing()) return;
         const attackAction = this.attackAction;
         const firstAction = attackAction.sequence[0];
         const secondAction = attackAction.sequence[1];
