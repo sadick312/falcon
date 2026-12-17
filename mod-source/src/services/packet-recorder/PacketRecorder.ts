@@ -163,7 +163,8 @@ export default class PacketRecorder {
 
                 this.permanentPlayers.delete(playerId);
                 delete this.idToSidMap[playerId];
-                delete this.sidToIdMap[playerSid];
+                // This removal is replayed 15 s late: the sid may already belong to a player who joined since.
+                if (this.sidToIdMap[playerSid] === playerId) delete this.sidToIdMap[playerSid];
             } else if (packet.type === PacketMap.SERVER_TO_CLIENT.LOAD_GAME_OBJECT) {
                 const gameObjectsMap = this.permanentData.get(PacketMap.SERVER_TO_CLIENT.LOAD_GAME_OBJECT);
 
