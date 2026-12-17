@@ -8,9 +8,18 @@ export default class Angle {
     priority = false;
     dontUse = false;
 
-    spikePush = new Set<number>();
-    pitSpike = new Set<number>();
-    kill = new Set<number>();
+    // Ungraded player buffers never read these sets, so allocate each only on first access.
+    #spikePush?: Set<number>;
+    #pitSpike?: Set<number>;
+    #kill?: Set<number>;
+
+    get spikePush() { return this.#spikePush ??= new Set<number>(); }
+    set spikePush(value: Set<number>) { this.#spikePush = value; }
+    get pitSpike() { return this.#pitSpike ??= new Set<number>(); }
+    set pitSpike(value: Set<number>) { this.#pitSpike = value; }
+    get kill() { return this.#kill ??= new Set<number>(); }
+    set kill(value: Set<number>) { this.#kill = value; }
+
     spikeTick = false;
     appleInsta = false;
     shameGrind = false;
@@ -58,9 +67,9 @@ export default class Angle {
         this.replace = false;
 
         // Most placement predictions skip grading, so these sets stay empty.
-        if (this.spikePush.size) this.spikePush.clear();
-        if (this.pitSpike.size) this.pitSpike.clear();
-        if (this.kill.size) this.kill.clear();
+        if (this.#spikePush?.size) this.#spikePush.clear();
+        if (this.#pitSpike?.size) this.#pitSpike.clear();
+        if (this.#kill?.size) this.#kill.clear();
 
         this.spikeTick = false;
         this.appleInsta = false;
