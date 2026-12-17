@@ -153,7 +153,7 @@ export default class Socket extends WebSocket {
         MooModdingTranslator.reset();
 
         this.onopen = (ev) => this.onOpen(ev);
-        this.onmessage = (ev) => this.onMessage(ev);
+        this.onmessage = (ev) => TickProfiler.enabled ? this.profileMessage(ev) : this.onMessage(ev, this);
         this.onclose = (ev) => this.onClose(ev);
         this.connectTimer = setTimeout(() => {
             if (this.readyState === WebSocket.CONNECTING) {
@@ -288,7 +288,21 @@ export default class Socket extends WebSocket {
         return false;
     }
 
-    private onMessage(ev: MessageEvent) {
+    private profileMessage(ev: MessageEvent) {
+        // Include batch enqueue but stop before synchronous UI dispatch, which has its own timer.
+        let dispatchStart: number | undefined;
+        const ui: Pick<Socket, "processPacket"> = {
+            processPacket: (type, data) => {
+                dispatchStart = performance.now();
+                this.processPacket(type, data);
+            }
+        };
+        const start = performance.now();
+        this.onMessage(ev, ui);
+        TickProfiler.record("packet decode+translate", (dispatchStart ?? performance.now()) - start);
+    }
+
+    private onMessage(ev: MessageEvent, ui: Pick<Socket, "processPacket">) {
         let parsed: any[];
         try {
             parsed = this.decoder.decode(ev.data) as any[];
@@ -320,7 +334,7 @@ export default class Socket extends WebSocket {
         }
 
         if (PacketBatcher.UI_PACKETS.has(type)) {
-            this.processPacket(type, data);
+            ui.processPacket(type, data);
             return;
         }
 
