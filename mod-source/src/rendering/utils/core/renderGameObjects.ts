@@ -1,5 +1,6 @@
 import GameObject from "@constants/GameObject";
 import { LIST_ID_MAP } from "@constants/items";
+import Menu from "@menu/Menu";
 import RenderingConfig from "@rendering/RenderingConfig";
 import renderObjectBreakerVisuals from "@rendering/utils/mod/renderObjectBreakerVisuals";
 import renderWillBreakVisuals from "@rendering/utils/mod/renderWillBreakVisuals";
@@ -11,6 +12,7 @@ import SpriteCache from "../../core/SpriteCache";
 import WindowResizer from "../../core/WindowResizer";
 import RendererSystem, { mainContext } from "../../RendererSystem";
 import RendererUtils, { isOnScreen } from "../../RendererUtils";
+import drawCachedLabel from "./drawCachedLabel";
 
 const config = {
     volcanoScale: 320,
@@ -76,6 +78,7 @@ export function drawVolcanoImages() {
 }
 
 const TREE_SHADOW = "rgba(0, 0, 0, .6)";
+const OWNERSHIP_FONT = "16px Hammersmith One";
 const MAX_OBJECT_MARGIN = 400; // magic number!
 const renderableGameObjects: GameObject[] = [];
 const layerBuckets: GameObject[][] = [
@@ -166,6 +169,7 @@ export function drawObjectLayer(
     const fadeStep = delta * 0.0025;
     let dirtyTransform = false;
     let ownershipFontReady = false;
+    const cacheTextLabels = renderOwnership && Menu.getValue("cacheTextLabels");
 
     for (let i = 0, len = layerBucket.length; i < len; i++) {
         const gameObject = layerBucket[i];
@@ -226,7 +230,7 @@ export function drawObjectLayer(
 
             if (showOwner) {
                 if (!ownershipFontReady) {
-                    mainContext.font = "16px Hammersmith One";
+                    mainContext.font = OWNERSHIP_FONT;
                     mainContext.textBaseline = "middle";
                     mainContext.textAlign = "center";
                     mainContext.lineJoin = "round";
@@ -244,8 +248,14 @@ export function drawObjectLayer(
                     lastOwnerText = ownerSID.toString();
                 }
 
-                mainContext.strokeText(lastOwnerText, 0, -10);
-                mainContext.fillText(lastOwnerText, 0, -10);
+                if (cacheTextLabels && drawCachedLabel(mainContext, lastOwnerText, tmpX, tmpY - 10,
+                    OWNERSHIP_FONT, allyColor, RendererUtils.outlineColor)) {
+                    // Cached labels already restore the screen transform for the next object.
+                    dirtyTransform = false;
+                } else {
+                    mainContext.strokeText(lastOwnerText, 0, -10);
+                    mainContext.fillText(lastOwnerText, 0, -10);
+                }
                 mainContext.lineWidth = RendererUtils.outlineWidth;
             }
         } else {

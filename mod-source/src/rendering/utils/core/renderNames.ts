@@ -10,6 +10,7 @@ import CameraManager from "@rendering/core/CameraManager";
 import SpriteCache from "@rendering/core/SpriteCache";
 import { mainContext } from "@rendering/RendererSystem";
 import RendererUtils, { isOnScreen } from "@rendering/RendererUtils";
+import drawCachedLabel from "./drawCachedLabel";
 
 const DEFAULT_NAME_FONT = "30px Hammersmith One";
 const PACKET_FONT = "13px Hammersmith One";
@@ -140,6 +141,7 @@ export default function renderNames() {
     const renderPacketCounter = Menu.getValue("renderPacketCounter");
     const renderOwnership = Menu.getValue("renderOwnership");
     const renderNames = Menu.getValue("renderNames");
+    const cacheTextLabels = Menu.getValue("cacheTextLabels");
     const renderPlacementTime = Menu.getValue("renderPlacementTime");
 
     const player = Client.player;
@@ -190,8 +192,11 @@ export default function renderNames() {
         if (tmpName) {
             mainContext.fillStyle = "#ffffff";
             const nameDrawY = screenY - entity.scale - nameY;
-            mainContext.strokeText(tmpName, screenX, nameDrawY);
-            mainContext.fillText(tmpName, screenX, nameDrawY);
+            if (!cacheTextLabels || !drawCachedLabel(mainContext, tmpName, screenX, nameDrawY,
+                currentFont, "#fff", RendererUtils.darkOutlineColor)) {
+                mainContext.strokeText(tmpName, screenX, nameDrawY);
+                mainContext.fillText(tmpName, screenX, nameDrawY);
+            }
 
             if (entity.isPlayer && entity.isLeader && icons.crown?.isLoaded) {
                 nameWidth = measureCachedNameWidth(currentFont, tmpName);
@@ -405,8 +410,11 @@ export default function renderNames() {
             const text = ownerDrawText[i];
             const ox = ownerDrawX[i];
             const oy = ownerDrawY[i];
-            mainContext.strokeText(text, ox, oy);
-            mainContext.fillText(text, ox, oy);
+            if (!cacheTextLabels || !drawCachedLabel(mainContext, text, ox, oy,
+                OWNER_FONT, "#fff", RendererUtils.darkOutlineColor)) {
+                mainContext.strokeText(text, ox, oy);
+                mainContext.fillText(text, ox, oy);
+            }
         }
     }
 }

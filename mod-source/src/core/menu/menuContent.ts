@@ -840,6 +840,12 @@ export const menuContent: IMenuContent = {
         type: "toggle",
         icon: NAME_TAG_ICON,
         status: true
+    }, {
+        label: "Cache Text Labels",
+        id: "cacheTextLabels",
+        description: "Draws names and ownership IDs from a cached image. Faster in big bases; text may look very slightly different.",
+        type: "toggle",
+        status: false
     }],
     console: [{
         label: "",
