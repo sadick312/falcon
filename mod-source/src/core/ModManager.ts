@@ -728,7 +728,7 @@ export default class ModManager {
         if (streak < this.SAFE_MODE_THRESHOLD || !this.OPTIONAL_STEPS.has(name)) return;
 
         this.safeModeDisabled.add(name);
-        const msg = `Safe mode: "${name}" failed ${streak} ticks in a row and was turned off. Reload the page to retry.`;
+        const msg = `Safe mode: "${name}" failed ${streak} ticks in a row and was turned off until your next death.`;
         console.error(`[Falcon] ${msg}`);
         Menu.addChatLog(new ChatLog(msg));
     }
