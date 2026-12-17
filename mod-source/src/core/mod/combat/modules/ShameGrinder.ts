@@ -43,6 +43,21 @@ export default class ShameGrinder extends CombatModule {
         this.attackAction = AttackQueuePool.createAttackQueue();
         this.attackAction.grade = 2;
         this.attackAction.cost = 1;
+        // CB2 (toggle "shameGrindCountOnSelect"): count the fake only when its queue wins the tick.
+        this.attackAction.onSelect = () => {
+            if (Menu.getValue("shameGrindCountOnSelect")) this.recordFake();
+        };
+    }
+
+    private pendingShame = 0;
+    private pendingHealth = 0;
+
+    private recordFake() {
+        this.fakes++;
+        this.lastFakeTick = ModManager.tick;
+        this.shameAtFake = this.pendingShame;
+        this.healthAtFake = this.pendingHealth;
+        this.landed = false;
     }
 
     reset() { this.forget(-1); }
@@ -129,10 +144,9 @@ export default class ShameGrinder extends CombatModule {
         AttackManager.prepareBullHitSequence(attackAction.sequence, "shameGrind");
         AttackManager.addAttackQueue(attackAction);
 
-        this.fakes++;
-        this.lastFakeTick = ModManager.tick;
-        this.shameAtFake = enemy.shameCount;
-        this.healthAtFake = enemy.health;
-        this.landed = false;
+        this.pendingShame = enemy.shameCount;
+        this.pendingHealth = enemy.health;
+        // Old behavior: count when submitted, even if another queue wins the tick.
+        if (!Menu.getValue("shameGrindCountOnSelect")) this.recordFake();
     }
 }

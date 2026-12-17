@@ -231,6 +231,11 @@ export default class AttackManager {
         }
 
         if ((intent.retrap && intent.appleInstaIntent) || !Menu.getValue("autoPlacing") || !Menu.getValue("replacer")) return;
+        // CB1 (toggle "leanAppleInstaPeek"): the replacement peek below is a full AngleFinder + grading pass. Only
+        // AppleInstakiller reads its result (appleInstaIntent), and only with Apple Insta on and a Great Hammer.
+        // retrap is only read by AutoInstakiller, which already stops while the enemy is trapped (the only case here).
+        if (Menu.getValue("leanAppleInstaPeek") &&
+            (!Menu.getValue("appleInsta") || Client.player.weapons[1] !== WEAPON_ID_MAP.GREAT_HAMMER)) return;
 
         const replacements = PlacementSystem.AutoReplacer.execute(Client.player, trap, true);
         if (replacements === undefined) return;

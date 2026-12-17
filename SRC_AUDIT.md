@@ -56,14 +56,21 @@ DevTools cross-check: F12 → Performance → Record 30 s → look at Frames and
 | — | `core/utils/TickProfiler.ts`, `Socket.ts` | `!prof` now also measures frame interval, long tasks, heap, packet handlers | `5a74a65` |
 | — | `defense/modules/AutoBreaker.ts` | (other session, user-approved) kill modules yield to Auto Break when Katana is the only break weapon | `77d7c48` |
 
+## Behind a toggle (added 2026-12-17, all off by default = old behavior)
+
+| ID | Toggle (menu) | id | What it changes |
+|---|---|---|---|
+| DF1 | Defense System → Lag-Safe Hit Counters | `lagSafeDefenseCounters` | on watchdog fake ticks, pattern-recognition hit counters (trapHitState, preHitChances, pre/random/late hit counts) stay as they are; reload tracking continues. Hit ageing by tick is not changed |
+| DF3 | Defense System → Skip Zero Knockback Sims | `skipZeroKnockbackSims` | no knockback sim for a vector with kb 0. Risk: such a sim can still find a spike from our own velocity |
+| CB2 | Spike modules → Count Sent Fakes Only | `shameGrindCountOnSelect` | Shame Grind counts a fake in `onSelect` (queue won), not at submit; a lost queue retries next tick |
+| CB1 | Spike modules → Lean Apple Insta Check | `leanAppleInstaPeek` | skips the AutoReplacer peek in `AttackManager.probePlacements` unless Apple Insta is on with a Great Hammer (`retrap` is only read by AutoInstakiller, which already stops while the enemy is trapped) |
+
+Test each in game, compare with `!prof` (`tick total`, `DefenseSystem.start`, `AttackManager` steps), then decide to keep or remove.
+
 ## Needs your decision (changes in-game behavior; not done)
 
 | ID | File:line | Finding | Proposed |
 |---|---|---|---|
-| DF1 (P1) | `defense/DefenseSystem.ts:234-268, 570-632` | watchdog fake (lag) ticks advance trap-hit and pre-hit counters and age hits, so under ping jitter trapped enemies' damage can be ignored → no heal / no Soldier | skip those counters on `brainState.synthetic`; behind a toggle, default off |
-| CB2 (P1) | `combat/modules/ShameGrinder.ts:127-135` | fake count updates when the queue is submitted, not when it wins; lost queues still count, Apple Insta gives up early | move bookkeeping to `attackAction.onSelect` |
-| CB1 (P2) | `combat/core/AttackManager.ts:233-235` | every trap-fight tick runs a second full AngleFinder + grading peek; only `appleInstaIntent` is used | run it only when Apple Insta is on with Great Hammer; toggle, default off; measure with `!prof` |
-| DF3 (P2) | `defense/DefenseSystem.ts:286-300` | 2 knockback sims per nearby enemy even when knockback is 0 | skip when kb = 0; toggle, default off |
 | CB3 (P2) | `placing/grader-modules/SpikeGrader.ts:157-188` | trapped-bonus loop over all objects repeated per spike angle; same result per batch | cache per batch (same result); needs a bench first |
 | SK2 | `core/utils/PacketBatcher.ts:140-151` | first spawn can run one fake tick before the first real position | refresh `lastReceive` on own ADD_PLAYER |
 | SK3 | `GatherAnimationEvent.ts:34,45`, `ModManager.ts:738` | hit lists grow while dead, applied on first live tick | clear on spawn |

@@ -2008,6 +2008,16 @@ ${requestBlock}
     enemy.trap = undefined; tick(); enemy.trap = {}; queued.length = 0;
     ctx.Client.player.weapons[1] = 7; tick();
     assert.equal(queued.length, 0, "no great hammer: no fake");
+    // CB2 toggle on: a queue that lost the tick is not a fake; the winner (onSelect) is.
+    ctx.Client.player.weapons[1] = 10; settings.shameGrindCountOnSelect = true;
+    enemy.sid = 7; enemy.shameCount = 0; queued.length = 0; tick();
+    assert.ok(queued.length === 1 && sg.fakes === 0, "count-on-select: submitted but not selected counts nothing");
+    tick();
+    assert.equal(queued.length, 2, "not selected: retries next tick instead of waiting for a judge");
+    queued[1].onSelect();
+    assert.equal(sg.fakes, 1, "count-on-select: selected queue counts one fake");
+    settings.shameGrindCountOnSelect = false;
+
     settings.shameGrind = false;
     assert.equal(sg.holdsAppleInsta(), false, "toggle off: never holds Apple Insta");
 

@@ -423,9 +423,12 @@ export default class DefenseSystem {
         const vectorCount = !hasAnySpikes || (player.trap && withinDist(nextPos, player.trap, 50))
             ? 0 : immediateCount + additionalKnockbackVectors.length;
 
+        // DF3 (toggle "skipZeroKnockbackSims"): an enemy that cannot knock us back this tick gets no movement sim.
+        // Old behavior simulates it too; that sim can still report a spike from our own velocity.
+        const skipZeroKb = !!Menu.getValue("skipZeroKnockbackSims");
         for (let j = 0; j < vectorCount; j++) {
             const vector = j < immediateCount ? knockbackVectors[j] : additionalKnockbackVectors[j - immediateCount];
-            if (vector.canceled) continue;
+            if (vector.canceled || (skipZeroKb && vector.kb === 0)) continue;
 
             kbAction.pos = vector.pos;
             kbAction.knockPower = vector.kb;
@@ -567,7 +570,17 @@ export default class DefenseSystem {
             }
         }
 
-        if (usePatternRec && player.trap && (hasSpikeDamage || AutoBreaker.hasAdjacentSpike())) {
+        // DF1 (toggle "lagSafeDefenseCounters"): a watchdog fake tick has no packets, so "no hit seen" is not evidence.
+        // Keep tracking reloads for the next real tick, but leave every hit counter as it is.
+        const lagSafeFakeTick = ModManager.brainState.synthetic && !!Menu.getValue("lagSafeDefenseCounters");
+        if (lagSafeFakeTick && usePatternRec && player.trap && (hasSpikeDamage || AutoBreaker.hasAdjacentSpike())) {
+            for (let i = 0, len = nearby.length; i < len; i++) {
+                const enemy = nearby[i];
+                if (enemy.getReload(0) !== 1 && enemy.getReload(1) !== 1 && enemy.getReload(2) !== 1) continue;
+                GameEventTracker.track(enemy.sid, PacketMap.SERVER_TO_CLIENT.GATHER_ANIMATION);
+                GameEventTracker.track(enemy.sid, PacketMap.SERVER_TO_CLIENT.ADD_PROJECTILE);
+            }
+        } else if (usePatternRec && player.trap && (hasSpikeDamage || AutoBreaker.hasAdjacentSpike())) {
             const recording = PacketRecorder.isRecording();
             const consecutiveBreak = this.oldConsiderAutoBreakHit && considerAutoBreakHit;
             let hasHit = false;

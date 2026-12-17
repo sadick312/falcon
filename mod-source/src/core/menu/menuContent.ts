@@ -190,6 +190,20 @@ export const menuContent: IMenuContent = {
             icon: SHAME_HAT_ICON,
             status: false
         }, {
+            label: "Count Sent Fakes Only",
+            id: "shameGrindCountOnSelect",
+            description: "Experimental (CB2). Shame Grind counts a fake only when its hit is actually chosen, not when another attack wins the tick. Off = old behavior.",
+            type: "toggle",
+            icon: SHAME_HAT_ICON,
+            status: false
+        }, {
+            label: "Lean Apple Insta Check",
+            id: "leanAppleInstaPeek",
+            description: "Experimental (CB1). Skips the extra placement check on trap-fight ticks unless Apple Insta is on with a Great Hammer. Saves CPU. Off = old behavior.",
+            type: "toggle",
+            icon: SPIEK_ICON,
+            status: false
+        }, {
             label: "Apple Insta",
             id: "appleInsta",
             description: "Automatically breaks enemy traps and spike one shots them. Requires preplacements module to be turned on.",
@@ -572,6 +586,20 @@ export const menuContent: IMenuContent = {
             icon: CONSOLE_ICON,
             type: "toggle",
             status: true
+        }, {
+            label: "Lag-Safe Hit Counters",
+            id: "lagSafeDefenseCounters",
+            description: "Experimental (DF1). On lag (fake) ticks, trap-hit and pre-hit counters do not advance, so trapped enemies' damage is not ignored under ping jitter. Off = old behavior.",
+            icon: CONSOLE_ICON,
+            type: "toggle",
+            status: false
+        }, {
+            label: "Skip Zero Knockback Sims",
+            id: "skipZeroKnockbackSims",
+            description: "Experimental (DF3). Does not simulate knockback from enemies that cannot knock us back this tick. Saves CPU. Off = old behavior.",
+            icon: CONSOLE_ICON,
+            type: "toggle",
+            status: false
         }, {
             label: "Auto Healing",
             id: "autoHeal",
