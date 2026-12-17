@@ -31,6 +31,7 @@ import PacketRecorder from "@services/packet-recorder/PacketRecorder";
 import Menu, { ChatLog } from "@menu/Menu";
 import TickArbiter, { ArbiterPriority, ArbiterSlot } from "@core/utils/TickArbiter";
 import TickProfiler from "@core/utils/TickProfiler";
+import ComboTelemetry from "@core/utils/ComboTelemetry";
 import { Point } from "@mod-types/index";
 import AutoGrinder from "@placing/modules/AutoGrinder";
 import PacketMap from "@root/utils/socket/PacketMap";
@@ -541,6 +542,7 @@ export default class ModManager {
             if (desired && attackState.confirm) {
                 CombatController.commitProjectileReload();
             }
+            if (ComboTelemetry.enabled) ComboTelemetry.onResolve(desired && attackState.confirm);
         } finally {
             attackState.confirm = false;
         }

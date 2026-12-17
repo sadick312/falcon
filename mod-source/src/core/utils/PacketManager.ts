@@ -1,6 +1,7 @@
 import { claimUpgrade } from "@core/events/upgradeChoices";
 import SocketListener from "@core/socket/SocketListener";
 import TickProfiler from "@core/utils/TickProfiler";
+import ComboTelemetry from "@core/utils/ComboTelemetry";
 import Menu, { ChatLog } from "@menu/Menu";
 import PacketMap from "@root/utils/socket/PacketMap";
 
@@ -78,6 +79,20 @@ export default class PacketManager {
                 const report = TickProfiler.toggle();
                 if (!report) {
                     Menu.addChatLog(new ChatLog("Profiler on. Type !prof again to see the result."));
+                } else {
+                    console.log(`[Falcon] ${report.join("\n")}`);
+                    for (let i = 0, len = Math.min(report.length, 8); i < len; i++) {
+                        Menu.addChatLog(new ChatLog(report[i]));
+                    }
+                }
+                return false;
+            }
+
+            // !combo: first use starts combo telemetry (listen only), second use prints the summary
+            if (data[0] === "!combo") {
+                const report = ComboTelemetry.toggle();
+                if (!report) {
+                    Menu.addChatLog(new ChatLog("Combo telemetry on. Type !combo again to see the result."));
                 } else {
                     console.log(`[Falcon] ${report.join("\n")}`);
                     for (let i = 0, len = Math.min(report.length, 8); i < len; i++) {

@@ -11,6 +11,7 @@ import AutoBreaker from "@core/mod/defense/modules/AutoBreaker";
 import BreakerUtils from "@core/mod/defense/utils/BreakerUtils";
 import PingTracker from "@core/mod/utils/PingTracker";
 import ModManager from "@core/ModManager";
+import ComboTelemetry from "@core/utils/ComboTelemetry";
 import PacketTracker from "@core/utils/PacketTracker";
 import TickArbiter, { ArbiterPriority, ArbiterSlot } from "@core/utils/TickArbiter";
 import Menu from "@menu/Menu";
@@ -453,6 +454,7 @@ export default class HatSystem {
             this.bullCreditTick = -1;
         }
         this.pendingId[slot] = -1;
+        if (ComboTelemetry.enabled) ComboTelemetry.onEcho(slot === 1, serverId);
     }
 
     private static wornId(isAccessory: boolean) {
@@ -488,6 +490,7 @@ export default class HatSystem {
                 : ArbiterPriority.PRESSURE;
         TickArbiter.observe(isAccessory ? ArbiterSlot.ACCESSORY : ArbiterSlot.HAT, equipPrio, isAccessory ? "acc" : "hat");
         Client.socket.sendMsg(PacketMap.CLIENT_TO_SERVER.STORE, false, id, isAccessory);
+        if (ComboTelemetry.enabled) ComboTelemetry.onEquip(id, isAccessory);
         // A later ping sample must not shorten a swap-back's echo window.
         const tick = ModManager.tick;
         const arrival = ModManager.serverTick + Math.ceil(PingTracker.getSmoothedPing() / ScriptConfig.SERVER_UPDATE_SPEED);

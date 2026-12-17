@@ -22,6 +22,7 @@ import DefensiveKnockbacker from "@core/mod/defense/modules/DefensiveKnockbacker
 import HatSystem from "@core/mod/defense/defense-modules/HatSystem";
 import ModModule from "@core/mod/utils/ModModule";
 import ModManager from "@core/ModManager";
+import ComboTelemetry from "@core/utils/ComboTelemetry";
 import Menu, { ChatLog } from "@menu/Menu";
 import { SimulationResult } from "@simulation/MovementPhysicsSimulator";
 import withinDist from "@utils/geometry/withinDist";
@@ -175,14 +176,16 @@ export default class AttackManager {
         if (index < 0 || index > 1 || this._currentAttackActions[index] !== this._currentAttackAction) return;
         // Give the missing packet one more tick, then let modules re-evaluate
         // the target instead of pinning the queue behind unavailable gear.
-        if (this.deferredIndex === index) return this.stopAttackAction();
+        if (this.deferredIndex === index) return this.stopAttackAction("equipTimeout");
         this.deferredIndex = index;
         this.currentAttackActionHead = index;
         this.followUpTick = ModManager.tick + 1;
         this._currentAttackAction = undefined;
     }
 
-    static stopAttackAction() {
+    /** `why` only labels the cancel for ComboTelemetry. */
+    static stopAttackAction(why = "stopAttackAction") {
+        if (ComboTelemetry.enabled) ComboTelemetry.onCancel(why);
         this.currentAttackActionHead = 3;
         this.deferredIndex = -1;
         this._currentAttackAction = undefined;
@@ -298,7 +301,7 @@ export default class AttackManager {
                 (next.reason === "oneTick" && (player.trap || !Menu.getValue("dynamicOneTick"))) ||
                 (next.aimType === "enemy-trap" && (!target.trap?.active || target.trap.isGhost || target.trap.sid !== this.followUpTrapSid)) ||
                 !player.weapons.includes(next.wpnId) || (!next.noAttack && player.reloads[next.wpnId] !== 1)) {
-                this.stopAttackAction();
+                this.stopAttackAction("followUpLost");
                 preserveFollowUp = false;
             }
         }
@@ -362,6 +365,7 @@ export default class AttackManager {
             this.followUpTrapSid = target?.trap?.sid;
             this.followUpTick = tick + 1;
             bestQueue.onSelect?.();
+            if (ComboTelemetry.enabled) ComboTelemetry.onQueueStart(this._currentAttackActions);
         }
 
         const head = this.currentAttackActionHead;

@@ -14,6 +14,7 @@ import Menu from "@menu/Menu";
 import AutoGrinder from "@placing/modules/AutoGrinder";
 import PacketMap from "@root/utils/socket/PacketMap";
 import TickArbiter, { ArbiterPriority, ArbiterSlot } from "@core/utils/TickArbiter";
+import ComboTelemetry from "@core/utils/ComboTelemetry";
 import { Input } from "@ui/Hook";
 import withinDist from "@utils/geometry/withinDist";
 
@@ -127,7 +128,7 @@ export default class CombatController {
         const hatIncompatible = !skin[1] && !HatSystem.canUseHat(skin[0]);
 
         if (!this.hasWeapon(Client.player.weapons, currentKillAction.wpnId) || hatIncompatible) {
-            AttackManager.stopAttackAction();
+            AttackManager.stopAttackAction(hatIncompatible ? "hatIncompatible" : "weaponMissing");
             return false;
         }
 
@@ -141,7 +142,7 @@ export default class CombatController {
 
                 if (Math.abs(dmgAfterSoldier - 25) <= .001 || dmg === 25) {
                     // one tick failed (turret damage should register after all actions end lol)
-                    AttackManager.stopAttackAction();
+                    AttackManager.stopAttackAction("oneTickTurretEarly");
                     return false;
                 }
             }
@@ -149,6 +150,7 @@ export default class CombatController {
 
         if (currentKillAction.reason !== "don't do 1234")
             ModManager.activityList.push(currentKillAction.reason);
+        if (ComboTelemetry.enabled) ComboTelemetry.onStep(currentKillAction);
 
         // Skip the select when the server already shows this weapon in hand (no item held): it was resent every
         // tick of a kill action, and an unused select leaves the WEAPON_SELECT budget free for heal/place.
@@ -174,7 +176,7 @@ export default class CombatController {
         if (isAccessory || requestedId === forcedHat) return;
 
         this.suppressAttack();
-        AttackManager.stopAttackAction();
+        AttackManager.stopAttackAction("defenseCancelAttack");
         ModManager.activityList.push("defenseCancelAttack");
     }
 
@@ -195,6 +197,7 @@ export default class CombatController {
         if (ready && tail !== STORE_ACCESSORY_MAP.MONKEY_TAIL) return;
 
         this.suppressAttack();
+        if (ComboTelemetry.enabled) ComboTelemetry.onDefer();
         AttackManager.deferCurrentHit();
         ModManager.activityList.push("waitForEquipment");
     }

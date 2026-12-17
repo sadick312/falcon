@@ -4,6 +4,7 @@ import Client from "@core/Client";
 import PlayerManager from "@core/logic/players/PlayerManager";
 import HatSystem from "@core/mod/defense/defense-modules/HatSystem";
 import ModManager from "@core/ModManager";
+import ComboTelemetry from "@core/utils/ComboTelemetry";
 import MessageHandler from "@core/socket/events/utils/MessageHandler";
 import Menu, { ChatLog } from "@menu/Menu";
 import drawChatLog from "@menu/utils/drawChatLog";
@@ -48,7 +49,10 @@ export default class HealthUpdateEvent extends MessageHandler<HealthUpdatePacket
         const delta = health - player.health;
 
         if (delta > 0) this.onHeal(player);
-        else this.onDamage(player, sid, delta);
+        else {
+            this.onDamage(player, sid, delta);
+            if (ComboTelemetry.enabled) ComboTelemetry.onDamage(sid, -delta, health);
+        }
 
         player.health = health;
         if (wasAlive && health <= 0 && !Client.isFriendly(sid)) {
