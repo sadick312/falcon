@@ -3,6 +3,7 @@ import aiTypes from "@constants/aiTypes";
 import Client from "@core/Client";
 import PacketReplayer from "@core/PacketReplayer";
 import MessageHandler from "@core/socket/events/utils/MessageHandler";
+import { updateRenderPosition } from "@rendering/core/CameraManager";
 import RendererUtils from "@rendering/RendererUtils";
 import PacketMap from "@root/utils/socket/PacketMap";
 
@@ -27,6 +28,11 @@ export default class LoadAiEvent extends MessageHandler<LoadAiPacket> {
             let ai = ais.get(data[i]);
 
             if (ai) {
+                // Restore the last hidden frame before another packet can override forcePos.
+                if (ai.renderPending) {
+                    updateRenderPosition(ai, 0, false);
+                    ai.renderPending = false;
+                }
                 ai.forcePos = forceReplay || !ai.visible;
                 ai.last_render_position.x = ai.render_position.x;
                 ai.last_render_position.y = ai.render_position.y;

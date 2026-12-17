@@ -29,6 +29,7 @@ export default class Ai implements Entity {
 
     forcePos: boolean = false;
     visible: boolean = false;
+    renderPending = false;
     weightM: number;
 
     dirPlus: number = 0;
