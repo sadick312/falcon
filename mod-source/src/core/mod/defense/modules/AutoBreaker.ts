@@ -387,13 +387,18 @@ export default class AutoBreaker {
      * Trapped, and ordinary hit modules (AutoAttacker, push/knockback, shame grind) should leave the hit to the
      * breaker: a spike is next to us, or Combat "Break Trap First" is on with Auto Break. Explicit in-trap
      * instakill options keep their own gates.
-     * With Auto Break on and Katana as the only break weapon it also yields: otherwise kill modules take every hit
-     * and the trap is never hit. Polearm-only is kept as is (user choice).
      */
     static yieldsToBreaker() {
         if (!Client.player.trap) return false;
-        return this.allSpikesBuffer.length > 0 || (!!Menu.getValue("autoBreak") &&
-            (!!Menu.getValue("trapBreakFirst") || CombatController.bestWeaponForBreak() === WEAPON_ID_MAP.KATANA));
+        return this.allSpikesBuffer.length > 0 || (!!Menu.getValue("trapBreakFirst") && !!Menu.getValue("autoBreak"));
+    }
+
+    /**
+     * Trapped with Auto Break on and Katana as the only break weapon: kill modules would take every hit and the trap
+     * would never be hit. Escape first; AutoAttacker may still take a hit its sim says kills. Polearm kept as is (user choice).
+     */
+    static katanaEscape() {
+        return !!Client.player.trap && !!Menu.getValue("autoBreak") && CombatController.bestWeaponForBreak() === WEAPON_ID_MAP.KATANA;
     }
 
     static hasAdjacentSpike() {

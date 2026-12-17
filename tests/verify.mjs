@@ -1968,7 +1968,7 @@ ${requestBlock}
         Menu: { getValue: id => settings[id] },
         ModManager: { tick: 0, enemyData: { nearest: enemy }, activityList: [] },
         Client: { player: { weapons: [5, 10] } },
-        AutoBreaker: { yieldsToBreaker: () => false },
+        AutoBreaker: { yieldsToBreaker: () => false, katanaEscape: () => false },
         WEAPON_ID_MAP: { GREAT_HAMMER: 10 },
         PlayerCombatManager: { fetch: () => ({ reload: 1, id: 5 }) },
         CombatUtils: { canAttack: () => true },

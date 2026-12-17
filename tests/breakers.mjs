@@ -24,7 +24,7 @@ const compile = file => {
 
 const TICK_MS = 111;
 
-function fixture({ weapons, ownsTank = true, enemy = null, spikeAt = null, trapAt = 0, threat = 0, options: extra = {}, modules = [], loadModules = [] }) {
+function fixture({ weapons, ownsTank = true, enemy = null, spikeAt = null, trapAt = 0, threat = 0, options: extra = {}, modules = [], loadModules = [], sureKill = false }) {
     const imports = {};
     function provide(name, value, named = {}) {
         Object.assign(imports[name] ??= {}, { __esModule: true, default: value }, named);
@@ -116,7 +116,7 @@ function fixture({ weapons, ownsTank = true, enemy = null, spikeAt = null, trapA
     provide("ObjectUtils", { getSpikeBounceArc: () => 0, spikeArcBuffer: [] });
     provide("PlayerStateManager", { placementMap: new Map([[1, 1], [2, 0]]), updatesBefore: (a, b) => a !== undefined && b !== undefined && a < b });
     provide("CombatUtils", { canAttack: () => true, isAttackPrimary: () => true, isAntiBullablePrimary: () => false });
-    provide("MovementPhysicsSimulator", { simulate: () => ({ spikesHit: 3 }) });
+    provide("MovementPhysicsSimulator", { simulate: () => ({ spikesHit: 3, oneTicked: sureKill }) });
 
     load("core/utils/TickArbiter");
     const pcm = load("core/logic/players/core/PlayerCombatManager");
@@ -257,6 +257,7 @@ const attackerCases = {
     "AutoAttacker active, GH + Katana": { weapons: [W.KATANA, W.GH], enemy: ENEMY(), ...AUTO_ATTACKER },
     "AutoAttacker active, Polearm only": { weapons: [W.POLEARM], enemy: ENEMY(), ...AUTO_ATTACKER },
     "AutoAttacker active, Katana only": { weapons: [W.KATANA], enemy: ENEMY(), ...AUTO_ATTACKER },
+    "AutoAttacker active, Katana only, sure kill": { weapons: [W.KATANA], enemy: ENEMY(), ...AUTO_ATTACKER, sureKill: true },
     "Break Trap First on, Polearm only": { weapons: [W.POLEARM], enemy: ENEMY(), ...AUTO_ATTACKER, options: { ...AUTO_ATTACKER.options, trapBreakFirst: true } }
 };
 const extraCases = {
@@ -374,6 +375,12 @@ console.log("PASS: z and c before D and K on every tick");
 // Suspect 1, not fixed (needs a decision): a kill module takes the hit before AutoBreaker.main
 // (CombatController.main), and yieldsToBreaker only yields with a spike next to us or Break Trap First on.
 // With a primary-only loadout the breaker is starved for as long as the module keeps attacking.
+// Katana only, trapped: escape first, except a hit the sim says kills (a dead enemy cannot push us into a spike).
+{
+    const r = results["AutoAttacker active, Katana only, sure kill"];
+    assert.ok(r.log[0].ready && r.log[0].swung && !r.log[0].hit?.length, "sure kill: AutoAttacker swings at the enemy, not the trap");
+    console.log("PASS: Katana only in a trap: AutoAttacker keeps a sure kill, other hits go to the breaker");
+}
 // Katana only now yields to the breaker (user choice); Polearm only keeps the old behavior on purpose.
 console.log("KNOWN (suspect 1, Polearm kept as is): " + line("AutoAttacker active, Polearm only", results["AutoAttacker active, Polearm only"]));
 

@@ -51,6 +51,7 @@ export default class BarbarianKnockbacker extends CombatModule {
         if (!HatSystem.canUseHat(STORE_HAT_MAP.BARBARIAN_ARMOR)) return false;
         if (DefenseSystem.canPlaceOnMe) return false;
         if (AutoBreaker.yieldsToBreaker()) return false;
+        if (AutoBreaker.katanaEscape()) return false;
         const player = Client.player;
         return !player.clowned && !!player.skins[STORE_HAT_MAP.BARBARIAN_ARMOR];
     }

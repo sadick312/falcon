@@ -83,6 +83,7 @@ export default class AutoAttacker extends CombatModule {
         const ticks = this.modifyActions(player, nearestEnemy, primary);
         const simResult = MovementPhysicsSimulator.simulate(nearestEnemy.getSimulationState(), this.simulationActions, ticks);
         if (!(simResult.spikesHit >= 3 || simResult.pitTrapped || simResult.oneTicked)) return;
+        if (AutoBreaker.katanaEscape() && !simResult.oneTicked) return; // trapped: only a sure kill beats escaping
 
         const attackAction = this.attackAction;
         attackAction.grade = 0; // reset

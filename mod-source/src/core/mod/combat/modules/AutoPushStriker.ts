@@ -26,6 +26,7 @@ export default class AutoPusherStriker extends CombatModule {
         if (!(AutoPusher.targetEnemy ?? ModManager.enemyData.nearest)) return false;
         if (AttackManager.isAttacking()) return false;
         if (AutoBreaker.yieldsToBreaker()) return false;
+        if (AutoBreaker.katanaEscape()) return false;
         return true;
     }
 
