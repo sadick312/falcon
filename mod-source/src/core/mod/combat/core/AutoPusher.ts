@@ -605,6 +605,8 @@ export default class AutoPusher {
 
     private static async requestPath(start: Point, goal: Point, enemy: Player, trap: GameObject) {
         const generation = this.generation;
+        const trapSid = trap.sid, enemySid = enemy.sid;
+        const goalX = goal.x, goalY = goal.y;
         this.pathRequestPending = true;
         let path: Point[] | undefined;
         try {
@@ -615,7 +617,9 @@ export default class AutoPusher {
         if (generation !== this.generation) return;
         this.pathRequestPending = false;
         if (!this.findingPath || this.targetEnemy !== enemy || enemy.trap !== trap || !trap.active || trap.isGhost || Input.keys["ShiftLeft"] || !Menu.getValue("autoPush")) return;
-        if (path?.length) {
+        if (trap.sid !== trapSid || enemy.sid !== enemySid) return;
+        const end = path?.[path.length - 1];
+        if (path && end && (end.x - goalX) ** 2 + (end.y - goalY) ** 2 <= 35 * 35) {
             this.currentPath = path;
             this.pathIndex = 0;
             this.stuckTicks = 0;

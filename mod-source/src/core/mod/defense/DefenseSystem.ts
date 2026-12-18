@@ -70,12 +70,14 @@ export default class DefenseSystem {
 
     /** Worst-case damage next update while wearing Tank Gear (no Soldier reduction). */
     static tankRisk() {
-        return this.state.totalDamage + this.state.tankExtra;
+        // A late re-count can remove a prior estimate. It must never discount confirmed damage.
+        return this.state.totalDamage + Math.max(0, this.state.tankExtra);
     }
 
     /** Tank Gear can be worn next update without a lethal hit landing on it. */
-    static isTankSafe() {
-        return this.tankRisk() < Client.player.health;
+    static isTankSafe(risk = this.tankRisk()) {
+        const hp = Client.player.health;
+        return Number.isFinite(hp) && risk >= 0 && risk < hp;
     }
 
     static isBeingBowInstaed = false;

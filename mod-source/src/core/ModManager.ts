@@ -383,7 +383,6 @@ export default class ModManager {
     }
 
     private static preTick() {
-        TickArbiter.resetTick();
         CombatController.beginTick();
         AttackManager.beginTick();
         DefenseSystem.beginTick();
@@ -424,6 +423,7 @@ export default class ModManager {
 
     /** Our player died: drop per-life state so nothing from the old life runs after respawn. */
     static onDeath() {
+        TickArbiter.resetTick();
         this.tickQueue.length = 0;
         this.enemyData.nearest = null;
         this.enemyData.angle = 0;
@@ -454,7 +454,6 @@ export default class ModManager {
         AutoBreaker.reset();
         HatSystem.reset();
         MovementManager.reset();
-        TickArbiter.resetTick();
     }
 
     private static updatePlacementAngles() {
@@ -541,12 +540,13 @@ export default class ModManager {
             (attackState.confirm || CombatController.manualAutoGather);
 
         try {
+            // AUTO_GATHER is a toggle. Replaying this step after confirm was
+            // consumed would invert an already finalized decision.
+            const owner = desired ? "attack_on" : "attack_off";
+            const priority = CombatController.suppressAttackThisTick ? ArbiterPriority.SURVIVE
+                : desired ? ArbiterPriority.PRESSURE : ArbiterPriority.UTILITY;
+            if (!TickArbiter.take(ArbiterSlot.ATTACK, priority, owner, desired ? 1 : 0)) return;
             if (desired !== attackState.status) {
-                TickArbiter.observe(
-                    ArbiterSlot.ATTACK,
-                    desired ? ArbiterPriority.PRESSURE : ArbiterPriority.UTILITY,
-                    desired ? "attack_on" : "attack_off"
-                );
                 CombatController.sendAutoGather();
                 attackState.status = desired;
             }
@@ -748,6 +748,8 @@ export default class ModManager {
     }
 
     static main(synthetic = false) {
+        // Expire decisions even on dead, synthetic and failed updates.
+        TickArbiter.resetTick();
         // Dead: modules would only waste packets (watchdog fake ticks keep coming) and carry state into the next life
         if (!Client.alive || !Client.player) {
             // Free this tick's partial reservations so the first tick after respawn starts from a full baseline.
@@ -757,8 +759,15 @@ export default class ModManager {
 
         const startTime = performance.now();
 
-        // prep the tick
-        this.safe("preTick", this.preTick, this);
+        if (!this.safe("preTick", this.preTick, this)) {
+            // A partial snapshot may contain last tick's attack or placement.
+            AttackManager.stopAttackAction("preTickFailed");
+            CombatController.suppressAttack();
+            this.safe("PlacementSystem.flushWeaponReselect", PlacementSystem.flushWeaponReselect, PlacementSystem);
+            this.safe("resolveAttackState", this.resolveAttackState, this);
+            this.safe("PacketTracker.allocate", PacketTracker.allocate, PacketTracker);
+            return;
+        }
         this.brainState.synthetic = synthetic;
         if (!synthetic) {
             this.safe("resolveQueuedActions", this.resolveQueuedActions, this);
@@ -795,8 +804,12 @@ export default class ModManager {
         this.safe("CombatController.reconcileDefense", CombatController.reconcileDefense, CombatController);
 
         // resolve all the important modules; separate steps so a hat error cannot skip movement (Safe Walk)
-        this.safe("HatSystem.main", HatSystem.main, HatSystem);
-        this.safe("CombatController.verifyEquipment", CombatController.verifyEquipment, CombatController);
+        const equipped = this.safe("HatSystem.main", HatSystem.main, HatSystem);
+        if (!equipped || !this.safe("CombatController.verifyEquipment", CombatController.verifyEquipment, CombatController)) {
+            // No swing with unverified gear. Movement and healing still run.
+            CombatController.suppressAttack();
+            AttackManager.stopAttackAction("equipmentFailed");
+        }
         this.safe("MovementManager.main", MovementManager.main, MovementManager);
         this.safe("DefenseSystem.resolve", DefenseSystem.resolve, DefenseSystem);
         this.safe("PlacementSystem.main", PlacementSystem.main, PlacementSystem);

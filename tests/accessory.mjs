@@ -12,6 +12,7 @@ function compile(adaptive) {
         stdin: {
             resolveDir: root,
             contents: `
+                export { default as arbiter } from "@core/utils/TickArbiter";
                 export { default as hats } from "@core/mod/defense/defense-modules/HatSystem";
                 export { default as packets } from "@core/utils/PacketTracker";
                 export { default as ping } from "@core/mod/utils/PingTracker";
@@ -53,7 +54,7 @@ function scenario(script = experiment) {
     const mocks = {
         Client: client,
         Menu: { getValue: id => options[id] }, ModManager: mod, AttackManager: attack,
-        CombatController: combat, DefenseSystem: defense, AutoBreaker: { allSpikesBuffer: [], yieldsToBreaker: () => false, katanaEscape: () => false },
+        CombatController: combat, DefenseSystem: defense, AutoBreaker: { allSpikesBuffer: [], yieldsToBreaker: () => false, reservePrimaryForEscape: () => false, katanaEscape: () => false },
         MovementManager: { getMoveDir: () => client.lastMoveDir },
         ObjectManager: { pool: { simObjects: [] } }, Player: class { static copyState(p) { return { ...p }; } },
         PlayerStateManager: { placementMap: new Map() }, PlayerManager: {}, BreakerUtils: {}
@@ -75,6 +76,7 @@ function scenario(script = experiment) {
         sent.length = 0;
         packets.allocate();
         mod.serverTick = index;
+        module.exports.arbiter.resetTick();
         hats.beginTick();
         hats.main();
         for (const [type, buy] of sent) {
@@ -253,6 +255,38 @@ for (const script of [classic, experiment]) {
     s2.enemy.getReloadSpeed = () => 700;
     s2.tick(1);
     assert.ok(s2.sent.some(p => !p[3] && p[2] === s2.skins.SOLDIER_HELMET), "unowned Tank Gear falls through to Soldier");
+
+    const late = scenario();
+    late.player.health = 90;
+    late.player.skins[late.skins.SOLDIER_HELMET] = true;
+    late.player.skins[late.skins.TANK_GEAR] = true;
+    late.combat.currentMode = "autobreak";
+    late.combat.skinIndex = late.skins.TANK_GEAR;
+    late.defense.isTankSafe = () => false;
+    late.tick(1);
+    assert.ok(late.sent.some(p => !p[3] && p[2] === late.skins.SOLDIER_HELMET), "late threat vetoes Tank");
+    assert.ok(!late.sent.some(p => !p[3] && p[2] === late.skins.TANK_GEAR));
+
+    // Defense can change after a break request. Disabling forced hats must
+    // not re-enable a dangerous automatic Tank request.
+    for (const mode of ["autobreak", "autobreakspike", "object breaking", "pit object breaking", "tankspam"]) {
+        for (const forced of ["off", "missing", "SOLDIER_HELMET", "EMP_HELMET", "safe"]) {
+            const c = scenario();
+            const H = c.skins;
+            c.options.defensiveHatSwitching = forced !== "off";
+            c.player.skins[H.TANK_GEAR] = true;
+            c.player.skins[H.SOLDIER_HELMET] = forced !== "missing";
+            c.player.skins[H.EMP_HELMET] = true;
+            c.combat.currentMode = mode;
+            c.combat.skinIndex = H.TANK_GEAR;
+            c.defense.skinIndex = H[forced] ?? -1;
+            c.defense.isTankSafe = () => forced === "safe";
+            c.tick(1);
+            const hats = c.sent.filter(p => !p[3]).map(p => p[2]);
+            const expected = forced === "safe" ? [H.TANK_GEAR] : forced in H ? [H[forced]] : [];
+            assert.deepEqual(hats, expected, mode + " / " + forced);
+        }
+    }
 
     // 5. No bullTick while trapped, and dropping Corrupt X Wings to Monkey Tail does not leave Spike Gear on
     s2.player.trap = { willBreak: false };

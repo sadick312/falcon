@@ -3,7 +3,7 @@
 // through the real AttackManager, CombatController, HatSystem and ComboTelemetry, against a fake socket that
 // records outgoing packets and a fake server that applies them (and echoes hats) after the ping delay.
 // The modules' decision logic (canExecute / simulation) is NOT run: each combo is triggered the way the
-// module itself fills and submits its queue (commit/execute). Prints a table; asserts only harness sanity.
+// module itself fills and submits its queue (commit/execute). Checks packet ordering, equipment, retries and queue selection.
 import { transformSync } from "esbuild";
 import { readFileSync } from "node:fs";
 import assert from "node:assert/strict";
@@ -38,6 +38,7 @@ const PingTracker = { ping: 60, getSmoothedPing() { return this.ping; } };
 const Menu = { values: { defensiveHatSwitching: true, speedNearEnemy: true, dynamicOneTick: true, selectBestWeapon: true }, getValue(k) { return this.values[k]; } };
 const sent = [];
 const ModManager = {
+    SAFE_MODE_THRESHOLD: 50,
     tick: 0, serverTick: 0, activityList: [],
     enemyData: { nearest: null, nearby: [], all: [], rangedInstaThreats: 0, angle: 0 },
     brainState: { hatUsed: -1, accUsed: -1, totalDamage: 0, sources: [] }
@@ -49,7 +50,7 @@ const Client = {
     socket: { sendMsg: (...args) => { if (!packetFilter || packetFilter.manage(args[0], args.slice(1))) sent.push({ tick: ModManager.tick, args }); } }
 };
 const DefenseSystem = { skinIndex: -1, state: { totalDamage: 0, spikeThreats: 0, sources: [] }, canPlaceOnMe: false, bullDamageIncluded: false, includeBullDamage() { } };
-const TickArbiter = { __esModule: true, default: { observe() { return true; } }, ArbiterPriority: {}, ArbiterSlot: {} };
+const TickArbiter = loadTs("core/utils/TickArbiter", {});
 const PacketMap = { __esModule: true, default: { CLIENT_TO_SERVER: { STORE, SELECT_TO_BUILD: SELECT, AUTO_GATHER: GATHER, SEND_HIT: "F" } } };
 const PacketTracker = { budget: 1, request() { return this.budget; }, free() { } };
 const withinDist = { __esModule: true, default: (a, b, d) => (a.x - b.x) ** 2 + (a.y - b.y) ** 2 <= d * d };
@@ -244,6 +245,7 @@ function clientTick(t) {
     // packets sent from now on go in flight
     const firstNew = sent.length;
     ModManager.activityList.length = 0;
+    TickArbiter.default.resetTick();
     CombatController.beginTick();
     AttackManager.beginTick();
     HatSystem.beginTick();
@@ -467,3 +469,109 @@ for (const r of preRows) {
     assert.equal(r.monkeyAtHit, 0, `${id}: no hit on Monkey Tail`);
 }
 console.log("PASS combo pre-wing scenarios (" + preRows.length + " runs)");
+// P4: drive real queue selection and follow-ups with deterministic module offers.
+{
+    const A = AttackManager;
+    Telemetry.enabled = false;
+    schedule = inject = null;
+    resetWorld(HAT.SOLDIER_HELMET, ACC.SHADOW_WINGS);
+    const offer = (reason, grade = 1, cost = 1) => {
+        const q = AttackQueuePool.default.createAttackQueue();
+        q.grade = grade;
+        q.cost = cost;
+        for (const [i, step] of q.sequence.entries()) {
+            step.dontUse = false;
+            step.reason = reason;
+            step.wpnId = player.weapons[i];
+            step.skinData[0] = HAT.BULL_HELMET;
+        }
+        return q;
+    };
+    let now = 30000;
+    const decide = (...queues) => {
+        ModManager.tick = ModManager.serverTick = ++now;
+        A.beginTick();
+        inject = () => { for (const q of queues) A.addAttackQueue(q); };
+        A.main();
+        inject = null;
+        return A.currentAttackAction?.reason;
+    };
+    Telemetry.reset();
+    Telemetry.enabled = true;
+    const checks = [];
+    for (const bad of ["missing", "reload", "ghost", "unused", "grade"]) {
+        A.stopAttackAction();
+        const q = offer("bad", Infinity);
+        const first = q.sequence[0];
+        if (bad === "missing") first.wpnId = W.KATANA;
+        if (bad === "reload") player.reloads[W.POLEARM] = .5;
+        if (bad === "ghost") first.aimType = "enemy-trap";
+        if (bad === "unused") first.dontUse = true;
+        if (bad === "grade") q.grade = NaN;
+        const fallback = offer("fallback");
+        fallback.sequence[0].wpnId = W.GREAT_HAMMER;
+        if (decide(q, fallback) !== "fallback") checks.push(bad);
+        player.reloads[W.POLEARM] = 1;
+    }
+    A.stopAttackAction();
+    const broken = offer("failed");
+    broken.onSelect = () => { throw Error("test selection fault"); };
+    const logError = console.error;
+    const errors = [];
+    console.error = (...args) => errors.push(args);
+    try {
+        try { decide(broken); } catch (error) { checks.push(String(error)); }
+        if (A.hasPendingAttack() || A.hasCurrentAttack() || decide()) checks.push("stale selection");
+    } finally { console.error = logError; }
+    assert.deepEqual(checks, []);
+    const reasons = Telemetry.summary().find(s => s.startsWith("Rejected proposals:"));
+    for (const label of ["invalidPlan x2", "trapLost x1", "weaponLost x1", "reloading x1", "selectionFailed x1"])
+        assert.ok(reasons.includes(label), label);
+    Telemetry.enabled = false;
+    Telemetry.reset();
+    assert.ok(!Telemetry.summary().some(s => s.startsWith("Rejected proposals:")));
+    assert.ok(errors.some(e => String(e[0]).includes("onSelect")));
+    A.stopAttackAction();
+    assert.equal(decide(offer("costly", 5, 2), offer("first", 5), offer("second", 5)), "first");
+    assert.equal(decide(offer("interrupt", Infinity)), "first");
+    A.stopAttackAction();
+    assert.equal(decide(offer("kill", Infinity), offer("normal", 4)), "kill");
+    enemy.health = 0;
+    assert.equal(decide(), undefined, "dead target cancels follow-up");
+    enemy.health = 100;
+    for (const kind of ["sid", "hidden", "expired", "reload", "trap", "clown", "defense"]) {
+        A.stopAttackAction();
+        const q = offer("planned");
+        if (kind === "trap") {
+            enemy.trap = {sid: 123, active: true, isGhost: false};
+            q.sequence[1].aimType = "enemy-trap";
+        }
+        assert.equal(decide(q), "planned");
+        if (kind === "sid") enemy.sid++;
+        if (kind === "hidden") enemy.visible = false;
+        if (kind === "expired") now++;
+        if (kind === "reload") player.reloads[W.GREAT_HAMMER] = .9;
+        if (kind === "trap") enemy.trap.sid++;
+        if (kind === "clown") player.clowned = true;
+        if (kind === "defense") DefenseSystem.skinIndex = HAT.SOLDIER_HELMET;
+        assert.equal(decide(), undefined, kind);
+        if (kind === "sid") enemy.sid--;
+        enemy.visible = true;
+        enemy.trap = null;
+        player.clowned = false;
+        DefenseSystem.skinIndex = HAT.IGNORE;
+        player.reloads[W.GREAT_HAMMER] = 1;
+    }
+    const prep = offer("prep");
+    prep.sequence[0].noAttack = true;
+    player.reloads[W.POLEARM] = 0;
+    assert.equal(decide(prep), "prep", "preparation may start during reload");
+    player.reloads[W.POLEARM] = 1;
+    A.stopAttackAction();
+    assert.equal(decide(offer("retry")), "retry");
+    A.deferCurrentHit();
+    assert.equal(decide(), "retry");
+    A.deferCurrentHit();
+    assert.equal(decide(), undefined, "no third try after equipment timeout");
+    console.log("PASS P4 selection, priority, cancellation and retry");
+}

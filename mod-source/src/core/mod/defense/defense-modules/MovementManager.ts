@@ -22,16 +22,21 @@ export default class MovementManager {
     private static lastMoveDir: number | null = null;
     static sentMovePacket = false;
 
-    private static move(moveDir: number | null) {
-        if (moveDir === this.lastMoveDir) return;
+    private static move(moveDir: number | null, immediate = false, safetyStop = false) {
         if (moveDir !== null && !Number.isFinite(moveDir)) return;
-        const manualOverride = Input.keys["ShiftLeft"];
-        const movePrio = AutoPusher.autoPushing
-            ? ArbiterPriority.PRESSURE
-            : Menu.getValue("autoPlay") && !manualOverride
-                ? ArbiterPriority.UTILITY
-                : ArbiterPriority.ESCAPE;
-        TickArbiter.observe(ArbiterSlot.MOVE, movePrio, AutoPusher.autoPushing ? "autopush" : "move");
+        // Key transitions are separate events between server ticks. Never lock
+        // out key-up just because the previous tick already sent a direction.
+        if (!immediate) {
+            const oneTick = AttackManager.currentAttackAction?.reason === "oneTick" || AttackManager.oneTicker.tapMode;
+            const push = AutoPusher.autoPushing;
+            const auto = !Input.keys["ShiftLeft"] && Menu.getValue("autoPlay");
+            const owner = safetyStop ? "safeWalk" : oneTick ? "oneTick"
+                : push ? "autopush" : auto ? "autoPlay" : "manual";
+            const priority = safetyStop ? ArbiterPriority.SURVIVE : oneTick ? ArbiterPriority.KILL
+                : push ? ArbiterPriority.PRESSURE : auto ? ArbiterPriority.UTILITY : ArbiterPriority.ESCAPE;
+            if (!TickArbiter.take(ArbiterSlot.MOVE, priority, owner, moveDir)) return;
+        }
+        if (moveDir === this.lastMoveDir) return;
         Client.socket.sendMsg(PacketMap.CLIENT_TO_SERVER.MOVE, moveDir);
         this.lastMoveDir = moveDir;
         this.sentMovePacket = true;
@@ -228,7 +233,7 @@ export default class MovementManager {
             }
         }
 
-        this.move(moveDir);
+        this.move(moveDir, true);
     }
 
     static main() {
@@ -239,6 +244,7 @@ export default class MovementManager {
         }
 
         let moveDir = this.getMoveDir();
+        let safetyStop = false;
         this.sentMovePacket = false;
 
         if (typeof moveDir === "number" && Menu.getValue("safeWalk") && !Input.keys["ShiftLeft"]) {
@@ -246,13 +252,14 @@ export default class MovementManager {
                 if (this.checkAngleCollision(moveDir)) {
                     ModManager.activityList.push("moveStop");
                     moveDir = null;
+                    safetyStop = true;
                 }
             } catch (error) {
-                this.move(null);
+                this.move(null, false, true);
                 throw error;
             }
         }
 
-        this.move(moveDir);
+        this.move(moveDir, false, safetyStop);
     }
 }

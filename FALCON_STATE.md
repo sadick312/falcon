@@ -1,3 +1,19 @@
+# Falcon P12 + Opus | 18 Aralık 2026
+
+Bu paket önceki P12’nin üzerine falcon-placement ve falcon-combo çalışma kopyalarından birleştirildi. Önceki raporlar tarihsel kayıttır. Dosyalar karşılaştırılırken ortak Git sürümü 2a0fc53 kullanıldı. Yerel çalışma kopyalarında değişiklik yapılmadı.
+
+## Kurulum
+
+Eski betiği ve uzantıyı kapat. deployment/falcon.user.js dosyasını elle güncelle veya deployment/extension klasörünü tek başına kullan. Betik sürüm alanı 1.0.0 kaldı.
+
+## Entegrasyon
+
+- P5 kapsamında yerleştirme açıları için yakındaki nesnelerin listesi toplu hesaplanıyor. Track Placement Results varsayılan olarak kapalı. Açınca henüz onaylanmamış konumlara tekrar yerleştirme önlenir. !place komutu gönderilen, onaylanan ve zaman aşımına uğrayan yerleştirmeleri gösterir. Sonradan gelen onaylar sayacı düzeltebilir.
+- P6 kapsamında AutoPusher hedef ve yön kararlılığı, yolun tekrar kullanımı, takılma sonrası yeni rota, spike ve kaktüslerden kaçınma eklendi. AttackManager itilen hedefi izler. Önceki sürümün gecikmiş rota, nesne kimliği ve çift kaldırma kontrolleri korunur.
+- P12’nin güncel TrapBreaker, savunma ve saldırı öncelikleri korundu. Eski ortak oturumun bu modüllerdeki önceki sürümleriyle üzerine yazılmadı. Opus’un çevrimdışı tahmin analizi P11 kayıt doğrulamasıyla birleştirildi. Kullanım için node tests/plog-breaker.mjs kayit.fpl --shadow --hits çalıştır. Sonuçlar tahmindir.
+- P7–P12 nesne havuzu, WASM, Age 8/9, etiket önbelleği, backend ve launcher değişiklikleri pakette yer alıyor.
+
+
 # FALCON_STATE.md
 
 ## Mimari Özeti

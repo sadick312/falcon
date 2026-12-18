@@ -176,7 +176,8 @@ export default class ObjectManager {
         return targetArray;
     }
 
-    static getObjects(x: number, y: number, targetArray: GameObject[] = [], chunkStart: number = -1, chunkEnd: number = 1) {
+    static getObjects(x: number, y: number, targetArray: GameObject[] = [], chunkStart: number = -1, chunkEnd: number = 1, overwrite = false) {
+        let count = overwrite ? 0 : targetArray.length;
         const chunkX = (x / this.chunkSize) | 0;
         const chunkY = (y / this.chunkSize) | 0;
 
@@ -187,12 +188,13 @@ export default class ObjectManager {
 
                 if (objects && objects.length) {
                     for (let i = 0, len = objects.length; i < len; i++) {
-                        targetArray.push(objects[i]);
+                        targetArray[count++] = objects[i];
                     }
                 }
             }
         }
 
+        if (targetArray.length !== count) targetArray.length = count;
         return targetArray;
     }
 

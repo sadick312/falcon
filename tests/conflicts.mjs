@@ -43,7 +43,7 @@ const Client = {
     player: null
 };
 const DefenseSystem = { alreadyHealed: false };
-const TickArbiter = { __esModule: true, default: { observe() { return true; } }, ArbiterPriority: {}, ArbiterSlot: {} };
+const TickArbiter = loadTs("core/utils/TickArbiter", {});
 
 // ---------- PlacementSystem (real) ----------
 class StubPlacer { reset() { } execute() { return 0; } }
@@ -377,3 +377,53 @@ const PlacementSystem = loadTs("core/mod/combat/core/PlacementSystem", {
 }
 
 console.log("PASS: conflicts (in-flight placements, macro heal, ring re-place, AutoPlacer late overlap, AutoMiller blocked spot, item-in-hand weapon select, kill-action select dedup, trap gate, two-trap aim, lethal check)");
+
+// A tick can commit one MOVE, but keyboard events must remain responsive.
+{
+    const def = value => ({ __esModule:true, default:value });
+    const packets = [];
+    class TestSocket {
+        readyState = WebSocket.OPEN;
+        sendMsg(...p) { packets.push(p); }
+    }
+    const client = {alive:true,player:{health:100},socket:new TestSocket(),lastMoveDir:0};
+    const attack = {oneTicker:{tapMode:false}};
+    const push = {autoPushing:false, moveDir:1};
+    const flags = {autoPlay:false, safeWalk:false};
+    const manager = {activityList:[],autoPlayMoveDir:2,enemyData:{angle:0.5}};
+    const move = loadTs("core/mod/defense/defense-modules/MovementManager", {
+        "@core/Client":def(client), "@core/socket/Socket":def(TestSocket),
+        "@core/ModManager":def(manager), "@menu/Menu":def({getValue:k=>flags[k]}),
+        "@core/mod/combat/core/AttackManager":def(attack),
+        "@core/mod/combat/core/AutoPusher":def(push),
+        "@ui/Hook":{Input:{keys:{}}}, "@core/utils/TickArbiter":TickArbiter,
+        "@root/utils/socket/PacketMap":def({CLIENT_TO_SERVER:{MOVE:"MOVE"}})
+    }).default;
+    const arb = TickArbiter.default;
+    arb.resetTick();
+    move.main();
+    client.lastMoveDir = 0.3;
+    move.main();
+    assert.deepEqual(packets,[["MOVE",0]], "second resolution cannot overwrite the first");
+    move.onInputChange();
+    client.lastMoveDir = null;
+    move.onInputChange();
+    assert.deepEqual(packets.slice(1),[["MOVE",0.3],["MOVE",null]]);
+    flags.autoPlay = true;
+    push.autoPushing = true;
+    arb.resetTick();
+    move.main();
+    assert.equal(packets.at(-1)[1],1);
+    attack.currentAttackAction = {reason:"oneTick",tickMode:"toward"};
+    arb.resetTick();
+    move.main();
+    assert.equal(packets.at(-1)[1],0.5);
+    move.checkAngleCollision = () => true;
+    flags.safeWalk = true;
+    arb.resetTick();
+    move.main();
+    assert.equal(packets.at(-1)[1],null);
+    assert.ok(arb.owns(TickArbiter.ArbiterSlot.MOVE,"safeWalk"));
+    move.reset();
+    console.log("PASS: MOVE single commit, key-up, autoPlay, push, oneTick and Safe Walk");
+}

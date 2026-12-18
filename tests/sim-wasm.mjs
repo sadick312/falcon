@@ -1,6 +1,7 @@
 // node tests/sim-wasm.mjs [--bench]
 import assert from "node:assert/strict";
 import fs from "node:fs";
+import { gunzipSync } from "node:zlib";
 import path from "node:path";
 import { performance } from "node:perf_hooks";
 import { build } from "esbuild";
@@ -64,6 +65,11 @@ const engine = await loadEngine();
 const { world, client, sim, items } = engine;
 
 const wasmBytes = fs.readFileSync(WASM_PATH);
+const embedded = fs.readFileSync(path.join(src, "wasm/falconWasmBytes.ts"), "utf8")
+    .match(/const WASM_GZIP_BASE64 = "([^"]+)"/);
+assert.ok(embedded, "missing embedded WASM bytes");
+assert.ok(gunzipSync(Buffer.from(embedded[1], "base64")).equals(wasmBytes),
+    "release WASM differs from the client payload. Run npm run wasm:build before testing");
 const wasmInst = new WebAssembly.Instance(new WebAssembly.Module(wasmBytes), {});
 const exp = wasmInst.exports;
 
@@ -192,8 +198,8 @@ for (const objCount of [64, 512]) {
         ai[4] = 0; ai[5] = 1; ai[6] = 0; ai[7] = 0;
 
         exp.sim_run(6, teamSids.length, 0, 2, -1, 0);
-        const outF = new Float64Array(exp.memory.buffer, exp.sim_out_f64_ptr(), 6);
-        const outI = new Int32Array(exp.memory.buffer, exp.sim_out_i32_ptr(), 7);
+        const outF = new Float64Array(exp.memory.buffer, exp.sim_out_f64_ptr(), 8);
+        const outI = new Int32Array(exp.memory.buffer, exp.sim_out_i32_ptr(), 9);
 
         assert.ok(Math.abs(outF[0] - jsRes.pos.x) < 1e-6, `x mismatch (${objCount} #${k}): ${outF[0]} vs ${jsRes.pos.x}`);
         assert.ok(Math.abs(outF[1] - jsRes.pos.y) < 1e-6, `y mismatch (${objCount} #${k}): ${outF[1]} vs ${jsRes.pos.y}`);

@@ -825,6 +825,10 @@ export default class MovementPhysicsSimulator {
         victim.velX = f[3];
         victim.velY = f[4];
         victim.health = f[5];
+        victim.spikeDamages = f[6];
+        victim.slowMult = f[7];
+        victim.skinIndex = n[7];
+        victim.lockMove = n[8] !== 0;
         return result;
     }
 

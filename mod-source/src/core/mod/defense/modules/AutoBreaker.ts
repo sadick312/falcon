@@ -38,7 +38,7 @@ export interface AutoBreakerInternal {
     targetSid: number;
     targetHp: number;
     decision: BreakerDecision;
-    /** Why a swing went without Tank Gear: "", "noTank", "tankRisk", "antiPreHit" or "noGain". */
+    /** Why a swing went without Tank Gear: "", "noTank", "tankRisk", "forcedHat", "antiPreHit" or "noGain". */
     reason: string;
     weapon: number;
     /** DefenseSystem worst case next update on Tank Gear, and whether it is below our health. */
@@ -485,6 +485,19 @@ export default class AutoBreaker {
     // Trap the Tank / anti pre-hit memory belongs to; a new trap starts clean.
     private static trapSid = -1;
 
+    private static entryTick = 0;
+
+    // Keep the first ordinary attack opportunity with Break Trap First off.
+    // A missed trap swing must not let the same attacker take every reload.
+    static reservePrimaryForEscape(): boolean {
+        const player = Client.player;
+        if (!player.trap || !Menu.getValue("autoBreak") || this.trapSid !== player.trap.sid) return false;
+        const id = CombatController.bestWeaponForBreak();
+        return (id === WEAPON_ID_MAP.POLEARM || id === WEAPON_ID_MAP.DAGGERS ||
+            (id === WEAPON_ID_MAP.GREAT_HAMMER && this.currentBestGroup === 0)) &&
+            player.weaponData.lastPrimaryTickHit >= this.entryTick;
+    }
+
     static reset() {
         this.allSpikesBuffer.length = this.allKatanaSpikesBuffer.length = 0;
         this.useKatana = false;
@@ -497,6 +510,7 @@ export default class AutoBreaker {
 
     private static resetTrapState(sid: number) {
         this.trapSid = sid;
+        this.entryTick = ModManager.tick;
         this.shouldUseTankLate = false;
         this.lastRejectedTank = -Infinity;
         this.antiPreHitRejects = 0;
@@ -662,19 +676,20 @@ export default class AutoBreaker {
         const mainGroup: 0 | 1 = mainId < 9 ? 0 : 1;
         const chipId = this.chipWeapon(player, mainId);
         const mainReady = player.getReload(mainGroup) === 1;
-        const chipReady = chipId >= 0 && player.getReload(0) === 1;
-        const tankSafe = DefenseSystem.isTankSafe();
+
+        const risk = DefenseSystem.tankRisk();
+        const tankSafe = DefenseSystem.isTankSafe(risk);
 
         // Aim at the target even while reloading so SEND_AIM is settled before the hit tick.
         this.aimAngle = getDir(this.targetObject, player.real_position);
         CombatController.currentMode = this.targetObject.dmg ? "autobreakspike" : "autobreak";
         info.targetSid = player.trap.sid;
         info.targetHp = this.targetObject.health;
-        info.tankRisk = DefenseSystem.tankRisk();
+        info.tankRisk = risk;
         info.tankSafe = tankSafe;
 
-        if (!mainReady && !chipReady) {
-            // Nothing can swing: keep the main weapon in hand so it reloads (the chip weapon only reloads for free).
+        if (!mainReady && chipId < 0) {
+            // No alternative weapon can finish earlier.
             this.currentBestGroup = mainGroup;
             CombatController.selectWeapon(mainId, true);
             CombatController.mustBeSoldier = false;
@@ -691,7 +706,7 @@ export default class AutoBreaker {
         const defenseAllowsTank = HatSystem.canUseHat(STORE_HAT_MAP.TANK_GEAR) && tankSafe;
         const tankNow = ownsTank && defenseAllowsTank;
         let forceSoldier = !defenseAllowsTank;
-        let reason = !ownsTank ? "noTank" : !defenseAllowsTank ? "tankRisk" : "";
+        let reason = !ownsTank ? "noTank" : !tankSafe ? "tankRisk" : !defenseAllowsTank ? "forcedHat" : "";
 
         BreakPlanner.runs = 0;
         this.fillPlan(player, mainId, chipId);

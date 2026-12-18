@@ -1,3 +1,4 @@
+import { refreshLateUpgrades } from "@core/events/updateUpgrades";
 import getElem from "@utils/dom/getElem";
 import Menu, { IMenuItem } from "../Menu";
 import drawItemBody from "./drawItemBody";
@@ -126,6 +127,7 @@ export default function drawMenuToggle(
     }
 
     item.update = () => {
+        if (item.id === "allLateWeapons") refreshLateUpgrades();
         if (item.icon) iconHolderElem.innerHTML = `
             ${item.icon.replace(/REPLACE_WITH_COLOR/g, `var(${item.status ? "--theme-primary" : "--generic-white-2"})`)}
         `;

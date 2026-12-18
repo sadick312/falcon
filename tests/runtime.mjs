@@ -195,8 +195,29 @@ assert.equal(arbiter.commit(arbiterMod.ArbiterSlot.HAT, "combat"), false);
 assert.equal(arbiter.commit(arbiterMod.ArbiterSlot.HAT, "defense"), true);
 assert.equal(arbiter.commit(arbiterMod.ArbiterSlot.HAT, "defense"), false);
 assert.equal(arbiter.offer(arbiterMod.ArbiterSlot.HAT, arbiterMod.ArbiterPriority.SURVIVE, "late"), false);
+arbiter.resetStats();
+assert.equal(arbiter.offer(arbiterMod.ArbiterSlot.HAT, arbiterMod.ArbiterPriority.SURVIVE, "late"), false, "stats reset must preserve committed slots");
 arbiter.resetTick();
 assert.equal(arbiter.offer(arbiterMod.ArbiterSlot.HAT, arbiterMod.ArbiterPriority.UTILITY, "idle"), true);
+for (const slot of Object.values(arbiterMod.ArbiterSlot)) {
+    arbiter.resetTick();
+    assert.ok(arbiter.propose(slot, 1, "idle", 0));
+    assert.ok(!arbiter.propose(slot, 1, "later", 1));
+    assert.ok(arbiter.propose(slot, 4, "combat", 5));
+    assert.ok(!arbiter.propose(slot, 4, "combat", 7));
+    assert.equal(arbiter.value(slot), 5);
+    assert.ok(arbiter.propose(slot, 6, "defense", null));
+    assert.equal(arbiter.value(slot), null);
+    assert.ok(arbiter.finalize(slot));
+    assert.ok(!arbiter.finalize(slot));
+    arbiter.resetStats();
+    assert.ok(!arbiter.take(slot, 6, "late", 4));
+    arbiter.resetTick();
+    assert.equal(arbiter.value(slot), undefined);
+    assert.ok(arbiter.take(slot, 1, "next", 0));
+}
+arbiter.resetTick();
+console.log("PASS: all five decision slots, ties, priority, null stop, commit, expiry");
 console.log("PASS: TickArbiter priority slots, inversions, repeat-owner dedup, decision commit and tick reset");
 
 const profiler = load("core/utils/TickProfiler");

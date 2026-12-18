@@ -9,7 +9,7 @@ import ScriptConfig from "@utils/config/ScriptConfig";
  * - The weapon selected at decision t is the one held in update t+1, and only that weapon reloads.
  * - After a swing, that weapon's `left` is `cycle` = ceil(reload ms / update ms) at the next decision.
  * - Holding the main weapon while it is ready costs nothing: it is waiting, not reloading.
- * - The chip weapon is only held to reload in such free waiting ticks. Holding it while the main weapon reloads
+ * - Reload the chip weapon in free waiting ticks or for a guaranteed earlier final hit. Holding it while the main weapon reloads
  *   would pay main reload ticks for a chip that a kill module (AutoAttacker runs first) may take at the enemy.
  *
  * Two targets in a row (a spike, then the trap that holds us): the plan ends when the last one breaks, so a chip
@@ -250,7 +250,8 @@ export default class BreakPlanner {
                     this.put(next, mainLeft > 0 ? mainLeft - 1 : 0, chipLeft, target, t === 0 ? this.HOLD_MAIN : root, chips);
                 }
 
-                if (allowChip && chipLeft > 0 && mainLeft === 0 && canWait && (forced < 0 || forced === this.HOLD_CHIP)) {
+                if (allowChip && chipLeft > 0 && ((mainLeft === 0 && canWait) ||
+                    (!more && chipLeft < mainLeft && hp <= (t + chipLeft >= inp.tankFrom ? inp.chipTank : inp.chipSoldier))) && (forced < 0 || forced === this.HOLD_CHIP)) {
                     this.nextHp[0] = hp;
                     this.put(next, mainLeft, chipLeft - 1, target, t === 0 ? this.HOLD_CHIP : root, chips);
                 }

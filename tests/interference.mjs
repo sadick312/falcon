@@ -43,7 +43,7 @@ function fixture(baseline) {
     provide("TickProfiler", {enabled:false});
     provide("PacketRecorder", {isRecording:()=>false});
     provide("MovementManager", {main:noop, getMoveDir:()=>null});
-    provide("AutoBreaker", {allSpikesBuffer:[], preTick:noop, yieldsToBreaker:() => false, katanaEscape:() => false});
+    provide("AutoBreaker", {allSpikesBuffer:[], preTick:noop, yieldsToBreaker:() => false, reservePrimaryForEscape: () => false, katanaEscape:() => false});
     provide("ObjectBreaker", {gameObjectQueue:[], main:noop});
     provide("PlacementSystem", {AutoPlacer:{preStart:noop,releasePlan:noop}, main:noop, flushWeaponReselect:noop});
     provide("PingTracker", {getCurrentPing:()=>55, getSmoothedPing:()=>55});
@@ -242,6 +242,7 @@ tracker.init();
 let runs = 0;
 replacer.start = () => { runs++; return []; };
 replacer.onRemoval(player,trap);
+replacer.onRemoval(player,trap); // duplicate notification: only one job next tick
 assert.equal(runs,0, "no immediate placement when surplus cannot cover food");
 tracker.allocate();
 mod.tick++;
@@ -316,6 +317,7 @@ assert.equal(hats.pendingId[0],-1);
 console.log("PASS: A13 echo settlement only at tick start");
 
 for (const echo of [false,true]) {
+    imports.TickArbiter.default.resetTick();
     hats.reset();
     defense.beginTick();
     player.skinIndex = 6;

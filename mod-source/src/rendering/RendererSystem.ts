@@ -123,6 +123,7 @@ export default class RendererSystem {
             const xOffset = buf[0];
             const yOffset = buf[1];
 
+            let stageStart = TickProfiler.enabled ? performance.now() : 0;
             renderBackground(mainContext);
             this.updateWaterBodies(delta);
 
@@ -137,6 +138,11 @@ export default class RendererSystem {
 
             mainContext.globalAlpha = 1;
             mainContext.strokeStyle = RendererUtils.outlineColor;
+            if (TickProfiler.enabled) {
+                const end = performance.now();
+                TickProfiler.record("render terrain", end - stageStart);
+                stageStart = end;
+            }
             prepareGameObjects(delta);
 
             const renderOwnership = Boolean(Menu.getValue("renderOwnership"));
@@ -159,6 +165,11 @@ export default class RendererSystem {
             drawObjectLayer(delta, 2, renderOwnership, buildingOverlay);
             drawObjectLayer(delta, 3, renderOwnership, buildingOverlay);
 
+            if (TickProfiler.enabled) {
+                const end = performance.now();
+                TickProfiler.record("render entities", end - stageStart);
+                stageStart = end;
+            }
             // Overlays run one by one: a throwing overlay only loses itself for that frame, not every later layer.
             this.overlay(renderBuildingHealth);
             this.overlay(renderPlacements, delta);
@@ -190,6 +201,7 @@ export default class RendererSystem {
             }
 
             this.overlay(renderMinimap);
+            if (TickProfiler.enabled) TickProfiler.record("render overlays", performance.now() - stageStart);
         } catch (err) {
             this.recoverRender(err);
         } finally {

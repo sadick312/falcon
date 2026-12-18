@@ -251,7 +251,20 @@ function checkBoundaries({ world, sim }) {
     console.log("PASS exact padded contact, near miss and friendly spikes");
 }
 
-function compare(reference, current) {
+function compare(reference, current, scalar) {
+    // Preserve the exact historical JS comparison. WASM trigonometry can
+    // differ by a few ULPs, so allow only small absolute drift on floats.
+    scalar.sim.useWasm = false;
+    function compareWasm(actual, expected) {
+        for (const [a, b] of [[actual.v, expected.v], [actual.tick, expected.tick], [actual.result.pos, expected.result.pos]]) {
+            for (const key of ["x", "y", "velX", "velY"]) {
+                if (a[key] === b[key]) continue;
+                assert.ok(Math.abs(a[key] - b[key]) <= 1e-9, `${key}: ${a[key]} vs ${b[key]}`);
+                a[key] = b[key];
+            }
+        }
+        assert.deepEqual(actual, expected);
+    }
     function trace(engine, count, i) {
         const { sim, world } = engine;
         const v = victim(i % 3 ? "A" : null);
@@ -269,8 +282,14 @@ function compare(reference, current) {
     for (const count of [64, 512]) {
         scene(reference, count);
         scene(current, count);
+        scene(scalar, count);
         for (let i = 0; i < 1000; i++) {
-            assert.deepEqual(trace(current, count, i), trace(reference, count, i));
+            const expected = trace(reference, count, i);
+            assert.deepEqual(trace(scalar, count, i), expected);
+            const before = current.sim.wasmCalls;
+            const actual = trace(current, count, i);
+            assert.ok(current.sim.wasmCalls > before, "WASM simulation must run");
+            compareWasm(actual, expected);
         }
         // Compare the new early rejection against the previous exact geometry
         // with its erroneous local-only candidate filter removed.
@@ -293,7 +312,58 @@ function compare(reference, current) {
     console.log("PASS 600 angle queries match full-window geometry");
 }
 
+async function profilePool(engine) {
+    const {world,client}=engine;
+    for (const count of [64,512,1024]) {
+        scene(engine,count);
+        const pos=client.player.real_position;
+        const pool=world.pool;
+        const log=(...args)=>fs.writeSync(1,args.join(" ")+"\n");
+        for (const mode of ["still","moving","mutating","crossing"]) {
+            const samples=new Float64Array(mode==="crossing"?2000:12000);
+            function step(i) {
+                if (mode==="crossing") pos.x=5759+i%2;
+                if (mode==="moving") pos.x=5000+i%50;
+                if (mode==="mutating") pool.closeObjects[i%count].dir=i;
+                pool.populate();
+            }
+            for(let i=0;i<Math.min(5000,samples.length);i++) step(i);
+            global.gc();
+            log("BEGIN",count,mode);
+            const heap=process.memoryUsage().heapUsed;
+            for(let i=0;i<samples.length;i++) {
+                const start=performance.now();
+                step(i);
+                samples[i]=(performance.now()-start)*1000;
+            }
+            const delta=process.memoryUsage().heapUsed-heap;
+            samples.sort();
+            log("END",count,mode,...[.5,.95,.99,1].map(q=>samples[Math.ceil(q*samples.length)-1].toFixed(2)),delta);
+        }
+    }
+}
+
+function checkSnapshot({world}) {
+    const pool=world.pool;
+    const object=pool.closeObjects[0];
+    const state=pool.simObjects[0];
+    for (const [key,value] of [["health",0],["dir",1.25],["willBreak",true],["isGhost",true],
+        ["active",false],["isGhost",false],["active",true],["willBreak",false]]) {
+        const previous={...state};
+        object[key]=value;
+        assert.deepEqual(state,previous);
+        pool.populate();
+        assert.equal(state,pool.simObjects[0]);
+        assert.equal(state.active,object.active && !object.isGhost);
+        for (const field of ["dir","health","willBreak"]) assert.equal(state[field],object[field]);
+    }
+    console.log("PASS snapshot identity and independent mutations");
+}
+
 const engine = await loadEngine();
+scene(engine,64);
+checkSnapshot(engine);
+if (process.argv.includes("--pool-profile")) await profilePool(engine);
 const reference = process.argv.includes("--compare") && await loadEngine(true);
 if (process.argv.includes("--bench")) {
     if (reference) {
@@ -303,7 +373,7 @@ if (process.argv.includes("--bench")) {
     console.log("Working tree");
     benchmark(engine);
 }
-if (reference) compare(reference, engine);
+if (reference) compare(reference, engine, await loadEngine());
 checkBoundaries(engine);
 checkGrid(engine);
 checkAngles(engine);

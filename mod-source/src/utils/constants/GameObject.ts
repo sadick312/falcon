@@ -15,7 +15,14 @@ export default class GameObject implements Entity {
     xWiggle: number = 0;
     yWiggle: number = 0;
 
-    active: boolean = true;
+    // Keep the simulation snapshot stable until the next sync.
+    private simulationDirty = false;
+    private _active = true;
+    get active() { return this._active; }
+    set active(v: boolean) {
+        this._active = v;
+        this.simulationDirty = true;
+    }
 
     blocker: number;
     layer: number = 0;
@@ -24,8 +31,18 @@ export default class GameObject implements Entity {
 
     ignoreCollision: boolean;
     hideFromEnemy: boolean;
-    isGhost: boolean = false;
-    willBreak = false;
+    private _isGhost = false;
+    get isGhost() { return this._isGhost; }
+    set isGhost(v: boolean) {
+        this._isGhost = v;
+        this.simulationDirty = true;
+    }
+    private _willBreak = false;
+    get willBreak() { return this._willBreak; }
+    set willBreak(v: boolean) {
+        this._willBreak = v;
+        this.simulationDirty = true;
+    }
     totalDamagePotential = 0;
     isBreaking = false;
 
@@ -54,20 +71,33 @@ export default class GameObject implements Entity {
 
     isGameObject: true = true;
 
-    health: number;
+    private _health = 0;
+    get health() { return this._health; }
+    set health(v: number) {
+        this._health = v;
+        this.simulationDirty = true;
+    }
     maxHealth: number;
     globalAlphaDelta = 1;
     playerDamageDealt = 0;
 
+    private _dir = 0;
+    get dir() { return this._dir; }
+    set dir(v: number) {
+        this._dir = v;
+        this.simulationDirty = true;
+    }
+
     constructor(
         public x: number,
         public y: number,
-        public dir: number,
+        dir: number,
         public scale: number,
         public type: number,
         itemId: number,
         ownerSID?: number
     ) {
+        this._dir = dir;
         const data = items.list[itemId] || {};
         const group = data.group;
 
@@ -90,7 +120,7 @@ export default class GameObject implements Entity {
         this.id = data.id!;
         this.blocker = data.blocker ?? 0;
 
-        this.health = data.health ?? Infinity;
+        this._health = data.health ?? Infinity;
         this.maxHealth = data.health ?? Infinity;
         this.hasHealth = isFinite(this.health);
 
@@ -161,6 +191,8 @@ export default class GameObject implements Entity {
     }
 
     syncSimulationState(): void {
+        if (!this.simulationDirty) return;
+        this.simulationDirty = false;
         const state = this.simulationState;
         state.active = this.isGhost ? false : this.active;
         state.dir = this.dir;

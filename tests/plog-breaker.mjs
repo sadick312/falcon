@@ -1,5 +1,5 @@
 // Trap encounter report from Falcon packet logs (.fpl, written by PacketRecorder.compileBinaryLog).
-// Usage: node tests/plog-breaker.mjs <file.fpl|dir> [...] [--ticks] [--json out.json]
+// Usage: node tests/plog-breaker.mjs <file.fpl|dir> [...] [--ticks] [--shadow] [--hits] [--json out.json]
 //
 // Record layout: f64 timestamp, i32 len, msgpack [type, data], i32 brainLen, msgpack ModBrainState (on "a" only).
 // Packets between two "a" (UPDATE_PLAYERS) belong to the later tick's batch; the brain on an "a" packet is the
@@ -26,14 +26,17 @@ export function readFpl(file) {
         const ts = view.getFloat64(off, true);
         const len = view.getInt32(off + 8, true);
         off += 12;
+        if (len <= 0 || len > buf.length - off - 4) throw new Error(`Invalid packet length at ${off - 12}`);
         const pkt = decode(buf.subarray(off, off + len));
         off += len;
         const blen = view.getInt32(off, true);
         off += 4;
+        if (blen < 0 || blen > buf.length - off) throw new Error(`Invalid brain length at ${off - 4}`);
         const brain = blen ? decode(buf.subarray(off, off + blen)) : null;
         off += blen;
         records.push({ ts, type: pkt[0], data: pkt[1], brain });
     }
+    if (off !== buf.length) throw new Error(`Incomplete final record at ${off}`);
     return records;
 }
 
@@ -63,7 +66,6 @@ export function buildTicks(records) {
         ticks.push({ ts: r.ts, brain: r.brain, players, batch, mySid });
         batch = [];
     }
-    // trailing: packets after the last tick (a death log ends inside the update that killed us)
     return { ticks, objects, mySid, trailing: batch };
 }
 
@@ -71,12 +73,22 @@ const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 
 export function analyze(file) {
     const records = readFpl(file);
-    const { ticks, objects, mySid, trailing } = buildTicks(records);
+    const { ticks, mySid: finalSid, trailing } = buildTicks(records);
+    const completeTicks = ticks.length;
+    // A death export can close before the next player update. Keep the
+    // terminal event, marking its tick as inferred rather than recorded.
+    if (trailing.some(r => r.type === "P" || (r.type === "O" && r.data[0] === finalSid && r.data[1] <= 0))) {
+        ticks.push({brain:null, players:new Map(), batch:trailing, mySid:finalSid});
+    }
+    let tick = 0;
+    // Use the objects visible at each tick, never future replacements.
+    const objects = new Map();
     const encounters = [];
     let cur = null;
     let lastEncounterEnd = -Infinity;
     const myHealth = { v: 100 };
     let died = null;
+
     // Whole-log facts for --shadow: our weapons and variants, enemy weapons (a held secondary hides the primary),
     // whether we own Tank Gear, our last swing tick per weapon, and the last rows before a death.
     const myWeapons = new Map(), enemyWeapons = new Map(), enemySwings = new Map(), lastSwing = {}, recent = [];
@@ -86,17 +98,27 @@ export function analyze(file) {
     for (let i = 0; i < ticks.length; i++) {
         const t = ticks[i];
         const b = t.brain;
-        const tick = b?.tick ?? (ticks[i - 1]?.brain?.tick ?? 0) + 1;
+        tick = b?.tick ?? tick + 1;
+        const mySid = t.mySid;
         const me = t.players.get(mySid);
         let killedTrap = false;
 
         for (const r of t.batch) {
+            if (r.type === "H") {
+                const d = r.data[0];
+                for (let j = 0; j + 7 < d.length; j += 8) {
+                    if (d[j + 6] === PIT_TRAP) objects.set(d[j], {sid:d[j], x:d[j+1], y:d[j+2], id:PIT_TRAP, owner:d[j+7]});
+                    else objects.delete(d[j]);
+                }
+            }
+            if (r.type === "Q") objects.delete(r.data[0]);
             if (r.type === "O" && r.data[0] === mySid) {
                 myHealth.v = r.data[1];
                 if (r.data[1] <= 0 && !died) died = { tick, cause: null };
             }
             if (r.type === "P") died ??= { tick, cause: null };
         }
+
         for (const p of t.players.values()) {
             if (p.weaponIndex === undefined || p.buildIndex !== -1) continue;
             if (p.sid === mySid) myWeapons.set(p.weaponIndex, p.weaponVariant);
@@ -104,7 +126,7 @@ export function analyze(file) {
         }
         if (me?.skinIndex === 40) tankOwned = true;
 
-        const trapped = !!b?.isTrapped;
+        const trapped = b?.isTrapped == null ? null : !!b.isTrapped;
         if (trapped && !cur) {
             const td = b.trapData;
             let trap = null;
@@ -114,7 +136,7 @@ export function analyze(file) {
             cur = {
                 file: path.basename(file), trapSid: trap?.sid ?? null, trapOwner: trap?.owner ?? null,
                 enterTick: tick, startHp: 500, hp: 500, hits: [], holdOff: 0, antiPreHit: 0,
-                firstAttackTick: null, breakTick: null, reTrapAfter: tick - lastEncounterEnd, rows: [], enemyNear: 0,
+                firstAttackTick: null, firstHitTick: null, swingCount: 0, breakTick: null, reTrapAfter: tick - lastEncounterEnd, rows: [], enemyNear: 0,
                 maxExpected: 0, deathTick: null, firstBreakDecisionTick: null, lastSwing: { ...lastSwing }
             };
         }
@@ -169,19 +191,22 @@ export function analyze(file) {
             if ((acts.includes("autoBreak") || acts.includes("autoBreakSpike")) && cur.firstBreakDecisionTick === null) cur.firstBreakDecisionTick = tick;
             for (const s of row.swings) {
                 if (cur.firstAttackTick === null) cur.firstAttackTick = tick;
-                cur.hits.push({ tick, wpn: s.wpn, didHit: s.didHit, hat: HAT_NAMES[row.hat] ?? row.hat, tail: TAIL_NAMES[row.tail] ?? row.tail, trapHpAfter: null });
+                cur.swingCount++;
+                if (!s.didHit) continue;
+                cur.firstHitTick ??= tick;
+                cur.hits.push({ tick, didHit: s.didHit, wpn: s.wpn, hat: HAT_NAMES[row.hat] ?? row.hat, tail: TAIL_NAMES[row.tail] ?? row.tail, trapHpAfter: null });
             }
             // "p" is logged one tick after the swing (ModManager.nextTick): attach to the last hit without HP
             if (row.trapHp !== null) {
-                const h = [...cur.hits].reverse().find(x => x.trapHpAfter === null);
+                const h = cur.hits.findLast(x => x.tick === tick - 1 && x.trapHpAfter === null);
                 if (h) h.trapHpAfter = row.trapHp;
                 cur.hp = row.trapHp;
             }
             cur.rows.push(row);
             if (died && died.tick === tick) cur.deathTick = tick;
 
-            if (!trapped || killedTrap || died) {
-                cur.breakTick = killedTrap || !trapped ? tick : null;
+            if (trapped === false || killedTrap || died) {
+                cur.breakTick = !died && (killedTrap || trapped === false) ? tick : null;
                 cur.endTick = tick;
                 cur.escapeTicks = cur.endTick - cur.enterTick;
                 cur.firstAttackDelay = cur.firstAttackTick === null ? null : cur.firstAttackTick - cur.enterTick;
@@ -190,11 +215,24 @@ export function analyze(file) {
                 cur = null;
             }
         }
-        if (died) break; // death logs end here; anything after is the respawn screen
+        if (died) {
+            died.inferredTick = i === completeTicks;
+            ticks.length = i + 1;
+            break;
+        }
     }
     if (cur) { cur.endTick = cur.rows.at(-1)?.tick; cur.escapeTicks = null; cur.truncated = true; encounters.push(cur); }
-    if (died) died.trailing = trailing.map(r => ({ type: r.type, data: r.data }));
-    return { file: path.basename(file), mySid, ticks: ticks.length, encounters, died, myWeapons, enemyWeapons, enemySwings, tankOwned };
+    // Do not infer an escape from death or a truncated recording.
+    for (const e of encounters) {
+        e.outcome = e.deathTick != null ? "death" : e.truncated ? "incomplete" : "escaped";
+        if (e.outcome !== "escaped") e.escapeTicks = null;
+    }
+    const deathWindow = died ? ticks.filter(t => t.brain && t.brain.tick <= died.tick).slice(-60).map(({brain:b}) => ({
+        tick:b.tick, trapped:!!b.isTrapped, expected:b.healingInternal?.expectedDamage ?? b.totalDamage ?? 0,
+        damage:b.damages ?? [], sources:b.sources ?? [], actions:b.activityList ?? [],
+        hat:b.hatUsed, tail:b.accUsed, ping:b.pingTime, runtime:b.modBrainRuntime
+    })) : [];
+    return { myWeapons, enemyWeapons, enemySwings, tankOwned, file: path.basename(file), mySid: finalSid, ticks: completeTicks, encounters, died, deathWindow };
 }
 
 // ------------------------------------------------------------------ --shadow: the new breaker on the logged encounters
@@ -207,7 +245,7 @@ let lib = null;
 function loadLib() {
     if (lib) return lib;
     const { transformSync } = require("esbuild");
-    const root = path.join(path.dirname(new URL(import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, "$1")), "..", "mod-source", "src");
+    const root = path.join(import.meta.dirname, "..", "mod-source", "src");
     const cfg = JSON.parse(readFileSync(path.join(root, "utils/utils/config/scriptConfiguration.json"), "utf8"));
     const run = (rel, req) => {
         const mod = { exports: {} };
@@ -347,7 +385,7 @@ function deathCheck(res) {
 export function shadow(res) {
     const encounters = [];
     for (const e of res.encounters) {
-        if (e.truncated || e.deathTick || e.breakTick == null) continue;
+        if (e.outcome !== "escaped" || e.breakTick == null) continue;
         const timing = replayNew(res, e, false), full = replayNew(res, e, true);
         if (timing && full) encounters.push({
             enter: e.enterTick, trapHp: Math.round(Math.min(500, oldDamage(res, e)) * 10) / 10, old: e.escapeTicks,
@@ -368,19 +406,21 @@ if (process.argv[1] && process.argv[1].endsWith("plog-breaker.mjs")) {
     const jsonIdx = args.indexOf("--json");
     const jsonOut = jsonIdx >= 0 ? args[jsonIdx + 1] : null;
     const inputs = args.filter((a, i) => !a.startsWith("--") && (jsonIdx < 0 || i !== jsonIdx + 1));
+    if (jsonIdx >= 0 && !jsonOut) throw new Error("--json requires an output path");
     const files = [];
     for (const inp of inputs) {
         if (statSync(inp).isDirectory()) {
             for (const f of readdirSync(inp)) if (f.endsWith(".fpl")) files.push(path.join(inp, f));
         } else files.push(inp);
     }
+    if (!files.length) throw new Error("No FPL recordings selected");
     const all = [];
     for (const f of files.sort()) {
         const res = analyze(f);
         all.push(res);
         console.log(`\n== ${res.file}  ticks=${res.ticks} died=${res.died ? res.died.tick : "no"} encounters=${res.encounters.length}`);
         for (const e of res.encounters) {
-            console.log(`  trap ${e.trapSid} enter ${e.enterTick} firstHit +${e.firstAttackDelay} end ${e.endTick} (${e.escapeTicks ?? "?"} ticks${e.truncated ? ", log ends" : ""}${e.deathTick ? ", DIED" : ""}) holdOff ${e.holdOff} antiPreHit ${e.antiPreHit} enemyNearTicks ${e.enemyNear} maxExp ${Math.round(e.maxExpected)} reTrapAfter ${Number.isFinite(e.reTrapAfter) ? e.reTrapAfter : "-"}`);
+            console.log(`  trap ${e.trapSid} enter ${e.enterTick} firstSwing +${e.firstAttackDelay ?? "?"} firstHit ${e.firstHitTick ?? "?"} end ${e.endTick} (${e.escapeTicks ?? "?"} ticks${e.truncated ? ", log ends" : ""}${e.deathTick ? ", DIED" : ""}) holdOff ${e.holdOff} antiPreHit ${e.antiPreHit} enemyNearTicks ${e.enemyNear} maxExp ${Math.round(e.maxExpected)} reTrapAfter ${Number.isFinite(e.reTrapAfter) ? e.reTrapAfter : "-"}`);
             console.log(`    hits: ${e.hits.map(fmtHit).join("  ")}`);
             if (showTicks) for (const r of e.rows) {
                 console.log(`    t${r.tick} hp${Math.round(r.hp)} hat${r.hat} tail${r.tail} wpn${r.wpn} exp${Math.round(r.expected)}${r.willDie ? " DIE" : ""} [${r.acts.join(",")}] src[${r.sources.join(",")}] dmg[${r.damages.map(x => Math.round(x * 100) / 100).join(",")}] sw[${r.swings.map(s => s.wpn).join(",")}] en[${r.enemies.map(x => `${x.sid}:${x.d ?? ""}${x.wpn ? "/" + x.wpn : ""}${x.hat ? "/" + x.hat : ""}${x.swing ? "!" + x.swing : ""}`).join(" ")}]${r.projectiles ? " proj" + r.projectiles : ""}${r.turretShots ? " tur" + r.turretShots : ""}${r.trapHp != null ? " trapHp" + Math.round(r.trapHp * 10) / 10 : ""}`);

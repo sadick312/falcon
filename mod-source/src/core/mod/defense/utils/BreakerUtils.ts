@@ -58,6 +58,20 @@ export default class BreakerUtils {
         return Math.max(1, Math.ceil(hits - 1e-9));
     }
 
+    // Earliest finishing offset if the weapon is held continuously.
+    // Only the held weapon reloads. The tick immediately after a hit is skipped.
+    static finishOffset(player: Player, id: number, health: number, noTank: boolean): number {
+        const hits = this.hitsUntilBreak(player, id, health, noTank);
+        if (hits === 0) return 0;
+        const duration = player.getReloadSpeed(id);
+        const group = id < 9 ? 0 : 1;
+        const ready = player.getReload(group);
+        if (!Number.isFinite(duration) || duration <= 0 || !(ready >= 0 && ready <= 1)) return Infinity;
+        const ticks = duration / ScriptConfig.SERVER_UPDATE_SPEED;
+        const delay = ready === 1 ? 0 : Math.ceil((1 - ready) * ticks);
+        return delay + (hits - 1) * (1 + Math.ceil(ticks));
+    }
+
     static getObjectAttackDistance(a: Player | Point, b: GameObject | PotentialObject, range: number) {
         const totalRange = range + b.scale;
         const posA = a instanceof Player ? a.real_position : a;

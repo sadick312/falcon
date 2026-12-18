@@ -208,7 +208,7 @@ export default class PlacementSystem {
 
         // Selecting the item still held after a failed use puts it away (the hit would swing the weapon): re-select the weapon first
         const firstInBatch = !this.weaponReselectPending;
-        if (firstInBatch && player.buildIndex === id) CombatController.selectWeapon(Client.weaponIndex, true);
+        if (firstInBatch && player.buildIndex === id) CombatController.selectWeapon(Client.weaponIndex, true, true);
         else if (this.weaponReselectPending && this.lastPlacedId === id) this.flushWeaponReselect();
 
         Client.socket.sendMsg(PacketMap.CLIENT_TO_SERVER.SELECT_TO_BUILD, id, false);

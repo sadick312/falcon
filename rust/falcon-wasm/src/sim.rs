@@ -130,8 +130,10 @@ fn direction_components(dx: f64, dy: f64, dist_sq: f64) -> (f64, f64) {
     if dist_sq == 0.0 {
         (0.0, 0.0)
     } else {
-        let dist = dist_sq.sqrt();
-        (dx / dist, dy / dist)
+        // Match getDirComp and handleCollision exactly. Rounding each
+        // division separately can trigger an extra collision on contact.
+        let inv_dist = 1.0 / dist_sq.sqrt();
+        (dx * inv_dist, dy * inv_dist)
     }
 }
 
@@ -667,7 +669,7 @@ struct Outcome {
 
 impl Outcome {
     #[inline(always)]
-    fn single_f64(&self) -> [f64; 6] {
+    fn single_f64(&self) -> [f64; 8] {
         [
             self.victim.x,
             self.victim.y,
@@ -675,11 +677,13 @@ impl Outcome {
             self.victim.vel_x,
             self.victim.vel_y,
             self.victim.health,
+            self.victim.spike_damages,
+            self.victim.slow_mult,
         ]
     }
 
     #[inline(always)]
-    fn single_i32(&self, hit_count: usize) -> [i32; 7] {
+    fn single_i32(&self, hit_count: usize) -> [i32; 9] {
         [
             self.result.spikes_hit,
             self.result.trapped as i32,
@@ -688,6 +692,8 @@ impl Outcome {
             self.result.one_ticked as i32,
             self.result.trap_sid,
             hit_count as i32,
+            self.victim.skin_index,
+            self.victim.lock_move as i32,
         ]
     }
 
@@ -1619,8 +1625,8 @@ impl Inputs {
 struct Outputs {
     // x, y, vel_x, vel_y, health, spike_damages, slow_mult, lock_move
     tick_f64: [f64; 8],
-    single_f64: [f64; 6],
-    single_i32: [i32; 7],
+    single_f64: [f64; 8],
+    single_i32: [i32; 9],
 
     batch_f64: Vec<[f64; 3]>,
     batch_i32: Vec<[i32; 6]>,
@@ -1916,7 +1922,7 @@ pub extern "C" fn sim_run(
     })
 }
 
-/// Output: final_x, final_y, total_damage, vel_x, vel_y, health.
+/// Output: final_x, final_y, total_damage, vel_x, vel_y, health, spike_damages, slow_mult.
 #[unsafe(no_mangle)]
 pub extern "C" fn sim_out_f64_ptr() -> *const f64 {
     SIM_STATE.with(|cell| {
@@ -1925,7 +1931,7 @@ pub extern "C" fn sim_out_f64_ptr() -> *const f64 {
 }
 
 /// Output:
-/// spikes_hit, trapped, pit_trapped, teleported, one_ticked, trap_sid, hit_count.
+/// spikes_hit, trapped, pit_trapped, teleported, one_ticked, trap_sid, hit_count, skin_index, lock_move.
 #[unsafe(no_mangle)]
 pub extern "C" fn sim_out_i32_ptr() -> *const i32 {
     SIM_STATE.with(|cell| {
@@ -3865,12 +3871,12 @@ mod tests {
 
             assert_eq!(
                 state.outputs.single_f64,
-                [1_000.0, 1_000.0, 0.0, 0.0, 0.0, 100.0],
+                [1_000.0, 1_000.0, 0.0, 0.0, 0.0, 100.0, 0.0, 1.0],
             );
 
             assert_eq!(
                 state.outputs.single_i32,
-                [0, 0, 0, 0, 0, -1, 0],
+                [0, 0, 0, 0, 0, -1, 0, SOLDIER_HELMET_ID, 0],
             );
         });
     }

@@ -96,15 +96,15 @@ console.log("PASS: forced swing: Tank 5 vs Soldier 10");
 // Katana under forced Soldier: 40 damage cannot save a Hammer hit, and the switch costs the Hammer a tick.
 r = plan({ hp: 500, main: GH_DIAMOND, chip: [47.2, 155.76], tankNow: false, tankFrom: NEVER });
 assert.deepEqual(r, { ticks: 25, first: SWING_MAIN, tank: false, chips: 0 }, "Soldier: no useless Katana chip");
-// Katana with Tank (stone Hammer): 247.5 + 132 + 247.5 breaks at +6 instead of +10.
+// Katana with Tank (stone Hammer): 247.5 + 132 + 132 breaks at +5 instead of +10.
 r = plan({ hp: 500, main: GH_STONE, chip: KATANA, tankNow: true, tankFrom: 1 });
-assert.deepEqual(r, { ticks: 6, first: SWING_MAIN, tank: true, chips: 1 }, "Tank: Katana chip right after the Hammer");
+assert.deepEqual(r, { ticks: 5, first: SWING_MAIN, tank: true, chips: 2 }, "Tank: Katana chip right after the Hammer");
 // Daggers (2-decision cycle) the same way.
 r = plan({ hp: 500, main: GH_STONE, chip: DAGGERS, chipId: W.DAGGERS, tankNow: true, tankFrom: 1 });
 assert.deepEqual(r, { ticks: 6, first: SWING_MAIN, tank: true, chips: 1 }, "Tank: Daggers chip right after the Hammer");
-// A chip weapon that is not ready is never held while the Hammer reloads (that would delay the Hammer).
+// Reload a chip only when it can finish sooner.
 r = plan({ hp: 500, main: GH_STONE, chip: KATANA, chipLeft: 2, tankNow: true, tankFrom: 1 });
-assert.deepEqual(r, { ticks: 10, first: SWING_MAIN, tank: true, chips: 0 }, "Katana not ready: Hammer only");
+assert.deepEqual(r, { ticks: 8, first: SWING_MAIN, tank: true, chips: 1 }, "Katana finishes after two Hammer hits");
 // Finish with the chip weapon while the Hammer reloads (Katana 40 on 30 HP, Daggers 20 on 15 HP).
 r = plan({ hp: 30, main: GH_STONE, mainLeft: 3, chip: KATANA, tankNow: false, tankFrom: NEVER });
 assert.deepEqual(r, { ticks: 0, first: SWING_CHIP, tank: false, chips: 1 }, "Katana finishes now");
@@ -113,11 +113,11 @@ assert.deepEqual(r, { ticks: 0, first: SWING_CHIP, tank: false, chips: 1 }, "Dag
 console.log("PASS: chip weapons: Katana / Daggers only when they break sooner; never under Soldier at 500 HP; they finish a weak trap");
 
 // Two targets: 400 HP spike, then the 500 HP trap. The Katana chip goes where it saves a Hammer hit (the trap).
-// Spike: Tank +0, +5. Trap: Katana +6 (132), Tank +11, +16 (627). Chip on the spike instead ends at +21.
+// Spike: Tank +0, +5. Trap: Hammer +10, Katana +11 and +15.
 r = plan({ hp: 400, hp2: 500, main: GH_STONE, chip: KATANA, tankNow: true, tankFrom: 1 });
-assert.deepEqual(r, { ticks: 16, first: SWING_MAIN, tank: true, chips: 1 }, "spike then trap: plan to the escape");
+assert.deepEqual(r, { ticks: 15, first: SWING_MAIN, tank: true, chips: 2 }, "spike then trap: plan to the escape");
 assert.equal(plan({ hp: 400, hp2: 500, main: GH_STONE, tankNow: true, tankFrom: 1 }).ticks, 20, "no chip: +20");
-console.log("PASS: spike then trap planned to the escape (16 with the chip on the trap, 20 without)");
+console.log("PASS: spike then trap planned to the escape (15 with the chip on the trap, 20 without)");
 
 // Bounds and bad input.
 r = plan({ hp: 1e6, main: GH_STONE, tankNow: true, tankFrom: 1 });
@@ -157,6 +157,17 @@ provide("PlayerCombatManager", { fetch: (e, group) => fetched[group] });
 load("core/mod/defense/utils/HealerUtils");
 const DefenseUtils = load("core/mod/defense/utils/DefenseUtils");
 const D = load("core/mod/defense/DefenseSystem");
+for (const [hp, total, extra, allowed] of [
+    [100, 25, 74, true], [100, 25, 75, false], [100, 25, 76, false],
+    [100, 100, -1, false], [100, NaN, 0, false], [Infinity, 5, 0, false], [0, 0, 0, false]
+]) {
+    player.health = hp;
+    D.state.totalDamage = total;
+    D.state.tankExtra = extra;
+    assert.equal(D.isTankSafe(), allowed, [hp, total, extra].join("/"));
+}
+player.health = 100;
+D.state.totalDamage = D.state.tankExtra = 0;
 const DIAMOND = 1.18, polearmDmg = items.weapons[W.POLEARM].dmg * DIAMOND;
 
 function enemyAt(dist, fields = {}) {

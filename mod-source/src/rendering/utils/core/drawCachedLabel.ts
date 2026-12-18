@@ -14,7 +14,9 @@ export default function drawCachedLabel(
     ctx: CanvasRenderingContext2D, text: string, x: number, y: number,
     font: string, fill: string, stroke: string
 ): boolean {
+    if (!text || ctx.globalAlpha === 0) return true;
     const scale = WindowResizer.scale;
+    if (!(scale > 0) || !Number.isFinite(scale)) return false;
     if (scale !== cachedScale) {
         if (!cachedScale) document.fonts.addEventListener("loadingdone", clearLabels);
         clearLabels();
@@ -24,12 +26,16 @@ export default function drawCachedLabel(
     const alpha = ctx.globalAlpha;
     const key = `${font}|${fill}|${stroke}|${ctx.lineWidth}|${alpha}|${text}`;
     let image = labels.get(key);
-    if (!image) {
+    if (image) {
+        // Keep frequently drawn labels at the end of the eviction queue.
+        labels.delete(key);
+        labels.set(key, image);
+    } else {
         const bounds = ctx.measureText(text);
         const pad = ctx.lineWidth / 2;
         const width = 2 * (1 + Math.ceil((Math.max(bounds.actualBoundingBoxLeft, bounds.actualBoundingBoxRight) + pad) * scale));
         const height = 2 * (1 + Math.ceil((Math.max(bounds.actualBoundingBoxAscent, bounds.actualBoundingBoxDescent) + pad) * scale));
-        if (width > 1024 || height > 256) return false;
+        if (!(width > 0 && height > 0) || width > 1024 || height > 256) return false;
 
         image = document.createElement("canvas");
         image.width = width;
@@ -48,7 +54,12 @@ export default function drawCachedLabel(
         label.strokeText(text, 0, 0);
         label.fillText(text, 0, 0);
         // Limit large high-DPI labels to about 16 MiB of RGBA pixels.
-        if (labels.size >= 512 || cachedPixels + width * height > 4 * 1024 * 1024) clearLabels();
+        while (labels.size >= 512 || cachedPixels + width * height > 4 * 1024 * 1024) {
+            const oldest = labels.keys().next().value!;
+            const evicted = labels.get(oldest)!;
+            cachedPixels -= evicted.width * evicted.height;
+            labels.delete(oldest);
+        }
         cachedPixels += width * height;
         labels.set(key, image);
     }

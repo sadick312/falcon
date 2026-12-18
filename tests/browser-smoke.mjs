@@ -51,6 +51,17 @@ export async function smoke(page, script, packets) {
         send(0); send(1); send(2); send(3); send(8);
         await p.waitForSelector("#upgrade-item-12");
         const age8 = await choices();
+        await p.keyboard.press("Escape");
+        await p.locator(".menuTab").filter({hasText:"Utility"}).evaluate(e=>e.click());
+        await p.locator(".menuGroup").filter({hasText:"Farming / Store Utilities"}).evaluate(e=>e.click());
+        await p.locator('[data-setting="autoUpgrade"] .menuItemSettings').last().evaluate(e=>e.click());
+        const late = p.locator('.menuToggle[data-setting="allLateWeapons"]').first();
+        await late.evaluate(e=>e.click());
+        const classic = await choices();
+        if (classic.join() !== "katana,crossbow" || upgrades.length) throw Error("Classic options: "+classic);
+        await late.evaluate(e=>e.click());
+        if ((await choices()).join() !== age8.join() || age8.length !== 4) throw Error("Late options did not refresh");
+        await p.keyboard.press("Escape");
         await click("upgrade-item-12");
         send(5); send(4);
         await p.waitForSelector("#upgrade-item-15");
@@ -79,8 +90,10 @@ if (process.argv.includes("--print")) {
     // Standalone function for the Playwright MCP browser_run_code tool.
     console.log(`async page => (${smoke})(page,${JSON.stringify(script)},${JSON.stringify(packets)})`);
 } else {
-    const { chromium } = await import("playwright");
-    const browser = await chromium.launch();
+    const { chromium } = await import(process.env.PLAYWRIGHT_MODULE || "playwright");
+    const browser = await chromium.launch(process.env.CHROME_CHANNEL ? {channel:process.env.CHROME_CHANNEL} : {});
     try { console.log(await smoke(await browser.newPage(),script,packets)); }
     finally { await browser.close(); }
 }
+
+

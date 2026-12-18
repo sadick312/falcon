@@ -29,6 +29,11 @@ export default function updateUpgrades(points: number, age: number) {
     renderUpgrades(true);
 }
 
+export function refreshLateUpgrades() {
+    const age = Client.player?.upgrAge;
+    if (Client.alive && (age === 8 || age === 9)) renderUpgrades(false);
+}
+
 export function renderUpgrades(allowAuto: boolean) {
     const { upgradePoints: points, upgrAge: age } = Client.player;
     if (!points || Client.mode !== "normal" || Client.upgradesObtained.has(age)) return hideUpgrades();

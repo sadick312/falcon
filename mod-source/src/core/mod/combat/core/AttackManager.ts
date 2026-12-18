@@ -104,8 +104,22 @@ export default class AttackManager {
 
     static addAttackQueue(queue: AttackQueue) {
         // Dynamic plans (push, reverse insta, defensive knockback) now know their first hat.
-        const skin = queue.sequence[0].skinData;
-        if (!skin[1] && !HatSystem.canUseHat(skin[0])) return;
+        // Filter before ranking so a stale high-grade offer cannot bury a usable plan.
+        // Infinity is the intentional grade for a lethal hit. Setup steps need no reload.
+        const first = queue.sequence[0];
+        const player = Client.player;
+        const target = ModManager.enemyData.nearest;
+        const skin = first.skinData;
+        const rejected = first.dontUse || Number.isNaN(queue.grade) || !Number.isFinite(queue.cost) ? "invalidPlan"
+            : !target || target.visible === false || target.health <= 0 ? "targetLost"
+            : player.weapons[0] !== first.wpnId && player.weapons[1] !== first.wpnId ? "weaponLost"
+            : !first.noAttack && player.reloads[first.wpnId] !== 1 ? "reloading"
+            : first.aimType === "enemy-trap" && (!target.trap?.active || target.trap.isGhost) ? "trapLost"
+            : !skin[1] && !HatSystem.canUseHat(skin[0]) ? "defenseHat" : "";
+        if (rejected) {
+            if (ComboTelemetry.enabled) ComboTelemetry.onReject(rejected);
+            return;
+        }
         const index = this.attackQueue.length;
         this.queueOwners[index] = this.activeModule;
         this.attackQueue.push(queue);
@@ -274,6 +288,7 @@ export default class AttackManager {
         if (count === 1 || count % 100 === 0)
             console.error(`[Falcon] combat module "${name}" ${phase} threw (x${count}, tick ${ModManager.tick}):`, error);
 
+        if (this.moduleFailedTick[i] !== ModManager.tick - 1) this.moduleErrorStreak[i] = 0;
         this.moduleFailedTick[i] = ModManager.tick;
         if (++this.moduleErrorStreak[i] < ModManager.SAFE_MODE_THRESHOLD) return;
 
@@ -297,12 +312,17 @@ export default class AttackManager {
             const target = ModManager.enemyData.nearest;
             const next = this._currentAttackActions[this.currentAttackActionHead];
             const player = Client.player;
-            if (player.clowned || !target || target.sid !== this.followUpSid || tick !== this.followUpTick ||
-                (!next.skinData[1] && !HatSystem.canUseHat(next.skinData[0])) ||
-                (next.reason === "oneTick" && (player.trap || !Menu.getValue("dynamicOneTick"))) ||
-                (next.aimType === "enemy-trap" && (!target.trap?.active || target.trap.isGhost || target.trap.sid !== this.followUpTrapSid)) ||
-                !player.weapons.includes(next.wpnId) || (!next.noAttack && player.reloads[next.wpnId] !== 1)) {
-                this.stopAttackAction("followUpLost");
+            // Keep the original first-match order and expose why the sequence ended.
+            const cancelled = player.clowned ? "clowned"
+                : !target || target.sid !== this.followUpSid || target.visible === false || target.health <= 0 ? "targetLost"
+                : tick !== this.followUpTick ? "tickExpired"
+                : !next.skinData[1] && !HatSystem.canUseHat(next.skinData[0]) ? "defenseHat"
+                : next.reason === "oneTick" && (player.trap || !Menu.getValue("dynamicOneTick")) ? "oneTickBlocked"
+                : next.aimType === "enemy-trap" && (!target.trap?.active || target.trap.isGhost || target.trap.sid !== this.followUpTrapSid) ? "trapLost"
+                : !player.weapons.includes(next.wpnId) ? "weaponLost"
+                : !next.noAttack && player.reloads[next.wpnId] !== 1 ? "reloading" : "";
+            if (cancelled) {
+                this.stopAttackAction(cancelled);
                 preserveFollowUp = false;
             }
         }
@@ -326,13 +346,13 @@ export default class AttackManager {
             this.activeModule = i;
             try {
                 modules[i].run();
-                this.moduleErrorStreak[i] = 0;
             } catch (error) {
                 this.onModuleError(i, "run", error);
             }
         }
         this.activeModule = -1;
 
+        let bestOwner = -1;
         let bestQueue: Readonly<AttackQueue> | undefined;
         if (!preserveFollowUp && attackQueue.length) {
             // Drop queues submitted by any module that threw during this tick.
@@ -352,6 +372,7 @@ export default class AttackManager {
                 if (!bestQueue || queue.grade > bestQueue.grade ||
                     (queue.grade === bestQueue.grade && queue.cost < bestQueue.cost)) {
                     bestQueue = queue;
+                    bestOwner = owner;
                 }
             }
             if (write !== attackQueue.length) attackQueue.length = write;
@@ -365,7 +386,18 @@ export default class AttackManager {
             this.followUpSid = target?.sid;
             this.followUpTrapSid = target?.trap?.sid;
             this.followUpTick = tick + 1;
-            bestQueue.onSelect?.();
+            if (bestQueue.onSelect) {
+                try {
+                    bestQueue.onSelect();
+                } catch (error) {
+                    // A callback may have side effects. Never run another plan on that partial state.
+                    this.stopAttackAction("selectionFailed");
+                    if (ComboTelemetry.enabled) ComboTelemetry.onReject("selectionFailed");
+                    if (bestOwner >= 0) this.onModuleError(bestOwner, "onSelect", error);
+                    else throw error;
+                    return;
+                }
+            }
             if (ComboTelemetry.enabled) ComboTelemetry.onQueueStart(this._currentAttackActions);
         }
 

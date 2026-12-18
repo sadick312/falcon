@@ -31,16 +31,16 @@ export default class CombatController {
     static mustBeSoldier = false;
     static currentMode: CombatControllerMode = "none";
     private static requestedHat: STORE_HAT_ID = STORE_HAT_MAP.IGNORE;
-    private static hatPriority = 0;
-    private static readonly hatPriorities = { grind: 1, spam: 2, breaker: 3, escape: 4 } as const;
+    private static readonly hatPriorities = {
+        grind: ArbiterPriority.UTILITY, spam: ArbiterPriority.PRESSURE,
+        breaker: ArbiterPriority.TRAP, escape: ArbiterPriority.ESCAPE
+    } as const;
 
     static get skinIndex() { return this.requestedHat; }
 
     static requestHat(id: STORE_HAT_ID, owner: keyof typeof CombatController.hatPriorities) {
         const priority = this.hatPriorities[owner];
-        if (priority <= this.hatPriority) return;
-        this.hatPriority = priority;
-        this.requestedHat = id;
+        if (TickArbiter.propose(ArbiterSlot.HAT, priority, owner, id)) this.requestedHat = id;
     }
     static suppressAttackThisTick = false;
     static weaponSelectRequested = false;
@@ -49,7 +49,7 @@ export default class CombatController {
     static beginTick() {
         this.currentMode = "none";
         this.requestedHat = STORE_HAT_MAP.IGNORE;
-        this.hatPriority = 0;
+        TickArbiter.discard(ArbiterSlot.HAT);
         this.mustBeSoldier = false;
         this.attackState.confirm = false;
         this.suppressAttackThisTick = false;
@@ -83,14 +83,23 @@ export default class CombatController {
         return (hasHammer ? 1 : 0) as (0 | 1 | 2);
     }
 
-    static selectWeapon(id: number = Client.weaponIndex, requiredSwitchCheck?: boolean) {
+    private static planningWeapon = false;
+
+    static selectWeapon(id: number = Client.weaponIndex, requiredSwitchCheck?: boolean, temporary = false) {
+        // Temporary item swaps must be restored in order, even after the
+        // combat choice has already been committed.
+        if (this.planningWeapon && !temporary && requiredSwitchCheck) {
+            const escape = this.currentMode === "autobreak" || this.currentMode === "autobreakspike";
+            const kill = AttackManager.currentAttackAction;
+            const priority = escape ? ArbiterPriority.ESCAPE : kill ? ArbiterPriority.KILL : ArbiterPriority.PRESSURE;
+            TickArbiter.propose(ArbiterSlot.HELD_ITEM, priority, escape ? "escape" : kill ? "combat" : "weapon", id);
+            return;
+        }
         if (requiredSwitchCheck && this.needsWeaponSwitch(id)) return;
-        const prio = this.currentMode === "autobreak" || this.currentMode === "autobreakspike"
-            ? ArbiterPriority.ESCAPE
-            : AttackManager.currentAttackAction
-                ? ArbiterPriority.KILL
-                : ArbiterPriority.PRESSURE;
-        TickArbiter.observe(ArbiterSlot.HELD_ITEM, prio, "weapon");
+        this.sendWeapon(id);
+    }
+
+    private static sendWeapon(id: number) {
         Client.socket.sendMsg(PacketMap.CLIENT_TO_SERVER.SELECT_TO_BUILD, id, true);
         this.weaponSelectRequested = true;
         Client.weaponIndex = id;
@@ -292,6 +301,26 @@ export default class CombatController {
     }
 
     static main() {
+        this.planningWeapon = true;
+        try {
+            this.planCombat();
+        } catch (error) {
+            TickArbiter.discard(ArbiterSlot.HELD_ITEM);
+            TickArbiter.discard(ArbiterSlot.HAT);
+            this.requestedHat = STORE_HAT_MAP.IGNORE;
+            this.mustBeSoldier = false;
+            throw error;
+        } finally {
+            this.planningWeapon = false;
+        }
+        // A throwing plan never reaches this point. Select before equipment,
+        // placement and aim, and keep the budget free for a no-op.
+        const slot = ArbiterSlot.HELD_ITEM;
+        const id = TickArbiter.value(slot);
+        if (id != null && TickArbiter.finalize(slot) && !this.needsWeaponSwitch(id)) this.sendWeapon(id);
+    }
+
+    private static planCombat() {
         try {
             const player = Client.player;
             if (!player) return;

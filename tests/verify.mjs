@@ -1968,7 +1968,7 @@ ${requestBlock}
         Menu: { getValue: id => settings[id] },
         ModManager: { tick: 0, enemyData: { nearest: enemy }, activityList: [] },
         Client: { player: { weapons: [5, 10] } },
-        AutoBreaker: { yieldsToBreaker: () => false, katanaEscape: () => false },
+        AutoBreaker: { yieldsToBreaker: () => false, reservePrimaryForEscape: () => false, katanaEscape: () => false },
         WEAPON_ID_MAP: { GREAT_HAMMER: 10 },
         PlayerCombatManager: { fetch: () => ({ reload: 1, id: 5 }) },
         CombatUtils: { canAttack: () => true },
@@ -2140,7 +2140,7 @@ ${requestBlock}
     for (const gone of ["tankHoldOff", "holdOffOrHit", "underPressure", "MAX_HOLD_OFF_TICKS"])
         assert.ok(!ab.includes(gone), `AutoBreaker: ${gone} is gone (no wait on an unverified Tank window)`);
     assert.ok(at("HatSystem.canUseHat(STORE_HAT_MAP.TANK_GEAR) && tankSafe") > 0, "Tank Gear needs this tick's defense: no forced hat and DefenseSystem.isTankSafe()");
-    assert.ok(at("const tankSafe = DefenseSystem.isTankSafe();") > 0, "Tank risk is read in main(), after DefenseSystem.start");
+    assert.ok(at("const risk = DefenseSystem.tankRisk();") > 0 && at("const tankSafe = DefenseSystem.isTankSafe(risk);") > at("const risk = DefenseSystem.tankRisk();"), "Tank risk is read in main(), after DefenseSystem.start");
     assert.ok(at("this.tankSavesTime(action)") > 0 && at("this.tankSavesTime(action)") < at("this.shouldUseTank()"), "Tank only when it breaks sooner, then the anti pre-hit check");
     assert.ok(/!this\.shouldUseTank\(\)\) \{[\s\S]*?this\.choose\(false, 1, chipId\)/.test(main), "anti pre-hit kept: a 1-tick wait, planned against a Soldier hit now");
     assert.ok(/if \(player\.trap\.sid !== this\.trapSid\) this\.resetTrapState\(player\.trap\.sid\);/.test(ab), "a new trap resets the Tank / anti pre-hit memory");

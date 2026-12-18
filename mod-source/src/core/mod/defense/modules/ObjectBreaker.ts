@@ -1,12 +1,12 @@
+import DefenseSystem from "@core/mod/defense/DefenseSystem";
 import GameObject from "@constants/GameObject";
-import items from "@constants/items";
+import items, { WEAPON_ID_MAP } from "@constants/items";
 import { STORE_HAT_MAP } from "@constants/store";
 import Client from "@core/Client";
 import ObjectManager from "@core/logic/ObjectManager";
 import AutoPusher from "@core/mod/combat/core/AutoPusher";
 import CombatController from "@core/mod/combat/core/CombatController";
 import HatSystem from "@core/mod/defense/defense-modules/HatSystem";
-import DefenseSystem from "@core/mod/defense/DefenseSystem";
 import BreakerUtils from "@core/mod/defense/utils/BreakerUtils";
 import ModManager from "@core/ModManager";
 import Menu from "@menu/Menu";
@@ -23,6 +23,8 @@ export default class ObjectBreaker {
     private static targetObject = new GameObject(0, 0, 0, 0, 0, 0, 0);
     private static midPoint = { x: 0, y: 0 };
     private static readonly otherTargets: GameObject[] = [];
+
+
 
     /** Tank Gear may be worn on the next hit: no forced defense hat and no lethal worst case on Tank Gear. */
     static tankAllowed() {
@@ -49,12 +51,21 @@ export default class ObjectBreaker {
 
         const primaryId = player.weapons[0];
         if (primaryId === originalId || player.getReload(originalGroup) === 1) return originalId;
-        if (player.getReload(0) !== 1 || !BreakerUtils.isDoubleHitPrimary(primaryId, targetObject.id)) return originalId;
+        if (!BreakerUtils.isDoubleHitPrimary(primaryId, targetObject.id)) return originalId;
+        const ready = player.getReload(0) === 1;
+        const fastPrimary = originalGroup === 1 &&
+            (primaryId === WEAPON_ID_MAP.KATANA || primaryId === WEAPON_ID_MAP.DAGGERS);
+        if (!ready && (!fastPrimary || player.weaponIndex !== primaryId)) return originalId;
         if (!BreakerUtils.getObjectAttackDistance(player, targetObject, items.weapons[primaryId].range - 1)) return originalId;
         // Only count Tank Gear finish damage if we are actually allowed to equip Tank Gear this tick;
         // otherwise switching off Great Hammer pauses Hammer reload without finishing the target.
         const primaryFinishDmg = BreakerUtils.getObjectDamage(player, 0, !allowTank);
         const canBreak = primaryFinishDmg >= targetObject.health;
+        if (!ready) {
+            // Reload only a held finisher that will be ready before the Hammer.
+            return canBreak && BreakerUtils.finishOffset(player, primaryId, targetObject.health, !allowTank) <
+                BreakerUtils.finishOffset(player, originalId, targetObject.health, !allowTank) ? primaryId : originalId;
+        }
         if (canBreak) return primaryId;
 
         // Right after a secondary (Great Hammer) hit: a quick primary hit (Katana, etc.) with Soldier on costs the
@@ -65,6 +76,12 @@ export default class ObjectBreaker {
         if (freePostSecondaryTick && this.isFreePrimaryChip(primaryId, originalId, targetObject.health, allowTank)) {
             return primaryId;
         }
+        // A ready fast primary can finish a short two-hit sequence before
+        // a nearly empty Hammer. Do not interrupt a free post-Hammer chip.
+        if (!freePostSecondaryTick && fastPrimary &&
+            targetObject.health <= 2 * primaryFinishDmg &&
+            BreakerUtils.finishOffset(player, primaryId, targetObject.health, !allowTank) <
+            BreakerUtils.finishOffset(player, originalId, targetObject.health, !allowTank)) return primaryId;
         return originalId;
     }
 

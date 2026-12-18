@@ -71,6 +71,13 @@ export default class AutoReplacer extends Placer {
             this.pendingGeneration = generation;
             this.pendingTick = tick;
         }
+        // A repeated notification must not displace a different removal.
+        for (let i = 0; i < pending.length; i++) {
+            if (this.pendingSid[i] === obj.sid) {
+                pending[i] = obj;
+                return;
+            }
+        }
         if (pending.length >= this.pendingSid.length) return;
         this.pendingSid[pending.length] = obj.sid;
         pending.push(obj);

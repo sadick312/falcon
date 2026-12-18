@@ -252,7 +252,7 @@ export default class ObjectPool {
             }
         }
 
-        out.length = n;
+        if (out.length !== n) out.length = n;
         return true;
     }
 
@@ -318,7 +318,7 @@ export default class ObjectPool {
             }
         }
 
-        out.length = n;
+        if (out.length !== n) out.length = n;
         return out;
     }
 
@@ -365,7 +365,7 @@ export default class ObjectPool {
             }
         }
 
-        out.length = n;
+        if (out.length !== n) out.length = n;
         return out;
     }
 
@@ -509,9 +509,8 @@ export default class ObjectPool {
         const key = ObjectManager.getKey(x, y);
 
         if (key !== this.centerKey) {
-            objects.length = 0;
-
-            ObjectManager.getObjects(x, y, objects);
+            // Reuse the backing array across chunk boundaries.
+            ObjectManager.getObjects(x, y, objects, -1, 1, true);
             objects.sort(sortBySid);
 
             this.centerKey = key;
@@ -596,7 +595,7 @@ export default class ObjectPool {
             this.membershipDirty = false;
         }
 
-        blocks.length = b;
+        if (blocks.length !== b) blocks.length = b;
 
         center.x = x;
         center.y = y;

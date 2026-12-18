@@ -168,3 +168,17 @@ const hammer = items.default.weapons[GREAT_HAMMER].dmg;
 }
 
 console.log("PASS combo telemetry: toggle, steps, deferrals, cancels, damage windows, H2 flag, summary");
+
+// Keep only 200 details but report every attempt in the session.
+T.toggle();
+for (let i = 0; i < 251; i++) {
+    at(500 + i);
+    const hit = action(STORE_HAT_MAP.BULL_HELMET, POLEARM, "longRun");
+    T.onQueueStart([hit]);
+    T.onStep(hit);
+    T.onResolve(true);
+    T.finish();
+}
+assert.equal(T.log.length, 200);
+assert.match(T.toggle()[0], /251 attempts/);
+console.log("PASS 251 attempts with 200 retained records");

@@ -12,9 +12,21 @@ chrome.runtime.onInstalled.addListener(details => {
 });
 chrome.action.onClicked.addListener(() => { void dashboard(); });
 
-async function fetchText(path: string, token: string) {
+// Share only overlapping public reads. Never reuse a token-bearing response.
+const pendingPublic = new Map<string, Promise<string>>();
+function fetchText(path: string, token: string) {
+    if (token) return readText(path, token);
+    let pending = pendingPublic.get(path);
+    if (!pending) {
+        pending = readText(path, "").finally(() => pendingPublic.delete(path));
+        pendingPublic.set(path, pending);
+    }
+    return pending;
+}
+
+async function readText(path: string, token: string) {
     const response = await fetch(`${baseURL}/${path}`, {
-        cache: "no-store",
+        cache: path === "versions.json" || token ? "no-store" : "default",
         signal: AbortSignal.timeout(8000),
         headers: token ? { authorization: `Bearer ${token}` } : {}
     });
@@ -39,6 +51,7 @@ chrome.webNavigation.onCommitted.addListener(async details => {
         const token = typeof settings.accessToken === "string" ? settings.accessToken : "";
         const asset = (name: string) => fetchText(`${version}/${name}`, token);
         files = await Promise.all([asset("index.html"), asset("style.css"), asset("bundle.js")]);
+        if (files.some(file => !file.trim())) throw new Error("Empty development asset");
     } catch (error) {
         console.error("[Falcon] Local build unavailable", error);
         await dashboard("backend_offline");

@@ -10,7 +10,7 @@ const script = new vm.Script(buildSync({
     absWorkingDir: root, tsconfig: "tsconfig.json", bundle: true, write: false,
     platform: "node", format: "cjs",
     stdin: { resolveDir: root, contents: `
-        export { default as U } from "@core/events/updateUpgrades";
+        export { default as U, refreshLateUpgrades } from "@core/events/updateUpgrades";
         export { default as V } from "@core/events/updateItems";
         export { default as PacketManager } from "@core/utils/PacketManager";
     ` },
@@ -51,7 +51,7 @@ function game(weapons, items, autoUpgrade = true, allLateWeapons = false) {
         holder.children.map(elem => Number(elem.id.slice("upgrade-item-".length)));
     const icon = id => document.getElementById(`upgrade-item-${id}`);
     const pick = id => icon(id).onclick;
-    return { U, V, client, choices, pick, icon, sent, manager };
+    return { setLate(value) { options.allLateWeapons = value; module.exports.refreshLateUpgrades(); }, U, V, client, choices, pick, icon, sent, manager };
 }
 
 for (const auto of [true, false]) {
@@ -195,3 +195,28 @@ console.log("PASS: classic Auto Upgrade and 7th Slot preferences");
     assert.deepEqual(g9.sent, [["H", 25]], "one choice per age at Age 9");
 }
 console.log("PASS: allLateWeapons toggle shows all Age 8/9 weapons and items with one choice per age");
+
+for (const [age, all, classic] of [[8,[2,4,12,28],[]],[9,[13,15,24,25,36],[36]]]) {
+    for (const id of all) {
+        const g = game([5,10], [0], true, false);
+        g.U(2,age);
+        assert.deepEqual(g.choices(), classic);
+        g.setLate(true);
+        assert.deepEqual(g.choices(), all);
+        const old = g.pick(id);
+        g.setLate(false);
+        old();
+        assert.deepEqual(g.choices(), classic);
+        assert.deepEqual(g.sent, []);
+        g.setLate(true);
+        g.pick(id)();
+        g.setLate(false);
+        g.setLate(true);
+        g.U(2,age);
+        assert.deepEqual(g.sent, [["H",id]]);
+        assert.deepEqual(g.choices(), []);
+        assert.deepEqual(g.client.player.weapons,[5,10]);
+        assert.deepEqual(g.client.player.items,[0]);
+    }
+}
+console.log("PASS: live toggle, all nine late choices, no optimistic inventory or repeat");

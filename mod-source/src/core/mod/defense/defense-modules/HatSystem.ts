@@ -492,13 +492,18 @@ export default class HatSystem {
 
         if (this.sentHatPacket && (!allowExtraPacket || PacketTracker.request("HAT_SWITCH", 1) < 1)) return;
 
+        // Eligibility and packet budget are checked first. A rejected request
+        // must not consume the sole equipment packet or start an echo timer.
+        const survival = !isAccessory && id === this.forcedDefenseHat();
+        const escape = !!player.trap && !AttackManager.currentAttackAction;
+        const priority = survival ? ArbiterPriority.SURVIVE
+            : escape ? ArbiterPriority.ESCAPE
+            : AttackManager.currentAttackAction ? ArbiterPriority.KILL
+            : ArbiterPriority.PRESSURE;
+        const owner = survival ? "defense" : escape ? "escape"
+            : AttackManager.currentAttackAction ? "combat" : isAccessory ? "acc" : "hat";
+        if (!TickArbiter.take(isAccessory ? ArbiterSlot.ACCESSORY : ArbiterSlot.HAT, priority, owner, id)) return;
         this.sentHatPacket = true;
-        const equipPrio = !isAccessory && id === this.forcedDefenseHat()
-            ? ArbiterPriority.SURVIVE
-            : AttackManager.currentAttackAction
-                ? ArbiterPriority.KILL
-                : ArbiterPriority.PRESSURE;
-        TickArbiter.observe(isAccessory ? ArbiterSlot.ACCESSORY : ArbiterSlot.HAT, equipPrio, isAccessory ? "acc" : "hat");
         Client.socket.sendMsg(PacketMap.CLIENT_TO_SERVER.STORE, false, id, isAccessory);
         if (ComboTelemetry.enabled) ComboTelemetry.onEquip(id, isAccessory);
         // A later ping sample must not shorten a swap-back's echo window.
@@ -586,6 +591,27 @@ export default class HatSystem {
         const needsHat = forcedHat !== STORE_HAT_MAP.IGNORE || attackHat !== STORE_HAT_MAP.IGNORE;
         let hatId = clowned && !probeClown && !needsHat ? STORE_HAT_MAP.IGNORE :
             this.fetchBestHat(accId, forcedHat, enemyDistSq, allowDefensiveHats);
+        // Defense.respond can discover a lethal threat after the break was planned.
+        // Recheck before committing the hat. Never replace a forced defensive hat.
+        if (hatId === STORE_HAT_MAP.TANK_GEAR && isBreakingMode &&
+            forcedHat === STORE_HAT_MAP.IGNORE && !DefenseSystem.isTankSafe()) {
+            // Cancel the automatic request even when defensive switching is off.
+            // In that case keep the user's current hat instead of forcing Soldier.
+            hatId = allowDefensiveHats && player.skins[STORE_HAT_MAP.SOLDIER_HELMET]
+                ? STORE_HAT_MAP.SOLDIER_HELMET : STORE_HAT_MAP.IGNORE;
+            const plan = ModManager.brainState.breakerInternal;
+            if (plan && plan.targetSid >= 0) {
+                plan.reason = "lateTankVeto";
+                plan.tankSafe = false;
+                plan.tankRisk = DefenseSystem.tankRisk();
+                plan.estBreakTicks = -1;
+            }
+            ModManager.activityList.push("lateTankVeto");
+        }
+        // The combat proposal has now been reconciled with ownership,
+        // forced defense, combo requirements and late Tank safety. Only
+        // the validated selection can acquire the physical output slot.
+        if (CombatController.skinIndex !== STORE_HAT_MAP.IGNORE) TickArbiter.discard(ArbiterSlot.HAT);
         // A fresh spawn may own no hats. Unequip is still a valid recovery probe.
         if (probeClown && !needsHat && hatId === STORE_HAT_MAP.IGNORE) hatId = 0;
         // Finish planning both slots before sending either packet.

@@ -25,7 +25,7 @@ interface CachedAsset {
     mtimeMs: number;
     etag: string;
     raw: Buffer;
-    gzip: Buffer;
+    gzip?: Promise<Buffer>;
 }
 
 const assetCache = new Map<string, CachedAsset>();
@@ -42,12 +42,10 @@ async function loadAsset(filePath: string): Promise<CachedAsset> {
             return cached;
         }
         const raw = await fs.readFile(filePath);
-        const compressed = await gzipAsync(raw, { level: 6 });
         const entry: CachedAsset = {
             mtimeMs: stat.mtimeMs,
             etag: `W/"${raw.length.toString(16)}-${stat.mtimeMs.toString(16)}"`,
-            raw,
-            gzip: compressed
+            raw
         };
         assetCache.set(filePath, entry);
         return entry;
@@ -63,18 +61,7 @@ async function loadAsset(filePath: string): Promise<CachedAsset> {
 
 async function serveCachedAsset(req: Request, res: Response, filePath: string, contentType: string) {
     try {
-        const entry = await loadAsset(filePath);
-
-        res.setHeader("Content-Type", contentType);
-        res.setHeader("ETag", entry.etag);
         res.vary("Accept-Encoding");
-        res.setHeader("Cache-Control", "no-cache");
-
-        if (req.headers["if-none-match"] === entry.etag) {
-            res.status(304).end();
-            return;
-        }
-
         const encoding = req.headers["accept-encoding"]
             ? req.acceptsEncodings("gzip", "identity")
             : "identity";
@@ -82,9 +69,25 @@ async function serveCachedAsset(req: Request, res: Response, filePath: string, c
             res.status(406).end();
             return;
         }
+        const entry = await loadAsset(filePath);
+
+        res.setHeader("Content-Type", contentType);
+        res.setHeader("ETag", entry.etag);
+        res.setHeader("Cache-Control", req.headers.authorization ? "private, no-store" : "no-cache");
+        // Validate the selected representation before skipping its body.
+        if (req.fresh) {
+            res.status(304).end();
+            return;
+        }
         if (encoding === "gzip") {
+            // Only compress on demand. Concurrent requests share the same job.
+            entry.gzip ??= gzipAsync(entry.raw, { level: 6 }).catch(error => {
+                delete entry.gzip;
+                throw error;
+            });
+            const compressed = await entry.gzip;
             res.setHeader("Content-Encoding", "gzip");
-            res.send(entry.gzip);
+            res.send(compressed);
         } else {
             res.send(entry.raw);
         }
@@ -95,6 +98,7 @@ async function serveCachedAsset(req: Request, res: Response, filePath: string, c
             res.status(404).end();
             return;
         }
+        res.removeHeader("ETag");
         console.error("[Falcon] Asset loading failed", error);
         res.status(500).end();
     }

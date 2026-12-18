@@ -100,6 +100,7 @@ export const WASM_BATCH_I32_STRIDE = 6;
 
 let cachedExports: FalconWasmExports | null = null;
 let initAttempted = false;
+let syncedWorld: readonly Readonly<GameObjectSimulationState>[] | undefined;
 let syncedWorldVersion: number | undefined;
 
 // Cached typed-array views over WASM linear memory, invalidated only when
@@ -281,42 +282,39 @@ export function syncSimWorldToWasm(
 ): boolean {
     const exp = getFalconWasm();
     if (!exp) return false;
-    if (worldVersion === syncedWorldVersion) return true;
+    if (worldVersion === syncedWorldVersion && simObjects === syncedWorld && simObjects.length === syncedCount) return true;
 
     const count = simObjects.length;
 
     // Same object identities in the same order: positions, scales, SIDs and
     // owners cannot have changed, only active/ghost state and rotation.
     // Small worlds copy faster than they diff (see tests/sim-sync-bench.mjs).
-    if (simSyncConfig.incremental && count >= simSyncConfig.minObjects && count === syncedCount && exp.sim_patch_objects) {
-        let same = true;
-        for (let i = 0; i < count; i++) {
-            if (simObjects[i] !== syncedRefs[i] || simObjects[i].sid !== syncedSid[i]) {
-                same = false;
-                break;
+    if (simSyncConfig.incremental && count >= simSyncConfig.minObjects && count === syncedCount && simObjects === syncedWorld &&
+        exp.sim_patch_objects && exp.sim_patch_i32_ptr && exp.sim_patch_f64_ptr) {
+        // A mismatch falls through to a full copy, replacing any partial diff.
+        let changed = 0;
+        let i = 0;
+        for (; i < count; i++) {
+            const o = simObjects[i];
+            if (o !== syncedRefs[i] || o.sid !== syncedSid[i]) break;
+            const flags = objectFlags(o);
+            const dir = o.boostSpeed ? (o.dir || 0) : syncedDir[i];
+            if (flags !== syncedFlags[i] || dir !== syncedDir[i]) {
+                if (changed === patchIdx.length) {
+                    const grow = changed * 2;
+                    const ni = new Int32Array(grow); ni.set(patchIdx); patchIdx = ni;
+                    const nf = new Int32Array(grow); nf.set(patchFlags); patchFlags = nf;
+                    const nd = new Float64Array(grow); nd.set(patchDir); patchDir = nd;
+                }
+                patchIdx[changed] = i;
+                patchFlags[changed] = flags;
+                patchDir[changed] = dir;
+                syncedFlags[i] = flags;
+                syncedDir[i] = dir;
+                changed++;
             }
         }
-        if (same) {
-            let changed = 0;
-            for (let i = 0; i < count; i++) {
-                const o = simObjects[i];
-                const flags = objectFlags(o);
-                const dir = o.boostSpeed ? (o.dir || 0) : syncedDir[i];
-                if (flags !== syncedFlags[i] || dir !== syncedDir[i]) {
-                    if (changed === patchIdx.length) {
-                        const grow = changed * 2;
-                        const ni = new Int32Array(grow); ni.set(patchIdx); patchIdx = ni;
-                        const nf = new Int32Array(grow); nf.set(patchFlags); patchFlags = nf;
-                        const nd = new Float64Array(grow); nd.set(patchDir); patchDir = nd;
-                    }
-                    patchIdx[changed] = i;
-                    patchFlags[changed] = flags;
-                    patchDir[changed] = dir;
-                    syncedFlags[i] = flags;
-                    syncedDir[i] = dir;
-                    changed++;
-                }
-            }
+        if (i === count) {
             if (changed > 0) {
                 const ip = exp.sim_patch_i32_ptr!(changed);
                 const fp = exp.sim_patch_f64_ptr!(changed);
@@ -385,6 +383,7 @@ export function syncSimWorldToWasm(
         syncedSid[i] = o.sid;
     }
     syncedRefs.length = count;
+    syncedWorld = simObjects;
     syncedCount = count;
 
     exp.sim_sync_objects(count);
@@ -731,8 +730,8 @@ export function reserveSimActionsWasm(count: number): WasmSimActionViews | null 
 }
 
 export interface WasmSingleResultViews {
-    f64: Float64Array;  // finalX, finalY, totalDamage, velX, velY, health
-    i32: Int32Array;    // spikesHit, trapped, pitTrapped, teleported, oneTicked, trapSid, hitCount
+    f64: Float64Array;  // finalX, finalY, totalDamage, velX, velY, health, spikeDamages, slowMult
+    i32: Int32Array;    // spikesHit, trapped, pitTrapped, teleported, oneTicked, trapSid, hitCount, skinIndex, lockMove
     hits: Int32Array;   // unique damaging object SIDs (first `i32[6]` entries)
 }
 
@@ -827,11 +826,11 @@ export function runSimWasm(
     const oip = exp.sim_out_i32_ptr();
     if (!simOutFView || simOutFPtr !== ofp) {
         simOutFPtr = ofp;
-        simOutFView = new Float64Array(buf, ofp, 6);
+        simOutFView = new Float64Array(buf, ofp, 8);
     }
     if (!simOutIView || simOutIPtr !== oip) {
         simOutIPtr = oip;
-        simOutIView = new Int32Array(buf, oip, 7);
+        simOutIView = new Int32Array(buf, oip, 9);
     }
     const hitCount = simOutIView[6];
     if (hitCount > 0) {

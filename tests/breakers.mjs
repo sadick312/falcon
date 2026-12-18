@@ -1,4 +1,4 @@
-﻿import assert from "node:assert/strict";
+import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { transformSync } from "esbuild";
 
@@ -122,8 +122,8 @@ function fixture({ weapons, ownsTank = true, enemy = null, spikeAt = null, trapA
 
     load("core/utils/TickArbiter");
     const pcm = load("core/logic/players/core/PlayerCombatManager");
-    const breakerUtils = load("core/mod/defense/utils/BreakerUtils");
     load("core/mod/defense/utils/BreakPlanner");
+    const breakerUtils = load("core/mod/defense/utils/BreakerUtils");
     const objectBreaker = load("core/mod/defense/modules/ObjectBreaker");
     const autoBreaker = load("core/mod/defense/modules/AutoBreaker");
     const core = "core/mod/combat/core/";
@@ -142,10 +142,7 @@ function fixture({ weapons, ownsTank = true, enemy = null, spikeAt = null, trapA
         // PlayerStateManager.checkPlayer: trapped while within 50.5 of an active enemy trap
         player.trap = pool.allTraps.find(t => Math.hypot(t.x - player.real_position.x, t.y - player.real_position.y) <= 50.5);
     };
-    defense.scanEnvironment = () => {
-        defense.state.totalDamage = threat;
-        defense.state.tankExtra = tankExtra;
-    };
+    defense.scanEnvironment = () => { defense.state.totalDamage = threat; defense.state.tankExtra = tankExtra; };
     defense.considerProjectiles = noop;
     attacks.moduleList = modules.map(m => typeof m === "function" ? m(imports) : m);
 
@@ -219,7 +216,7 @@ function fixture({ weapons, ownsTank = true, enemy = null, spikeAt = null, trapA
 
 // Play up to `ticks` ticks trapped. Returns wasted ready ticks, swings, the tick the trap broke and the longest
 // run of ready ticks without a swing that hit something.
-function play(setup, ticks = 20) {
+function play(setup, ticks = 80) {
     const f = fixture(setup);
     const log = [];
     let wasted = 0, swings = 0, brokeAt = -1, gap = 0, maxGap = 0;
@@ -233,15 +230,83 @@ function play(setup, ticks = 20) {
     return { f, log, wasted, swings, brokeAt, maxGap };
 }
 
-const W = { GH: 10, POLEARM: 5, KATANA: 3, DAGGERS: 7 };
+const W = { GH: 10, POLEARM: 5, KATANA: 3 };
 {
     const probe = fixture({ weapons: [5, 10] });
     W.GH = probe.WEAPON_ID_MAP.GREAT_HAMMER;
+    W.DAGGERS = probe.WEAPON_ID_MAP.DAGGERS;
     W.POLEARM = probe.WEAPON_ID_MAP.POLEARM;
     W.KATANA = probe.WEAPON_ID_MAP.KATANA;
-    W.DAGGERS = probe.WEAPON_ID_MAP.DAGGERS;
 }
 
+// Finalization consumes confirm. A second pass must not toggle the attack back off.
+{
+    const { combat, mod, imports, STORE_HAT_MAP: H } = fixture({ weapons: [W.KATANA, W.GH] });
+    const arbiter = imports.TickArbiter.default;
+    let toggles = 0;
+    combat.sendAutoGather = () => { toggles++; };
+    combat.beginTick();
+    combat.requestHat(H.TANK_GEAR, "spam");
+    combat.requestHat(H.SOLDIER_HELMET, "escape");
+    combat.requestHat(H.TANK_GEAR, "escape");
+    assert.equal(combat.skinIndex, H.SOLDIER_HELMET, "escape wins, equal priority keeps first");
+    combat.hitOnce();
+    mod.resolveAttackState();
+    assert.equal(toggles, 1);
+    assert.equal(combat.attackState.confirm, false);
+    arbiter.resetStats();
+    mod.resolveAttackState();
+    assert.equal(toggles, 1, "profiler reset cannot reopen an already resolved attack");
+    assert.equal(combat.attackState.status, true);
+    arbiter.resetTick();
+    combat.beginTick();
+    assert.equal(combat.skinIndex, H.IGNORE);
+    combat.manualAutoGather = true;
+    combat.suppressAttack();
+    combat.hitOnce();
+    mod.resolveAttackState();
+    assert.equal(toggles, 2, "suppression overrides manual and automatic attacks");
+    assert.equal(combat.attackState.status, false);
+    arbiter.resetTick();
+    combat.beginTick();
+    mod.resolveAttackState();
+    assert.equal(toggles, 3, "manual gather resumes on the following tick");
+    combat.reset();
+    assert.equal(combat.manualAutoGather, false);
+    assert.equal(combat.attackState.status, false);
+    console.log("PASS: attack finalization, priority, profiler isolation and reset");
+}
+
+{
+    const f = fixture({ weapons: [W.KATANA, W.GH] });
+    const { combat, client, mod, imports } = f;
+    const { default: arbiter, ArbiterSlot: slot } = imports.TickArbiter;
+    const sends = [];
+    client.socket.sendMsg = (...args) => sends.push(args);
+    const choose = combat.planCombat;
+    combat.planCombat = () => {
+        combat.selectWeapon(W.GH, true);
+        combat.currentMode = "autobreak";
+        combat.selectWeapon(W.KATANA, true);
+        combat.selectWeapon(W.GH, true);
+        assert.equal(sends.length, 0, "no premature packet");
+    };
+    combat.main();
+    assert.deepEqual(sends, [["z", W.KATANA, true]], "only highest-priority first weapon is sent");
+    assert.equal(arbiter.value(slot.HELD_ITEM), W.KATANA);
+    arbiter.resetTick();
+    combat.beginTick();
+    combat.planCombat = () => {
+        combat.selectWeapon(W.GH, true);
+        throw Error("planned test failure");
+    };
+    assert.throws(() => combat.main(), /planned test failure/);
+    assert.equal(sends.length, 1, "failed plan must not send a staged weapon");
+    assert.equal(arbiter.value(slot.HELD_ITEM), undefined, "failed weapon request withdrawn");
+    combat.planCombat = choose;
+    combat.selectWeapon();
+    assert.deepEqual(sends.at(-1), ["z", W.KATANA, true], "post-placement reselect still works");
+}
 const ENEMY = () => ({ dist: 90, weapons: [W.POLEARM, W.GH] });
 const cases = {
     "no enemy near (GH + Polearm)": { weapons: [W.POLEARM, W.GH] },
@@ -270,16 +335,44 @@ const attackerCases = {
 const extraCases = {
     "GH + Katana, defense forces Soldier": { weapons: [W.KATANA, W.GH], enemy: ENEMY(), threat: 110 },
     "GH + Katana, enemy near, adjacent spike": { weapons: [W.KATANA, W.GH], enemy: ENEMY(), spikeAt: Math.PI / 2 },
+    "Dagger only": { weapons: [7] },
+    "Hammer + Dagger": { weapons: [7, W.GH] },
+    "Dagger attacker": { weapons: [7], enemy: ENEMY(), ...AUTO_ATTACKER },
     "Polearm only, no enemy": { weapons: [W.POLEARM] },
-    "Katana only, no enemy": { weapons: [W.KATANA] },
-    "Great Hammer + Daggers (double hit)": { weapons: [W.DAGGERS, W.GH] },
-    // Logged deaths: a shot in flight (25) and a Bull Polearm from one step out of plain reach (79.65) on 100 HP.
-    // The healer does not force Soldier, but Tank Gear is unsafe.
-    "Tank risk only (Bull Polearm + shot in flight)": { weapons: [W.POLEARM, W.GH], enemy: ENEMY(), threat: 25, tankExtra: 79.65 },
-    "GH + Katana, Tank risk only": { weapons: [W.KATANA, W.GH], enemy: ENEMY(), threat: 25, tankExtra: 79.65 }
+    "Katana only, no enemy": { weapons: [W.KATANA] }
 };
-Object.assign(cases, attackerCases, extraCases);
+Object.assign(cases, attackerCases, extraCases, {
+    // The healer does not force Soldier, but Tank Gear is unsafe.
+    "GH + Katana, Tank risk only": { weapons: [W.KATANA, W.GH], enemy: ENEMY(), threat: 25, tankExtra: 79.65 },
+    "Tank risk only (Bull Polearm + shot in flight)": { weapons: [W.POLEARM, W.GH], enemy: ENEMY(), threat: 25, tankExtra: 79.65 },
+});
 
+// A ready Dagger can finish twice faster than charging an empty secondary.
+{
+    const f = fixture({ weapons: [7, W.GH] });
+    f.player.reloads[W.GH] = 0;
+    f.trap.health = f.breakerUtils.getObjectDamage(f.player, 0) * 1.5;
+    const first = f.tick();
+    assert.equal(first.weapon, 7);
+    assert.ok(first.hit?.length && f.trap.active);
+    for (let i = 0; i < 3 && f.trap.active; i++) f.tick();
+    assert.ok(!f.trap.active, "held primary must finish before the empty Hammer");
+}
+if (process.argv.includes("--stress")) {
+    let total = 0;
+    for (const setup of Object.values(cases)) {
+        const f = fixture(setup);
+        f.trap.health = 1e9;
+        for (let i = 0; i < 5000; i++) {
+            const r = f.tick();
+            assert.ok(r.trapped && Number.isFinite(f.trap.health));
+            assert.ok(!setup.threat || r.hat !== 40);
+            assert.ok(!r.packets.includes("KK"));
+            total++;
+        }
+    }
+    console.log("PASS sustained breaker ticks", total);
+}
 const report = process.argv.includes("--report");
 if (process.argv.includes("--bench")) {
     // Times the real ModManager.main tick only (the harness server step is excluded).
@@ -290,6 +383,8 @@ if (process.argv.includes("--bench")) {
     };
     for (const [name, setup] of Object.entries(benches)) {
         const f = fixture(setup);
+        // Sustained load only. Normal HP would let warmup silently remove the trap.
+        f.trap.health = 1e9;
         const main = f.mod.main.bind(f.mod), samples = [];
         let timing = false;
         f.mod.main = () => {
@@ -299,7 +394,11 @@ if (process.argv.includes("--bench")) {
         };
         for (let i = 0; i < 300; i++) f.tick();
         timing = true;
-        for (let i = 0; i < 3000; i++) f.tick();
+        for (let i = 0; i < 3000; i++) {
+            const sample = f.tick();
+            assert.ok(sample.trapped && f.trap.active, "benchmark lost its active trap");
+        }
+        assert.equal(samples.length, 3000);
         samples.sort((a, b) => a - b);
         const q = p => (samples[Math.ceil(samples.length * p) - 1] * 1000).toFixed(1);
         console.log(`tick bench (${name}), 3000 ticks, µs p50/p95/p99/max: ${q(.5)} / ${q(.95)} / ${q(.99)} / ${q(1)}`);
@@ -324,7 +423,7 @@ const line = (name, r) => `${name}: wasted ${r.wasted}, swings ${r.swings}, brok
 // Rule 1: no threat, so no ready tick may pass without a hit.
 for (const name of ["no enemy near (GH + Polearm)", "one-shot enemy near, defense lets Tank, no spike", "Tank Gear not owned",
     "Great Hammer + Katana (double hit)", "Great Hammer + Polearm", "Polearm only, no enemy", "Katana only, no enemy",
-    "Great Hammer + Daggers (double hit)", "Tank risk only (Bull Polearm + shot in flight)", "GH + Katana, Tank risk only"]) {
+    "Hammer + Dagger", "Tank risk only (Bull Polearm + shot in flight)", "GH + Katana, Tank risk only"]) {
     assert.equal(results[name].wasted, 0, `${name}: wasted ready ticks`);
     console.log("PASS: " + line(name, results[name]));
 }
@@ -354,10 +453,10 @@ for (const name of ["one-shot enemy near, defense lets Tank, adjacent spike", "o
 // Double hit: the Katana chip right after a Great Hammer hit breaks the trap one cycle early.
 {
     const r = results["Great Hammer + Katana (double hit)"];
-    assert.ok(r.brokeAt !== -1 && r.brokeAt <= 6, `GH + Katana broke at tick ${r.brokeAt}`);
+    assert.ok(r.brokeAt !== -1 && r.brokeAt <= 5, `GH + Katana broke at tick ${r.brokeAt}`);
     assert.ok(r.log.some(t => t.hit?.length && t.weapon === W.KATANA), "Katana chip hit the trap");
-    console.log("PASS: GH + Katana double hit breaks the trap by tick 6");
-    const d = results["Great Hammer + Daggers (double hit)"];
+    console.log("PASS: GH + Katana double hit breaks the trap by tick 5");
+    const d = results["Hammer + Dagger"];
     assert.ok(d.brokeAt !== -1 && d.brokeAt <= 6, `GH + Daggers broke at tick ${d.brokeAt}`);
     assert.ok(d.log.some(t => t.hit?.length && t.weapon === W.DAGGERS), "Daggers chip hit the trap");
     console.log("PASS: GH + Daggers double hit breaks the trap by tick 6");
@@ -366,6 +465,35 @@ for (const name of ["one-shot enemy near, defense lets Tank, adjacent spike", "o
     for (const name of ["no enemy near (GH + Polearm)", "Great Hammer + Polearm", "Tank risk only (Bull Polearm + shot in flight)"])
         assert.ok(!results[name].log.some(t => t.hit?.length && t.weapon === W.POLEARM), `${name}: Polearm is not a chip weapon`);
     console.log("PASS: Polearm never chips the trap next to a Great Hammer");
+}
+
+// Lethal exposure: no Tank, no wasted ready tick. Transient non-lethal
+// hat conflicts also allow immediate Soldier hits.
+for (const name of ["one-shot enemy near, defense forces Soldier (Tank unusable)", "GH + Katana, defense forces Soldier"]) {
+    const r = results[name];
+    assert.deepEqual(hitTicks(r), [0, 5, 10, 15, 20, 25, 30]);
+    assert.equal(r.wasted, 0);
+    assert.ok(r.log.every(t => t.hat !== 40), "never wear Tank under lethal pressure");
+    assert.ok(!r.log.some(t => t.activity.includes("tankHoldOff")), `${name}: no tankHoldOff`);
+}
+
+// The trap is broken by someone else mid-escape: the breaker lets go on the next tick, no stale target, no throw.
+{
+    const f = fixture({ weapons: [W.POLEARM, W.GH] });
+    assert.ok(f.tick().hit?.includes(f.trap), "first Hammer hit on the trap");
+    f.trap.active = false;
+    for (let i = 0; i < 6; i++) {
+        const t = f.tick();
+        assert.ok(!t.trapped && !t.activity.includes("autoBreak"), `tick ${i}: no trap, breaker off (${t.activity})`);
+        assert.ok(!t.hit?.length, `tick ${i}: nothing left to hit`);
+    }
+    console.log("PASS: trap broken by someone else: breaker stops the next tick");
+}
+{
+    const f = fixture({ weapons: [W.POLEARM, W.GH] });
+    f.hats.canUseHat = id => id !== 40;
+    const trace = Array.from({length: 8}, () => f.tick());
+    assert.deepEqual(hitTicks({log: trace}), [0, 5], "a denied Tank window never delays a ready Soldier hit");
 }
 
 // Tank risk the healer does not count (Bull Polearm one step out of reach + a shot in flight = 104.65 on 100 HP):
@@ -440,32 +568,6 @@ console.log("PASS: Tank risk: Soldier on every hit, no wait, no useless chip");
     assert.ok(f.breakerUtils.getObjectAttackDistance(f.player, target, f.items.weapons[W.GH].range - 1), "the Hammer still reaches");
     console.log("PASS: Daggers out of reach never chip; the Hammer still breaks");
 }
-
-// The trap is broken by someone else mid-escape: the breaker lets go on the next tick, no stale target, no throw.
-{
-    const f = fixture({ weapons: [W.POLEARM, W.GH] });
-    assert.ok(f.tick().hit?.includes(f.trap), "first Hammer hit on the trap");
-    f.trap.active = false;
-    for (let i = 0; i < 6; i++) {
-        const t = f.tick();
-        assert.ok(!t.trapped && !t.activity.includes("autoBreak"), `tick ${i}: no trap, breaker off (${t.activity})`);
-        assert.ok(!t.hit?.length, `tick ${i}: nothing left to hit`);
-    }
-    console.log("PASS: trap broken by someone else: breaker stops the next tick");
-}
-
-// Forced Soldier: defense forbids Tank and no later Tank window is verified, so waiting cannot be shown to help.
-// Hit with Soldier on every ready tick from the first one (old: a 2-tick tank hold-off first, [2, 7, 12, 17]).
-for (const name of ["one-shot enemy near, defense forces Soldier (Tank unusable)", "GH + Katana, defense forces Soldier"]) {
-    const r = results[name];
-    assert.equal(r.wasted, 0, `${name}: no tank hold-off, wasted ${r.wasted}`);
-    assert.equal(hitTicks(r)[0], 0, `${name}: first hit on the first ready tick`);
-    assert.ok(r.log.every(t => t.hat !== 40), `${name}: Soldier stays on while defense needs it`);
-    assert.ok(!r.log.some(t => t.activity.includes("tankHoldOff")), `${name}: no tankHoldOff`);
-}
-assert.deepEqual(hitTicks(results["one-shot enemy near, defense forces Soldier (Tank unusable)"]), [0, 5, 10, 15], "a Soldier hit every Hammer cycle");
-console.log("PASS: forced Soldier hits on every ready tick, no tank hold-off");
-
 // Anti pre-hit with a spike next to us: at most one held tick before each hit.
 {
     const r = results["one-shot enemy near, defense lets Tank, adjacent spike"];
@@ -483,16 +585,92 @@ for (const [name, r] of Object.entries(results)) {
 }
 console.log("PASS: z and c before D and K on every tick");
 
-// Suspect 1, not fixed (needs a decision): a kill module takes the hit before AutoBreaker.main
-// (CombatController.main), and yieldsToBreaker only yields with a spike next to us or Break Trap First on.
-// With a primary-only loadout the breaker is starved for as long as the module keeps attacking.
 // Katana only, trapped: escape first, except a hit the sim says kills (a dead enemy cannot push us into a spike).
 {
     const r = results["AutoAttacker active, Katana only, sure kill"];
     assert.ok(r.log[0].ready && r.log[0].swung && !r.log[0].hit?.length, "sure kill: AutoAttacker swings at the enemy, not the trap");
     console.log("PASS: Katana only in a trap: AutoAttacker keeps a sure kill, other hits go to the breaker");
 }
-// Katana only now yields to the breaker (user choice); Polearm only keeps the old behavior on purpose.
-console.log("KNOWN (suspect 1, Polearm kept as is): " + line("AutoAttacker active, Polearm only", results["AutoAttacker active, Polearm only"]));
-
+for (const [name, r] of Object.entries(results)) {
+    if (name.endsWith(", sure kill")) continue;
+    assert.ok(r.brokeAt >= 0, "trap timed out: " + name);
+}
+assert.equal(results["AutoAttacker active, Polearm only"].brokeAt, 32);
+assert.equal(results["Break Trap First on, Polearm only"].brokeAt, 24);
+assert.equal(results["Dagger attacker"].brokeAt, 16);
+assert.equal(results["Hammer + Dagger"].brokeAt, 6);
+const disabled = play({ ...attackerCases["AutoAttacker active, Polearm only"], options: {...AUTO_ATTACKER.options, autoBreak:false} }, 12);
+assert.ok(disabled.log.every(t=>!t.activity.includes("autoBreak")), "autoBreak disabled");
 console.log("PASS: breaker harness");
+
+// Simulate equipment failure, watchdog and reset without a network connection.
+{
+    const f = fixture({weapons:[W.KATANA,W.GH]});
+    const {mod,combat,client,imports,hats}=f;
+    const {default:arb, ArbiterSlot:slot}=imports.TickArbiter;
+    const sent=[];
+    client.socket.sendMsg=(...args)=>sent.push(args);
+    let moved=0;
+    imports.MovementManager.default.main=()=>{moved++;};
+    const equip=hats.main;
+    const oldError=console.error;
+    try {
+        console.error=()=>{};
+        hats.main=()=>{throw new Error("expected equipment failure")};
+        mod.main();
+    } finally {console.error=oldError;hats.main=equip;}
+    assert.equal(mod.stepErrorCounts["HatSystem.main"],1);
+    assert.equal(moved,1);
+    assert.equal(combat.attackState.status,false);
+    assert.ok(!sent.some(p=>p[0]==="K"));
+    mod.tick++;
+    mod.main();
+    assert.equal(combat.attackState.status,true,"next tick recovers");
+    sent.length=0;
+    mod.tick++;
+    mod.main(true);
+    assert.equal(combat.attackState.status,false,"watchdog stops an existing attack");
+    assert.equal(sent.filter(p=>p[0]==="K").length,1);
+    assert.equal(arb.value(slot.HELD_ITEM),undefined);
+    assert.equal(arb.value(slot.ATTACK),0);
+    client.alive=false;
+    sent.length=0;
+    mod.main();
+    assert.equal(sent.length,0);
+    for(const s of Object.values(slot)) assert.equal(arb.value(s),undefined);
+    console.log("PASS: equipment fault isolation, recovery, synthetic and dead ticks");
+}
+
+{
+    const f=fixture({weapons:[W.KATANA,W.GH]});
+    const {mod,combat,imports,client}=f;
+    const {default:arb,ArbiterSlot:slot}=imports.TickArbiter;
+    const order=[];
+    imports.PlacementSystem.default.flushWeaponReselect=()=>order.push("flush");
+    client.socket.sendMsg=type=>order.push(type);
+    combat.attackState.status=true;
+    combat.attackState.confirm=true;
+    const prepare=mod.preTick, log=console.error;
+    try {
+        console.error=()=>{};
+        mod.preTick=()=>{throw Error("expected preparation failure")};
+        mod.main();
+    } finally {mod.preTick=prepare;console.error=log;}
+    assert.equal(mod.stepErrorCounts.preTick,1);
+    assert.deepEqual(order,["flush","K"]);
+    assert.equal(combat.attackState.status,false);
+    assert.equal(combat.attackState.confirm,false);
+    assert.equal(arb.value(slot.ATTACK),0);
+    imports.PlacementSystem.default.reset=noop;
+    imports.AutoPusher.default.reset=noop;
+    imports.MovementManager.default.reset=noop;
+    f.attacks.shameGrinder.reset=noop;
+    mod.onDeath();
+    for(const s of Object.values(slot)) assert.equal(arb.value(s),undefined);
+    mod.tick++;
+    mod.main();
+    assert.equal(combat.attackState.status,true);
+    assert.equal(arb.value(slot.ATTACK),1);
+    console.log("PASS: failed preparation, weapon restore before stop, death reset and next life");
+}
+

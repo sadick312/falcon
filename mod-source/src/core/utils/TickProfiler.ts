@@ -88,6 +88,7 @@ export default class TickProfiler {
         if (this.heapStart > 0) {
             const mb = (b: number) => (b / 1048576).toFixed(1);
             const end = this.heapUsed();
+            this.heapPeak = Math.max(this.heapPeak, end);
             lines.push(`heap MB start / end / peak: ${mb(this.heapStart)} / ${mb(end)} / ${mb(this.heapPeak)}, growth ${mb(end - this.heapStart)}, GC drops seen ${this.heapDrops}`);
         }
         const arbiterLines = TickArbiter.formatReport();

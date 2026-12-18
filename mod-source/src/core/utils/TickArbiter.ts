@@ -1,8 +1,8 @@
 /**
- * Phase 3A (instrument-only) same-tick slot arbiter.
- * Tracks contention across the 5 exclusive per-tick output slots without
- * changing packet ordering or blocking any action. Reports observed conflicts
- * through `!prof` (`TickProfiler`) so Phase 3B enforcement is data-driven.
+ * observe() records contention for !prof without blocking packets.
+ * propose()/finalize() collect a winner before a send. take() is the
+ * single-step path for decisions already reconciled by the owning module.
+ * Manual input and temporary placement/food selections are separate events.
  */
 export const ArbiterSlot = {
     HELD_ITEM: 0,
@@ -42,6 +42,11 @@ export default class TickArbiter {
     private static readonly decisionOwner: string[] = ["", "", "", "", ""];
     private static readonly decisionLocked = this.tickState.subarray(2 * SLOT_COUNT);
 
+    // Priority 0 means empty. Null is a real decision (stop moving).
+    private static readonly values: (number | null)[] = [null, null, null, null, null];
+    private static readonly rejected = new Uint32Array(SLOT_COUNT);
+    private static readonly late = new Uint32Array(SLOT_COUNT);
+
     private static readonly claimCounts = new Uint32Array(SLOT_COUNT);
     private static readonly conflictCounts = new Uint32Array(SLOT_COUNT);
     private static readonly inversionCounts = new Uint32Array(SLOT_COUNT);
@@ -52,7 +57,10 @@ export default class TickArbiter {
     }
 
     static resetStats() {
-        this.resetTick();
+        // Starting a profiling window must never change live gameplay decisions.
+        this.slotPriority.fill(0);
+        this.rejected.fill(0);
+        this.late.fill(0);
         this.claimCounts.fill(0);
         this.conflictCounts.fill(0);
         this.inversionCounts.fill(0);
@@ -70,10 +78,44 @@ export default class TickArbiter {
         if (current === 0 || priority > current) {
             this.decisionPriority[slot] = priority;
             this.decisionOwner[slot] = owner;
+            this.values[slot] = null;
             return true;
         }
 
         return current === priority && this.decisionOwner[slot] === owner;
+    }
+
+    static propose(slot: ArbiterSlotId, priority: ArbiterPriorityLevel, owner: string, value: number | null) {
+        if (this.enabled) this.observe(slot, priority, owner);
+        // Unlike offer(), a repeated owner cannot silently change its payload.
+        if (this.decisionLocked[slot] || priority <= this.decisionPriority[slot]) {
+            if (this.enabled) {
+                this.rejected[slot]++;
+                if (this.decisionLocked[slot]) this.late[slot]++;
+            }
+            return false;
+        }
+        this.decisionPriority[slot] = priority;
+        this.decisionOwner[slot] = owner;
+        this.values[slot] = value;
+        return true;
+    }
+
+    static value(slot: ArbiterSlotId): number | null | undefined {
+        return this.decisionPriority[slot] ? this.values[slot] : undefined;
+    }
+
+    /** Discard only an uncommitted plan, never a sent packet. */
+    static discard(slot: ArbiterSlotId) {
+        if (!this.decisionLocked[slot]) this.decisionPriority[slot] = 0;
+    }
+
+    static finalize(slot: ArbiterSlotId): boolean {
+        return this.commit(slot, this.decisionOwner[slot]);
+    }
+
+    static take(slot: ArbiterSlotId, priority: ArbiterPriorityLevel, owner: string, value: number | null) {
+        return this.propose(slot, priority, owner, value) && this.finalize(slot);
     }
 
     static owns(slot: ArbiterSlotId, owner: string): boolean {
@@ -155,12 +197,13 @@ export default class TickArbiter {
 
     static formatReport(): string[] {
         let totalConflicts = 0;
-        for (let i = 0; i < SLOT_COUNT; i++) totalConflicts += this.conflictCounts[i];
+        for (let i = 0; i < SLOT_COUNT; i++) totalConflicts += this.conflictCounts[i] + this.rejected[i];
         if (totalConflicts === 0) return [];
 
         const lines: string[] = [];
         for (let i = 0; i < SLOT_COUNT; i++) {
             const c = this.conflictCounts[i];
+            if (this.rejected[i]) lines.push(`arbiter ${SLOT_NAMES[i]}: ${this.rejected[i]} rejected (${this.late[i]} after commit)`);
             if (c === 0) continue;
             const inv = this.inversionCounts[i];
             lines.push(`arbiter ${SLOT_NAMES[i]}: ${c} conflicts (${inv} inversions) / ${this.claimCounts[i]} claims`);

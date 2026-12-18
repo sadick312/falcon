@@ -78,6 +78,7 @@ export default class ComboTelemetry {
     private static readonly stats = new Map<string, ComboStats>();
     /** Finished attempts with their outcome, newest last (bounded). */
     static readonly log: { attempt: ComboAttempt; outcome: ComboOutcome }[] = [];
+    private static readonly rejected = new Map<string, number>();
     private static readonly LOG_LIMIT = 200;
     private static startedAt = 0;
 
@@ -98,6 +99,7 @@ export default class ComboTelemetry {
         this.current = null;
         this.closing.length = 0;
         this.stats.clear();
+        this.rejected.clear();
         this.log.length = 0;
     }
 
@@ -153,6 +155,11 @@ export default class ComboTelemetry {
     }
 
     /** AttackManager picked a new queue. */
+    // A proposal that never started cannot cancel an earlier attack or count as a miss.
+    static onReject(reason: string) {
+        if (this.enabled) this.rejected.set(reason, (this.rejected.get(reason) ?? 0) + 1);
+    }
+
     static onQueueStart(sequence: readonly { dontUse: boolean; reason: string }[]) {
         let planned = 0;
         for (let i = 0; i < sequence.length; i++) if (!sequence[i].dontUse) planned++;
@@ -355,7 +362,14 @@ export default class ComboTelemetry {
     }
 
     static summary(): string[] {
-        const lines = [`Combo telemetry: ${this.log.length} attempts over ${ModManager.tick - this.startedAt} ticks`];
+        // The detail log is capped, but aggregate counters cover the entire run.
+        let attempts = 0;
+        for (const s of this.stats.values()) attempts += s.attempts;
+        const lines = [`Combo telemetry: ${attempts} attempts over ${ModManager.tick - this.startedAt} ticks`];
+        if (this.rejected.size) {
+            const reasons = Array.from(this.rejected, ([k, v]) => k + " x" + v);
+            lines.push("Rejected proposals: " + reasons.join(", "));
+        }
         const pct = (a: number, b: number) => b > 0 ? `${Math.round(a / b * 100)}%` : "-";
         const avg = (a: number, b: number) => b > 0 ? (a / b).toFixed(1) : "-";
         for (const [reason, s] of this.stats) {

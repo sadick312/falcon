@@ -31,7 +31,7 @@ async function loadEngine() {
                 export { default as players } from "@core/logic/players/PlayerManager";
                 export { default as sim, SimulationOptions } from "@core/mod/simulation/MovementPhysicsSimulator";
                 export { default as items } from "@constants/items";
-                export { getFalconWasm, simSyncStats, simSyncConfig } from "./wasm/falconWasmCore";
+                export { syncSimWorldToWasm, getFalconWasm, simSyncStats, simSyncConfig } from "./wasm/falconWasmCore";
             `,
             resolveDir: src
         },
@@ -214,7 +214,12 @@ for (const [name, count, cx, cy] of scenes) {
         if (js.teleported) stats.teleported++;
         if (js.oneTicked) stats.oneTicked++;
         if (js.pitTrapped) stats.pitTrapped++;
-        assert.ok(close(vWasm.x, vJs.x) && close(vWasm.y, vJs.y), `victim write-back ${ctx}`);
+        for (const key of ["x", "y", "velX", "velY", "health", "slowMult", "spikeDamages"]) {
+            assert.ok(close(vWasm[key], vJs[key]), `victim ${key} ${ctx}: ${vWasm[key]} vs ${vJs[key]}`);
+        }
+        for (const key of ["skinIndex", "lockMove"]) {
+            assert.equal(vWasm[key], vJs[key], `victim ${key} ${ctx}`);
+        }
         total++;
     }
     console.log(`PASS wired simulate() WASM vs TS (${name}, ${CASES}/${CASES} identical results)`);
@@ -339,6 +344,18 @@ for (const [name, count, cx, cy] of scenes) {
     const d = Object.fromEntries(Object.keys(simSyncStats).map(k => [k, simSyncStats[k] - before[k]]));
     console.log(`  world sync: ${JSON.stringify(d)}`);
     assert.ok(d.full > 0 && d.patched > 0 && d.unchanged > 0, "churn test must exercise full, patched and unchanged sync paths");
+}
+
+{
+    const list = world.pool.simObjects.slice();
+    const version = world.pool.simVersion;
+    const full = simSyncStats.full;
+    assert.ok(engine.syncSimWorldToWasm(list, version));
+    assert.ok(engine.syncSimWorldToWasm(list, version));
+    assert.equal(simSyncStats.full, full + 1);
+    assert.ok(engine.syncSimWorldToWasm(world.pool.simObjects, version));
+    assert.equal(simSyncStats.full, full + 2);
+    console.log("PASS distinct worlds sharing the same version, repeated sync cached");
 }
 
 if (BENCH) {
