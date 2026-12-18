@@ -165,6 +165,15 @@ export default class SimulationProjectile implements Entity {
         this.range = 0;
     }
 
+    /**
+     * The server checks [P0, P0+s] on the spawn update without moving (skipMov), so by the time the add packet
+     * arrives that segment is done. Moving once here makes the next update() check the segment the server checks
+     * next, so projDamages predicts the next update instead of one update late.
+     */
+    skipSpawnSegment(dt: number = ScriptConfig.SERVER_UPDATE_SPEED) {
+        if (this.active && Number.isFinite(dt) && dt > 0) this.handleMovement(dt);
+    }
+
     update(dt: number = ScriptConfig.SERVER_UPDATE_SPEED) {
         if (!this.active || !Number.isFinite(dt) || dt <= 0) return;
         const travel = Math.min(this.range, this.speed * dt);

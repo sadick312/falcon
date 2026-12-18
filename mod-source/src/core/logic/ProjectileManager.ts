@@ -181,12 +181,15 @@ export default class ProjectileManager {
         }
 
         // did not assign source to projectile so just assume it is enemy
-        const simProj = this.simulationProjectiles.get(sid);
+        let simProj = this.simulationProjectiles.get(sid);
         if (!simProj) {
-            this.simulationProjectiles.add(new SimulationProjectile(sid, indx, x, y, dir, speed, range, layer, owner));
+            simProj = new SimulationProjectile(sid, indx, x, y, dir, speed, range, layer, owner);
+            this.simulationProjectiles.add(simProj);
         } else {
             simProj.init(indx, x, y, dir, speed, range, layer, owner);
         }
+        // Only shots that can hit us: our own and allied shots keep the timing ProjectileSyncer is tuned to.
+        if (owner === -1 || !Client.isFriendly(owner)) simProj.skipSpawnSegment();
 
         const hadProj = this.projectiles.get(sid);
         if (hadProj) {

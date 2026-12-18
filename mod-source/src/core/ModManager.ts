@@ -153,6 +153,15 @@ export default class ModManager {
         s.breakerInternal.replaceTrap = d.breakerInternal.replaceTrap;
         s.breakerInternal.trapBreakFaster = d.breakerInternal.trapBreakFaster;
         s.breakerInternal.isConsidering = d.breakerInternal.isConsidering;
+        s.breakerInternal.targetSid = d.breakerInternal.targetSid;
+        s.breakerInternal.targetHp = d.breakerInternal.targetHp;
+        s.breakerInternal.decision = d.breakerInternal.decision;
+        s.breakerInternal.reason = d.breakerInternal.reason;
+        s.breakerInternal.weapon = d.breakerInternal.weapon;
+        s.breakerInternal.tankRisk = d.breakerInternal.tankRisk;
+        s.breakerInternal.tankSafe = d.breakerInternal.tankSafe;
+        s.breakerInternal.estBreakTicks = d.breakerInternal.estBreakTicks;
+        s.breakerInternal.planRuns = d.breakerInternal.planRuns;
 
         s.healingInternal.healthAfterDamage = d.healingInternal.healthAfterDamage;
         s.healingInternal.willDieIfDoNothing = d.healingInternal.willDieIfDoNothing;
@@ -202,7 +211,10 @@ export default class ModManager {
             healingUsed: 9999,
             effectiveBatchWindow: -.5,
             realBatchWindow: -.5,
-            breakerInternal: { replaceSpike: false, replaceTrap: false, trapBreakFaster: false, isConsidering: false },
+            breakerInternal: {
+                replaceSpike: false, replaceTrap: false, trapBreakFaster: false, isConsidering: false,
+                targetSid: -1, targetHp: 0, decision: "none", reason: "", weapon: -1, tankRisk: 0, tankSafe: true, estBreakTicks: -1, planRuns: 0
+            },
             trapHitState: -1,
             healingInternal: { healthAfterDamage: -676767, willDieIfDoNothing: true, alreadyForcedHat: false, empDamage: 6967, healthAfterSoldier: Infinity, currentHealth: 0, expectedDamage: 0 },
             spikeTickPot: { amount: 1000, resetTicks: -1, resolveOccurances: 1000, hasOccuredBefore: false, currentMax: 1000, reset: false, max: 1000, lastOccured: 67 },

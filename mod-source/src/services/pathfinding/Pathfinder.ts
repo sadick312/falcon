@@ -3,6 +3,7 @@ import ObjectManager from "@core/logic/ObjectManager.js";
 import PlayerManager from "@core/logic/players/PlayerManager.js";
 import { Point } from "@mod-types/index";
 import { PLAYER_RADIUS } from "@utils/geometry/placeDistance";
+import hurtsMe from "@core/mod/defense/utils/hurtsMe";
 import { getFalconWasmModule } from "../../wasm/falconWasmBytes";
 import PathfindWorker from "./Pathfinder.worker.js";
 
@@ -11,6 +12,7 @@ export default class Pathfinder {
     private static readonly DOUBLE_CELL_SIZE = this.CELL_SIZE * 2;
 
     private static readonly PADDING = 10;
+    private static readonly HAZARD_MARGIN = 5;
     private static GRID_BOUNDS_BUFFER = [0, 0, 0, 0];
 
     private static worker: Worker | undefined;
@@ -245,6 +247,8 @@ export default class Pathfinder {
             if (!obj || obj.ignoreCollision) continue;
 
             this.markGrid(grid, gridBounds, obj, obj.getScale() + this.CELL_SIZE, 1);
+            // Cells where our body would touch a spike that hurts us cost extra (never block), so routes keep clear when they can.
+            if (hurtsMe(obj)) this.markGrid(grid, gridBounds, obj, obj.getScale() + PLAYER_RADIUS + this.HAZARD_MARGIN, 2);
         }
 
         const players = PlayerManager.players.visible.all;

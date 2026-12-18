@@ -11,7 +11,9 @@ import getDir from "@utils/angle/getDir";
 import getDist from "@utils/geometry/getDist";
 import getDistSq from "@utils/geometry/getDistSq";
 import withinDist from "@utils/geometry/withinDist";
+import lineInCircle from "@utils/geometry/lineInCircle";
 import { PLAYER_RADIUS } from "@utils/geometry/placeDistance";
+import hurtsMe from "@core/mod/defense/utils/hurtsMe";
 import Pathfinder from "../../../../services/pathfinding/Pathfinder";
 import { computePushVectorWasm } from "../../../../wasm/falconWasmCore";
 
@@ -37,6 +39,24 @@ export default class AutoPusher {
     private static readonly PIN_BACKING_RADIUS_SQ = 145 * 145;
     private static readonly GAP_PENALTY_WEIGHT = 45;
     private static readonly RING_ORBIT_RADIUS = 96;
+    /** A new trapped enemy must be this much closer than the current target before we switch. */
+    private static readonly TARGET_SWITCH_MARGIN = 60;
+    /** Alignment bonus for the orbit side picked last tick, so near-equal sides do not flip every tick. */
+    private static readonly ORBIT_SIDE_HYSTERESIS = 0.25;
+    /** Orbit points inside a spike that hurts us lose this much alignment (alignment is in [-1, 1]). */
+    private static readonly ORBIT_HAZARD_PENALTY = 2;
+    /** How far ahead the next step is checked against spikes that hurt us (about one tick at full speed). */
+    private static readonly STEER_LOOKAHEAD = 40;
+    private static readonly STEER_OFFSETS = [0.4, 0.8, 1.2];
+    private static readonly PATH_GOAL_TOLERANCE = 35;
+    /** Far goals need less precision: the path only has to bring us into direct-push range. */
+    private static readonly PATH_GOAL_TOLERANCE_RATIO = 0.3;
+    /** After an empty A* answer, wait this many ticks before asking again. */
+    private static readonly PATH_RETRY_TICKS = 3;
+    /** Walk straight at the goal for at most this many ticks while the first path is computed. */
+    private static readonly PATH_PENDING_FALLBACK_TICKS = 3;
+    private static readonly STUCK_TICKS = 4;
+    private static readonly STUCK_MOVE_SQ = 2 * 2;
 
     private static readonly pushVectorBuf = new Vec2(0, 0);
     private static readonly enemyToCenterBuf = new Vec2(0, 0);
@@ -44,6 +64,14 @@ export default class AutoPusher {
     private static readonly moveTargetBuf: Point = { x: 0, y: 0 };
     private static readonly ringAnglesBuf = new Float64Array(16);
     private static readonly localSpikesBuf: GameObject[] = [];
+    private static readonly steerEndBuf: Point = { x: 0, y: 0 };
+    private static readonly lastPathPos: Point = { x: NaN, y: NaN };
+    /** -1 or 1 once refineTarget picked a side around the enemy; 0 until then. Kept until the target changes. */
+    private static orbitSide = 0;
+    private static pathIndex = 0;
+    private static pathRetryTick = -Infinity;
+    private static pendingSinceTick = 0;
+    private static stuckTicks = 0;
     /** Route the push-vector weighting loop through Rust/WASM. */
     static useWasm = true;
     /** Below this many local spikes the JS loop is as fast as the WASM call (see tests/autopush-wasm.mjs --bench). */
@@ -55,6 +83,63 @@ export default class AutoPusher {
 
     private static commitDir(dir: number | null) {
         this.moveDir = dir;
+    }
+
+    /** commit(), but the step is turned away from spikes that would hurt us; null when every turn would. */
+    private static commitSafe(playerPos: Point, target: Point) {
+        this.moveDir = this.steerAwayFromHazards(playerPos, getDir(target, playerPos));
+    }
+
+    private static steerAwayFromHazards(playerPos: Point, dir: number): number | null {
+        const spikes = ObjectManager.pool.allSpikes;
+        if (!spikes.length || !this.stepHitsHazard(playerPos, dir, spikes)) return dir;
+
+        // Try the remembered orbit side first so the turn does not alternate left/right between ticks.
+        const side = this.orbitSide || 1;
+        const offsets = this.STEER_OFFSETS;
+        for (let i = 0; i < offsets.length; i++) {
+            const first = dir + offsets[i] * side;
+            if (!this.stepHitsHazard(playerPos, first, spikes)) return first;
+            const second = dir - offsets[i] * side;
+            if (!this.stepHitsHazard(playerPos, second, spikes)) return second;
+        }
+        return null;
+    }
+
+    private static stepHitsHazard(playerPos: Point, dir: number, spikes: readonly GameObject[]): boolean {
+        const cos = Math.cos(dir);
+        const sin = Math.sin(dir);
+        const lookahead = this.STEER_LOOKAHEAD;
+        const end = this.steerEndBuf;
+        end.x = playerPos.x + cos * lookahead;
+        end.y = playerPos.y + sin * lookahead;
+
+        for (let i = 0, len = spikes.length; i < len; i++) {
+            const spike = spikes[i];
+            if (!spike.active || spike.isGhost) continue;
+            const reach = PLAYER_RADIUS + spike.getScale();
+            const dx = spike.x - playerPos.x;
+            const dy = spike.y - playerPos.y;
+            const near = lookahead + reach;
+            if (dx * dx + dy * dy > near * near) continue;
+            // Moving sideways or away never brings us deeper into it (also lets us leave one we already touch).
+            if (dx * cos + dy * sin <= 0) continue;
+            if (hurtsMe(spike) && lineInCircle(playerPos, end, spike, reach)) return true;
+        }
+        return false;
+    }
+
+    private static hazardAt(x: number, y: number): boolean {
+        const spikes = ObjectManager.pool.allSpikes;
+        for (let i = 0, len = spikes.length; i < len; i++) {
+            const spike = spikes[i];
+            if (!spike.active || spike.isGhost) continue;
+            const reach = PLAYER_RADIUS + spike.getScale();
+            const dx = spike.x - x;
+            const dy = spike.y - y;
+            if (dx * dx + dy * dy <= reach * reach && hurtsMe(spike)) return true;
+        }
+        return false;
     }
 
     private static resetState() {
@@ -95,7 +180,7 @@ export default class AutoPusher {
 
         if (nearestEnemy?.trap?.active && !nearestEnemy.trap.isGhost) {
             if ((this.currentPath.length && nearestEnemy === previousEnemy && nearestEnemy.trap === this.pathTrap) || withinDist(nearestEnemy.real_position, playerPos, range)) {
-                return nearestEnemy;
+                return this.stickyTarget(nearestEnemy, previousEnemy, playerPos, range);
             }
         }
 
@@ -129,7 +214,19 @@ export default class AutoPusher {
             }
         }
 
-        return bestEnemy;
+        return this.stickyTarget(bestEnemy, previousEnemy, playerPos, range);
+    }
+
+    // Two trapped enemies at about the same distance swap "nearest" every few ticks; each swap reset the
+    // path and the orbit side. Keep the current target unless the new one is clearly better.
+    private static stickyTarget(choice: Player | null, previous: Player | undefined, playerPos: Point, range: number): Player | null {
+        if (!choice?.trap || !previous || previous === choice) return choice;
+        const trap = previous.trap;
+        if (!trap?.active || trap.isGhost || !ModManager.enemyData.all.includes(previous)) return choice;
+        const previousDist = getDist(previous.real_position, playerPos);
+        if (previousDist > range) return choice;
+        if (this.hasNearbySpike(choice, choice.trap) && !this.hasNearbySpike(previous, trap)) return choice;
+        return previousDist <= getDist(choice.real_position, playerPos) + this.TARGET_SWITCH_MARGIN ? previous : choice;
     }
 
     private static collectRingTraps(enemyPos: Point, enemy: Player) {
@@ -432,7 +529,8 @@ export default class AutoPusher {
             const origTargetX = target.x;
             const origTargetY = target.y;
 
-            let bestAlignment = moveAlignment;
+            let bestScore = -Infinity;
+            let bestSide = 0;
 
             for (let i = -1; i <= 1; i += 2) {
                 const angle = angleFromEnemyToPlayer + Math.PI / 2 * i;
@@ -443,13 +541,23 @@ export default class AutoPusher {
                 const tdy = origTargetY - tmpY;
                 const tMag = Math.sqrt(tdx * tdx + tdy * tdy);
                 const alignment = tMag === 0 ? 0 : (tdx * pushDirX + tdy * pushDirY) / tMag;
+                if (!(alignment > moveAlignment)) continue;
 
-                if (alignment > bestAlignment) {
+                // Both sides are often within noise of each other when we stand right behind the spike:
+                // remember the side we took, and never walk around through a spike that hurts us.
+                let score = alignment;
+                if (i === this.orbitSide) score += this.ORBIT_SIDE_HYSTERESIS;
+                if (this.hazardAt(tmpX, tmpY)) score -= this.ORBIT_HAZARD_PENALTY;
+
+                if (score > bestScore) {
                     target.x = tmpX;
                     target.y = tmpY;
-                    bestAlignment = alignment;
+                    bestScore = score;
+                    bestSide = i;
                 }
             }
+
+            if (bestSide !== 0) this.orbitSide = bestSide;
         }
     }
 
@@ -461,9 +569,31 @@ export default class AutoPusher {
     private static resetPath() {
         this.generation++;
         this.pathRequestPending = false;
-        if (this.currentPath.length) this.currentPath.length = 0;
+        this.leavePathMode();
         this.stopTicks = 0;
         this.pathTrap = undefined;
+        this.orbitSide = 0;
+        this.pathRetryTick = -Infinity;
+    }
+
+    private static leavePathMode() {
+        if (this.currentPath.length) this.currentPath.length = 0;
+        this.pathIndex = 0;
+        this.stuckTicks = 0;
+        this.lastPathPos.x = NaN;
+    }
+
+    /** Walking a path but not moving for STUCK_TICKS ticks. Pushing a trapped enemy stands still on purpose; that never gets here. */
+    private static isStuck(pos: Point): boolean {
+        const last = this.lastPathPos;
+        const moved = !(getDistSq(pos, last) <= this.STUCK_MOVE_SQ); // NaN (first tick on the path) counts as moved
+        last.x = pos.x;
+        last.y = pos.y;
+        if (moved || Client.player.trap) {
+            this.stuckTicks = 0;
+            return false;
+        }
+        return ++this.stuckTicks >= this.STUCK_TICKS;
     }
 
     static reset() {
@@ -485,41 +615,61 @@ export default class AutoPusher {
         if (generation !== this.generation) return;
         this.pathRequestPending = false;
         if (!this.findingPath || this.targetEnemy !== enemy || enemy.trap !== trap || !trap.active || trap.isGhost || Input.keys["ShiftLeft"] || !Menu.getValue("autoPush")) return;
-        if (path?.length) this.currentPath = path;
+        if (path?.length) {
+            this.currentPath = path;
+            this.pathIndex = 0;
+            this.stuckTicks = 0;
+        } else {
+            // No route (boxed in, goal inside objects, worker timeout): retry later instead of running A* every tick.
+            this.pathRetryTick = ModManager.tick + this.PATH_RETRY_TICKS;
+        }
     }
 
     private static pathfind(start: Point, goal: Point, enemy: Player, trap: GameObject) {
         const activityList = ModManager.activityList;
-        // Only create a promise when actually dispatching work to the worker.
-        if (!this.currentPath.length || !withinDist(this.currentPath[this.currentPath.length - 1], goal, 35)) {
-            this.currentPath.length = 0;
-            this.findingPath = true;
-            activityList.push("calculatingPath");
-            if (!this.pathRequestPending) void this.requestPath(start, goal, enemy, trap);
-            return false;
-        }
-
+        const tick = ModManager.tick;
         const path = this.currentPath;
 
-        let closestNode: Point | undefined;
-        let closestNodeIndex = -1;
+        if (path.length && this.isStuck(start)) {
+            // Recovery: the route runs through something we cannot pass (a player, an object the grid missed). Re-plan from here.
+            this.leavePathMode();
+            activityList.push("autoPushStuck");
+        }
+
+        // Reuse the current path while its end is still near the goal; the goal drifts a little every tick.
+        const tolerance = Math.max(this.PATH_GOAL_TOLERANCE, getDist(start, goal) * this.PATH_GOAL_TOLERANCE_RATIO);
+        const fresh = path.length > 0 && withinDist(path[path.length - 1], goal, tolerance);
+        if (!fresh && !this.pathRequestPending && tick >= this.pathRetryTick) {
+            this.pendingSinceTick = tick;
+            void this.requestPath(start, goal, enemy, trap);
+        }
+        if (this.pathRequestPending) this.findingPath = true;
+
+        if (!path.length) {
+            // The first answer normally lands before the next tick: keep heading for the goal meanwhile instead of
+            // handing the move back to the keyboard (a one-tick stop). No answer for a while, or no route: hand it back.
+            if (!this.pathRequestPending || tick - this.pendingSinceTick > this.PATH_PENDING_FALLBACK_TICKS) return false;
+            activityList.push("calculatingPath");
+            this.commitSafe(start, goal);
+            return true;
+        }
+
+        // A stale path is still walked while its replacement is computed. Progress only moves forward,
+        // so two nodes at the same distance cannot pull us back and forth.
+        let closestNodeIndex = this.pathIndex < path.length ? this.pathIndex : 0;
         let closestDistanceSq = Infinity;
-
-        for (let i = 0, len = path.length; i < len; i++) {
-            const node = path[i];
-            const distanceSq = getDistSq(start, node);
-
+        for (let i = closestNodeIndex, len = path.length; i < len; i++) {
+            const distanceSq = getDistSq(start, path[i]);
             if (distanceSq < closestDistanceSq) {
-                closestNode = node;
                 closestNodeIndex = i;
                 closestDistanceSq = distanceSq;
                 if (distanceSq === 0) break;
             }
         }
+        this.pathIndex = closestNodeIndex;
 
-        if (!closestNode) return false;
-
-        const targetNode = path[closestNodeIndex + 1] ?? closestNode;
+        // Past the last node: walk to the goal itself, not back onto the node.
+        const targetNode = path[closestNodeIndex + 1] ?? goal;
 
         activityList.push("pathfindingAutoPush");
         this.commit(start, targetNode);
@@ -573,11 +723,11 @@ export default class AutoPusher {
                         return;
                     }
 
-                    if (this.currentPath.length) this.currentPath.length = 0;
+                    this.leavePathMode();
                     this.autoPushing = true;
                     activityList.push("multiTrapRingChain");
                     this.refineTarget(playerPos, enemyPos, pushVector, target);
-                    this.commit(playerPos, target);
+                    this.commitSafe(playerPos, target);
                     return;
                 }
             }
@@ -599,11 +749,11 @@ export default class AutoPusher {
                     return;
                 }
 
-                if (this.currentPath.length) this.currentPath.length = 0;
+                this.leavePathMode();
                 this.ringHoldActive = true;
                 this.autoPushing = true;
                 activityList.push("multiTrapRingHold");
-                this.commit(playerPos, target);
+                this.commitSafe(playerPos, target);
             }
             return;
         }
@@ -629,12 +779,12 @@ export default class AutoPusher {
             return;
         }
 
-        if (this.currentPath.length) this.currentPath.length = 0;
+        this.leavePathMode();
         this.theSpike = closestSpike;
         this.autoPushing = true;
 
         activityList.push(ringMode ? "multiTrapRingPush" : "autoPush");
         this.refineTarget(playerPos, enemyPos, pushVector, target);
-        this.commit(playerPos, target);
+        this.commitSafe(playerPos, target);
     }
 }

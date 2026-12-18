@@ -24,7 +24,9 @@ const compile = file => {
 
 const TICK_MS = 111;
 
-function fixture({ weapons, ownsTank = true, enemy = null, spikeAt = null, trapAt = 0, threat = 0, options: extra = {}, modules = [], loadModules = [], sureKill = false }) {
+// threat: damage the healer counts (DefenseSystem.state.totalDamage). tankExtra: worst case on Tank Gear the healer
+// does not count (state.tankExtra, e.g. a Bull Polearm one step out of plain reach).
+function fixture({ weapons, ownsTank = true, enemy = null, spikeAt = null, trapAt = 0, threat = 0, tankExtra = 0, options: extra = {}, modules = [], loadModules = [], sureKill = false }) {
     const imports = {};
     function provide(name, value, named = {}) {
         Object.assign(imports[name] ??= {}, { __esModule: true, default: value }, named);
@@ -121,6 +123,7 @@ function fixture({ weapons, ownsTank = true, enemy = null, spikeAt = null, trapA
     load("core/utils/TickArbiter");
     const pcm = load("core/logic/players/core/PlayerCombatManager");
     const breakerUtils = load("core/mod/defense/utils/BreakerUtils");
+    load("core/mod/defense/utils/BreakPlanner");
     const objectBreaker = load("core/mod/defense/modules/ObjectBreaker");
     const autoBreaker = load("core/mod/defense/modules/AutoBreaker");
     const core = "core/mod/combat/core/";
@@ -139,7 +142,10 @@ function fixture({ weapons, ownsTank = true, enemy = null, spikeAt = null, trapA
         // PlayerStateManager.checkPlayer: trapped while within 50.5 of an active enemy trap
         player.trap = pool.allTraps.find(t => Math.hypot(t.x - player.real_position.x, t.y - player.real_position.y) <= 50.5);
     };
-    defense.scanEnvironment = () => (defense.state.totalDamage = threat);
+    defense.scanEnvironment = () => {
+        defense.state.totalDamage = threat;
+        defense.state.tankExtra = tankExtra;
+    };
     defense.considerProjectiles = noop;
     attacks.moduleList = modules.map(m => typeof m === "function" ? m(imports) : m);
 
@@ -227,12 +233,13 @@ function play(setup, ticks = 20) {
     return { f, log, wasted, swings, brokeAt, maxGap };
 }
 
-const W = { GH: 10, POLEARM: 5, KATANA: 3 };
+const W = { GH: 10, POLEARM: 5, KATANA: 3, DAGGERS: 7 };
 {
     const probe = fixture({ weapons: [5, 10] });
     W.GH = probe.WEAPON_ID_MAP.GREAT_HAMMER;
     W.POLEARM = probe.WEAPON_ID_MAP.POLEARM;
     W.KATANA = probe.WEAPON_ID_MAP.KATANA;
+    W.DAGGERS = probe.WEAPON_ID_MAP.DAGGERS;
 }
 
 const ENEMY = () => ({ dist: 90, weapons: [W.POLEARM, W.GH] });
@@ -264,7 +271,12 @@ const extraCases = {
     "GH + Katana, defense forces Soldier": { weapons: [W.KATANA, W.GH], enemy: ENEMY(), threat: 110 },
     "GH + Katana, enemy near, adjacent spike": { weapons: [W.KATANA, W.GH], enemy: ENEMY(), spikeAt: Math.PI / 2 },
     "Polearm only, no enemy": { weapons: [W.POLEARM] },
-    "Katana only, no enemy": { weapons: [W.KATANA] }
+    "Katana only, no enemy": { weapons: [W.KATANA] },
+    "Great Hammer + Daggers (double hit)": { weapons: [W.DAGGERS, W.GH] },
+    // Logged deaths: a shot in flight (25) and a Bull Polearm from one step out of plain reach (79.65) on 100 HP.
+    // The healer does not force Soldier, but Tank Gear is unsafe.
+    "Tank risk only (Bull Polearm + shot in flight)": { weapons: [W.POLEARM, W.GH], enemy: ENEMY(), threat: 25, tankExtra: 79.65 },
+    "GH + Katana, Tank risk only": { weapons: [W.KATANA, W.GH], enemy: ENEMY(), threat: 25, tankExtra: 79.65 }
 };
 Object.assign(cases, attackerCases, extraCases);
 
@@ -311,7 +323,8 @@ const line = (name, r) => `${name}: wasted ${r.wasted}, swings ${r.swings}, brok
 
 // Rule 1: no threat, so no ready tick may pass without a hit.
 for (const name of ["no enemy near (GH + Polearm)", "one-shot enemy near, defense lets Tank, no spike", "Tank Gear not owned",
-    "Great Hammer + Katana (double hit)", "Great Hammer + Polearm", "Polearm only, no enemy", "Katana only, no enemy"]) {
+    "Great Hammer + Katana (double hit)", "Great Hammer + Polearm", "Polearm only, no enemy", "Katana only, no enemy",
+    "Great Hammer + Daggers (double hit)", "Tank risk only (Bull Polearm + shot in flight)", "GH + Katana, Tank risk only"]) {
     assert.equal(results[name].wasted, 0, `${name}: wasted ready ticks`);
     console.log("PASS: " + line(name, results[name]));
 }
@@ -344,16 +357,114 @@ for (const name of ["one-shot enemy near, defense lets Tank, adjacent spike", "o
     assert.ok(r.brokeAt !== -1 && r.brokeAt <= 6, `GH + Katana broke at tick ${r.brokeAt}`);
     assert.ok(r.log.some(t => t.hit?.length && t.weapon === W.KATANA), "Katana chip hit the trap");
     console.log("PASS: GH + Katana double hit breaks the trap by tick 6");
+    const d = results["Great Hammer + Daggers (double hit)"];
+    assert.ok(d.brokeAt !== -1 && d.brokeAt <= 6, `GH + Daggers broke at tick ${d.brokeAt}`);
+    assert.ok(d.log.some(t => t.hit?.length && t.weapon === W.DAGGERS), "Daggers chip hit the trap");
+    console.log("PASS: GH + Daggers double hit breaks the trap by tick 6");
+    // With the Great Hammer, the trap breaker's primary helper is Katana or Daggers only (Polearm needs poison +
+    // 4 shame, the spike-defense double hit kept from before).
+    for (const name of ["no enemy near (GH + Polearm)", "Great Hammer + Polearm", "Tank risk only (Bull Polearm + shot in flight)"])
+        assert.ok(!results[name].log.some(t => t.hit?.length && t.weapon === W.POLEARM), `${name}: Polearm is not a chip weapon`);
+    console.log("PASS: Polearm never chips the trap next to a Great Hammer");
 }
 
-// Hold-off (user report 2026-12-10): with the threat kept up, wait at most MAX_HOLD_OFF_TICKS (2) for Tank once,
-// then hit with Soldier on every ready tick (underPressure).
-{
-    const r = results["one-shot enemy near, defense forces Soldier (Tank unusable)"];
-    assert.deepEqual(hitTicks(r), [2, 7, 12, 17], "one 2-tick hold-off, then a hit on every ready tick");
-    assert.ok(r.log.every(t => t.hat !== 40), "Soldier stays on while defense needs it");
-    console.log("PASS: forced Soldier holds off once (2 ticks), then hits on every ready tick");
+// Tank risk the healer does not count (Bull Polearm one step out of reach + a shot in flight = 104.65 on 100 HP):
+// no Tank Gear, Soldier hits on every ready tick, and no Katana chip that only costs a Hammer tick.
+for (const name of ["Tank risk only (Bull Polearm + shot in flight)", "GH + Katana, Tank risk only"]) {
+    const r = results[name];
+    assert.ok(r.log.every(t => t.hat !== 40), `${name}: no Tank Gear while it is unsafe`);
+    assert.equal(hitTicks(r)[0], 0, `${name}: first hit on the first ready tick`);
+    assert.ok(!r.log.some(t => t.hit?.length && t.weapon === W.KATANA), `${name}: no Katana chip under Soldier`);
 }
+console.log("PASS: Tank risk: Soldier on every hit, no wait, no useless chip");
+
+// A new trap (new sid) starts clean: anti pre-hit memory from the last trap is dropped.
+{
+    const f = fixture({ weapons: [W.POLEARM, W.GH] });
+    for (let i = 0; i < 20 && f.trap.active; i++) f.tick();
+    assert.ok(!f.trap.active, "first trap broken");
+    f.autoBreaker.antiPreHitRejects = 3;
+    f.autoBreaker.lastRejectedTank = f.mod.tick;
+    const GameObject = f.imports.GameObject.default;
+    const next = new GameObject(f.player.real_position.x + 10, f.player.real_position.y, 0, f.items.list[f.LIST_ID_MAP.PIT_TRAP].scale, 1, f.LIST_ID_MAP.PIT_TRAP, 2);
+    next.sid = 300;
+    f.objects.push(next);
+    // The Hammer is still reloading from the last hit: wait until it is ready, then the first ready tick must hit.
+    let firstHit = -1;
+    for (let i = 0; i < 12 && firstHit < 0; i++) if (f.tick().hit?.includes(next)) firstHit = i;
+    assert.equal(f.mod.brainState.breakerInternal.targetSid, 300, "breaker follows the new trap");
+    assert.equal(f.autoBreaker.antiPreHitRejects, 0, "anti pre-hit rejects reset on the new trap");
+    assert.equal(f.autoBreaker.lastRejectedTank, -Infinity, "last Tank rejection reset on the new trap");
+    assert.ok(firstHit >= 0 && firstHit <= 5, `new trap hit by the next Hammer cycle (tick ${firstHit})`);
+    console.log(`PASS: new trap sid resets the breaker state; first hit on it ${firstHit} ticks later`);
+}
+
+// Walk breaker (not trapped, enemy trap 60 px away) with a Bull tick due on every update: under a Tank risk the
+// hit goes out with Soldier, not Bull (HatSystem keeps the breaker's Soldier in "object breaking" mode before its
+// Bull tick); without the risk, Tank Gear. The control run (trap out of reach) shows the Bull tick is live.
+{
+    const walk = (tankExtra, trapDist) => {
+        const f = fixture({ weapons: [W.POLEARM, W.GH], enemy: ENEMY(), threat: 25, tankExtra });
+        f.trap.x = f.player.real_position.x + trapDist;
+        f.trap.y = f.player.real_position.y;
+        f.player.shameCount = 1;
+        const out = { hitHats: [], hats: [] };
+        for (let i = 0; i < 6; i++) {
+            f.player.bullTick = f.mod.serverTick + 1; // HatSystem.canTick: (serverTick - bullTick) % 9 === 0
+            const t = f.tick();
+            assert.ok(!t.trapped, "walk breaker case: not trapped");
+            out.hats.push(t.hat);
+            if (t.activity.includes("objectBreaker") && t.hit?.includes(f.trap)) out.hitHats.push(t.hat);
+        }
+        return { ...out, H: f.STORE_HAT_MAP };
+    };
+    const risky = walk(79.65, 60), safe = walk(0, 60), control = walk(0, 1000);
+    const H = risky.H;
+    assert.ok(control.hats.includes(H.BULL_HELMET), `control: Bull tick is live (hats ${control.hats})`);
+    assert.ok(risky.hitHats.length >= 2 && risky.hitHats.every(h => h === H.SOLDIER_HELMET), `Tank risk: walk breaker hits in Soldier (${risky.hitHats})`);
+    assert.ok(safe.hitHats.length >= 2 && safe.hitHats.every(h => h === H.TANK_GEAR), `no risk: walk breaker hits in Tank Gear (${safe.hitHats})`);
+    console.log(`PASS: walk breaker: Soldier under Tank risk even on a Bull tick (${risky.hitHats}), Tank Gear without it (${safe.hitHats})`);
+}
+
+// Daggers out of reach of the target (65 range vs the Hammer's 75): no chip, the Hammer plans alone.
+{
+    const f = fixture({ weapons: [W.DAGGERS, W.GH] });
+    const ab = f.autoBreaker, target = ab.targetObject, p = f.player.real_position;
+    ab.useKatana = false;
+    target.scale = 50;
+    target.y = p.y;
+    target.x = p.x + target.scale + 60;
+    assert.equal(ab.chipWeapon(f.player, W.GH), W.DAGGERS, "Daggers in reach: chip");
+    target.x = p.x + target.scale + 69;
+    assert.equal(ab.chipWeapon(f.player, W.GH), -1, "Daggers out of reach: no chip");
+    assert.ok(f.breakerUtils.getObjectAttackDistance(f.player, target, f.items.weapons[W.GH].range - 1), "the Hammer still reaches");
+    console.log("PASS: Daggers out of reach never chip; the Hammer still breaks");
+}
+
+// The trap is broken by someone else mid-escape: the breaker lets go on the next tick, no stale target, no throw.
+{
+    const f = fixture({ weapons: [W.POLEARM, W.GH] });
+    assert.ok(f.tick().hit?.includes(f.trap), "first Hammer hit on the trap");
+    f.trap.active = false;
+    for (let i = 0; i < 6; i++) {
+        const t = f.tick();
+        assert.ok(!t.trapped && !t.activity.includes("autoBreak"), `tick ${i}: no trap, breaker off (${t.activity})`);
+        assert.ok(!t.hit?.length, `tick ${i}: nothing left to hit`);
+    }
+    console.log("PASS: trap broken by someone else: breaker stops the next tick");
+}
+
+// Forced Soldier: defense forbids Tank and no later Tank window is verified, so waiting cannot be shown to help.
+// Hit with Soldier on every ready tick from the first one (old: a 2-tick tank hold-off first, [2, 7, 12, 17]).
+for (const name of ["one-shot enemy near, defense forces Soldier (Tank unusable)", "GH + Katana, defense forces Soldier"]) {
+    const r = results[name];
+    assert.equal(r.wasted, 0, `${name}: no tank hold-off, wasted ${r.wasted}`);
+    assert.equal(hitTicks(r)[0], 0, `${name}: first hit on the first ready tick`);
+    assert.ok(r.log.every(t => t.hat !== 40), `${name}: Soldier stays on while defense needs it`);
+    assert.ok(!r.log.some(t => t.activity.includes("tankHoldOff")), `${name}: no tankHoldOff`);
+}
+assert.deepEqual(hitTicks(results["one-shot enemy near, defense forces Soldier (Tank unusable)"]), [0, 5, 10, 15], "a Soldier hit every Hammer cycle");
+console.log("PASS: forced Soldier hits on every ready tick, no tank hold-off");
 
 // Anti pre-hit with a spike next to us: at most one held tick before each hit.
 {

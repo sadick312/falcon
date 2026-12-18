@@ -208,7 +208,10 @@ export default class PacketReplayer {
         canPlaceOnMe: false,
         pingTime: -100,
         shameCount: 67,
-        breakerInternal: { replaceSpike: false, replaceTrap: false, trapBreakFaster: false, isConsidering: false },
+        breakerInternal: {
+            replaceSpike: false, replaceTrap: false, trapBreakFaster: false, isConsidering: false,
+            targetSid: -1, targetHp: 0, decision: "none", reason: "", weapon: -1, tankRisk: 0, tankSafe: true, estBreakTicks: -1, planRuns: 0
+        },
         packets: 1000000,
         healingUsed: 10000,
         totalDamage: 10000,
@@ -297,6 +300,12 @@ export default class PacketReplayer {
                     `health: ${state.healingInternal.currentHealth}\n` +
                     `totalDamage: ${state.totalDamage.toFixed(2)}\n` +
                     `breakerInternal: { ${!state.breakerInternal.isConsidering ? `` : `rSpike: ${state.breakerInternal.replaceSpike}, rTrap: ${state.breakerInternal.replaceTrap}, tBreakFaster: ${state.breakerInternal.trapBreakFaster}`} }\n` +
+                    // Older logs have no planner fields.
+                    (state.breakerInternal.decision === undefined || state.breakerInternal.decision === "none" ? `` :
+                        `breaker: { sid: ${state.breakerInternal.targetSid}, hp: ${state.breakerInternal.targetHp?.toFixed(1)}, ${state.breakerInternal.decision}` +
+                        `${state.breakerInternal.reason ? `/${state.breakerInternal.reason}` : ``}, wpn: ${state.breakerInternal.weapon}, ` +
+                        `tankRisk: ${state.breakerInternal.tankRisk?.toFixed(1)}${state.breakerInternal.tankSafe ? `` : ` UNSAFE`}, ` +
+                        `est: ${state.breakerInternal.estBreakTicks}, runs: ${state.breakerInternal.planRuns} }\n`) +
                     `healingInternal: { pDmg: ${state.healingInternal.expectedDamage}, hpADmg: ${state.healingInternal.healthAfterDamage}, fHat: ${state.healingInternal.alreadyForcedHat}, empDmg: ${state.healingInternal.empDamage}, hpAS: ${state.healingInternal.healthAfterSoldier}, willDie: ${state.healingInternal.willDieIfDoNothing} }\n` +
                     `spikeTickPot: { amt: ${state.spikeTickPot.amount}, max: ${state.spikeTickPot.currentMax}, res: ${state.spikeTickPot.resolveOccurances}, occured: ${state.spikeTickPot.hasOccuredBefore}, reTicks: ${state.spikeTickPot.resetTicks} }\n` +
                     `trapState: { is: ${state.isTrapped}, was: ${state.wasTrapped} }\n` +

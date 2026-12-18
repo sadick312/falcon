@@ -85,7 +85,8 @@ export default class AttackManager {
         if (!AutoPusher.autoPushing) return false;
 
         const theSpike = AutoPusher.theSpike;
-        const enemy = ModManager.enemyData.nearest;
+        // Multi-target push can drive an enemy that is not the nearest one.
+        const enemy = AutoPusher.targetEnemy ?? ModManager.enemyData.nearest;
 
         if (!enemy) return false; // shouldn't happen but to keep TS from screaming at me
         if (!theSpike) return false;

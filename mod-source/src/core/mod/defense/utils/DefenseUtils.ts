@@ -187,4 +187,17 @@ export default class DefenseUtils {
 
         return distSqBetween <= (totalRange * totalRange);
     }
+
+    /**
+     * Worst-case reach for the Tank Gear check: the extended reach isInRange uses for diamond Polearm, for every
+     * melee weapon. An enemy that walks one update while we are stuck can still land the hit Tank Gear would take.
+     */
+    static isInTankReach(player: Player, enemy: Player, weapon: WeaponFetchData) {
+        const wpnData = items.weapons[weapon.id];
+        if (!wpnData || typeof wpnData.projectile !== "undefined") return true;
+        const dtSq = ScriptConfig.SERVER_UPDATE_SPEED * ScriptConfig.SERVER_UPDATE_SPEED;
+        const move = (DefenseUtils.fastestWeaponSpeed(player) + DefenseUtils.fastestWeaponSpeed(enemy)) * 1.566 * dtSq * ScriptConfig.PLAYER_SPEED;
+        const totalRange = wpnData.range + 63 + move + 2;
+        return getDistSq(player.real_position, enemy.real_position) <= totalRange * totalRange || this.isInRange(player, enemy, weapon);
+    }
 }

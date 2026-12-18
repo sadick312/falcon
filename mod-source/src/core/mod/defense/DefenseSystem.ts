@@ -32,6 +32,7 @@ interface EnemyProcessResult {
     primaryDamage: number;
     hasRuby: boolean;
     hasSecondaryHitRecently: boolean;
+    tankWorst: number;
 }
 
 type KnockbackSimActions = [
@@ -45,6 +46,12 @@ export interface DefenseContext {
     empDamage: number;
     sources: string[];
     spikeThreats: number;
+    /**
+     * Damage next update could add on top of totalDamage if we wear Tank Gear: enemies that pattern recognition
+     * ignored or weighted down, Bull or Turret on any ready weapon, and enemies one walk away. Only for the Tank
+     * Gear check (see isTankSafe); the healer keeps using totalDamage.
+     */
+    tankExtra: number;
 }
 
 // moved to utils/SpikeTickPatternRec.ts; re-exported for existing importers (ModManager)
@@ -57,8 +64,19 @@ export default class DefenseSystem {
         totalDamage: 0,
         empDamage: 0,
         sources: [],
-        spikeThreats: 0
+        spikeThreats: 0,
+        tankExtra: 0
     };
+
+    /** Worst-case damage next update while wearing Tank Gear (no Soldier reduction). */
+    static tankRisk() {
+        return this.state.totalDamage + this.state.tankExtra;
+    }
+
+    /** Tank Gear can be worn next update without a lethal hit landing on it. */
+    static isTankSafe() {
+        return this.tankRisk() < Client.player.health;
+    }
 
     static isBeingBowInstaed = false;
     static alreadyHealed = false;
@@ -133,6 +151,7 @@ export default class DefenseSystem {
         if (justGotOutOfTrap || isPlacingOnMe) {
             state.canEMP = false;
             SpikeTickPatternRec.data.lastOccured = performance.now();
+            let spikeCounted = false;
 
             if (justGotOutOfTrap || justCanPlaceOnMe) {
                 const spikeTickThreat = (isPlacingOnMe && isLethalSpikeCombo) || justCanPlaceOnMe;
@@ -143,6 +162,7 @@ export default class DefenseSystem {
                 if (spikeTickThreat && SpikeTickPatternRec.process(!hasEnemyUseHammer, usePatternRec)) {
                     state.totalDamage += highestSpikeDamage;
                     state.sources.push(isLethalSpikeCombo ? "spikeTickSoldier" : "spikePlacement");
+                    spikeCounted = true;
                 } else if (!spikeTickThreat && !SpikeTickPatternRec.data.reset) {
                     activityList.push("resetSpikeTickPR");
                     SpikeTickPatternRec.process(true, usePatternRec);
@@ -150,7 +170,10 @@ export default class DefenseSystem {
             } else if (player.shameCount < Math.floor(Math.random() * 2) + 2) {
                 state.totalDamage += highestSpikeDamage;
                 state.sources.push("onMeSpike");
+                spikeCounted = true;
             }
+            // Pattern recognition and the random shame check may skip the healer, never a spike under Tank Gear.
+            if (isPlacingOnMe && !spikeCounted) state.tankExtra += highestSpikeDamage;
         } else if (performance.now() - SpikeTickPatternRec.data.lastOccured >= 5e3 && !SpikeTickPatternRec.data.reset) {
             activityList.push("resetSpikeTickPR+");
             SpikeTickPatternRec.process(true, usePatternRec);
@@ -160,8 +183,8 @@ export default class DefenseSystem {
     private static oldConsiderAutoBreakHit = false;
 
     // Consumed immediately by the caller, never stored in replay snapshots.
-    private static readonly enemyResult: EnemyProcessResult = { primaryDamage: 0, hasRuby: false, hasSecondaryHitRecently: false };
-    private static readonly noThreat: EnemyProcessResult = { primaryDamage: 0, hasRuby: false, hasSecondaryHitRecently: false };
+    private static readonly enemyResult: EnemyProcessResult = { primaryDamage: 0, hasRuby: false, hasSecondaryHitRecently: false, tankWorst: 0 };
+    private static readonly noThreat: EnemyProcessResult = { primaryDamage: 0, hasRuby: false, hasSecondaryHitRecently: false, tankWorst: 0 };
 
     private static processEnemy(
         enemy: Player,
@@ -226,6 +249,23 @@ export default class DefenseSystem {
         const effectivePrimary = primaryDamage + (primaryDamage > 0 && canThisEnemyPlaceOnMe ? highestSpikeDamage : 0);
 
         const hasDamage = primaryDamage > 0 || effectiveSecondary > 0;
+
+        // Tank Gear worst case: full weight, Bull or Turret (one hat per update, so the larger of the two),
+        // and reach after one walk. Logged deaths: Turret shot, then Bull Polearm from 206-232 px = 104.65 on Tank.
+        let tankWorst = 0;
+        if (HealerUtils.isReloadThreat(primary.reload, primary.reloadSpeed) && DefenseUtils.isInTankReach(player, enemy, primary)) {
+            const dmg = hasHammer ? items.weapons[WEAPON_ID_MAP.POLEARM].dmg : primary.dmg;
+            tankWorst = Math.max(dmg * 1.5, dmg + turretDamage);
+        }
+        if (!hasHammer && secondary.dmg > 0 && HealerUtils.isReloadThreat(secondary.reload, secondary.reloadSpeed) &&
+            DefenseUtils.isInLineOfSight(enemy, secondary) && DefenseUtils.isInTankReach(player, enemy, secondary)) {
+            const ranged = typeof items.weapons[secondary.id].projectile === "number";
+            const dmg = ranged ? secondary.dmg + turretDamage : Math.max(secondary.dmg * 1.5, secondary.dmg + turretDamage);
+            if (dmg > tankWorst) tankWorst = dmg;
+        }
+        if (tankWorst === 0) tankWorst = turretDamage;
+        let counted = 0;
+
         const profile = enemy.profilingData;
         if (PacketRecorder.isRecording()) {
             ModManager.brainState.randomHitStates.push({ sid: enemy.sid, hits: profile.randomHitAttacks });
@@ -240,6 +280,8 @@ export default class DefenseSystem {
             if (!confirmationHit) {
                 sources.push(`ignoredEnemy:${enemy.sid}`);
                 this.ignoredEnemySids.add(enemy.sid);
+                // Pattern recognition may skip the healer, never a lethal hit on Tank Gear.
+                state.tankExtra += tankWorst;
                 return this.noThreat;
             }
         }
@@ -267,21 +309,25 @@ export default class DefenseSystem {
 
             const weight = hasNotEvenAttacked ? (longestTickSinceHit > 18 ? .05 : .5) : 1;
             if (effectivePrimary >= effectiveSecondary) {
-                state.totalDamage += primaryDamage * weight;
+                counted = primaryDamage * weight;
+                state.totalDamage += counted;
                 // EMP can only remove the turret portion actually counted.
                 if (primaryIncludesTurret) state.empDamage += turretDamage * weight;
                 sources.push(hasNotEvenAttacked ? longestTickSinceHit > 18 ? `superReducedPrimaryDamage` : `reducedPrimaryDamage` : `primaryDamage`);
             } else {
-                state.totalDamage += secondaryDamage * weight;
+                counted = secondaryDamage * weight;
+                state.totalDamage += counted;
                 sources.push(hasNotEvenAttacked ? longestTickSinceHit > 18 ? `superReducedSecondaryDamage` : `reducedSecondaryDamage` : `secondaryDamage`);
 
                 if (turretDamage > 0) {
+                    counted += 25;
                     state.totalDamage += 25;
                     state.empDamage += 25;
                     sources.push("turretDamage");
                 }
             }
         }
+        if (tankWorst > counted) state.tankExtra += tankWorst - counted;
 
         const primaryKB = primaryDamage > 0 || primary.recentlyHit ? primary.totalKnock : 0;
         const secondaryKB = secondaryDamage > 0 || secondary.recentlyHit ? secondary.totalKnock : 0;
@@ -303,6 +349,7 @@ export default class DefenseSystem {
         result.primaryDamage = primaryDamage;
         result.hasRuby = hasRuby;
         result.hasSecondaryHitRecently = !primary.recentlyHit && (secondary.recentlyHit || turret.recentlyHit);
+        result.tankWorst = tankWorst;
         return result;
     }
 
@@ -616,6 +663,8 @@ export default class DefenseSystem {
                         profile.checkLateHit = true;
                         sources.push(`checkLateHit:${enemy.sid}`);
                         const res = this.processEnemy(enemy, isGoingToAutoBreakHit, myPositionalSpot, knockbackVectors, len > 1, highestSpikeDamage, usePatternRec);
+                        // The first pass ignored this enemy and put its whole worst case in tankExtra; the re-run counted it.
+                        state.tankExtra -= res.tankWorst;
 
                         if (res.primaryDamage > highestPrimaryDamage) {
                             highestPrimaryDamage = res.primaryDamage;
@@ -838,6 +887,7 @@ export default class DefenseSystem {
         this.state.empDamage = 0;
         this.state.totalDamage = 0;
         this.state.spikeThreats = 0;
+        this.state.tankExtra = 0;
 
         this.state.sources.length = 0;
     }

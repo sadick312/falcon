@@ -95,7 +95,15 @@ const menuValues = {
 
 const Client = {
     player: makePlayer(1, 0, 0),
-    isTeam: (player, ownerSID) => player.sid === ownerSID
+    isTeam: (player, ownerSID) => player.sid === ownerSID,
+    isFriendly: sid => sid === Client.player.sid
+};
+
+const lineInCircle = (a, b, c, r) => {
+    const lx = b.x - a.x, ly = b.y - a.y;
+    const magSq = lx * lx + ly * ly;
+    const t = magSq === 0 ? 0 : Math.max(0, Math.min(1, ((c.x - a.x) * lx + (c.y - a.y) * ly) / magSq));
+    return withinDist({ x: a.x + t * lx, y: a.y + t * ly }, c, r);
 };
 
 const ObjectManager = {
@@ -124,6 +132,11 @@ const sharedMocks = {
     "@utils/geometry/getDist": getDist,
     "@utils/geometry/getDistSq": getDistSq,
     "@utils/geometry/withinDist": withinDist,
+    "@utils/geometry/lineInCircle": lineInCircle,
+    "@core/mod/defense/utils/hurtsMe": loadTs("core/mod/defense/utils/hurtsMe", {
+        "@core/Client": Client,
+        "@utils/config/ScriptConfig": { MAP_SIZE: 14400, SNOW_BIOME_TOP: 2400 }
+    }),
     "@utils/geometry/placeDistance": { __esModule: true, default: item => 35 + item.scale + (item.placeOffset ?? 0), PLAYER_RADIUS: 35 },
     "../../../../services/pathfinding/Pathfinder": Pathfinder,
     // Behaviour test keeps the TypeScript path; tests/autopush-wasm.mjs covers the WASM path.

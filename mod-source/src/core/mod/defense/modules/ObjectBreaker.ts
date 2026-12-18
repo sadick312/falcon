@@ -6,6 +6,7 @@ import ObjectManager from "@core/logic/ObjectManager";
 import AutoPusher from "@core/mod/combat/core/AutoPusher";
 import CombatController from "@core/mod/combat/core/CombatController";
 import HatSystem from "@core/mod/defense/defense-modules/HatSystem";
+import DefenseSystem from "@core/mod/defense/DefenseSystem";
 import BreakerUtils from "@core/mod/defense/utils/BreakerUtils";
 import ModManager from "@core/ModManager";
 import Menu from "@menu/Menu";
@@ -23,19 +24,27 @@ export default class ObjectBreaker {
     private static midPoint = { x: 0, y: 0 };
     private static readonly otherTargets: GameObject[] = [];
 
-    /** True when a no-Tank primary hit reduces the remaining hits needed by `bestBreakId`. */
-    static isFreePrimaryChip(id: number, bestBreakId: number, health: number): boolean {
+    /** Tank Gear may be worn on the next hit: no forced defense hat and no lethal worst case on Tank Gear. */
+    static tankAllowed() {
+        return HatSystem.canUseHat(STORE_HAT_MAP.TANK_GEAR) && DefenseSystem.isTankSafe();
+    }
+
+    /**
+     * True when a no-Tank primary hit reduces the remaining hits needed by `bestBreakId`, counting those hits with
+     * Tank Gear only when it is allowed (Tank damage under a forced Soldier made a useless Katana chip look free).
+     */
+    static isFreePrimaryChip(id: number, bestBreakId: number, health: number, allowTank = true): boolean {
         if (id === bestBreakId || id >= 9) return false;
         const player = Client.player;
         const primaryNoTankDmg = BreakerUtils.getObjectDamage(player, 0, true);
-        const beforeHits = BreakerUtils.hitsUntilBreak(player, bestBreakId, health);
-        const afterHits = BreakerUtils.hitsUntilBreak(player, bestBreakId, Math.max(0, health - primaryNoTankDmg));
+        const beforeHits = BreakerUtils.hitsUntilBreak(player, bestBreakId, health, !allowTank);
+        const afterHits = BreakerUtils.hitsUntilBreak(player, bestBreakId, Math.max(0, health - primaryNoTankDmg), !allowTank);
         return afterHits < beforeHits;
     }
 
     /** Weapon for this break hit: the primary when it can finish the target while the best weapon reloads,
      *  or on the free post-hit tick right after a secondary swing when a no-Tank primary hit saves a Hammer hit. */
-    static getDoubleHitId(originalId: number, originalGroup: 0 | 1 | 2, targetObject: GameObject, allowTank = HatSystem.canUseHat(STORE_HAT_MAP.TANK_GEAR)): number {
+    static getDoubleHitId(originalId: number, originalGroup: 0 | 1 | 2, targetObject: GameObject, allowTank = ObjectBreaker.tankAllowed()): number {
         const player = Client.player;
 
         const primaryId = player.weapons[0];
@@ -48,21 +57,24 @@ export default class ObjectBreaker {
         const canBreak = primaryFinishDmg >= targetObject.health;
         if (canBreak) return primaryId;
 
-        // Right after a secondary (Great Hammer) hit, it cannot reload on tick+1 anyway (tick - lastHit <= 1).
-        // A quick primary hit (Katana, etc.) with Soldier on costs 0 Hammer reload ticks and saves a full Hammer cycle
-        // on targets like a 500 HP pit trap (500 -> 252.5 -> 212.5 -> 0 instead of 500 -> 252.5 -> 5 -> 0).
+        // Right after a secondary (Great Hammer) hit: a quick primary hit (Katana, etc.) with Soldier on costs the
+        // Hammer 1 reload tick (logs: Hammer 5595, Katana 5596, Hammer 5601 instead of 5600) and saves a full Hammer
+        // cycle when it removes a Hammer hit, like a 500 HP pit trap (500 -> 252.5 -> 212.5 -> 0, not -> 5 -> 0).
         const freePostSecondaryTick = originalGroup === 1 &&
             ModManager.tick - player.weaponData.lastSecondaryTickHit <= 1;
-        if (freePostSecondaryTick && this.isFreePrimaryChip(primaryId, originalId, targetObject.health)) {
+        if (freePostSecondaryTick && this.isFreePrimaryChip(primaryId, originalId, targetObject.health, allowTank)) {
             return primaryId;
         }
         return originalId;
     }
 
-    /** Tank Gear (spdMult 0.3, no damage cut) only when it saves a hit; otherwise keep Soldier on. */
-    static breakHat(id: number, health: number, bestBreakId = CombatController.bestWeaponForBreak()) {
+    /**
+     * Tank Gear (spdMult 0.3, no damage cut) only when it saves a hit and is allowed (death logs: on Tank Gear, a
+     * Turret shot and a Bull Polearm landed in one update = 104.65); otherwise keep Soldier on.
+     */
+    static breakHat(id: number, health: number, bestBreakId = CombatController.bestWeaponForBreak(), allowTank = ObjectBreaker.tankAllowed()) {
         const player = Client.player;
-        if (this.isFreePrimaryChip(id, bestBreakId, health)) return STORE_HAT_MAP.SOLDIER_HELMET;
+        if (!allowTank || this.isFreePrimaryChip(id, bestBreakId, health, allowTank)) return STORE_HAT_MAP.SOLDIER_HELMET;
         return BreakerUtils.hitsUntilBreak(player, id, health) < BreakerUtils.hitsUntilBreak(player, id, health, true)
             ? STORE_HAT_MAP.TANK_GEAR
             : STORE_HAT_MAP.SOLDIER_HELMET;

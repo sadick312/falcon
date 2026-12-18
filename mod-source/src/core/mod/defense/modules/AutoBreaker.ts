@@ -12,6 +12,7 @@ import HatSystem from "@core/mod/defense/defense-modules/HatSystem";
 import DefenseSystem from "@core/mod/defense/DefenseSystem";
 import ObjectBreaker from "@core/mod/defense/modules/ObjectBreaker";
 import BreakerUtils from "@core/mod/defense/utils/BreakerUtils";
+import BreakPlanner from "@core/mod/defense/utils/BreakPlanner";
 import ObjectUtils from "@core/mod/defense/utils/ObjectUtils";
 import ModManager from "@core/ModManager";
 import Menu from "@menu/Menu";
@@ -26,11 +27,26 @@ import getMagSq from "@utils/geometry/getMagSq";
 import withinDist from "@utils/geometry/withinDist";
 import placeDistance, { PLAYER_RADIUS } from "@utils/geometry/placeDistance";
 
+export type BreakerDecision = "none" | "reload" | "tank" | "soldier" | "chip" | "wait" | "reloadChip";
+
 export interface AutoBreakerInternal {
     replaceSpike: boolean;
     replaceTrap: boolean;
     trapBreakFaster: boolean;
     isConsidering: boolean;
+    /** Trap we are in (-1: none) and the break target's health. */
+    targetSid: number;
+    targetHp: number;
+    decision: BreakerDecision;
+    /** Why a swing went without Tank Gear: "", "noTank", "tankRisk", "antiPreHit" or "noGain". */
+    reason: string;
+    weapon: number;
+    /** DefenseSystem worst case next update on Tank Gear, and whether it is below our health. */
+    tankRisk: number;
+    tankSafe: boolean;
+    /** Planner: ticks until the breaking swing (-1: not planned) and plan() calls this tick. */
+    estBreakTicks: number;
+    planRuns: number;
 }
 
 export default class AutoBreaker {
@@ -465,59 +481,138 @@ export default class AutoBreaker {
     }
 
     static currentBestGroup: 0 | 1 | 2 = 0;
-    private static baseBestGroup: 0 | 1 | 2 = 0;
     private static baseBestId = 0;
-
-    // ready ticks in a row where we skipped hitting the trap to keep the soldier helmet on
-    private static holdOffTicks = 0;
-    private static readonly MAX_HOLD_OFF_TICKS = 2;
-
-    // The forced Soldier outlasted a whole hold-off: the enemy keeps the threat up. Until a ready tick without it
-    // (or the trap is gone), hit with Soldier at once instead of losing 2 ticks before every hit (user report
-    // 2026-12-10: breaker slows down with an enemy close). Soldier stays on either way, so safety is the same.
-    private static underPressure = false;
+    // Trap the Tank / anti pre-hit memory belongs to; a new trap starts clean.
+    private static trapSid = -1;
 
     static reset() {
         this.allSpikesBuffer.length = this.allKatanaSpikesBuffer.length = 0;
-        this.shouldUseTankLate = this.useKatana = false;
-        this.currentBestGroup = this.baseBestGroup = this.baseBestId = this.aimAngle = 0;
+        this.useKatana = false;
+        this.currentBestGroup = this.baseBestId = this.aimAngle = 0;
         ObjectBreaker.gameObjectQueue.length = 0;
         ObjectBreaker.isObjectBreaking = false;
         ObjectBreaker.aimAngle = 0;
-        this.holdOffTicks = 0;
-        this.underPressure = false;
+        this.resetTrapState(-1);
+    }
+
+    private static resetTrapState(sid: number) {
+        this.trapSid = sid;
+        this.shouldUseTankLate = false;
         this.lastRejectedTank = -Infinity;
         this.antiPreHitRejects = 0;
     }
 
-    // Under constant pressure the hold-offs below repeat every tick and the trap never breaks
-    // (seen in death logs). After a few, hit anyway with the soldier helmet kept on.
-    private static holdOffOrHit(reason: string, hitNow = false) {
-        CombatController.requestHat(STORE_HAT_MAP.SOLDIER_HELMET, "escape");
-        CombatController.mustBeSoldier = true;
-        ModManager.activityList.push(reason);
+    /**
+     * Primary that may swing between Great Hammer swings: Katana or Daggers (user rule), plus the Polearm on Poison
+     * Spikes at 4+ shame (BreakerUtils.isDoubleHitPrimary). -1 without a Great Hammer, in Katana spike mode (the
+     * Katana is the main weapon there) or out of range.
+     */
+    private static chipWeapon(player: Player, mainId: number) {
+        if (this.useKatana || mainId !== WEAPON_ID_MAP.GREAT_HAMMER) return -1;
+        const primary = player.weapons[0];
+        const target = this.targetObject;
+        const allowed = primary === WEAPON_ID_MAP.KATANA || primary === WEAPON_ID_MAP.DAGGERS ||
+            (primary === WEAPON_ID_MAP.POLEARM && BreakerUtils.isDoubleHitPrimary(primary, target.id));
+        if (!allowed || !items.weapons[primary]) return -1;
+        return BreakerUtils.getObjectAttackDistance(player, target, items.weapons[primary].range - 1) ? primary : -1;
+    }
 
-        if (hitNow || ++this.holdOffTicks > this.MAX_HOLD_OFF_TICKS) {
-            this.holdOffTicks = 0;
-            ModManager.activityList.push("soldierBreakHit");
-            CombatController.hitOnce();
-            return true;
+    /**
+     * Fills the planner with the target, the main weapon and the chip weapon (chipId -1: none). A spike target is
+     * followed by the trap, so the plan ends at the escape (Katana spike mode keeps its own single-target rule).
+     */
+    private static fillPlan(player: Player, mainId: number, chipId: number) {
+        const inp = BreakPlanner.input;
+        const mainGroup: 0 | 1 = mainId < 9 ? 0 : 1;
+        const mainMs = player.getReloadSpeed(mainId);
+        const trap = player.trap;
+        inp.hp = this.targetObject.health;
+        inp.hp2 = trap && !this.useKatana && this.targetObject.id !== LIST_ID_MAP.PIT_TRAP ? trap.health : 0;
+        inp.mainSoldier = BreakerUtils.getObjectDamage(player, mainGroup, true);
+        inp.mainTank = BreakerUtils.getObjectDamage(player, mainGroup);
+        inp.mainCycle = BreakPlanner.cycleTicks(mainMs);
+        inp.mainLeft = BreakPlanner.ticksLeft(player.getReload(mainGroup), mainMs);
+        inp.forceAction = -1;
+        inp.allowChip = false;
+        if (chipId < 0) {
+            inp.chipSoldier = inp.chipTank = 0;
+            return;
         }
-        CombatController.suppressAttack();
-        return false;
+        const chipMs = player.getReloadSpeed(chipId);
+        inp.chipSoldier = BreakerUtils.getObjectDamage(player, 0, true);
+        inp.chipTank = BreakerUtils.getObjectDamage(player, 0);
+        inp.chipCycle = BreakPlanner.cycleTicks(chipMs);
+        inp.chipLeft = BreakPlanner.ticksLeft(player.getReload(0), chipMs);
+    }
+
+    private static planTank = false;
+    private static planTicks = -1;
+
+    /**
+     * First action of the earliest break. The chip weapon is only used when it breaks strictly sooner than the
+     * main weapon alone: a chip that saves no swing still costs the main weapon a reload tick.
+     */
+    private static choose(tankNow: boolean, tankFrom: number, chipId: number) {
+        const inp = BreakPlanner.input;
+        inp.tankNow = tankNow;
+        inp.tankFrom = tankFrom;
+        inp.forceAction = -1;
+        inp.allowChip = false;
+        let ticks = BreakPlanner.plan();
+        let action = BreakPlanner.firstAction;
+        let tank = BreakPlanner.firstTank;
+
+        if (chipId >= 0) {
+            inp.allowChip = true;
+            const withChip = BreakPlanner.plan();
+            if (withChip < ticks) {
+                ticks = withChip;
+                action = BreakPlanner.firstAction;
+                tank = BreakPlanner.firstTank;
+            } else {
+                inp.allowChip = false;
+            }
+        }
+
+        this.planTank = tank;
+        this.planTicks = ticks;
+        return action;
+    }
+
+    /**
+     * Tank Gear on this swing only if the break comes sooner than with Soldier, either with Tank Gear allowed later
+     * or with no Tank Gear chance after this one (it is only verified for now). Uses the plan choose() kept.
+     */
+    private static tankSavesTime(action: number) {
+        const inp = BreakPlanner.input;
+        const tankFrom = inp.tankFrom;
+        inp.forceAction = action;
+        inp.forceTank = true;
+        const withTank = BreakPlanner.plan();
+        inp.forceTank = false;
+        let saves = withTank < BreakPlanner.plan();
+
+        if (!saves && tankFrom < BreakPlanner.NEVER) {
+            inp.tankFrom = BreakPlanner.NEVER;
+            inp.forceTank = true;
+            const onlyNow = BreakPlanner.plan();
+            inp.forceTank = false;
+            saves = onlyNow < BreakPlanner.plan();
+            inp.tankFrom = tankFrom;
+        }
+
+        inp.forceAction = -1;
+        return saves;
     }
 
     static preTick() {
         const player = Client.player;
         if (!player.trap) {
             this.allSpikesBuffer.length = this.allKatanaSpikesBuffer.length = 0;
-            this.holdOffTicks = 0;
-            this.underPressure = false;
-            this.shouldUseTankLate = false;
-            this.lastRejectedTank = -Infinity;
-            this.antiPreHitRejects = 0;
+            if (this.trapSid !== -1) this.resetTrapState(-1);
             return;
         }
+        if (player.trap.sid !== this.trapSid) this.resetTrapState(player.trap.sid);
         const originalBestId = CombatController.bestWeaponForBreak();
         this.gatherAllSpikes(player.real_position, originalBestId);
 
@@ -539,11 +634,18 @@ export default class AutoBreaker {
 
         if (this.targetObject.id === LIST_ID_MAP.PIT_TRAP) this.aimBetweenTraps(player, player.trap);
 
-        this.baseBestGroup = bestWpnGroup;
         this.baseBestId = bestWpnId;
-        const id = ObjectBreaker.getDoubleHitId(bestWpnId, bestWpnGroup, this.targetObject);
 
-        this.currentBestGroup = id < 9 ? 0 : 1;
+        // Weapon group the breaker swings this tick, for DefenseSystem's pre-hit check. Defense has not run yet,
+        // so this plan assumes Tank Gear (if owned) is allowed; main() plans again with this tick's defense state.
+        this.currentBestGroup = bestWpnGroup;
+        const chipId = this.chipWeapon(player, bestWpnId);
+        if (chipId >= 0 && player.getReload(0) === 1) {
+            const ownsTank = !!player.skins[STORE_HAT_MAP.TANK_GEAR];
+            this.fillPlan(player, bestWpnId, chipId);
+            const action = this.choose(ownsTank, ownsTank ? 1 : BreakPlanner.NEVER, chipId);
+            if (action === BreakPlanner.SWING_CHIP || action === BreakPlanner.HOLD_CHIP) this.currentBestGroup = 0;
+        }
     }
 
     static main() {
@@ -551,56 +653,102 @@ export default class AutoBreaker {
 
         if (!Menu.getValue("autoBreak")) return false;
         if (!player.trap) {
-            this.holdOffTicks = 0;
-            this.underPressure = false;
             this.antiPreHitRejects = 0;
             return false;
         }
 
-        // Re-evaluate double-hit with this tick's fresh DefenseSystem hat state (preTick runs before DefenseSystem.start).
-        const id = ObjectBreaker.getDoubleHitId(this.baseBestId, this.baseBestGroup, this.targetObject);
-        const group: 0 | 1 = id < 9 ? 0 : 1;
-        this.currentBestGroup = group;
-        const bestWpnReload = player.getReload(group);
+        const info = ModManager.brainState.breakerInternal;
+        const mainId = this.baseBestId;
+        const mainGroup: 0 | 1 = mainId < 9 ? 0 : 1;
+        const chipId = this.chipWeapon(player, mainId);
+        const mainReady = player.getReload(mainGroup) === 1;
+        const chipReady = chipId >= 0 && player.getReload(0) === 1;
+        const tankSafe = DefenseSystem.isTankSafe();
 
         // Aim at the target even while reloading so SEND_AIM is settled before the hit tick.
         this.aimAngle = getDir(this.targetObject, player.real_position);
         CombatController.currentMode = this.targetObject.dmg ? "autobreakspike" : "autobreak";
+        info.targetSid = player.trap.sid;
+        info.targetHp = this.targetObject.health;
+        info.tankRisk = DefenseSystem.tankRisk();
+        info.tankSafe = tankSafe;
+
+        if (!mainReady && !chipReady) {
+            // Nothing can swing: keep the main weapon in hand so it reloads (the chip weapon only reloads for free).
+            this.currentBestGroup = mainGroup;
+            CombatController.selectWeapon(mainId, true);
+            CombatController.mustBeSoldier = false;
+            CombatController.requestHat(STORE_HAT_MAP.SOLDIER_HELMET, "escape");
+            info.decision = "reload";
+            info.weapon = mainId;
+            return true;
+        }
+
+        // Tank Gear needs this tick's defense: no forced Soldier/EMP and no lethal worst case on Tank next update.
+        // When defense forbids it there is no verified later chance, so plan with Soldier only and swing at once
+        // (no tank hold-off: waiting on an unverified Tank window only delays the break).
+        const ownsTank = !!player.skins[STORE_HAT_MAP.TANK_GEAR];
+        const defenseAllowsTank = HatSystem.canUseHat(STORE_HAT_MAP.TANK_GEAR) && tankSafe;
+        const tankNow = ownsTank && defenseAllowsTank;
+        let forceSoldier = !defenseAllowsTank;
+        let reason = !ownsTank ? "noTank" : !defenseAllowsTank ? "tankRisk" : "";
+
+        BreakPlanner.runs = 0;
+        this.fillPlan(player, mainId, chipId);
+        let action = this.choose(tankNow, tankNow ? 1 : BreakPlanner.NEVER, chipId);
+        let tank = this.planTank;
+        const swingAction = action === BreakPlanner.SWING_MAIN || action === BreakPlanner.SWING_CHIP;
+
+        if (tank && swingAction) {
+            tank = this.tankSavesTime(action);
+            if (!tank) {
+                reason = "noGain";
+            } else if (!this.shouldUseTank()) {
+                // Anti pre-hit (kept): Tank Gear is refused this tick and allowed again next tick (lastRejectedTank),
+                // so waiting one tick is a verified option. Plan it against hitting now with Soldier; a ready
+                // chip weapon may swing in the waiting tick, which costs the Hammer nothing.
+                action = this.choose(false, 1, chipId);
+                tank = false;
+                forceSoldier = true;
+                reason = "antiPreHit";
+                ModManager.activityList.push("antiPreHit");
+            }
+        }
+
+        const swing = action === BreakPlanner.SWING_MAIN || action === BreakPlanner.SWING_CHIP;
+        const useChip = action === BreakPlanner.SWING_CHIP || action === BreakPlanner.HOLD_CHIP;
+        const id = useChip ? chipId : mainId;
+        this.currentBestGroup = id < 9 ? 0 : 1;
         CombatController.selectWeapon(id, true);
 
-        if (bestWpnReload === 1) {
-            // Tank Gear only pays off when it saves a hit. If it doesn't (target already weak, Tank not owned,
-            // or a fast primary chip hit switched from Great Hammer that already saves a Hammer hit without Tank),
-            // hit now with Soldier on: no hold-off, no pre-hit check, no hat swap.
-            const bestBreakId = this.useKatana ? id : CombatController.bestWeaponForBreak();
-            if (ObjectBreaker.breakHat(id, this.targetObject.health, bestBreakId) !== STORE_HAT_MAP.TANK_GEAR) {
-                this.holdOffTicks = 0;
-                CombatController.requestHat(STORE_HAT_MAP.SOLDIER_HELMET, "escape");
-                CombatController.mustBeSoldier = false;
-                CombatController.hitOnce();
-                return true;
-            }
+        info.weapon = id;
+        info.reason = tank ? "" : reason;
+        info.estBreakTicks = this.planTicks >= BreakPlanner.NEVER ? -1 : this.planTicks;
+        info.planRuns = BreakPlanner.runs;
 
-            if (!HatSystem.canUseHat(STORE_HAT_MAP.TANK_GEAR)) {
-                if (this.holdOffOrHit("tankHoldOff", this.underPressure)) this.underPressure = true;
-                return true;
-            }
-            this.underPressure = false;
-
-            if (!this.shouldUseTank()) {
-                this.holdOffOrHit("antiPreHit");
-                return true;
-            }
-
-            this.holdOffTicks = 0;
+        if (swing && tank) {
             this.shouldUseTankLate = true;
-            // Tank saves a hit here (the Soldier cases returned above, incl. a primary double hit that breaks without Tank)
             CombatController.requestHat(STORE_HAT_MAP.TANK_GEAR, "escape");
             CombatController.mustBeSoldier = false;
             CombatController.hitOnce();
+            info.decision = useChip ? "chip" : "tank";
+            return true;
+        }
+
+        CombatController.requestHat(STORE_HAT_MAP.SOLDIER_HELMET, "escape");
+        CombatController.mustBeSoldier = forceSoldier;
+
+        if (swing) {
+            if (forceSoldier) ModManager.activityList.push("soldierBreakHit");
+            CombatController.hitOnce();
+            info.decision = useChip ? "chip" : "soldier";
+        } else if (mainReady) {
+            // Holding a ready main weapon (verified Tank Gear wait, or reloading the chip weapon meanwhile):
+            // no other module may swing in this tick.
+            CombatController.suppressAttack();
+            info.decision = useChip ? "reloadChip" : "wait";
         } else {
-            CombatController.mustBeSoldier = false;
-            CombatController.requestHat(STORE_HAT_MAP.SOLDIER_HELMET, "escape");
+            info.decision = useChip ? "reloadChip" : "reload";
         }
 
         return true;

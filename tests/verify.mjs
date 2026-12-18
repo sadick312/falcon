@@ -2131,42 +2131,26 @@ ${requestBlock}
     assert.equal(breakHat(10 * 7.5, 500, false), "soldier", "no Tank Gear owned: never wait for it");
     assert.equal(breakHat(45, 400), "tank", "polearm on spikes: Tank saves hits");
 
-    // Mirrors AutoBreaker.main ready-tick logic while the defense forces Soldier (hammer, reload 4 ticks)
-    const sim = (pressureRule, threat, R = 4, ticks = 40) => {
-        let ready = 0, hold = 0, pressure = false;
-        const out = [];
-        for (let t = 0; t < ticks; t++) {
-            if (t < ready) continue;
-            if (threat(t)) {
-                if ((pressureRule && pressure) || ++hold > 2) { hold = 0; pressure = true; out.push([t, "soldier"]); ready = t + R; }
-                continue;
-            }
-            pressure = false; hold = 0; out.push([t, "tank"]); ready = t + R;
-        }
-        return out;
-    };
-    const always = sim(true, () => true), alwaysOld = sim(false, () => true);
-    assert.deepEqual(always.slice(0, 4).map(h => h[0]), [2, 6, 10, 14], "holding enemy: one 2-tick wait, then a hit every reload");
-    assert.deepEqual(alwaysOld.slice(0, 4).map(h => h[0]), [2, 8, 14, 20], "old: 2 lost ticks before every hit");
-    const clears = sim(true, t => t < 8);
-    assert.deepEqual(clears.slice(0, 3), [[2, "soldier"], [6, "soldier"], [10, "tank"]], "threat gone: Tank again on the next ready tick");
-    assert.deepEqual(sim(true, t => t < 7).slice(0, 2), [[2, "soldier"], [6, "soldier"]], "known trade-off: a threat ending right after a ready tick costs that Tank window");
-
+    // Trap breaker timing itself (no tank hold-off, Soldier hits on every ready tick, Katana chip, anti pre-hit) is
+    // played tick by tick on the real code in tests/breakers.mjs and tests/break-planner.mjs. Here: the wiring.
     const src = (p) => fs.readFileSync(path.join(MOD_SRC, ...p.split("/")), "utf8");
     const ab = src("core/mod/defense/modules/AutoBreaker.ts");
     const main = ab.slice(ab.indexOf("static main()"));
     const at = (s) => main.indexOf(s);
-    assert.ok(at("ObjectBreaker.breakHat(") > 0 && at("ObjectBreaker.breakHat(") < at("HatSystem.canUseHat(STORE_HAT_MAP.TANK_GEAR)"), "Tank check comes before the hold-offs");
-    assert.ok(at("HatSystem.canUseHat(STORE_HAT_MAP.TANK_GEAR)") < at("this.shouldUseTank()"), "hold-off order unchanged");
-    assert.ok(/this\.holdOffOrHit\("tankHoldOff", this\.underPressure\)\) this\.underPressure = true;/.test(main), "a failed tank hold-off sets pressure");
-    assert.ok(/this\.underPressure = true;\s*\n\s*return true;\s*\n\s*\}\s*\n\s*this\.underPressure = false;/.test(main), "pressure clears on a ready tick without the forced Soldier");
-    assert.ok(/if \(!player\.trap\) \{[\s\S]*?this\.underPressure = false;/.test(main), "pressure clears when the trap is gone");
-    assert.ok(!main.includes("holdOffOrHit(\"antiPreHit\", this.underPressure"), "the 1-tick anti pre-hit wait is not skipped");
+    for (const gone of ["tankHoldOff", "holdOffOrHit", "underPressure", "MAX_HOLD_OFF_TICKS"])
+        assert.ok(!ab.includes(gone), `AutoBreaker: ${gone} is gone (no wait on an unverified Tank window)`);
+    assert.ok(at("HatSystem.canUseHat(STORE_HAT_MAP.TANK_GEAR) && tankSafe") > 0, "Tank Gear needs this tick's defense: no forced hat and DefenseSystem.isTankSafe()");
+    assert.ok(at("const tankSafe = DefenseSystem.isTankSafe();") > 0, "Tank risk is read in main(), after DefenseSystem.start");
+    assert.ok(at("this.tankSavesTime(action)") > 0 && at("this.tankSavesTime(action)") < at("this.shouldUseTank()"), "Tank only when it breaks sooner, then the anti pre-hit check");
+    assert.ok(/!this\.shouldUseTank\(\)\) \{[\s\S]*?this\.choose\(false, 1, chipId\)/.test(main), "anti pre-hit kept: a 1-tick wait, planned against a Soldier hit now");
+    assert.ok(/if \(player\.trap\.sid !== this\.trapSid\) this\.resetTrapState\(player\.trap\.sid\);/.test(ab), "a new trap resets the Tank / anti pre-hit memory");
     const ob = src("core/mod/defense/modules/ObjectBreaker.ts");
     assert.ok(ob.includes("CombatController.requestHat(this.breakHat(id, this.targetObject.health), \"breaker\");"), "walk breaker uses the same Tank rule");
+    assert.ok(ob.includes("allowTank = ObjectBreaker.tankAllowed()") && ob.includes("HatSystem.canUseHat(STORE_HAT_MAP.TANK_GEAR) && DefenseSystem.isTankSafe()"), "walk breaker Tank Gear passes the Tank risk check");
+    assert.ok(ob.includes("if (!allowTank || this.isFreePrimaryChip(id, bestBreakId, health, allowTank)) return STORE_HAT_MAP.SOLDIER_HELMET;"), "no Tank Gear when not allowed; chip math with Soldier damage then");
     for (const f of ["core/mod/defense/modules/AutoBreaker.ts", "core/mod/defense/modules/ObjectBreaker.ts"])
         assert.ok(!src(f).includes("twoHitRequireTank"), `${f}: twoHitRequireTank is gone (breakHat covers it)`);
-    console.log("PASS: breaker uses Tank only when it saves a hit; a holding enemy no longer costs 2 ticks per hit");
+    console.log("PASS: breaker uses Tank only when it saves a hit and is safe; no tank hold-off; anti pre-hit kept");
 }
 
 // 57. TickProfiler: !prof toggles timing; report sorts by total time; off = callers record nothing
@@ -2323,7 +2307,7 @@ ${requestBlock}
     assert.ok(renderAP.includes("MovementManager.getMoveDir(true)"), "renderAutoPlayMovementLine must peek without mutating OneTicker.tapMode");
     assert.ok(hat.includes("MovementManager.getMoveDir(true)"), "HatSystem uses effective move direction so AutoPusher/AutoPlay get Booster Hat");
 
-    assert.ok(ab.includes("this.baseBestId") && ab.includes("ObjectBreaker.getDoubleHitId(this.baseBestId, this.baseBestGroup, this.targetObject)"), "AutoBreaker.main re-checks double-hit with fresh DefenseSystem hat state");
+    assert.ok(ab.includes("const mainId = this.baseBestId;") && ab.slice(ab.indexOf("static main()")).includes("this.fillPlan(player, mainId, chipId);"), "AutoBreaker.main plans again with fresh DefenseSystem hat state");
     assert.ok(ot.includes("Client.player.trap || AutoBreaker.allSpikesBuffer.length"), "OneTicker does not block AutoBreaker while trapped");
     for (const [name, src] of [["AutoAttacker", aa], ["AutoPushStriker", aps], ["ShameGrinder", sg], ["BarbarianKnockbacker", bk]]) {
         assert.ok(src.includes("if (AutoBreaker.yieldsToBreaker()) return false;"), `${name} must yield to AutoBreaker when trapped next to a spike`);
