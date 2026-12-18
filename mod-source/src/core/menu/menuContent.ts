@@ -279,6 +279,12 @@ export const menuContent: IMenuContent = {
             id: "replacer",
             type: "toggle",
             status: true
+        }, {
+            label: "Track Placement Results",
+            description: "Matches each building the server adds back to the placement we sent. Placers, replacements and mills skip spots a placement is still flying to, and replacements may reuse a just-broken spot. Type !place in chat for sent/confirmed/rejected counts.",
+            id: "placementConfirm",
+            type: "toggle",
+            status: false
         }]
     }, {
         label: "Melee Sync",

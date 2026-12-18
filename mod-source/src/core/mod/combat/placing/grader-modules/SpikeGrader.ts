@@ -45,6 +45,7 @@ export default class SpikeGrader extends Grader {
     private myPositionalSpot?: number;
 
     beginBatch() {
+        super.beginBatch();
         this.projectionReady = false;
         this.allowLowDamage = undefined;
 

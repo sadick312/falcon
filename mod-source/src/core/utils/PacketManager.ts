@@ -2,6 +2,7 @@ import { claimUpgrade } from "@core/events/upgradeChoices";
 import SocketListener from "@core/socket/SocketListener";
 import TickProfiler from "@core/utils/TickProfiler";
 import ComboTelemetry from "@core/utils/ComboTelemetry";
+import PlacementSystem from "@core/mod/combat/core/PlacementSystem";
 import Menu, { ChatLog } from "@menu/Menu";
 import PacketMap from "@root/utils/socket/PacketMap";
 
@@ -85,6 +86,14 @@ export default class PacketManager {
                         Menu.addChatLog(new ChatLog(report[i]));
                     }
                 }
+                return false;
+            }
+
+            // !place: placement accept/reject counts since the last !place (sends nothing)
+            if (data[0] === "!place") {
+                const report = PlacementSystem.placementReport();
+                console.log(`[Falcon] ${report}`);
+                Menu.addChatLog(new ChatLog(report));
                 return false;
             }
 

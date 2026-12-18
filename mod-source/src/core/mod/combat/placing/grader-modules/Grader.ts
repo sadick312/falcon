@@ -6,6 +6,7 @@ import PotentialObjectManager from "@core/logic/PotentialObjectManager";
 import PlacementSystem from "@core/mod/combat/core/PlacementSystem";
 import Angle from "@core/mod/combat/placing/Angle";
 import ModManager from "@core/ModManager";
+import Menu from "@menu/Menu";
 import getAngleDist from "@utils/angle/getAngleDist";
 import getDir from "@utils/angle/getDir";
 import ScriptConfig from "@utils/config/ScriptConfig";
@@ -22,6 +23,18 @@ export default abstract class Grader {
     protected spikesNear = 0;
     private readonly nearObjects: GameObject[] = [];
     private nearCount = 0;
+
+    // Spikes/traps that can touch any angle of the current batch, in pool order. Built by one pool
+    // scan per batch instead of one scan per angle (the per-angle scan was ~80% of grading CPU).
+    private readonly batchSpikes: GameObject[] = [];
+    private readonly batchTraps: GameObject[] = [];
+    private batchX = 0;
+    private batchY = 0;
+    private batchReach = -1;
+
+    beginBatch() {
+        this.batchReach = -1;
+    }
 
     protected isEnemyInTrap(enemy: Player, ignoreBreaking: boolean): boolean {
         const trap = enemy.trap;
@@ -164,7 +177,10 @@ export default abstract class Grader {
 
         if (replaceObj) item.replace = true;
 
-        if (!item.preplace) {
+        // A replacement fills a spot that just opened, often exactly where a recent placement stood; the
+        // 18-tick angle decay would push it off that spot. With confirmations on, AutoReplacer skips
+        // spots still in flight by position instead.
+        if (!item.preplace && !(replaceObj && Menu.getValue("placementConfirm"))) {
             this.applyDecay(item);
             if (item.dontUse) return;
         }
@@ -197,9 +213,46 @@ export default abstract class Grader {
         }
 
         if (item.dontUse || !enemies.length || (item.isTrap && item.preplace)) return;
+        this.ensureBatchObjects(item, 15 + item.scale);
+        this.collectNearby(item, this.batchSpikes);
+        this.collectNearby(item, this.batchTraps);
+    }
+
+    /** Make sure the batch lists hold every pool spike/trap within `radius + obj.scale` of `item`. */
+    private ensureBatchObjects(item: Angle, radius: number) {
+        const dx = item.x - this.batchX;
+        const dy = item.y - this.batchY;
+        const need = Math.sqrt(dx * dx + dy * dy) + radius;
+        if (need <= this.batchReach) return;
+
+        // Centered on our player: every angle of a batch sits one place offset from it (or its next
+        // position), so one rebuild with some slack covers the whole batch.
+        const center = Client.player?.real_position ?? item;
+        const cx = center.x;
+        const cy = center.y;
+        const ex = item.x - cx;
+        const ey = item.y - cy;
+        const reach = Math.sqrt(ex * ex + ey * ey) + radius + 64;
         const pool = ObjectManager.pool;
-        this.collectNearby(item, pool.allSpikes);
-        this.collectNearby(item, pool.allTraps);
+        this.fillBatch(this.batchSpikes, pool.allSpikes, cx, cy, reach);
+        this.fillBatch(this.batchTraps, pool.allTraps, cx, cy, reach);
+        this.batchX = cx;
+        this.batchY = cy;
+        this.batchReach = reach;
+    }
+
+    private fillBatch(out: GameObject[], objects: GameObject[], cx: number, cy: number, reach: number) {
+        let n = 0;
+        for (let i = 0, len = objects.length; i < len; i++) {
+            const obj = objects[i];
+            if (!obj) continue;
+            const dx = obj.x - cx;
+            const dy = obj.y - cy;
+            // +1 absorbs sqrt rounding in ensureBatchObjects; extra candidates are harmless.
+            const r = reach + obj.scale + 1;
+            if (dx * dx + dy * dy <= r * r) out[n++] = obj;
+        }
+        out.length = n;
     }
 
     private collectNearby(item: Angle, objects: GameObject[]) {

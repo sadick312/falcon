@@ -10,6 +10,7 @@ export default class AngleGrader {
 
     static beginBatch() {
         this.spikeGrader.beginBatch();
+        this.trapGrader.beginBatch();
     }
 
     static grade(angleData: Angle, options: Readonly<FinderOptions>) {

@@ -51,6 +51,7 @@ async function loadEngine() {
         "@utils/dom/getElem": () => ({}),
         "@core/logic/PotentialObjectManager": { update() {} },
         "@core/mod/combat/core/AutoPusher": { currentPath: [] },
+        "@core/mod/combat/core/PlacementSystem": { confirmPlacement() {} },
         "@core/logic/players/core/PlayerStateManager": { placementMap },
         "@core/ModManager": { enemyData: { nearby: [] } },
         "@menu/Menu": { getValue: () => false },

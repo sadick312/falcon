@@ -320,6 +320,9 @@ export default class AutoPlacer extends Placer {
         // Macros and healing run between planning and execution.
         const remaining = Math.min(this.requested, 4 - PlacementSystem.totalPlacements);
         const totalActions = PacketTracker.request("PLACE", remaining, this.padding);
+        // Placements from earlier ticks the server hasn't echoed yet (the finder can't see them; usedAngles
+        // stops covering them once we move). Own picks of this batch are left out: overlap is a fallback there.
+        const inFlightUntil = Menu.getValue("placementConfirm") ? executeSeq : -1;
         let executedCount = 0;
         for (let i = 0; i < bestAnglesCount; i++) {
             if (executedCount >= totalActions) break;
@@ -328,6 +331,7 @@ export default class AutoPlacer extends Placer {
             if (!delayed && !this.shouldTick) continue;
             if (this.shouldSkip(item)) continue;
             if (PlacementSystem.overlapsRecentPlacement(item.x, item.y, item.scale, this.planSeq, executeSeq)) continue;
+            if (inFlightUntil >= 0 && PlacementSystem.isInFlight(item.x, item.y, item.scale, inFlightUntil)) continue;
 
             if (delayed) {
                 if (!PlacementSystem.hasRoom(item.id) || !PlacementSystem.canAfford(item.id)) continue;

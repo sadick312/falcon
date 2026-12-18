@@ -157,6 +157,8 @@ export default class PlacementSystem {
 
         // A higher-priority placer may already have sent this spot in the same burst.
         if (this.overlapsRecentPlacement(tmpX, tmpY, item.scale, this.batchStartSeq)) return false;
+        // ...or in an earlier tick, and the server hasn't echoed it yet (mills/grinder/macros vs AutoPlacer).
+        if (Menu.getValue("placementConfirm") && this.isInFlight(tmpX, tmpY, item.scale)) return false;
         if (!ObjectManager.checkItem(tmpX, tmpY, item.scale, id)) return false;
         this.bufferAngle.redefine(tmpX, tmpY, item.scale, angle, id);
 
@@ -318,10 +320,18 @@ export default class PlacementSystem {
     // re-places a ring trap that is still in flight, and a preplace lands on a replacement placed between
     // ticks. Each of those costs packets for a place the server rejects (spot taken).
     private static readonly RECENT_CAPACITY = 32;
-    static readonly recentPlacements = Array.from({ length: this.RECENT_CAPACITY }, () => ({ x: 0, y: 0, scale: 0, id: -1, tick: -Infinity, seq: 0 }));
+    // `sid`: the server object that confirmed the record (>= 0), or one of the states below.
+    static readonly recentPlacements = Array.from({ length: this.RECENT_CAPACITY }, () => ({ x: 0, y: 0, scale: 0, id: -1, tick: -Infinity, seq: 0, sid: -2 }));
+    private static readonly PENDING = -1;
+    private static readonly CLOSED = -2;
+    private static readonly REJECTED = -3;
+    /** A confirmation arriving this many ticks late still counts (and undoes the "rejected" count). */
+    private static readonly LATE_CONFIRM_TICKS = 20;
     private static recentHead = 0;
     /** Increases with every recorded placement, so a planner can ask "placed since I planned?". */
     static placementSeq = 0;
+    /** Since the last `!place`: buildings sent, echoed back by the server, and never echoed (rejected). */
+    static readonly placementStats = { sent: 0, confirmed: 0, rejected: 0 };
 
     static recordPlacement(x: number, y: number, scale: number, id: number) {
         const slot = this.recentPlacements[this.recentHead];
@@ -332,6 +342,72 @@ export default class PlacementSystem {
         slot.id = id;
         slot.tick = ModManager.tick;
         slot.seq = ++this.placementSeq;
+        slot.sid = this.PENDING;
+        this.placementStats.sent++;
+    }
+
+    /** The server added one of our buildings: match it to the placement we sent for it. */
+    static confirmPlacement(obj: { x: number; y: number; id: number; sid: number }) {
+        const minTick = ModManager.tick - this.LATE_CONFIRM_TICKS;
+        const recent = this.recentPlacements;
+        let best: typeof recent[number] | undefined;
+        let bestDistSq = Infinity;
+        for (let i = 0; i < recent.length; i++) {
+            const r = recent[i];
+            if (r.id !== obj.id || r.tick < minTick || (r.sid !== this.PENDING && r.sid !== this.REJECTED)) continue;
+            // The server places from its own copy of our position, so allow up to one building scale of drift.
+            const dx = r.x - obj.x;
+            const dy = r.y - obj.y;
+            const distSq = dx * dx + dy * dy;
+            if (distSq < r.scale * r.scale && distSq < bestDistSq) {
+                best = r;
+                bestDistSq = distSq;
+            }
+        }
+        if (!best) return;
+        if (best.sid === this.REJECTED) this.placementStats.rejected--;
+        best.sid = obj.sid;
+        this.placementStats.confirmed++;
+    }
+
+    /** Count placements whose echo window ended without a confirmation. Once per tick. */
+    private static sweepRejected() {
+        const minTick = ModManager.tick - this.inFlightTicks();
+        const recent = this.recentPlacements;
+        for (let i = 0; i < recent.length; i++) {
+            const r = recent[i];
+            if (r.sid !== this.PENDING || r.tick >= minTick) continue;
+            r.sid = this.REJECTED;
+            this.placementStats.rejected++;
+        }
+    }
+
+    /**
+     * A placement we sent (up to `untilSeq`) that the server has not echoed yet overlaps (x, y, scale).
+     * Unlike overlapsRecentPlacement, confirmed placements don't count: the world already shows them.
+     */
+    static isInFlight(x: number, y: number, scale: number, untilSeq = Infinity) {
+        const minTick = ModManager.tick - this.inFlightTicks();
+        const recent = this.recentPlacements;
+        for (let i = 0; i < recent.length; i++) {
+            const r = recent[i];
+            if (r.sid !== this.PENDING || r.tick < minTick || r.seq > untilSeq) continue;
+            const dx = r.x - x;
+            const dy = r.y - y;
+            const reach = r.scale + scale;
+            if (dx * dx + dy * dy < reach * reach) return true;
+        }
+        return false;
+    }
+
+    /** `!place` chat report; resets the counters so the next report covers a fresh window. */
+    static placementReport() {
+        const s = this.placementStats;
+        const decided = s.confirmed + s.rejected;
+        const rate = decided ? (s.confirmed / decided * 100).toFixed(1) + "%" : "n/a";
+        const report = `Placements: ${s.sent} sent, ${s.confirmed} confirmed, ${s.rejected} rejected, valid ${rate}`;
+        s.sent = s.confirmed = s.rejected = 0;
+        return report;
     }
 
     /** Ticks a placement can be in flight: our packet plus the server's echo. */
@@ -385,13 +461,18 @@ export default class PlacementSystem {
         this.aimDirty = false;
         this.placementBlock.untilTick = -1;
         this.weaponReselectPending = false;
-        for (const recent of this.recentPlacements) recent.tick = -Infinity;
+        for (const recent of this.recentPlacements) {
+            recent.tick = -Infinity;
+            // Outcome unknown after death/disconnect: neither confirmed nor rejected.
+            recent.sid = this.CLOSED;
+        }
         this.clearBatch();
     }
 
     static main() {
         const player = Client.player;
 
+        this.sweepRejected();
         if (player.health <= 0) return;
 
         const grinding = CombatController.currentMode === "autogrind";

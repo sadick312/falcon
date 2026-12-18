@@ -14,7 +14,7 @@ const script = new vm.Script(buildSync({
         export { default as V } from "@core/events/updateItems";
         export { default as PacketManager } from "@core/utils/PacketManager";
     ` },
-    external: ["@core/Client", "@menu/Menu", "@core/socket/SocketListener", "@core/utils/TickProfiler", "@core/utils/ComboTelemetry"]
+    external: ["@core/Client", "@menu/Menu", "@core/socket/SocketListener", "@core/utils/TickProfiler", "@core/utils/ComboTelemetry", "@core/mod/combat/core/PlacementSystem"]
 }).outputFiles[0].text);
 
 function game(weapons, items, autoUpgrade = true, allLateWeapons = false) {

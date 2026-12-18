@@ -7,6 +7,7 @@ import AttackManager from "@core/mod/combat/core/AttackManager";
 import Angle from "@core/mod/combat/placing/Angle";
 import { FinderOptions } from "@core/mod/combat/placing/AngleFinder";
 import ModManager from "@core/ModManager";
+import PlacementSystem from "@core/mod/combat/core/PlacementSystem";
 import PacketTracker from "@core/utils/PacketTracker";
 import Menu from "@menu/Menu";
 import Placer, { PlacementTypes } from "@placing/utils/Placer";
@@ -122,9 +123,13 @@ export default class AutoReplacer extends Placer {
 
         let isSpikeTick = false;
         let placedAny = false;
+        // The finder only sees the world: skip spots our earlier, not yet echoed placements are flying to.
+        const inFlightUntil = Menu.getValue("placementConfirm") ? PlacementSystem.placementSeq : -1;
         for (let i = 0; i < len; i++) {
             const item = bestAngles[i];
-            if (this.shouldSkip(item) || !this.place(item, PlacementTypes.REPLACE)) continue;
+            if (this.shouldSkip(item)) continue;
+            if (inFlightUntil >= 0 && PlacementSystem.isInFlight(item.x, item.y, item.scale, inFlightUntil)) continue;
+            if (!this.place(item, PlacementTypes.REPLACE)) continue;
             if (item.isSpike && item.spikeTick) isSpikeTick = true;
 
             this.appendReplacement(item);

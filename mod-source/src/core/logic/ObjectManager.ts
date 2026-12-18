@@ -112,6 +112,7 @@ export default class ObjectManager {
         if (setSID) gameObject.sid = sid;
 
         gameObjects.add(gameObject);
+        if (owner !== undefined && owner === Client.mySID) PlacementSystem.confirmPlacement(gameObject);
         if (gameObject.id === LIST_ID_MAP.TURRET) this.allTurrets.add(gameObject);
         PotentialObjectManager.update(x, y, scale);
 
