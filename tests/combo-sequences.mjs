@@ -78,7 +78,7 @@ const common = {
     "@core/mod/defense/defense-modules/HatSystem": lazy("HatSystem"), "@core/mod/combat/core/AttackManager": lazy("AttackManager"),
     "@core/mod/combat/core/CombatController": lazy("CombatController"),
     "@core/mod/defense/defense-modules/MovementManager": def({ getMoveDir: () => null }),
-    "@core/mod/defense/modules/AutoBreaker": def({ main: () => false, allSpikesBuffer: [] }),
+    "@core/mod/defense/modules/AutoBreaker": def({ main: () => false, allSpikesBuffer: [], isTankSafeNow: () => true }),
     "@core/mod/defense/modules/ObjectBreaker": def({ main: () => false, gameObjectQueue: [], isObjectBreaking: false }),
     "@placing/modules/AutoGrinder": def({ main: () => false }),
     "@ui/Hook": { Input: { keys: {} } },

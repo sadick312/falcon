@@ -251,10 +251,16 @@ export default class ModManager {
 
     private static aimTick = -1;
 
-    static updateDirection() {
+    /**
+     * @param afterPlacement A delayed placement batch sent its own angle (SEND_HIT) after this tick's aim. The server
+     * swings a queued hit with the latest angle, so a module-owned aim (breaker, kill action) is sent again.
+     */
+    static updateDirection(afterPlacement = false) {
         // A delayed batch may request another restore. Leave aimDirty set for the next tick.
-        if (this.aimTick === this.tick) return;
+        if (this.aimTick === this.tick && !afterPlacement) return;
         let aimAngle = this.getAttackDir(true);
+        // Manual aim keeps the old rule: restored next tick (aimDirty), never an extra packet here.
+        if (afterPlacement && this.aimTick === this.tick && aimAngle === undefined) return;
         const restoreManualAim = PlacementSystem.aimDirty && (
             CombatController.manualAutoGather || CombatController.attackState.confirm
         );

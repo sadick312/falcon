@@ -593,8 +593,10 @@ export default class HatSystem {
             this.fetchBestHat(accId, forcedHat, enemyDistSq, allowDefensiveHats);
         // Defense.respond can discover a lethal threat after the break was planned.
         // Recheck before committing the hat. Never replace a forced defensive hat.
-        if (hatId === STORE_HAT_MAP.TANK_GEAR && isBreakingMode &&
-            forcedHat === STORE_HAT_MAP.IGNORE && !DefenseSystem.isTankSafe()) {
+        // TrapBreaker judges Tank Gear on its own risk (AutoBreaker.breakerTankRisk); other breakers keep DefenseSystem's.
+        const trapBreaking = mode === "autobreak" || mode === "autobreakspike";
+        if (hatId === STORE_HAT_MAP.TANK_GEAR && isBreakingMode && forcedHat === STORE_HAT_MAP.IGNORE &&
+            !(trapBreaking ? AutoBreaker.isTankSafeNow() : DefenseSystem.isTankSafe())) {
             // Cancel the automatic request even when defensive switching is off.
             // In that case keep the user's current hat instead of forcing Soldier.
             hatId = allowDefensiveHats && player.skins[STORE_HAT_MAP.SOLDIER_HELMET]

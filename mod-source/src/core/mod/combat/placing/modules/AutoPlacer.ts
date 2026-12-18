@@ -162,7 +162,7 @@ export default class AutoPlacer extends Placer {
             // In-tick batches share the final weapon and aim restore with later placements.
             if (timing === "delayed" && placedAny) {
                 PlacementSystem.flushWeaponReselect();
-                ModManager.updateDirection();
+                ModManager.updateDirection(true);
             }
             if (recovered && !placedAny) ModManager.brainState.preplaceDrops++;
         }

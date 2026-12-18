@@ -85,6 +85,8 @@ export default class DefenseSystem {
     static canPlaceOnMe = false;
 
     static skinIndex: STORE_HAT_ID = STORE_HAT_MAP.IGNORE;
+    /** skinIndex after the environment scan and projectiles, before the survival hat (see start()). */
+    static envSkinIndex: STORE_HAT_ID = STORE_HAT_MAP.IGNORE;
     static knockbackVectors: KnockbackVector[] = [];
     private static knockbackVectorsPool: KnockbackVector[] = [];
 
@@ -817,6 +819,9 @@ export default class DefenseSystem {
 
         const highestPrimaryDamage = this.scanEnvironment();
         this.considerProjectiles(highestPrimaryDamage);
+        // Hat forced by a concrete threat (spike combo, projectiles, knockback into spikes, forceSoldierTicks),
+        // before decideSurvivalHat adds the summed worst case. AutoBreaker only overrides a survival-only Soldier.
+        this.envSkinIndex = this.skinIndex;
 
         if (HatSystem.wornHat() === STORE_HAT_MAP.BULL_HELMET) {
             this.includeBullDamage();

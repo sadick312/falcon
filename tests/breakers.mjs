@@ -26,7 +26,7 @@ const TICK_MS = 111;
 
 // threat: damage the healer counts (DefenseSystem.state.totalDamage). tankExtra: worst case on Tank Gear the healer
 // does not count (state.tankExtra, e.g. a Bull Polearm one step out of plain reach).
-function fixture({ weapons, ownsTank = true, enemy = null, spikeAt = null, trapAt = 0, threat = 0, tankExtra = 0, options: extra = {}, modules = [], loadModules = [], sureKill = false }) {
+function fixture({ weapons, ownsTank = true, enemy = null, spikeAt = null, trapAt = 0, threat = 0, tankExtra = 0, proj = [], hp = 100, envHat = null, options: extra = {}, modules = [], loadModules = [], sureKill = false }) {
     const imports = {};
     function provide(name, value, named = {}) {
         Object.assign(imports[name] ??= {}, { __esModule: true, default: value }, named);
@@ -73,7 +73,7 @@ function fixture({ weapons, ownsTank = true, enemy = null, spikeAt = null, trapA
         reloads: Object.fromEntries([...ws.map(w => [w, 1]), [53, 1]]), reloadSpeeds: {}, pendingHitWeapons: [],
         health: 100, maxHealth: 100, damages: [], projDamages: [], shameCount: 0, clowned: false, hitTime: -Infinity, food: 100,
         real_position: { x, y: 5000 }, next_position: { x, y: 5000 }, skins: {}, tails: {}, skinIndex: 0, tailIndex: 0,
-        turretThreats: 0, trap: undefined, profilingData: { preHitAttacks: 0, latePreHitAttacks: 0, checkLateHit: false },
+        turretThreats: 0, next_state: { spikeDamages: 0 }, placePotential: { onMeBufferIndex: 0 }, spikeId: LIST_ID_MAP.SPIKES, trap: undefined, profilingData: { preHitAttacks: 0, latePreHitAttacks: 0, checkLateHit: false },
         weaponData: {
             primary: ws[0], secondary: ws[1] ?? -1, primaryVariant: 0, secondaryVariant: 0,
             lastPrimaryTickHit: -10, lastSecondaryTickHit: -10, lastTurretTickHit: -10,
@@ -81,8 +81,10 @@ function fixture({ weapons, ownsTank = true, enemy = null, spikeAt = null, trapA
         }
     }, fields);
 
-    const player = newPlayer(1, 1000, weapons, { skins: { [STORE_HAT_MAP.SOLDIER_HELMET]: true, [STORE_HAT_MAP.TANK_GEAR]: ownsTank, [STORE_HAT_MAP.BULL_HELMET]: true } });
+    const player = newPlayer(1, 1000, weapons, { skins: { [STORE_HAT_MAP.SOLDIER_HELMET]: true, [STORE_HAT_MAP.TANK_GEAR]: ownsTank, [STORE_HAT_MAP.BULL_HELMET]: true, [STORE_HAT_MAP.EMP_HELMET]: true } });
     player.skinIndex = STORE_HAT_MAP.SOLDIER_HELMET;
+    player.projDamages = proj;
+    player.health = hp;
     const client = provide("Client", {
         player, alive: true, mySID: 1, weaponIndex: player.weaponIndex, socket: { sendMsg: (...p) => sent.push(p) },
         isFriendly: sid => sid === 1, isTeam: (p, sid) => sid === p.sid
@@ -101,7 +103,9 @@ function fixture({ weapons, ownsTank = true, enemy = null, spikeAt = null, trapA
     const pool = { allTraps: [], allSpikes: [], closeObjects: objects, populate() {
         this.allTraps = objects.filter(o => o.active && o.trap);
         this.allSpikes = objects.filter(o => o.active && o.dmg);
-    }, placementCandidates: () => objects.filter(o => o.active) };
+    }, placementCandidates: () => objects.filter(o => o.active),
+    // DefenseUtils.isInLineOfSight: projectile blockers in the ray box (all fixture objects are candidates)
+    queryBox: () => objects.filter(o => o.active) };
     provide("ObjectManager", { pool });
 
     provide("Hook", {}, { Input: { keys: {}, getAttackDir: () => 0 } });
@@ -123,6 +127,9 @@ function fixture({ weapons, ownsTank = true, enemy = null, spikeAt = null, trapA
     load("core/utils/TickArbiter");
     const pcm = load("core/logic/players/core/PlayerCombatManager");
     load("core/mod/defense/utils/BreakPlanner");
+    // Real reload / reach rules for AutoBreaker.breakerTankRisk (DefenseSystem's own scan stays stubbed below).
+    load("core/mod/defense/utils/HealerUtils");
+    load("core/mod/defense/utils/DefenseUtils");
     const breakerUtils = load("core/mod/defense/utils/BreakerUtils");
     const objectBreaker = load("core/mod/defense/modules/ObjectBreaker");
     const autoBreaker = load("core/mod/defense/modules/AutoBreaker");
@@ -142,7 +149,8 @@ function fixture({ weapons, ownsTank = true, enemy = null, spikeAt = null, trapA
         // PlayerStateManager.checkPlayer: trapped while within 50.5 of an active enemy trap
         player.trap = pool.allTraps.find(t => Math.hypot(t.x - player.real_position.x, t.y - player.real_position.y) <= 50.5);
     };
-    defense.scanEnvironment = () => { defense.state.totalDamage = threat; defense.state.tankExtra = tankExtra; };
+    // envHat: a hat the environment scan forces for a concrete threat (spike combo, projectiles), before the healer.
+    defense.scanEnvironment = () => { defense.state.totalDamage = threat; defense.state.tankExtra = tankExtra; if (envHat !== null) defense.skinIndex = envHat; };
     defense.considerProjectiles = noop;
     attacks.moduleList = modules.map(m => typeof m === "function" ? m(imports) : m);
 
@@ -312,7 +320,7 @@ const cases = {
     "no enemy near (GH + Polearm)": { weapons: [W.POLEARM, W.GH] },
     "one-shot enemy near, defense lets Tank, no spike": { weapons: [W.POLEARM, W.GH], enemy: ENEMY() },
     "one-shot enemy near, defense lets Tank, adjacent spike": { weapons: [W.POLEARM, W.GH], enemy: ENEMY(), spikeAt: Math.PI / 2 },
-    "one-shot enemy near, defense forces Soldier (Tank unusable)": { weapons: [W.POLEARM, W.GH], enemy: ENEMY(), threat: 110 },
+    "summed threat forces Soldier, real risk non-lethal": { weapons: [W.POLEARM, W.GH], enemy: ENEMY(), threat: 110 },
     "Tank Gear not owned": { weapons: [W.POLEARM, W.GH], ownsTank: false },
     "Great Hammer + Katana (double hit)": { weapons: [W.KATANA, W.GH] },
     "Great Hammer + Polearm": { weapons: [W.POLEARM, W.GH] }
@@ -333,8 +341,13 @@ const attackerCases = {
     "Break Trap First on, Polearm only": { weapons: [W.POLEARM], enemy: ENEMY(), ...AUTO_ATTACKER, options: { ...AUTO_ATTACKER.options, trapBreakFirst: true } }
 };
 const extraCases = {
-    "GH + Katana, defense forces Soldier": { weapons: [W.KATANA, W.GH], enemy: ENEMY(), threat: 110 },
+    "GH + Katana, summed threat forces Soldier": { weapons: [W.KATANA, W.GH], enemy: ENEMY(), threat: 110 },
     "GH + Katana, enemy near, adjacent spike": { weapons: [W.KATANA, W.GH], enemy: ENEMY(), spikeAt: Math.PI / 2 },
+    // A Soldier forced by a concrete threat (envHat), a forced EMP, or a real lethal risk on low health: never Tank.
+    "concrete threat forces Soldier": { weapons: [W.POLEARM, W.GH], enemy: ENEMY(), threat: 110, envHat: 6, lethal: true },
+    "GH + Katana, concrete threat forces Soldier": { weapons: [W.KATANA, W.GH], enemy: ENEMY(), threat: 110, envHat: 6, lethal: true },
+    "forced EMP": { weapons: [W.POLEARM, W.GH], enemy: ENEMY(), threat: 110, envHat: 22, lethal: true },
+    "low HP, real risk lethal": { weapons: [W.POLEARM, W.GH], enemy: ENEMY(), hp: 60, lethal: true },
     "Dagger only": { weapons: [7] },
     "Hammer + Dagger": { weapons: [7, W.GH] },
     "Dagger attacker": { weapons: [7], enemy: ENEMY(), ...AUTO_ATTACKER },
@@ -343,8 +356,9 @@ const extraCases = {
 };
 Object.assign(cases, attackerCases, extraCases, {
     // The healer does not force Soldier, but Tank Gear is unsafe.
-    "GH + Katana, Tank risk only": { weapons: [W.KATANA, W.GH], enemy: ENEMY(), threat: 25, tankExtra: 79.65 },
-    "Tank risk only (Bull Polearm + shot in flight)": { weapons: [W.POLEARM, W.GH], enemy: ENEMY(), threat: 25, tankExtra: 79.65 },
+    // The breaker sees a 35 shot landing plus the Bull Polearm / Turret in reach: 105 on 100 HP.
+    "GH + Katana, Tank risk only": { weapons: [W.KATANA, W.GH], enemy: ENEMY(), threat: 25, tankExtra: 79.65, proj: [35], lethal: true },
+    "Tank risk only (Bull Polearm + shot in flight)": { weapons: [W.POLEARM, W.GH], enemy: ENEMY(), threat: 25, tankExtra: 79.65, proj: [35], lethal: true },
 });
 
 // A ready Dagger can finish twice faster than charging an empty secondary.
@@ -366,7 +380,7 @@ if (process.argv.includes("--stress")) {
         for (let i = 0; i < 5000; i++) {
             const r = f.tick();
             assert.ok(r.trapped && Number.isFinite(f.trap.health));
-            assert.ok(!setup.threat || r.hat !== 40);
+            assert.ok(!setup.lethal || r.hat !== 40);
             assert.ok(!r.packets.includes("KK"));
             total++;
         }
@@ -423,15 +437,15 @@ const line = (name, r) => `${name}: wasted ${r.wasted}, swings ${r.swings}, brok
 // Rule 1: no threat, so no ready tick may pass without a hit.
 for (const name of ["no enemy near (GH + Polearm)", "one-shot enemy near, defense lets Tank, no spike", "Tank Gear not owned",
     "Great Hammer + Katana (double hit)", "Great Hammer + Polearm", "Polearm only, no enemy", "Katana only, no enemy",
-    "Hammer + Dagger", "Tank risk only (Bull Polearm + shot in flight)", "GH + Katana, Tank risk only"]) {
+    "Hammer + Dagger"]) {
     assert.equal(results[name].wasted, 0, `${name}: wasted ready ticks`);
     console.log("PASS: " + line(name, results[name]));
 }
 
 // Rule 2: with a threat, at most 1 wasted ready tick per hit, and the breaker hits (trap, or the spike next to us)
 // by the third ready tick in a row.
-for (const name of ["one-shot enemy near, defense lets Tank, adjacent spike", "one-shot enemy near, defense forces Soldier (Tank unusable)",
-    "GH + Katana, defense forces Soldier", "GH + Katana, enemy near, adjacent spike",
+for (const name of ["one-shot enemy near, defense lets Tank, adjacent spike", "summed threat forces Soldier, real risk non-lethal",
+    "GH + Katana, summed threat forces Soldier", "GH + Katana, enemy near, adjacent spike",
     "AutoAttacker active, GH + Polearm", "AutoAttacker active, GH + Katana", "Break Trap First on, Polearm only", "AutoAttacker active, Katana only"]) {
     const r = results[name];
     assert.ok(r.swings > 0 && r.wasted <= r.swings, `${name}: wasted ${r.wasted} > hits ${r.swings}`);
@@ -467,15 +481,26 @@ for (const name of ["one-shot enemy near, defense lets Tank, adjacent spike", "o
     console.log("PASS: Polearm never chips the trap next to a Great Hammer");
 }
 
-// Lethal exposure: no Tank, no wasted ready tick. Transient non-lethal
-// hat conflicts also allow immediate Soldier hits.
-for (const name of ["one-shot enemy near, defense forces Soldier (Tank unusable)", "GH + Katana, defense forces Soldier"]) {
+// Lethal exposure (concrete threat, forced EMP, real risk at or above health): no Tank, no wasted ready tick.
+for (const name of ["concrete threat forces Soldier", "GH + Katana, concrete threat forces Soldier", "forced EMP", "low HP, real risk lethal"]) {
     const r = results[name];
-    assert.deepEqual(hitTicks(r), [0, 5, 10, 15, 20, 25, 30]);
-    assert.equal(r.wasted, 0);
-    assert.ok(r.log.every(t => t.hat !== 40), "never wear Tank under lethal pressure");
+    assert.deepEqual(hitTicks(r), [0, 5, 10, 15, 20, 25, 30], name);
+    assert.equal(r.wasted, 0, name);
+    assert.ok(r.log.every(t => t.hat !== 40), `${name}: never wear Tank under lethal pressure`);
     assert.ok(!r.log.some(t => t.activity.includes("tankHoldOff")), `${name}: no tankHoldOff`);
 }
+console.log("PASS: concrete Soldier, forced EMP and low HP keep Soldier hits on every ready tick");
+
+// Aggressive TrapBreaker: a Soldier forced only by the summed worst case (110 on 100 HP) while the real risk
+// (one Bull Polearm or Turret = 70) is below health gives way to Tank Gear on the swing: 3 Hammer hits, not 7.
+for (const name of ["summed threat forces Soldier, real risk non-lethal", "GH + Katana, summed threat forces Soldier"]) {
+    const r = results[name];
+    assert.equal(r.wasted, 0, name);
+    assert.ok(r.brokeAt !== -1 && r.brokeAt <= 10, `${name}: broke at tick ${r.brokeAt}`);
+    assert.ok(r.log.some(t => t.hit?.length && t.hat === 40), `${name}: Tank Gear on a hit`);
+    assert.ok(r.log.some(t => t.activity.includes("breakerTankOverride")), `${name}: override logged`);
+}
+console.log("PASS: summed-threat Soldier gives way to Tank Gear on breaker swings");
 
 // The trap is broken by someone else mid-escape: the breaker lets go on the next tick, no stale target, no throw.
 {
@@ -498,13 +523,18 @@ for (const name of ["one-shot enemy near, defense forces Soldier (Tank unusable)
 
 // Tank risk the healer does not count (Bull Polearm one step out of reach + a shot in flight = 104.65 on 100 HP):
 // no Tank Gear, Soldier hits on every ready tick, and no Katana chip that only costs a Hammer tick.
+// Only the shot blocks Tank Gear, so a ready swing may wait one tick for it (planner: one tick of waiting vs
+// Soldier now), never two in a row; this fixture keeps the shot forever, so every hit still goes out on Soldier.
 for (const name of ["Tank risk only (Bull Polearm + shot in flight)", "GH + Katana, Tank risk only"]) {
     const r = results[name];
     assert.ok(r.log.every(t => t.hat !== 40), `${name}: no Tank Gear while it is unsafe`);
-    assert.equal(hitTicks(r)[0], 0, `${name}: first hit on the first ready tick`);
-    assert.ok(!r.log.some(t => t.hit?.length && t.weapon === W.KATANA), `${name}: no Katana chip under Soldier`);
+    assert.ok(hitTicks(r)[0] <= 1, `${name}: first hit by the second ready tick`);
+    assert.ok(r.maxGap <= 1 && r.wasted <= r.swings, `${name}: one waiting tick at most (gap ${r.maxGap}, wasted ${r.wasted})`);
+    // A Katana chip only fills the one waiting tick (the Hammer is ready and loses nothing).
+    const chips = r.log.filter(t => t.hit?.length && t.weapon === W.KATANA).length;
+    assert.ok(chips <= r.log.filter(t => t.hit?.length && t.weapon === W.GH).length, `${name}: ${chips} Katana chips`);
 }
-console.log("PASS: Tank risk: Soldier on every hit, no wait, no useless chip");
+console.log("PASS: Tank risk: Soldier hits, one waiting tick at most, chips only in it");
 
 // A new trap (new sid) starts clean: anti pre-hit memory from the last trap is dropped.
 {
@@ -525,6 +555,66 @@ console.log("PASS: Tank risk: Soldier on every hit, no wait, no useless chip");
     assert.equal(f.autoBreaker.lastRejectedTank, -Infinity, "last Tank rejection reset on the new trap");
     assert.ok(firstHit >= 0 && firstHit <= 5, `new trap hit by the next Hammer cycle (tick ${firstHit})`);
     console.log(`PASS: new trap sid resets the breaker state; first hit on it ${firstHit} ticks later`);
+}
+
+// The server reuses object sids: a trap placed again on the broken trap's sid is a new trap (new object, full
+// health). Old trap memory must not carry over (the breaker keyed it by sid before).
+{
+    const f = fixture({ weapons: [W.POLEARM, W.GH] });
+    for (let i = 0; i < 20 && f.trap.active; i++) f.tick();
+    assert.ok(!f.trap.active, "first trap broken");
+    f.autoBreaker.antiPreHitRejects = 3;
+    f.autoBreaker.lastRejectedTank = f.mod.tick;
+    const GameObject = f.imports.GameObject.default;
+    const again = new GameObject(f.player.real_position.x + 10, f.player.real_position.y, 0, f.items.list[f.LIST_ID_MAP.PIT_TRAP].scale, 1, f.LIST_ID_MAP.PIT_TRAP, 2);
+    again.sid = f.trap.sid;
+    f.objects.push(again);
+    f.tick();
+    assert.equal(f.player.trap, again, "trapped by the re-placed trap");
+    assert.equal(f.autoBreaker.antiPreHitRejects, 0, "same sid, new trap: anti pre-hit rejects reset");
+    assert.equal(f.autoBreaker.lastRejectedTank, -Infinity, "same sid, new trap: Tank rejection reset");
+    assert.equal(f.mod.brainState.breakerInternal.targetHp, again.health, "target health is the new trap's");
+    console.log("PASS: a trap re-placed on the same sid starts a clean breaker state");
+}
+
+// Hammer MISS (logs 23-22-46, trap 449, ticks 8496/8503): a delayed preplace batch sent SEND_HIT toward the enemy
+// right before the server update, and the aim restore was skipped (aim already sent this tick), so the queued
+// Hammer swing used the placement angle. After a delayed batch the breaker aim must go out again.
+{
+    const f = fixture({ weapons: [W.POLEARM, W.GH] });
+    f.tick();
+    const aims = [];
+    const real = f.client.socket.sendMsg;
+    f.client.socket.sendMsg = (type, ...data) => { if (type === f.imports.PacketMap.default.CLIENT_TO_SERVER.SEND_AIM) aims.push(data[0]); return real(type, ...data); };
+    f.combat.currentMode = "autobreak";
+    f.mod.updateDirection();
+    assert.equal(aims.length, 0, "ordinary call: one aim per tick");
+    f.mod.updateDirection(true);
+    assert.deepEqual(aims, [f.autoBreaker.aimAngle], "after a delayed placement the breaker aim is restored");
+    f.combat.currentMode = "none";
+    f.mod.updateDirection(true);
+    assert.equal(aims.length, 1, "manual aim keeps the next-tick restore (no extra packet)");
+    f.client.socket.sendMsg = real;
+    console.log("PASS: breaker aim restored after a delayed placement batch");
+}
+
+// Two enemy traps hold us (trap 449 log: estimate jumped 160.75 -> 452.8 -> 160.75 as the two-trap arc test
+// flipped). Reported health is always our trap's; a second trap out of the shared arc is planned after it.
+{
+    const f = fixture({ weapons: [W.POLEARM, W.GH] });
+    const GameObject = f.imports.GameObject.default;
+    const p = f.player.real_position;
+    // Opposite side: the midpoint is not inside both gather arcs.
+    const other = new GameObject(p.x - 10, p.y, 0, f.items.list[f.LIST_ID_MAP.PIT_TRAP].scale, 1, f.LIST_ID_MAP.PIT_TRAP, 2);
+    other.sid = 301;
+    other.health = 452.8;
+    f.objects.push(other);
+    f.trap.health = 160.75;
+    f.tick();
+    const info = f.mod.brainState.breakerInternal;
+    assert.equal(info.targetHp, 160.75, "reported health: the trap that holds us");
+    assert.equal(f.imports.BreakPlanner.default.input.hp2, 452.8, "second trap planned after the first");
+    console.log("PASS: two traps: own trap health reported, second trap planned sequentially");
 }
 
 // Walk breaker (not trapped, enemy trap 60 px away) with a Bull tick due on every update: under a Tank risk the

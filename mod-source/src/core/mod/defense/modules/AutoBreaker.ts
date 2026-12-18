@@ -1,7 +1,7 @@
 import GameObject from "@constants/GameObject";
 import items, { LIST_ID_MAP, WEAPON_ID_MAP } from "@constants/items";
 import Player from "@constants/Player";
-import { STORE_HAT_MAP } from "@constants/store";
+import { STORE_ACCESSORY_MAP, STORE_HAT_MAP } from "@constants/store";
 import Client from "@core/Client";
 import ObjectManager from "@core/logic/ObjectManager";
 import PlayerCombatManager from "@core/logic/players/core/PlayerCombatManager";
@@ -13,6 +13,8 @@ import DefenseSystem from "@core/mod/defense/DefenseSystem";
 import ObjectBreaker from "@core/mod/defense/modules/ObjectBreaker";
 import BreakerUtils from "@core/mod/defense/utils/BreakerUtils";
 import BreakPlanner from "@core/mod/defense/utils/BreakPlanner";
+import DefenseUtils from "@core/mod/defense/utils/DefenseUtils";
+import HealerUtils from "@core/mod/defense/utils/HealerUtils";
 import ObjectUtils from "@core/mod/defense/utils/ObjectUtils";
 import ModManager from "@core/ModManager";
 import Menu from "@menu/Menu";
@@ -373,8 +375,14 @@ export default class AutoBreaker {
         );
     }
 
+    /** Confirmed health of a second enemy trap that also holds us (0: none), and whether one swing hits both. */
+    private static otherTrapHp = 0;
+    private static midTrap = false;
+
     // A second enemy trap also touching us keeps us locked after the first breaks. If the midpoint lies inside
     // the gather arc of both (same rule as the spike pair in processSpikes), one swing hits both traps.
+    // Otherwise the planner breaks them one after the other (hp2), so the estimate no longer jumps between
+    // our trap's health and the larger of the two as the arc test flips.
     private static aimBetweenTraps(player: Player, trap: GameObject) {
         const playerPos = player.real_position;
         const traps = ObjectManager.pool.allTraps;
@@ -387,6 +395,7 @@ export default class AutoBreaker {
             // 50.5 = own trap radius in PlayerStateManager.checkPlayer
             if (!withinDist(playerPos, other, 50.5)) continue;
             if (Client.isTeam(player, other.ownerSID ?? -1)) continue;
+            if (this.otherTrapHp === 0) this.otherTrapHp = other.health;
 
             midPoint.x = (trap.x + other.x) / 2;
             midPoint.y = (trap.y + other.y) / 2;
@@ -394,6 +403,8 @@ export default class AutoBreaker {
             if (!(getAngleDist(toMidpoint, toTrap) <= ScriptConfig.GATHER_ANGLE)) continue;
             if (!(getAngleDist(toMidpoint, getDir(other, playerPos)) <= ScriptConfig.GATHER_ANGLE)) continue;
 
+            this.otherTrapHp = other.health;
+            this.midTrap = true;
             this.setTarget(midPoint.x, midPoint.y, LIST_ID_MAP.PIT_TRAP, 50, Math.max(trap.health, other.health));
             return;
         }
@@ -480,10 +491,74 @@ export default class AutoBreaker {
         return true;
     }
 
+    /** Projectile part of the last breakerTankRisk(): shots that land next update and are gone after it. */
+    private static projectileRisk = 0;
+    /** Last tick a ready swing waited one tick for Tank Gear; never twice in a row (no open-ended wait). */
+    private static tankWaitTick = -1;
+
+    /**
+     * Damage Tank Gear can really take next update while breaking (TrapBreaker only; DefenseSystem is unchanged):
+     * projectiles already landing, building turrets and our own spike contact, plus each nearby enemy's single
+     * best action within one walk: one swing (Bull, or Turret on top), one Turret shot, or one spike placed on us.
+     * Left out on purpose, to break sooner: one enemy hitting and placing a spike in the same update, and
+     * pattern-recognition guesses. Each enemy counts once, so several enemies still add up.
+     */
+    static breakerTankRisk() {
+        const player = Client.player;
+        const proj = player.projDamages;
+        let projSum = 0;
+        for (let i = 0, len = proj.length; i < len; i++) projSum += proj[i];
+        if (DefenseSystem.isBeingBowInstaed) projSum = Math.max(projSum, 135);
+        this.projectileRisk = projSum;
+
+        let risk = projSum + player.turretThreats * 25 + Math.max(0, player.next_state.spikeDamages);
+        let ruby = false;
+        const nearby = ModManager.enemyData.nearby;
+        for (let i = 0, len = nearby.length; i < len; i++) {
+            const enemy = nearby[i];
+            const primary = PlayerCombatManager.fetch(enemy, 0);
+            const secondary = PlayerCombatManager.fetch(enemy, 1);
+            const turret = PlayerCombatManager.fetch(enemy, 2);
+            const turretDmg = HealerUtils.isReloadThreat(turret.reload, ScriptConfig.TURRET_GEAR_RELOAD) &&
+                DefenseUtils.isInLineOfSight(enemy, turret) ? 25 : 0;
+            // Same multiplier rule as DefenseSystem.processEnemy: Monkey Tail on means no Bull this update.
+            const mult = enemy.skinIndex !== STORE_HAT_MAP.BULL_HELMET && enemy.tailIndex === STORE_ACCESSORY_MAP.MONKEY_TAIL ? 1 : 1.5;
+            const hasHammer = primary.id === WEAPON_ID_MAP.TOOL_HAMMER;
+            let best = turretDmg;
+
+            // Reach after one walk (logged death: Turret shot, then Bull Polearm from 206-232 px = 104.65 on Tank).
+            if (HealerUtils.isReloadThreat(primary.reload, primary.reloadSpeed) && DefenseUtils.isInTankReach(player, enemy, primary)) {
+                const dmg = hasHammer ? items.weapons[WEAPON_ID_MAP.POLEARM].dmg : primary.dmg;
+                best = Math.max(best, dmg * mult, dmg + turretDmg);
+            }
+            if (!hasHammer && secondary.dmg > 0 && HealerUtils.isReloadThreat(secondary.reload, secondary.reloadSpeed) &&
+                DefenseUtils.isInTankReach(player, enemy, secondary) && DefenseUtils.isInLineOfSight(enemy, secondary)) {
+                const dmg = secondary.dmg;
+                const ranged = typeof items.weapons[secondary.id].projectile === "number";
+                best = Math.max(best, ranged ? dmg + turretDmg : Math.max(dmg * mult, dmg + turretDmg));
+            }
+            if (enemy.placePotential.onMeBufferIndex > 0) {
+                const spikeId = enemy.weaponData.primary === WEAPON_ID_MAP.TOOL_HAMMER ? LIST_ID_MAP.SPIKES : enemy.spikeId;
+                best = Math.max(best, items.list[spikeId]?.dmg ?? 45);
+            }
+            if (primary.variant === 3 || (secondary.id === WEAPON_ID_MAP.GREAT_HAMMER && secondary.variant === 3)) ruby = true;
+            risk += best;
+        }
+
+        return ruby ? risk + 5 : risk;
+    }
+
+    /** Late check for HatSystem: the breaker's Tank Gear is still below our health. */
+    static isTankSafeNow() {
+        const hp = Client.player.health;
+        return Number.isFinite(hp) && this.breakerTankRisk() < hp;
+    }
+
     static currentBestGroup: 0 | 1 | 2 = 0;
     private static baseBestId = 0;
-    // Trap the Tank / anti pre-hit memory belongs to; a new trap starts clean.
-    private static trapSid = -1;
+    // Trap the Tank / anti pre-hit memory belongs to; a new trap starts clean. The object, not its sid:
+    // the server reuses sids, and a trap placed again on the same sid is a new trap at full health.
+    private static trapRef: GameObject | null = null;
 
     private static entryTick = 0;
 
@@ -491,7 +566,7 @@ export default class AutoBreaker {
     // A missed trap swing must not let the same attacker take every reload.
     static reservePrimaryForEscape(): boolean {
         const player = Client.player;
-        if (!player.trap || !Menu.getValue("autoBreak") || this.trapSid !== player.trap.sid) return false;
+        if (!player.trap || !Menu.getValue("autoBreak") || this.trapRef !== player.trap) return false;
         const id = CombatController.bestWeaponForBreak();
         return (id === WEAPON_ID_MAP.POLEARM || id === WEAPON_ID_MAP.DAGGERS ||
             (id === WEAPON_ID_MAP.GREAT_HAMMER && this.currentBestGroup === 0)) &&
@@ -505,11 +580,13 @@ export default class AutoBreaker {
         ObjectBreaker.gameObjectQueue.length = 0;
         ObjectBreaker.isObjectBreaking = false;
         ObjectBreaker.aimAngle = 0;
-        this.resetTrapState(-1);
+        this.resetTrapState(null);
     }
 
-    private static resetTrapState(sid: number) {
-        this.trapSid = sid;
+    private static resetTrapState(trap: GameObject | null) {
+        this.trapRef = trap;
+        this.otherTrapHp = 0;
+        this.midTrap = false;
         this.entryTick = ModManager.tick;
         this.shouldUseTankLate = false;
         this.lastRejectedTank = -Infinity;
@@ -541,7 +618,9 @@ export default class AutoBreaker {
         const mainMs = player.getReloadSpeed(mainId);
         const trap = player.trap;
         inp.hp = this.targetObject.health;
-        inp.hp2 = trap && !this.useKatana && this.targetObject.id !== LIST_ID_MAP.PIT_TRAP ? trap.health : 0;
+        // Spike first, then our trap; or our trap, then a second trap the same swing cannot reach.
+        inp.hp2 = trap && !this.useKatana && this.targetObject.id !== LIST_ID_MAP.PIT_TRAP ? trap.health
+            : this.midTrap ? 0 : this.otherTrapHp;
         inp.mainSoldier = BreakerUtils.getObjectDamage(player, mainGroup, true);
         inp.mainTank = BreakerUtils.getObjectDamage(player, mainGroup);
         inp.mainCycle = BreakPlanner.cycleTicks(mainMs);
@@ -623,10 +702,10 @@ export default class AutoBreaker {
         const player = Client.player;
         if (!player.trap) {
             this.allSpikesBuffer.length = this.allKatanaSpikesBuffer.length = 0;
-            if (this.trapSid !== -1) this.resetTrapState(-1);
+            if (this.trapRef) this.resetTrapState(null);
             return;
         }
-        if (player.trap.sid !== this.trapSid) this.resetTrapState(player.trap.sid);
+        if (player.trap !== this.trapRef) this.resetTrapState(player.trap);
         const originalBestId = CombatController.bestWeaponForBreak();
         this.gatherAllSpikes(player.real_position, originalBestId);
 
@@ -646,6 +725,8 @@ export default class AutoBreaker {
             }
         }
 
+        this.otherTrapHp = 0;
+        this.midTrap = false;
         if (this.targetObject.id === LIST_ID_MAP.PIT_TRAP) this.aimBetweenTraps(player, player.trap);
 
         this.baseBestId = bestWpnId;
@@ -677,14 +758,16 @@ export default class AutoBreaker {
         const chipId = this.chipWeapon(player, mainId);
         const mainReady = player.getReload(mainGroup) === 1;
 
-        const risk = DefenseSystem.tankRisk();
-        const tankSafe = DefenseSystem.isTankSafe(risk);
+        const hp = player.health;
+        const risk = this.breakerTankRisk();
+        const tankSafe = Number.isFinite(hp) && risk < hp;
 
         // Aim at the target even while reloading so SEND_AIM is settled before the hit tick.
         this.aimAngle = getDir(this.targetObject, player.real_position);
         CombatController.currentMode = this.targetObject.dmg ? "autobreakspike" : "autobreak";
         info.targetSid = player.trap.sid;
-        info.targetHp = this.targetObject.health;
+        // Confirmed health of the trap that holds us (the plan may use a spike or a two-trap target).
+        info.targetHp = player.trap.health;
         info.tankRisk = risk;
         info.tankSafe = tankSafe;
 
@@ -699,18 +782,26 @@ export default class AutoBreaker {
             return true;
         }
 
-        // Tank Gear needs this tick's defense: no forced Soldier/EMP and no lethal worst case on Tank next update.
-        // When defense forbids it there is no verified later chance, so plan with Soldier only and swing at once
-        // (no tank hold-off: waiting on an unverified Tank window only delays the break).
+        // Tank Gear needs a breaker risk (breakerTankRisk) below our health. Forced EMP and a Soldier forced by a
+        // concrete threat (DefenseSystem.envSkinIndex) always win; a Soldier forced only because the summed worst
+        // case reached our health gives way to Tank Gear on the swing (the user accepts that risk to break sooner).
+        // Without Tank Gear now, a later chance is planned only when what blocks it lands this update
+        // (projectiles, turrets): the planner then compares one tick of waiting with hitting now on Soldier.
         const ownsTank = !!player.skins[STORE_HAT_MAP.TANK_GEAR];
-        const defenseAllowsTank = HatSystem.canUseHat(STORE_HAT_MAP.TANK_GEAR) && tankSafe;
+        const forced = HatSystem.forcedDefenseHat();
+        const survivalSoldier = forced === STORE_HAT_MAP.SOLDIER_HELMET && DefenseSystem.envSkinIndex !== STORE_HAT_MAP.SOLDIER_HELMET;
+        const hatAllowsTank = forced === STORE_HAT_MAP.IGNORE || forced === STORE_HAT_MAP.TANK_GEAR || survivalSoldier;
+        const defenseAllowsTank = hatAllowsTank && tankSafe;
         const tankNow = ownsTank && defenseAllowsTank;
+        const tick = ModManager.tick;
+        const tankNext = !tankNow && ownsTank && hatAllowsTank && this.projectileRisk > 0 &&
+            risk - this.projectileRisk < hp && this.tankWaitTick !== tick - 1;
         let forceSoldier = !defenseAllowsTank;
-        let reason = !ownsTank ? "noTank" : !tankSafe ? "tankRisk" : !defenseAllowsTank ? "forcedHat" : "";
+        let reason = !ownsTank ? "noTank" : !hatAllowsTank ? "forcedHat" : !tankSafe ? "tankRisk" : "";
 
         BreakPlanner.runs = 0;
         this.fillPlan(player, mainId, chipId);
-        let action = this.choose(tankNow, tankNow ? 1 : BreakPlanner.NEVER, chipId);
+        let action = this.choose(tankNow, tankNow || tankNext ? 1 : BreakPlanner.NEVER, chipId);
         let tank = this.planTank;
         const swingAction = action === BreakPlanner.SWING_MAIN || action === BreakPlanner.SWING_CHIP;
 
@@ -742,6 +833,11 @@ export default class AutoBreaker {
         info.planRuns = BreakPlanner.runs;
 
         if (swing && tank) {
+            if (survivalSoldier) {
+                // This swing only: reload ticks go back to the normal defense (start() resets skinIndex).
+                DefenseSystem.skinIndex = STORE_HAT_MAP.IGNORE;
+                ModManager.activityList.push("breakerTankOverride");
+            }
             this.shouldUseTankLate = true;
             CombatController.requestHat(STORE_HAT_MAP.TANK_GEAR, "escape");
             CombatController.mustBeSoldier = false;
@@ -762,6 +858,7 @@ export default class AutoBreaker {
             // no other module may swing in this tick.
             CombatController.suppressAttack();
             info.decision = useChip ? "reloadChip" : "wait";
+            if (tankNext && !useChip) this.tankWaitTick = tick;
         } else {
             info.decision = useChip ? "reloadChip" : "reload";
         }

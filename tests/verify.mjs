@@ -2139,11 +2139,17 @@ ${requestBlock}
     const at = (s) => main.indexOf(s);
     for (const gone of ["tankHoldOff", "holdOffOrHit", "underPressure", "MAX_HOLD_OFF_TICKS"])
         assert.ok(!ab.includes(gone), `AutoBreaker: ${gone} is gone (no wait on an unverified Tank window)`);
-    assert.ok(at("HatSystem.canUseHat(STORE_HAT_MAP.TANK_GEAR) && tankSafe") > 0, "Tank Gear needs this tick's defense: no forced hat and DefenseSystem.isTankSafe()");
-    assert.ok(at("const risk = DefenseSystem.tankRisk();") > 0 && at("const tankSafe = DefenseSystem.isTankSafe(risk);") > at("const risk = DefenseSystem.tankRisk();"), "Tank risk is read in main(), after DefenseSystem.start");
+    // Aggressive TrapBreaker: its own risk (breakerTankRisk), forced EMP / concrete-threat Soldier always win,
+    // a survival-only Soldier gives way to Tank Gear on the swing only.
+    assert.ok(at("const hatAllowsTank = forced === STORE_HAT_MAP.IGNORE || forced === STORE_HAT_MAP.TANK_GEAR || survivalSoldier;") > 0 &&
+        at("const defenseAllowsTank = hatAllowsTank && tankSafe;") > 0, "Tank Gear needs no forced EMP/concrete Soldier and a breaker risk below health");
+    assert.ok(at("DefenseSystem.envSkinIndex !== STORE_HAT_MAP.SOLDIER_HELMET") > 0, "only a survival-only Soldier is overridable");
+    assert.ok(at("const risk = this.breakerTankRisk();") > 0 && at("const tankSafe = Number.isFinite(hp) && risk < hp;") > at("const risk = this.breakerTankRisk();"), "Tank risk is read in main(), after DefenseSystem.start");
+    assert.ok(/if \(swing && tank\) \{\s*if \(survivalSoldier\) \{\s*\/\/[^\n]*\n\s*DefenseSystem\.skinIndex = STORE_HAT_MAP\.IGNORE;/.test(main), "override only on the Tank swing");
+    assert.ok(src("core/mod/defense/defense-modules/HatSystem.ts").includes("!(trapBreaking ? AutoBreaker.isTankSafeNow() : DefenseSystem.isTankSafe())"), "late Tank veto uses the breaker risk while trap breaking");
     assert.ok(at("this.tankSavesTime(action)") > 0 && at("this.tankSavesTime(action)") < at("this.shouldUseTank()"), "Tank only when it breaks sooner, then the anti pre-hit check");
     assert.ok(/!this\.shouldUseTank\(\)\) \{[\s\S]*?this\.choose\(false, 1, chipId\)/.test(main), "anti pre-hit kept: a 1-tick wait, planned against a Soldier hit now");
-    assert.ok(/if \(player\.trap\.sid !== this\.trapSid\) this\.resetTrapState\(player\.trap\.sid\);/.test(ab), "a new trap resets the Tank / anti pre-hit memory");
+    assert.ok(/if \(player\.trap !== this\.trapRef\) this\.resetTrapState\(player\.trap\);/.test(ab), "a new trap (also on a reused sid) resets the Tank / anti pre-hit memory");
     const ob = src("core/mod/defense/modules/ObjectBreaker.ts");
     assert.ok(ob.includes("CombatController.requestHat(this.breakHat(id, this.targetObject.health), \"breaker\");"), "walk breaker uses the same Tank rule");
     assert.ok(ob.includes("allowTank = ObjectBreaker.tankAllowed()") && ob.includes("HatSystem.canUseHat(STORE_HAT_MAP.TANK_GEAR) && DefenseSystem.isTankSafe()"), "walk breaker Tank Gear passes the Tank risk check");

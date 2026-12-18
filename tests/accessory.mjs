@@ -54,7 +54,7 @@ function scenario(script = experiment) {
     const mocks = {
         Client: client,
         Menu: { getValue: id => options[id] }, ModManager: mod, AttackManager: attack,
-        CombatController: combat, DefenseSystem: defense, AutoBreaker: { allSpikesBuffer: [], yieldsToBreaker: () => false, reservePrimaryForEscape: () => false, katanaEscape: () => false },
+        CombatController: combat, DefenseSystem: defense, AutoBreaker: { allSpikesBuffer: [], yieldsToBreaker: () => false, reservePrimaryForEscape: () => false, katanaEscape: () => false, isTankSafeNow: () => defense.isTankSafe() },
         MovementManager: { getMoveDir: () => client.lastMoveDir },
         ObjectManager: { pool: { simObjects: [] } }, Player: class { static copyState(p) { return { ...p }; } },
         PlayerStateManager: { placementMap: new Map() }, PlayerManager: {}, BreakerUtils: {}
