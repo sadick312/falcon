@@ -291,6 +291,11 @@ export default class HatSystem {
         // Melee combo (old Falcon, user choice 2026-12-09): Bull Helmet + Shadow Wings; Blood Wings only if Shadow is unowned
         if (isBullMelee) return this.bestCombatWing(player, hasShadowWings);
 
+        // Tank spam (user rule 2026-12-23, toggle): Monkey Tail stays on for the hits and between them. Tails don't change
+        // building damage; a hit that kills an enemy is a real hit action and took a combat wing above or below.
+        if (mode === "tankspam" && !hasHitAction && hasMonkeyTail && Menu.getValue("tankSpamMonkeyTail"))
+            return STORE_ACCESSORY_MAP.MONKEY_TAIL;
+
         const isCloseFighter = !!nearestEnemy && CombatUtils.isAttackPrimary(primaryId) && enemyDistSq <= this.CLOSE_DISTANCE_SQ;
         if (isCloseFighter) {
             const isWithinClosestRange = enemyDistSq <= this.SUPER_CLOSE_DISTANCE_SQ;

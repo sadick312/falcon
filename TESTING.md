@@ -43,6 +43,7 @@ Beklenen sonuç: Tüm komutlar `0` çıkış kodu ile tamamlanmalı ve `tests/ve
    - **One-Tick:** Diamond+ Polearm ve Ruby Katana ile one-tick çizgisinin ve `TurretAPAssister` ayrımının çalıştığını kontrol edin.
    - **AutoInstakiller:** Hunting Bow (`projectile: 0`) ile insta ve `isTrapPush` menzil kontrolünü test edin.
    - **AutoGrinder:** Age 7 öncesi boşa sallamadığını ve grind açıkken silah yükseltince yeni silahla devam ettiğini kontrol edin.
+   - **Tank Spam Monkey Tail** (menüden açın): Yalnızken ve canı dolu düşmanın yanında Monkey Tail takılı kalmalı. Canı az düşman menzildeyken bir vuruş Bull Helmet + Shadow Wings ile düşmana dönüp öldürmeli, sonra Monkey Tail geri gelmeli. Ayar kapalıyken eski davranış aynen olmalı.
 
 5. **Ayarlar & Paket Kayıt/Oynatma**
    - Ayarları kaydedin, sayfayı yenileyip geri yükleyin; görünür toggle'ların güncellendiğini ve kayıtlı profil silerken aktif ayarların bozulmadığını doğrulayın.

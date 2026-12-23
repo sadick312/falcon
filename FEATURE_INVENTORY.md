@@ -55,6 +55,7 @@ Columns:
 | `autoPushRange` | Range | slider 100..300 | 250 | AutoPusher.ts:70 | wired |
 | `renderAutoPushingPathfindingLine` | Render Pathfinding Line | toggle | true | renderPathfindPath.ts:10 | wired |
 | `speedNearEnemy` | Speed Near Enemy | toggle | true | HatSystem.ts:363 | wired |
+| `tankSpamMonkeyTail` | Tank Spam Monkey Tail | toggle | false | CombatController.ts (main), HatSystem.ts (fetchBestAccessory) | wired |
 | `antiBull` | Anti Bull | toggle | false | AntiBuller.ts:71, HatSystem.ts:347 | wired |
 | `forceAntiBull` | Force Spike Gear | toggle | true | AntiBuller.ts:108 | wired |
 

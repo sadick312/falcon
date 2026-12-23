@@ -3,8 +3,10 @@ import items, { WEAPON_ID_MAP } from "@constants/items";
 import { STORE_ACCESSORY_ID, STORE_ACCESSORY_MAP, STORE_HAT_ID, STORE_HAT_MAP } from "@constants/store";
 import Client from "@core/Client";
 import ObjectManager from "@core/logic/ObjectManager";
+import PlayerCombatManager from "@core/logic/players/core/PlayerCombatManager";
 import AttackManager from "@core/mod/combat/core/AttackManager";
 import AttackQueuePool, { AttackAction } from "@core/mod/combat/core/AttackQueuePool";
+import CombatUtils from "@core/mod/combat/utils/CombatUtils";
 import HatSystem from "@core/mod/defense/defense-modules/HatSystem";
 import AutoBreaker from "@core/mod/defense/modules/AutoBreaker";
 import ObjectBreaker from "@core/mod/defense/modules/ObjectBreaker";
@@ -167,6 +169,33 @@ export default class CombatController {
         return res;
     }
 
+    private static readonly SOLDIER_DMG_MULT = 0.75;
+    private static tankSpamKillSequence = AttackQueuePool.createAttackSequence();
+
+    /**
+     * Tank spam kill hit (user rule 2026-12-23): when one primary hit kills the nearest enemy, take it with Bull Helmet
+     * and the combat wing instead of a Tank Gear swing on Monkey Tail. Assumes the enemy gets Soldier Helmet on in time.
+     */
+    private static tryTankSpamKill() {
+        const nearestEnemy = ModManager.enemyData.nearest;
+        if (!nearestEnemy || nearestEnemy.health <= 0) return false;
+        if (AttackManager.isAttacking() || !HatSystem.allowHatSwitch()) return false;
+
+        const player = Client.player;
+        if (player.getReload(0) !== 1) return false;
+
+        const primary = PlayerCombatManager.fetch(player, 0);
+        if (!CombatUtils.canAttack(nearestEnemy, player, primary.id)) return false;
+
+        // Clowned: the server ignores Bull Helmet
+        const damage = player.clowned ? primary.dmg : AttackManager.getBullHitDamage(primary.dmg);
+        if (damage * this.SOLDIER_DMG_MULT < nearestEnemy.health) return false;
+
+        AttackManager.prepareBullHitSequence(this.tankSpamKillSequence, "tankSpamKill");
+        AttackManager.setAttackAction(this.tankSpamKillSequence[0]);
+        return this.manageHitAction(AttackManager.currentAttackAction);
+    }
+
     static main() {
         try {
             const player = Client.player;
@@ -186,6 +215,11 @@ export default class CombatController {
 
             if (this.tankSpam) {
                 activityList.push("tankSpam");
+                if (Menu.getValue("tankSpamMonkeyTail") && this.tryTankSpamKill()) {
+                    this.currentMode = "tankspam";
+                    return;
+                }
+
                 const bestId = Input.keys["ShiftLeft"] ? player.weapons[0] : this.bestWeaponForBreak();
                 const targets = this.scanTankSpamTargets(bestId);
 

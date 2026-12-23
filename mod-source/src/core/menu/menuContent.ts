@@ -306,6 +306,13 @@ export const menuContent: IMenuContent = {
         icon: SPIEK_ICON,
         status: true
     }, {
+        label: "Tank Spam Monkey Tail",
+        id: "tankSpamMonkeyTail",
+        description: "Tank spam wears Monkey Tail. When one hit with your main weapon kills the nearest enemy, it aims at them and hits with Bull Helmet and Shadow Wings instead. Your other tank spam hits do only 20% damage to players.",
+        type: "toggle",
+        icon: SPIEK_ICON,
+        status: false
+    }, {
         label: "Anti Bull",
         id: "antiBull",
         description: "Counters bullspamming by using Spike Gear and CX Wings. This toggle completely overrides Shadow Wings.",

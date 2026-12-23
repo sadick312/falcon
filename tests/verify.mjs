@@ -2241,3 +2241,83 @@ ${requestBlock}
     assert.ok(pcmSrc.includes("data.reloadSpeed = group === 2 ? ScriptConfig.TURRET_GEAR_RELOAD : player.getReloadSpeed(id);"), "fetch() exposes reloadSpeed");
     console.log("PASS: reload time uses the hat at the hit (Samurai ×0.78); other hats and unseen weapons keep weapon speed");
 }
+
+// Tank spam Monkey Tail (user rule 2026-12-23): tail on during tank spam, Bull + combat wing when one primary hit kills.
+// Runs the real methods from the TypeScript source.
+{
+    const { transformSync } = await import("esbuild");
+    const read = p => fs.readFileSync(path.join(MOD_SRC, p), "utf8").replace(/\r\n/g, "\n");
+    const cc = read("core/mod/combat/core/CombatController.ts");
+    const hat = read("core/mod/defense/defense-modules/HatSystem.ts");
+    const am = read("core/mod/combat/core/AttackManager.ts");
+    const method = (src, head) => {
+        const start = src.indexOf(`    ${head}`);
+        assert.ok(start >= 0, `${head} exists`);
+        return src.slice(start, src.indexOf("\n    }\n", start) + 7);
+    };
+
+    const HATS = { BULL_HELMET: 7, SOLDIER_HELMET: 6 };
+    const TAILS = { SHADOW_WINGS: 19, BLOOD_WINGS: 18, NO_ACCESSORY: 0, MONKEY_TAIL: 11, CORRUPT_X_WINGS: 21, IGNORE: -1 };
+    const run = o => {
+        const opts = { hp: 40, dist: 100, reload: 1, weapon: 5, dmg: 45, bull: true, clowned: false, forced: false, busy: false, enemy: true, toggle: true, tails: [11, 18, 19], mode: "tankspam", ...o };
+        const player = {
+            weapons: [opts.weapon, 10], weaponData: { primary: opts.weapon, primaryVariant: 0 }, clowned: opts.clowned, shameCount: 0,
+            skins: { 7: opts.bull }, tails: Object.fromEntries(opts.tails.map(id => [id, true])),
+            real_position: { x: 0, y: 0 }, getReload: () => opts.reload
+        };
+        const enemy = { health: opts.hp, real_position: { x: opts.dist, y: 0 }, weaponData: { primary: 5 } };
+        const ctx = {
+            Client: { player }, STORE_HAT_MAP: HATS, STORE_ACCESSORY_MAP: TAILS, WEAPON_ID_MAP: { DAGGERS: 7, POLEARM: 5 }, WEAPON_VARIANT_MAP: { DIAMOND: 2 },
+            ModManager: { enemyData: { nearest: opts.enemy ? enemy : undefined }, activityList: [] },
+            Menu: { getValue: id => id === "tankSpamMonkeyTail" ? opts.toggle : id !== "antiBull" },
+            PlayerCombatManager: { fetch: () => ({ id: opts.weapon, dmg: opts.dmg }) },
+            CombatUtils: { canAttack: v => v.real_position.x <= 142 + 63, isAttackPrimary: () => true, isAntiBullablePrimary: () => true },
+            getDistSq: (a, b) => (a.x - b.x) ** 2 + (a.y - b.y) ** 2
+        };
+        const ts = `
+            class AttackManager {
+                static currentAttackAction;
+                static isAttacking() { return ${opts.busy}; }
+                static setAttackAction(a) { this.currentAttackAction = a; }
+                ${method(am, "static getBullHitHat(")}${method(am, "static getBullHitDamage(")}${method(am, "static prepareBullHitSequence(")}
+            }
+            class CombatController {
+                static currentMode = ${JSON.stringify(opts.mode)};
+                static SOLDIER_DMG_MULT = 0.75;
+                static tankSpamKillSequence = [{ skinData: [-1, false] }, { skinData: [-1, false] }];
+                static manageHitAction(a) { return !!a; }
+                ${method(cc, "private static tryTankSpamKill(")}
+            }
+            class HatSystem {
+                static CLOSE_DISTANCE_SQ = 350 * 350; static SUPER_CLOSE_DISTANCE_SQ = 200 * 200; static BLOOD_WINGS_SHAME = 4;
+                static allowHatSwitch() { return ${!opts.forced}; }
+                ${method(hat, "private static bestCombatWing(")}${method(hat, "private static fetchBestAccessory(")}
+            }
+            this.kill = CombatController.tryTankSpamKill();
+            this.tail = HatSystem.fetchBestAccessory();
+            this.action = AttackManager.currentAttackAction;`;
+        vm.runInNewContext(transformSync(ts, { loader: "ts" }).code, ctx);
+        return [ctx.kill, ctx.tail, ctx.action?.skinData[0]];
+    };
+
+    // polearm + Bull through Soldier: 45 * 1.5 * 0.75 = 50.6
+    assert.deepEqual(run({ hp: 50 }), [true, 19, 7], "killable: Bull + Shadow Wings");
+    assert.deepEqual(run({ hp: 51 }), [false, 11, undefined], "not killable through Soldier: Monkey Tail");
+    assert.deepEqual(run({ hp: 50, tails: [11, 18] }), [true, 18, 7], "no Shadow Wings: Blood Wings");
+    assert.deepEqual(run({ hp: 50, tails: [11] }), [true, 0, 7], "no wing: Monkey Tail still comes off for the kill");
+    assert.deepEqual(run({ dist: 206 }), [false, 11, undefined], "out of range");
+    assert.deepEqual(run({ reload: 0.9 }), [false, 11, undefined], "not reloaded");
+    assert.deepEqual(run({ forced: true }), [false, 11, undefined], "forced defense hat wins");
+    assert.deepEqual(run({ busy: true }), [false, 11, undefined], "another attack is running");
+    assert.deepEqual(run({ enemy: false }), [false, 11, undefined], "alone");
+    assert.deepEqual(run({ hp: 0 }), [false, 11, undefined], "already dead");
+    assert.equal(run({ bull: false })[0], false, "no Bull Helmet owned: 33.75 < 40");
+    assert.equal(run({ clowned: true })[0], false, "clowned: no Bull bonus");
+    assert.deepEqual(run({ hp: 51, tails: [19] }), [false, 19, undefined], "no Monkey Tail owned: combat wing");
+    assert.equal(run({ hp: 51, toggle: false })[1], 19, "toggle off: old combat wing");
+    assert.equal(run({ hp: 51, mode: "autobreak" })[1], 19, "trap breaking keeps the combat wing");
+
+    assert.ok(cc.includes('if (Menu.getValue("tankSpamMonkeyTail") && this.tryTankSpamKill()) {'), "kill hit is behind the toggle");
+    assert.ok(/id: "tankSpamMonkeyTail",[\s\S]{0,400}?status: false/.test(read("core/menu/menuContent.ts")), "toggle is off by default");
+    console.log("PASS: tank spam wears Monkey Tail; a killing primary hit uses Bull + combat wing");
+}
