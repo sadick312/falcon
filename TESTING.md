@@ -47,3 +47,10 @@ Beklenen sonuç: Tüm komutlar `0` çıkış kodu ile tamamlanmalı ve `tests/ve
 5. **Ayarlar & Paket Kayıt/Oynatma**
    - Ayarları kaydedin, sayfayı yenileyip geri yükleyin; görünür toggle'ların güncellendiğini ve kayıtlı profil silerken aktif ayarların bozulmadığını doğrulayın.
    - `.fpl` dosyasını `PacketReplayer` ile açıp ileri/geri sarma ve `Space` duraklatmanın (sadece replay modunda) çalıştığını kontrol edin.
+
+## Tank + Monkey Tail ve Fast Trap Break (2026-12-23)
+1. Tank spam aç, bir binaya vur: vuruş anında Tank Gear + Monkey Tail, arada Soldier + Shadow Wings görünmeli.
+2. Apple insta: çekiç vuruşu Tank + Monkey Tail, hemen ardından Bull + Shadow Wings; düşman eskisi gibi ölmeli.
+3. Fast Trap Break kapalıyken bir arkadaşın seni diken yanında tuzakta tutsun (vurmadan); çıkış süresini ölç.
+4. Fast Trap Break açıp tekrarla: daha erken çıkmalısın; son vuruş Tank Gear ile olmalı.
+5. Aynısını arkadaşın vururken dene: ölüm artıyorsa ayarı kapat ve bildir.

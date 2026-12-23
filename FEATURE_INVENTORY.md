@@ -72,6 +72,7 @@ Columns:
 | `artificialPing` | Artificial Ping | toggle | false | Socket.ts:82, Socket.ts:172 | wired |
 | `artificialPingAmt` | Artificial Amount | slider 10..80 | 35 | Socket.ts:87 | wired |
 | `autoBreak` | Auto Break | toggle | true | CombatController.ts:183, AutoBreaker.ts:363 | wired |
+| `fastTrapBreak` | Auto Break > Fast Trap Break | toggle | false | AutoBreaker.ts | wired |
 | `autoRespawn` | Auto Respawn | toggle | **undefined** | SocketListener.ts:521 | **suspect** (F4) |
 | `killChat` | Kill Chat | toggle | false | SocketListener.ts:399 | wired |
 | `autoPlay` | Auto Play | toggle | false | MovementManager.ts:159, ModManager.ts:419 | wired |

@@ -465,6 +465,13 @@ export const menuContent: IMenuContent = {
         </svg>
         `,
         type: "toggle",
+        settings: [{
+            label: "Fast Trap Break",
+            id: "fastTrapBreak",
+            type: "toggle",
+            description: "Gets you out sooner when an enemy keeps you in Soldier Helmet. Hits at once when waiting for Tank Gear gains nothing, and breaks the trap with one Tank Gear hit once it is weak enough. Risk: on that one hit you have no Soldier Helmet.",
+            status: false
+        }],
         status: true
     }, {
         id: "autoRespawn",

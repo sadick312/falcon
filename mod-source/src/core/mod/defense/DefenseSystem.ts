@@ -605,8 +605,10 @@ export default class DefenseSystem {
             totalProjDamage = 135;
         }
 
-        if (totalProjDamage >= 100 || oneTickThreat)
+        if (totalProjDamage >= 100 || oneTickThreat) {
             this.skinIndex = STORE_HAT_MAP.SOLDIER_HELMET;
+            this.soldierForProjectile = true;
+        }
     }
 
     private static processReflectionDamage() {
@@ -651,13 +653,17 @@ export default class DefenseSystem {
     }
 
     static forceSoldierTicks = 0;
+    /** Soldier is forced by a shot already on its way (not by an enemy who might hit). */
+    static soldierForProjectile = false;
 
     static start() {
         this.skinIndex = STORE_HAT_MAP.IGNORE;
+        this.soldierForProjectile = false;
         PacketTracker.adjustFoodAllocation(Client.player.items[0]);
 
         if (this.forceSoldierTicks > 0) {
             this.skinIndex = STORE_HAT_MAP.SOLDIER_HELMET;
+            this.soldierForProjectile = true;
             this.forceSoldierTicks--;
         }
 

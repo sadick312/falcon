@@ -333,6 +333,39 @@ export default class AutoBreaker {
         return false;
     }
 
+    /** A Soldier hit now leaves fewer Tank hits, so it is worth as much as the Tank hit we would wait for. */
+    private static soldierHitHelps(id: number) {
+        const player = Client.player;
+        const health = this.targetObject.health;
+        const damage = BreakerUtils.getObjectDamage(player, id < 9 ? 0 : 1, true);
+        return BreakerUtils.hitsUntilBreak(player, id, health - damage) < BreakerUtils.hitsUntilBreak(player, id, health);
+    }
+
+    /**
+     * Fast Trap Break: under a held threat, take off the forced Soldier for the one Tank hit that breaks the trap.
+     * Risk: if the enemy hits on that same tick, Soldier is missing. Never against a shot already in the air
+     * or an enemy who was seen timing our break hits.
+     */
+    private static canFinishWithTank(id: number) {
+        const threatIsHeld = this.underPressure || this.holdOffTicks >= this.MAX_HOLD_OFF_TICKS;
+        if (!threatIsHeld || DefenseSystem.soldierForProjectile) return false;
+        if (this.targetObject.id !== LIST_ID_MAP.PIT_TRAP) return false;
+        if (BreakerUtils.hitsUntilBreak(Client.player, id, this.targetObject.health) !== 1) return false;
+
+        const nearby = ModManager.enemyData.nearby;
+        for (let i = 0, len = nearby.length; i < len; i++) {
+            if (nearby[i].profilingData.preHitAttacks > 0) return false;
+        }
+        return true;
+    }
+
+    private static hitWithTank() {
+        this.holdOffTicks = 0;
+        CombatController.skinIndex = STORE_HAT_MAP.TANK_GEAR;
+        CombatController.mustBeSoldier = false;
+        CombatController.hitOnce();
+    }
+
     static preTick() {
         const player = Client.player;
         const playerPos = Client.player.real_position;
@@ -396,6 +429,23 @@ export default class AutoBreaker {
                 return true;
             }
 
+            const fastBreak = !!Menu.getValue("fastTrapBreak");
+            const hitNow = fastBreak && this.soldierHitHelps(id);
+
+            if (fastBreak && !HatSystem.allowHatSwitch()) {
+                if (this.canFinishWithTank(id)) {
+                    DefenseSystem.skinIndex = STORE_HAT_MAP.IGNORE;
+                    ModManager.activityList.push("tankFinish");
+                    this.hitWithTank();
+                    return true;
+                }
+
+                if (hitNow) {
+                    this.holdOffOrHit("tankHoldOff", true);
+                    return true;
+                }
+            }
+
             if (!HatSystem.allowHatSwitch()) {
                 if (this.holdOffOrHit("tankHoldOff", this.underPressure)) this.underPressure = true;
                 return true;
@@ -403,16 +453,13 @@ export default class AutoBreaker {
             this.underPressure = false;
 
             if (!this.shouldUseTank()) {
-                this.holdOffOrHit("antiPreHit");
+                this.holdOffOrHit("antiPreHit", hitNow);
                 return true;
             }
 
-            this.holdOffTicks = 0;
             this.shouldUseTankLate = true;
             // Tank saves a hit here (the Soldier cases returned above, incl. a primary double hit that breaks without Tank)
-            CombatController.skinIndex = STORE_HAT_MAP.TANK_GEAR;
-            CombatController.mustBeSoldier = false;
-            CombatController.hitOnce();
+            this.hitWithTank();
         } else {
             CombatController.mustBeSoldier = false;
             CombatController.skinIndex = STORE_HAT_MAP.SOLDIER_HELMET;

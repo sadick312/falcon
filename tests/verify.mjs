@@ -2241,3 +2241,114 @@ ${requestBlock}
     assert.ok(pcmSrc.includes("data.reloadSpeed = group === 2 ? ScriptConfig.TURRET_GEAR_RELOAD : player.getReloadSpeed(id);"), "fetch() exposes reloadSpeed");
     console.log("PASS: reload time uses the hat at the hit (Samurai ×0.78); other hats and unseen weapons keep weapon speed");
 }
+
+// 59. Tank Gear hits wear Monkey Tail (user rule 2026-12-23); Fast Trap Break shortens a held forced-Soldier threat.
+//     Runs the real HatSystem / AutoBreaker / BreakerUtils / ObjectBreaker.breakHat code with stubs.
+{
+    const { transformSync } = await import("esbuild");
+    const load = (rel, name) => fs.readFileSync(path.join(MOD_SRC, ...rel.split("/")), "utf8")
+        .replace(/^import [\s\S]*?;\r?$/gm, "").replace(/^export interface/gm, "interface").replace("export default class", "class") + `\nthis.${name} = ${name};`;
+    const run = (ctx, rel, name) => vm.runInNewContext(transformSync(load(rel, name), { loader: "ts" }).code, ctx);
+    const TANK = 40, SOLDIER = 6, BULL = 7, MONKEY = 11, SHADOW = 19;
+    const HAT = { IGNORE: -1, NO_HAT: 0, TANK_GEAR: TANK, SOLDIER_HELMET: SOLDIER, BULL_HELMET: BULL, SPIKE_GEAR: 11, EMP_HELMET: 22, FLIPPER_HAT: 31, WINTER_CAP: 15, BOOSTER_HAT: 12 };
+    const ACC = { IGNORE: -1, NO_ACCESSORY: 0, MONKEY_TAIL: MONKEY, SHADOW_WINGS: SHADOW, BLOOD_WINGS: 18, CORRUPT_X_WINGS: 21 };
+
+    // --- hats and tails ---
+    const sent = [];
+    let budget = 9;
+    const player = {
+        visible: true, clowned: false, shameCount: 0, trap: {}, weapons: [5, 10], weaponData: { primary: 5 }, skinIndex: SOLDIER, tailIndex: SHADOW,
+        skins: { [TANK]: true, [SOLDIER]: true, [BULL]: true }, tails: { [MONKEY]: true, [SHADOW]: true }, real_position: { x: 0, y: 5000 }, turretThreats: 0
+    };
+    const settings = { defensiveHatSwitching: true, speedNearEnemy: true };
+    const hc = {
+        items: { weapons: { 7: { range: 65 } } }, WEAPON_ID_MAP: { DAGGERS: 7, POLEARM: 5, GREAT_HAMMER: 10 }, WEAPON_VARIANT_MAP: { DIAMOND: 2 },
+        STORE_HAT_MAP: HAT, STORE_ACCESSORY_MAP: ACC, getDistSq: () => 1e9,
+        Client: { player, socket: { sendMsg: (_p, _buy, id, isAcc) => { sent.push([isAcc ? "acc" : "hat", id]); } } },
+        AttackManager: { currentAttackAction: undefined, antiBuller: { consider: false }, oneTicker: { getMoveHat: () => -1, tapMode: false } },
+        CombatController: { currentMode: "autobreak", skinIndex: -1 }, CombatUtils: { isAttackPrimary: () => true, isAntiBullablePrimary: () => true },
+        DefenseSystem: { skinIndex: -1, state: { spikeThreats: 0, totalDamage: 0, sources: [] } }, AutoBreaker: { allSpikesBuffer: [] }, BreakerUtils: {},
+        PingTracker: { getSmoothedPing: () => 50 }, ScriptConfig: { SERVER_UPDATE_SPEED: 111 }, PacketMap: { CLIENT_TO_SERVER: { STORE: "c" } },
+        PacketTracker: { request: (_t, n) => Math.min(n, budget) }, Menu: { getValue: id => settings[id] },
+        ModManager: { tick: 0, activityList: [], brainState: {}, enemyData: { nearest: null, nearby: [], rangedInstaThreats: 0 } }
+    };
+    run(hc, "core/mod/defense/defense-modules/HatSystem.ts", "HatSystem");
+    const HS = hc.HatSystem;
+    const hatTick = ({ mode = "autobreak", hat = -1, action, room = 9, forced = -1 } = {}) => {
+        hc.ModManager.tick++; sent.length = 0; HS.sentHatPacket = false; budget = room;
+        hc.CombatController.currentMode = mode; hc.CombatController.skinIndex = hat;
+        hc.AttackManager.currentAttackAction = action; hc.DefenseSystem.skinIndex = forced;
+        HS.main();
+        for (const [k, id] of sent) player[k === "acc" ? "tailIndex" : "skinIndex"] = id;
+        return JSON.stringify(sent);
+    };
+    const is = (a, b, m) => assert.equal(a, JSON.stringify(b), m);
+    is(hatTick({ hat: TANK }), [["hat", TANK], ["acc", MONKEY]], "breaker Tank hit: Tank and Monkey Tail on the same tick");
+    is(hatTick({ hat: SOLDIER }), [["hat", SOLDIER]], "after the hit: Soldier first, never held back by the wing");
+    is(hatTick({ hat: SOLDIER }), [["acc", SHADOW]], "then the wing comes back");
+    is(hatTick({ hat: TANK, room: 0 }), [["hat", TANK]], "no packet room: Tank still goes out, wing stays");
+    is(hatTick({ hat: TANK, forced: SOLDIER }), [["hat", SOLDIER]], "forced Soldier: no Tank, no Monkey");
+    for (const mode of ["tankspam", "autogrind", "object breaking"]) {
+        player.skinIndex = SOLDIER; player.tailIndex = SHADOW; HS.reset();
+        is(hatTick({ mode, hat: TANK }), [["hat", TANK], ["acc", MONKEY]], `${mode}: Tank hit wears Monkey Tail`);
+    }
+    // Apple insta: Tank + Monkey, then Shadow + Bull; the Bull hit never lands at 20%
+    const act = id => ({ skinData: [id, false], noAttack: undefined });
+    player.skinIndex = SOLDIER; player.tailIndex = SHADOW; player.trap = undefined; HS.reset();
+    is(hatTick({ mode: "none", action: act(TANK) }), [["hat", TANK], ["acc", MONKEY]], "apple insta hammer hit");
+    is(hatTick({ mode: "none", action: act(BULL) }), [["acc", SHADOW], ["hat", BULL]], "apple insta Bull hit: wing before the hat");
+    player.skinIndex = SOLDIER; player.tailIndex = SHADOW; HS.reset();
+    is(hatTick({ mode: "none", action: act(TANK), room: 2 }), [["hat", TANK]], "apple insta, tight packet budget: keep the wing so Bull is safe next tick");
+    is(hatTick({ mode: "none", action: act(BULL), room: 0 }), [["hat", BULL]], "Bull goes out without needing extra budget");
+
+    // --- breaker ---
+    const TRAP = 15, hits = [];
+    const enemy = { profilingData: { preHitAttacks: 0 } };
+    const bp = { sid: 1, trap: { health: 500 }, skins: { [TANK]: true, [SOLDIER]: true }, weapons: [5, 10], real_position: { x: 0, y: 0 }, getReload: () => bc.reload };
+    const bc = {
+        reload: 1, GameObject: class { }, items: { weapons: { 10: { sDmg: 7.5, range: 75 }, 5: { range: 142 } }, list: {} }, LIST_ID_MAP: { PIT_TRAP: TRAP, SPINNING_SPIKES: 8 },
+        WEAPON_ID_MAP: { GREAT_HAMMER: 10, KATANA: 4, POLEARM: 5 }, STORE_HAT_MAP: HAT, Client: { player: bp, mySID: 1 },
+        PlayerCombatManager: { fetch: () => ({ id: 10, dmg: 10, reload: 0 }) }, getDir: () => 0, Input: { keys: {} },
+        CombatController: { selectWeapon() { }, hitOnce() { hits.push(this.skinIndex); }, skinIndex: -1 },
+        DefenseSystem: { skinIndex: -1, soldierForProjectile: false }, HatSystem: { allowHatSwitch: () => bc.DefenseSystem.skinIndex === -1 },
+        ModManager: { tick: 0, activityList: [], enemyData: { nearby: [enemy] } }, Menu: { getValue: id => id === "autoBreak" || (id === "fastTrapBreak" && bc.fast) }, fast: false
+    };
+    run(bc, "core/mod/defense/utils/BreakerUtils.ts", "BreakerUtils");
+    bc.ObjectBreaker = { breakHat: (id, h) => bc.BreakerUtils.hitsUntilBreak(bp, id, h) < bc.BreakerUtils.hitsUntilBreak(bp, id, h, true) ? TANK : SOLDIER };
+    run(bc, "core/mod/defense/modules/AutoBreaker.ts", "AutoBreaker");
+    const breakTrap = ({ fast, threat, projectile = false, preHits = 0 }) => {
+        const AB = bc.AutoBreaker, log = [];
+        bp.trap = null; AB.main(); bp.trap = {};
+        bc.fast = fast; enemy.profilingData.preHitAttacks = preHits; bc.DefenseSystem.soldierForProjectile = projectile;
+        AB.currentBestGroup = 1; AB.currentBestId = 10;
+        let hp = 500, ready = 0;
+        for (let t = 0; t < 200; t++) {
+            bc.ModManager.tick = t; bc.reload = t >= ready ? 1 : 0; hits.length = 0;
+            AB.setTarget(0, 0, TRAP, 50, hp);
+            bc.DefenseSystem.skinIndex = threat(t) ? SOLDIER : -1;
+            AB.main();
+            if (!hits.length) continue;
+            const hat = bc.DefenseSystem.skinIndex === -1 ? hits[0] : bc.DefenseSystem.skinIndex;
+            log.push(hat); hp -= hat === TANK ? 247.5 : 75; ready = t + 4;
+            if (hp <= 0) return { t, log };
+        }
+        return { t: Infinity, log };
+    };
+    const held = () => true;
+    const off = breakTrap({ fast: false, threat: held }), on = breakTrap({ fast: true, threat: held });
+    assert.equal(off.t, 26, "off: old timing (2-tick wait, then 7 Soldier hits)");
+    assert.ok(off.log.every(h => h === SOLDIER), "off: Soldier never comes off under threat");
+    assert.equal(on.t, 18, "on: held threat, out 8 ticks sooner");
+    assert.deepEqual([on.log.filter(h => h === TANK).length, on.log.at(-1)], [1, TANK], "on: Soldier is off for exactly the finishing hit");
+    for (const guard of [{ projectile: true }, { preHits: 1 }])
+        assert.ok(breakTrap({ fast: true, threat: held, ...guard }).log.every(h => h === SOLDIER), `on: keeps Soldier with ${JSON.stringify(guard)}`);
+    const calm = { threat: () => false };
+    assert.deepEqual(breakTrap({ fast: true, ...calm }), breakTrap({ fast: false, ...calm }), "no threat: same as before");
+    let sumOn = 0, sumOff = 0;
+    for (let on_ = 1; on_ <= 12; on_++) for (let gap = 1; gap <= 8; gap++) for (let ph = 0; ph < on_ + gap; ph++) {
+        const threat = t => (t + ph) % (on_ + gap) < on_;
+        sumOn += breakTrap({ fast: true, threat }).t; sumOff += breakTrap({ fast: false, threat }).t;
+    }
+    assert.ok(sumOn < sumOff, "on-and-off threats: faster on average");
+    console.log(`PASS: Tank hits wear Monkey Tail, Bull hits don't; Fast Trap Break ${off.t} -> ${on.t} ticks (held threat), avg ${(sumOff / 624).toFixed(1)} -> ${(sumOn / 624).toFixed(1)} (on/off threats)`);
+}

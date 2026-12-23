@@ -257,6 +257,20 @@ export default class HatSystem {
         return STORE_ACCESSORY_MAP.NO_ACCESSORY;
     }
 
+    /** This tick's hit goes out with Tank Gear (apple insta hammer hit, breaker, tank spam, auto grind). */
+    private static isTankHit() {
+        const player = Client.player;
+        if (player.clowned || !player.skins[STORE_HAT_MAP.TANK_GEAR] || !this.allowHatSwitch()) return false;
+
+        const action = AttackManager.currentAttackAction;
+        if (action) return !action.skinData[1] && action.skinData[0] === STORE_HAT_MAP.TANK_GEAR;
+        return CombatController.skinIndex === STORE_HAT_MAP.TANK_GEAR;
+    }
+
+    // Apple insta: Tank + Monkey now, then wing + Bull in one tick. Without room for the extra equips the Bull hit
+    // would lose its hat, so the wing stays on instead.
+    private static readonly TANK_INSTA_EQUIPS = 3;
+
     // User rule 2026-12-09: Shadow Wings only while attacking, Monkey Tail otherwise (2026-12-10: trapped/breaking
     // keeps the combat wing). main() sends the swap off
     // Monkey Tail before the hat and before the attack packet, so every hit lands at 100% (Monkey dmgMultO 0.2).
@@ -282,6 +296,12 @@ export default class HatSystem {
             const id = currentKillAction.skinData[0];
             const isAccessory = currentKillAction.skinData[1];
             if (isAccessory) return id as STORE_ACCESSORY_ID;
+        }
+
+        // User rule 2026-12-23: every Tank Gear hit wears Monkey Tail (tails don't change building damage)
+        if (hasMonkeyTail && this.isTankHit() &&
+            (!currentKillAction || PacketTracker.request("HAT_SWITCH", this.TANK_INSTA_EQUIPS) >= this.TANK_INSTA_EQUIPS)) {
+            return STORE_ACCESSORY_MAP.MONKEY_TAIL;
         }
 
         if (hasShadowWings && AttackManager.currentAttackAction?.tickMode) {
@@ -410,8 +430,11 @@ export default class HatSystem {
         // the equip, an expired one takes it and clears `clowned`.
         // Leaving Monkey Tail (hits at 20%) takes the tick's equip slot before the hat, so a hit this tick
         // always lands at 100%; the hat then needs an extra packet from the budget.
+        // Right after a Tank Gear hit with no attack this tick, the hat (Soldier) goes first: Tank must not stay on for the wing.
         const accId = this.fetchBestAccessory();
+        const afterTankHit = !AttackManager.currentAttackAction && this.wornHat() === STORE_HAT_MAP.TANK_GEAR;
         const leaveMonkey =
+            !afterTankHit &&
             accId !== STORE_ACCESSORY_MAP.IGNORE &&
             accId !== STORE_ACCESSORY_MAP.MONKEY_TAIL &&
             this.wornTail() === STORE_ACCESSORY_MAP.MONKEY_TAIL;
@@ -426,7 +449,9 @@ export default class HatSystem {
         }
 
         if (leaveMonkey) return;
-        const urgentWingSwap = accId === STORE_ACCESSORY_MAP.BLOOD_WINGS;
+        // The Tank hat took this tick's slot, but its Monkey Tail is only useful on the same tick
+        const tankTail = accId === STORE_ACCESSORY_MAP.MONKEY_TAIL && this.isTankHit();
+        const urgentWingSwap = accId === STORE_ACCESSORY_MAP.BLOOD_WINGS || tankTail;
         if (this.sentHatPacket && !urgentWingSwap) return;
         if (accId !== STORE_ACCESSORY_MAP.IGNORE) this.storeEquip(accId, true, urgentWingSwap);
     }
