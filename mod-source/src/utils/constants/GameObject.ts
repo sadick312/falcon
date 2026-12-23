@@ -2,8 +2,6 @@ import { Entity } from "@constants/Entity";
 import items from "@constants/items";
 import { GameObjectSimulationState } from "@simulation/SimulationStates";
 
-export const spikeDamages = new Set([20, 35, 45, 30]);
-
 export default class GameObject implements Entity {
     isFakeObject = false;
 
@@ -32,23 +30,14 @@ export default class GameObject implements Entity {
     isBreaking = false;
 
     dmg: number;
-    pDmg: number;
-    projDmg: boolean;
     colDiv: number;
 
     trap: boolean;
-    zIndex: number;
 
-    pps: number;
     turnSpeed: number;
 
-    healCol: number;
     teleport: boolean;
     boostSpeed: number;
-    projectile: number;
-    shootRange: number;
-    shootRate: number;
-    spawnPoint: boolean;
     hasHealth: boolean;
 
     ownerSID: number | undefined;
@@ -100,20 +89,11 @@ export default class GameObject implements Entity {
         this.colDiv = data.colDiv ?? 1;
         this.ignoreCollision = data.ignoreCollision ?? false;
         this.hideFromEnemy = data.hideFromEnemy ?? false;
-        this.projDmg = data.projDmg ?? false;
         this.dmg = data.dmg ?? 0;
-        this.pDmg = data.pDmg ?? 0;
-        this.pps = data.pps ?? 0;
-        this.zIndex = data.zIndex ?? 0;
         this.turnSpeed = data.turnSpeed ?? 0;
         this.trap = data.trap ?? false;
-        this.healCol = data.healCol ?? 0;
         this.teleport = data.teleport ?? false;
         this.boostSpeed = data.boostSpeed ?? 0;
-        this.projectile = data.projectile ?? -1;
-        this.shootRange = data.shootRange ?? 0;
-        this.shootRate = data.shootRate ?? 0;
-        this.spawnPoint = data.spawnPoint ?? false;
     }
 
     private static typeIds = new Set([2, 3, 4]);

@@ -12,11 +12,9 @@ export default class Angle {
     reasons: string[] = [];
     spikeTick = false;
     appleInsta = false;
-    shameGrind = false;
     preplace = false;
     overlap = false;
     alignment = 0;
-    breaking = false;
     predict = false;
     replace = false;
     predictBoost = 0;
@@ -47,7 +45,6 @@ export default class Angle {
         this.dontUse = false;
         this.overlap = false;
         this.alignment = 0;
-        this.breaking = false;
         this.predict = predict ?? false;
         this.replace = false;
         this.predictBoost = 0;
@@ -59,7 +56,6 @@ export default class Angle {
         this.reasons.length = 0;
         this.spikeTick = false;
         this.appleInsta = false;
-        this.shameGrind = false;
         this.preplace = isPreplacement;
     }
 }

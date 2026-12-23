@@ -7,7 +7,6 @@ import ScriptConfig from "@utils/config/ScriptConfig";
 export interface WeaponFetchData {
     dmg: number;
     totalKnock: number;
-    knock: number;
     reload: number;
     /** ms to reload from 0 to 1 for the current reload (weapon speed × hat atkSpd at the last hit) */
     reloadSpeed: number;
@@ -124,7 +123,7 @@ export default class PlayerCombatManager {
     ];
 
     private static createFetchData(): WeaponFetchData {
-        return { dmg: 0, totalKnock: 0, knock: 0, reload: 0, reloadSpeed: 0, variant: 0, id: 0, recentlyHit: false };
+        return { dmg: 0, totalKnock: 0, reload: 0, reloadSpeed: 0, variant: 0, id: 0, recentlyHit: false };
     }
 
     static fetch(player: Player, group: 0 | 1 | 2): WeaponFetchData {
@@ -146,12 +145,10 @@ export default class PlayerCombatManager {
         const recentlyHit = tick - lastHitTick <= 2;
 
         const dmg = weapon.dmg * (hasProjectile ? 1 : ScriptConfig.WEAPON_VARIANTS[variant].val);
-        const knock = weapon.knock ?? 0;
-        const totalKnock = knock + .3;
+        const totalKnock = (weapon.knock ?? 0) + .3;
 
         data.dmg = dmg;
         data.id = group === 2 ? 53 : id;
-        data.knock = knock;
         data.totalKnock = totalKnock;
         data.recentlyHit = recentlyHit;
         data.reload = reload;

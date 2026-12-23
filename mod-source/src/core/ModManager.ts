@@ -458,7 +458,6 @@ export default class ModManager {
     private static runtimeHead = 0;
     private static runtimeCount = 0;
     static avgBrainRuntime = 0;
-    static maxBrainRuntime = 0;
 
     static resetSafeMode() {
         this.safeModeDisabled.clear();
@@ -571,13 +570,9 @@ export default class ModManager {
         this.runtimeCount = Math.min(this.runtimeCount + 1, this.runtimeHistory.length);
 
         let sum = 0;
-        let max = 0;
         for (let i = 0; i < this.runtimeCount; i++) {
-            const val = this.runtimeHistory[i];
-            sum += val;
-            if (val > max) max = val;
+            sum += this.runtimeHistory[i];
         }
         this.avgBrainRuntime = sum / this.runtimeCount;
-        this.maxBrainRuntime = max;
     }
 }

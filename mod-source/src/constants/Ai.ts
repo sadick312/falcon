@@ -1,9 +1,7 @@
 import aiTypes from "@constants/aiTypes";
 import { Entity } from "@constants/Entity";
 import EntityHandler from "@constants/EntityHandler";
-import RendererUtils from "@rendering/RendererUtils";
 import lerp from "@utils/math/lerp";
-import randInt from "@utils/random/randInt";
 
 export const ais = new EntityHandler<Ai>();
 
@@ -52,8 +50,6 @@ export default class Ai implements Entity {
     d2: number;
     spriteMlt: number;
     nameScale: number;
-
-    nameIndex = randInt(0, RendererUtils.cowNames.length - 1);
 
     constructor(
         x: number,

@@ -3,27 +3,13 @@
     --bg-secondary: #1b1b1b;
     --border-color: #535353;
 
-    --bg-white: rgba(255, 255, 255, .08);
-    --bg-white-2: rgba(255, 255, 255, .12);
-    --bg-white-3: rgba(255, 255, 255, .2);
-
-    --bg-black: rgba(0, 0, 0, .12);
-
     --theme-primary: #f97316;
-    --theme-primary-rgb: 249, 115, 22;
     --theme-secondary: #fb923c;
-    --theme-secondary-rgb: 251, 146, 60;
 
-    --border-muted: rgba(255, 255, 255, 0.04);
-
-    --text-primary: #878787;
     --generic-white: #e2e2e2;
-    --generic-white-rgb: 226, 226, 226;
 
     --generic-white-2: #b0b0b0;
     --generic-white-3: #626262;
-
-    --generic-dark-rgb: 16, 18, 22;
 }
 
 * {

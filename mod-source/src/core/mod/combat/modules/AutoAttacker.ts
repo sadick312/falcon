@@ -22,9 +22,6 @@ export default class AutoAttacker extends CombatModule {
 
     protected initialize() {
         this.attackAction = AttackQueuePool.createAttackQueue();
-
-        const attackAction = this.attackAction;
-        attackAction.cost = 1;
     }
 
     canExecute() {

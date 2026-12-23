@@ -4,7 +4,6 @@ const observer = new MutationObserver((mutations) => {
 
         mutation.addedNodes.forEach((node) => {
             if (node.nodeName === "SCRIPT" && (node.src || (node.textContent || "").toLowerCase().includes("frvr"))) {
-                window.loadedScript = true;
                 if (node.parentNode) node.parentNode.removeChild(node);
             }
         });

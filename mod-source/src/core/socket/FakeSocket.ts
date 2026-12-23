@@ -4,8 +4,6 @@ type EventKey = keyof MOOMOO_SERVER_TO_CLIENT_MAP;
 type EventCallback<K extends EventKey> = (...args: MOOMOO_SERVER_TO_CLIENT_MAP[K]) => void;
 
 export default class FakeSocket {
-    constructor() { }
-
     handlers: {
         [K in EventKey]?: EventCallback<K>
     } = {};

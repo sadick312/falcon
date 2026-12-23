@@ -1,6 +1,6 @@
 import { ais } from "@constants/Ai";
 import items, { WEAPON_ID_MAP } from "@constants/items";
-import { STORE_ACCESSORY_ID, STORE_ACCESSORY_MAP, STORE_HAT_ID, STORE_HAT_MAP } from "@constants/store";
+import { STORE_HAT_ID, STORE_HAT_MAP } from "@constants/store";
 import Client from "@core/Client";
 import ObjectManager from "@core/logic/ObjectManager";
 import AttackManager from "@core/mod/combat/core/AttackManager";
@@ -27,7 +27,6 @@ export default class CombatController {
     static mustBeSoldier = false;
     static currentMode: CombatControllerMode = "none";
     static skinIndex: STORE_HAT_ID = STORE_HAT_MAP.IGNORE;
-    static tailIndex: STORE_ACCESSORY_ID = STORE_ACCESSORY_MAP.IGNORE;
 
     static bestWeaponForBreak(): number;
     static bestWeaponForBreak(mode: "id"): number;
@@ -175,7 +174,6 @@ export default class CombatController {
 
             this.currentMode = "none";
             this.skinIndex = STORE_HAT_MAP.IGNORE;
-            this.tailIndex = STORE_ACCESSORY_MAP.IGNORE;
 
             if (this.manageHitAction(AttackManager.currentAttackAction)) return;
 

@@ -27,7 +27,6 @@ export default class PredictiveMethod extends PushSpikeMethod {
 
         const attackAction = this.attackAction;
         attackAction.grade = 2;
-        attackAction.cost = 1;
     }
 
     private commit() {

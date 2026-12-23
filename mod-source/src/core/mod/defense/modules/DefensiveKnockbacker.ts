@@ -22,7 +22,6 @@ export default class DefensiveKnockbacker extends DefenseModule {
 
         const attackAction = this.attackAction;
         attackAction.grade = Infinity;
-        attackAction.cost = 2;
     }
 
     protected canExecute() {

@@ -12,7 +12,7 @@ import PacketMap from "@root/utils/socket/PacketMap";
 type HealthUpdatePacket = typeof PacketMap.SERVER_TO_CLIENT.UPDATE_HEALTH;
 
 export default class HealthUpdateEvent extends MessageHandler<HealthUpdatePacket> {
-    private onHeal(player: Player, delta: number) {
+    private onHeal(player: Player) {
         if (player.hitTime) {
             const timeSinceHit = ModManager.tick - player.hitTime;
             player.hitTime = 0;
@@ -24,8 +24,6 @@ export default class HealthUpdateEvent extends MessageHandler<HealthUpdatePacket
                 player.shameCount = Math.max(0, player.shameCount - 2);
             }
         }
-
-        if (player.visible) player.healthHealed += delta;
     }
 
     private onDamage(player: Player, sid: number, delta: number) {
@@ -41,7 +39,6 @@ export default class HealthUpdateEvent extends MessageHandler<HealthUpdatePacket
         const d = Math.abs(delta);
         player.hitTime = tick;
         player.damages.push(d);
-        if (player.visible) player.damageTaken += d;
     }
 
     run(sid: number, health: number) {
@@ -50,7 +47,7 @@ export default class HealthUpdateEvent extends MessageHandler<HealthUpdatePacket
 
         const delta = health - player.health;
 
-        if (delta >= 0) this.onHeal(player, delta);
+        if (delta >= 0) this.onHeal(player);
         else this.onDamage(player, sid, delta);
 
         player.health = health;

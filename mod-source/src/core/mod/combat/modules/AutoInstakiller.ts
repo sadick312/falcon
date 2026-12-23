@@ -46,7 +46,6 @@ export default class AutoInstakiller extends CombatModule {
 
         this.createAction(normalAttackAction, STORE_HAT_MAP.BULL_HELMET, STORE_HAT_MAP.TURRET_GEAR);
         this.createAction(reverseAttackAction, STORE_HAT_MAP.TURRET_GEAR, STORE_HAT_MAP.BULL_HELMET);
-        normalAttackAction.cost = reverseAttackAction.cost = 3;
     }
 
     protected canExecute() {

@@ -19,7 +19,6 @@ export default class SpikeTicker extends CombatModule {
 
         const attackAction = this.attackAction;
         attackAction.grade = 2;
-        attackAction.cost = 1;
     }
 
     consider = false;

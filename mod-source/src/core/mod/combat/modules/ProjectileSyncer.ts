@@ -17,7 +17,6 @@ export default class ProjectileSyncer extends CombatModule {
 
         const attackAction = this.attackAction;
         attackAction.grade = Infinity;
-        attackAction.cost = 1;
     }
 
     protected canExecute() {

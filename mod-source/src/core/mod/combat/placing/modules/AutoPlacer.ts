@@ -28,7 +28,6 @@ export class Preplacement {
     scale: number = 52;
     spikeTick = false;
     appleInsta = false;
-    shameGrind = false;
     predict = false;
 
     copyFrom(item: Angle) {
@@ -40,7 +39,6 @@ export class Preplacement {
         this.appleInsta = item.appleInsta;
         this.scale = item.scale;
         this.predict = item.predict;
-        this.shameGrind = item.shameGrind;
     }
 }
 
@@ -156,7 +154,6 @@ export default class AutoPlacer extends Placer {
             cached.redefine(item.x, item.y, item.scale, item.angle, item.id, item.preplace, item.predict);
             cached.spikeTick = item.spikeTick;
             cached.appleInsta = item.appleInsta;
-            cached.shameGrind = item.shameGrind;
             if (item.preplace || item.predict) requirePadding++;
             else if (!shouldTick) offset++;
         }

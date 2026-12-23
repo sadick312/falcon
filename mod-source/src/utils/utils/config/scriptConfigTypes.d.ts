@@ -16,7 +16,5 @@ export interface ScriptConfigType {
     SERVER_UPDATE_SPEED: number;
     GATHER_ANGLE: number;
     TURRET_GEAR_RELOAD: number;
-    SHIELD_ANGLE: number;
-    HEALING_DEBUG_MODE: boolean;
     IS_DEVELOPMENT_MODE: boolean;
 }

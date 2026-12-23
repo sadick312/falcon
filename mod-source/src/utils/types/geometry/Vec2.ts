@@ -17,15 +17,9 @@ export default class Vec2 {
         this.y = y;
     }
 
-    add(other: Vec2): Vec2;
-    add(x: number, y: number): void;
-    add(a: Vec2 | number, b?: number) {
-        if (typeof a !== "number") {
-            return new Vec2(this.x + a.x, this.y + a.y);
-        }
-
-        this.x += a as number;
-        this.y += b!;
+    add(x: number, y: number) {
+        this.x += x;
+        this.y += y;
     }
 
     sub(other: Vec2, target: Vec2): Vec2;
@@ -42,22 +36,7 @@ export default class Vec2 {
         }
     }
 
-    scale(s: number) {
-        return new Vec2(this.x * s, this.y * s);
-    }
-
     dot(other: Vec2) {
         return this.x * other.x + this.y * other.y;
-    }
-
-    cross(other: Vec2) {
-        return this.x * other.y - this.y * other.x;
-    }
-
-    lerp(other: Vec2, t: number) {
-        return new Vec2(
-            this.x + (other.x - this.x) * t,
-            this.y + (other.y - this.y) * t
-        );
     }
 }

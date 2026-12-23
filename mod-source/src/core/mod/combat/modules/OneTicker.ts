@@ -57,7 +57,6 @@ export default class OneTicker extends CombatModule {
         secondAction.dontUse = false;
 
         attackAction.grade = Infinity;
-        attackAction.cost = 3;
     }
 
     readonly minDist = 204;

@@ -233,8 +233,6 @@ export default class PlayerUpdateEvent extends MessageHandler<UpdatePlayerPacket
                 player.resetReloads();
             }
 
-            player.healthHealed = 0;
-            player.damageTaken = 0;
         }
 
         if (ModManager.enemyData.nearest)

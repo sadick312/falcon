@@ -34,7 +34,6 @@ export default class TurretGearKnockbacker extends CombatModule {
         firstAction.noAttack = true;
 
         attackAction.grade = Infinity;
-        attackAction.cost = 1;
     }
 
     private simActions: TurretGearKBSimActions = [

@@ -19,7 +19,6 @@ export default class ShameStrikeMethod extends PushSpikeMethod {
 
         firstAction.dontUse = false;
         attackAction.grade = Infinity;
-        attackAction.cost = 2;
     }
 
     execute(ctx: PushStrikeContext) {

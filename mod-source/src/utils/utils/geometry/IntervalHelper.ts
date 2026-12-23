@@ -12,10 +12,8 @@ export type Interval = [start: number, end: number];
 export default class IntervalHelper {
     private static readonly MAX_INTERVALS = 64;
     public static readonly intervalBuffer: Interval[] = Array.from({ length: IntervalHelper.MAX_INTERVALS }, () => [0, 0]);
-    public static intervalBufferLength = 0;
 
     public static readonly computeBuffer: Interval[] = Array.from({ length: 2 }, () => [0, 0]);
-    public static computeBufferLength = 0;
 
     static subtractInterval(
         inputCount: number,
@@ -50,7 +48,6 @@ export default class IntervalHelper {
             }
         }
 
-        IntervalHelper.intervalBufferLength = resultCount;
         return resultCount;
     }
 
@@ -66,14 +63,12 @@ export default class IntervalHelper {
         const distanceSq = getDistSq(playerPos, obj);
 
         if (distanceSq > maxReach * maxReach) {
-            IntervalHelper.computeBufferLength = 0;
             return 0;
         }
 
         if ((obj.blocker && distanceSq < AngleFinder.CLOSEST_BLOCKER_DISTANCE_SQ) || distanceSq < AngleFinder.CLOSEST_OBJ_DISTANCE_SQ) {
             IntervalHelper.computeBuffer[0][0] = 0;
             IntervalHelper.computeBuffer[0][1] = Math.PI * 2;
-            IntervalHelper.computeBufferLength = 1;
             return 1;
         }
 
@@ -95,13 +90,11 @@ export default class IntervalHelper {
             IntervalHelper.computeBuffer[0][1] = Math.PI * 2;
             IntervalHelper.computeBuffer[1][0] = 0;
             IntervalHelper.computeBuffer[1][1] = end;
-            IntervalHelper.computeBufferLength = 2;
             return 2;
         }
 
         IntervalHelper.computeBuffer[0][0] = start;
         IntervalHelper.computeBuffer[0][1] = end;
-        IntervalHelper.computeBufferLength = 1;
         return 1;
     }
 }

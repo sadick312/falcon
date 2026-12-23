@@ -14,7 +14,6 @@ export default class BullspamMethod extends PushSpikeMethod {
 
         const attackAction = this.attackAction;
         attackAction.grade = 2;
-        attackAction.cost = 1;
     }
 
     execute(ctx: PushStrikeContext) {

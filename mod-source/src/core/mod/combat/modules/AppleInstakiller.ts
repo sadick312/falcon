@@ -35,7 +35,6 @@ export default class AppleInstakiller extends CombatModule {
         secondAction.dontUse = false;
 
         attackAction.grade = 3;
-        attackAction.cost = 2;
     }
 
     protected canExecute() {

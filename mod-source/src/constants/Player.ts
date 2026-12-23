@@ -202,7 +202,6 @@ export default class Player implements Entity {
     }
 
     upgradePoints = 0;
-    upgrAge = 2;
     clowned = false;
 
     private hatHistory: number[] = [-1, -1, -1, -1, -1, -1, -1, -1];
@@ -242,8 +241,6 @@ export default class Player implements Entity {
     ticksNotNearby = 0;
     ignoreDamageConsideration = false;
 
-    healthHealed = 0;
-    damageTaken = 0;
     justAttacked = false;
 
     weaponData = {
@@ -316,7 +313,6 @@ export default class Player implements Entity {
         this.justAttacked = false;
 
         this.upgradePoints = 0;
-        this.upgrAge = 2;
         this.shameCount = 0;
 
         this.weapons = [0];

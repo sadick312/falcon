@@ -31,7 +31,6 @@ export default class TurretAPAssister extends CombatModule {
         firstAction.noAttack = true;
 
         attackAction.grade = 3;
-        attackAction.cost = 1;
     }
 
     protected canExecute() {

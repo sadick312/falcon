@@ -8,7 +8,6 @@ export default class Projectile implements Entity {
     scale: number;
     src: string;
 
-    dmg: number;
 
     constructor(
         public x: number,
@@ -24,7 +23,6 @@ export default class Projectile implements Entity {
 
         this.scale = data.scale;
         this.src = data.src ?? "";
-        this.dmg = data.dmg;
     }
 
     init(
@@ -48,7 +46,6 @@ export default class Projectile implements Entity {
         const data = items.projectiles[indx];
         this.scale = data.scale;
         this.src = data.src ?? "";
-        this.dmg = data.dmg;
     }
 
     listHandlerIndex: number = -1;

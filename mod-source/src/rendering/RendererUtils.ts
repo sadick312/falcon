@@ -208,7 +208,6 @@ export default class RendererUtils {
 
     static nameY = 34;
 
-    static waterCurrent = 0.0011;
     static waveSpeed = 0.0001;
     static waveMax = 1.3;
 
@@ -228,8 +227,6 @@ export default class RendererUtils {
         "Meaty", "Sophia", "Vaja", "Joey", "Pendy", "Murdoch", "Theo",
         "Jared", "July", "Sonia", "Mel", "Dexter", "Quinn", "Milky"
     ];
-
-    static itemSprites = {};
 
     static drawBlob(ctx: CanvasRenderingContext2D, spikeCount: number, outerRadius: number, innerRadius: number) {
         const angleStep = Math.PI / spikeCount;

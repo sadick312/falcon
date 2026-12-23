@@ -13,7 +13,6 @@ export default class SimulationProjectile implements Entity {
     turretHandlerIndex: number = -1;
 
     dmg: number;
-    scale: number;
     active = true;
 
     constructor(
@@ -28,7 +27,6 @@ export default class SimulationProjectile implements Entity {
     ) {
         const data = items.projectiles[indx];
         this.dmg = data.dmg;
-        this.scale = data.scale;
     }
 
     init(
@@ -52,7 +50,6 @@ export default class SimulationProjectile implements Entity {
 
         const data = items.projectiles[indx];
         this.dmg = data.dmg;
-        this.scale = data.scale;
     }
 
     listHandlerIndex = -1;

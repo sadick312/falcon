@@ -22,7 +22,6 @@ export default class VelocityAttacker extends CombatModule {
 
         const attackAction = this.attackAction;
         attackAction.grade = 2;
-        attackAction.cost = 1;
     }
 
     protected canExecute() {

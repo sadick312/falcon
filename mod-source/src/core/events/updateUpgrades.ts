@@ -10,7 +10,6 @@ const tmpUpgradeList: number[] = [];
 
 export default function updateUpgrades(points: number, age: number) {
     Client.player.upgradePoints = points;
-    Client.player.upgrAge = age;
     if (age === 2) Client.upgradesObtained.clear();
 
     if (points > 0) {

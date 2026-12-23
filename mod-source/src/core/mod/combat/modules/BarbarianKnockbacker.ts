@@ -33,7 +33,6 @@ export default class BarbarianKnockbacker extends CombatModule {
         firstAction.noAttack = true;
 
         attackAction.grade = Infinity;
-        attackAction.cost = .5;
     }
 
     private simActions: BarbarianKnockbackerSimActions = [

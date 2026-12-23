@@ -28,8 +28,6 @@ interface GraderInternalCache {
 }
 
 export default abstract class Grader {
-    constructor() { }
-
     protected internalCache: GraderInternalCache = {
         enemies: {
             directionMap: new Map(),
@@ -78,10 +76,6 @@ export default abstract class Grader {
             const gameObj = willBreakObjects[i];
             if (!gameObj) continue;
             if (!withinDist(item, gameObj, gameObj.scale + item.scale)) continue;
-
-            if (gameObj.isBreaking) {
-                item.breaking = true;
-            }
 
             obj = gameObj;
             total++;

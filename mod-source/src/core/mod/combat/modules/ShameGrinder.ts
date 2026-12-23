@@ -41,7 +41,6 @@ export default class ShameGrinder extends CombatModule {
     protected initialize() {
         this.attackAction = AttackQueuePool.createAttackQueue();
         this.attackAction.grade = 2;
-        this.attackAction.cost = 1;
     }
 
     private forget(sid: number) {
